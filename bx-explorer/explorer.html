@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="description" content="BX Explorer - Blockchain Explorer">
+
+<title>BX Explorer</title>
+
+<link rel="stylesheet" href="explorer.css">
+
+</head>
+<body>
+
+<header class="explorer-header">
+
+<div class="explorer-brand">
+
+<h1>BX Explorer</h1>
+
+<span>
+Explore BX Chain
+</span>
+
+</div>
+
+<nav class="explorer-nav">
+
+<a href="#dashboard">Dashboard</a>
+<a href="#blocks">Blocks</a>
+<a href="#transactions">Transactions</a>
+<a href="#wallets">Wallets</a>
+<a href="#contracts">Contracts</a>
+<a href="#projects">Projects</a>
+<a href="#validators">Validators</a>
+
+</nav>
+
+<div class="explorer-actions">
+
+<button id="refreshBtn">
+Refresh
+</button>
+
+</div>
+
+</header>
+
+<main class="explorer-main">
+
+<section class="hero">
+
+<div class="hero-content">
+
+<h2>
+BX Chain Explorer
+</h2>
+
+<p>
+Search blocks, transactions, wallets, contracts,
+validators, DAOs, projects and ecosystem assets.
+</p>
+
+</div>
+
+<div class="search-container">
+
+<input
+type="text"
+id="globalSearch"
+placeholder="Search block, tx, wallet, contract..."
+autocomplete="off"
+>
+
+<button id="searchBtn">
+Search
+</button>
+
+</div>
+
+</section>
+
+<section
+id="dashboard"
+class="stats-grid"
+>
+
+<div class="stat-card">
+
+<span>Latest Block</span>
+
+<h3 id="latestBlock">
+0
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>Total Transactions</span>
+
+<h3 id="totalTransactions">
+0
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>Wallets</span>
+
+<h3 id="walletCount">
+0
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>Contracts</span>
+
+<h3 id="contractCount">
+0
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>Projects</span>
+
+<h3 id="projectCount">
+0
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>Validators</span>
+
+<h3 id="validatorCount">
+0
+</h3>
+
+</div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Network Overview
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>Network</label>
+<p>BX Chain</p>
+</div>
+
+<div class="info-card">
+<label>Status</label>
+<p id="networkStatus">
+ONLINE
+</p>
+</div>
+
+<div class="info-card">
+<label>TPS</label>
+<p id="networkTPS">
+0
+</p>
+</div>
+
+<div class="info-card">
+<label>Supply</label>
+<p>
+1,000,000,000 BX
+</p>
+</div>
+
+<div class="info-card">
+<label>Decimals</label>
+<p>
+12
+</p>
+</div>
+
+<div class="info-card">
+<label>Standard</label>
+<p>
+BX12
+</p>
+</div>
+
+</div>
+
+</section>
+
+<section
+id="blocks"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Latest Blocks
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Height</th>
+<th>Hash</th>
+<th>Validator</th>
+<th>TX</th>
+<th>Time</th>
+</tr>
+
+</thead>
+
+<tbody id="blocksTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="transactions"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Latest Transactions
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Hash</th>
+<th>From</th>
+<th>To</th>
+<th>Amount</th>
+<th>Fee</th>
+</tr>
+
+</thead>
+
+<tbody id="transactionsTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="wallets"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Wallet Registry
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Address</th>
+<th>Balance</th>
+<th>Transactions</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="walletTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="contracts"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Contract Registry
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Contract</th>
+<th>Name</th>
+<th>Type</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="contractTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="projects"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Project Registry
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>ID</th>
+<th>Name</th>
+<th>Category</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="projectTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Asset Registry
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Asset ID</th>
+<th>Symbol</th>
+<th>Supply</th>
+<th>Owner</th>
+</tr>
+
+</thead>
+
+<tbody id="assetTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+DAO Registry
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>DAO ID</th>
+<th>Name</th>
+<th>Members</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="daoTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="validators"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Validators
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Validator</th>
+<th>Stake</th>
+<th>Blocks</th>
+<th>Uptime</th>
+</tr>
+
+</thead>
+
+<tbody id="validatorTable"></tbody>
+
+</table>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Treasury
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>Address</label>
+<p id="treasuryAddress">
+bxt0000000000000000000000000000000000000
+</p>
+</div>
+
+<div class="info-card">
+<label>Balance</label>
+<p id="treasuryBalance">
+0 BX
+</p>
+</div>
+
+<div class="info-card">
+<label>Actions</label>
+<p id="treasuryActions">
+0
+</p>
+</div>
+
+</div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Explorer Logs
+</h2>
+
+</div>
+
+<div
+id="explorerLogs"
+class="explorer-logs"
+>
+
+<div class="log-item">
+BX Explorer Ready
+</div>
+
+</div>
+
+</section>
+
+</main>
+
+<footer class="explorer-footer">
+
+<div>
+BX Explorer
+</div>
+
+<div>
+BX Chain
+</div>
+
+<div>
+BX12 Standard
+</div>
+
+<div>
+Powered By BXS Network
+</div>
+
+</footer>
+
+<script src="../core/app.js"></script>
+<script src="../core/language.js"></script>
+<script src="../core/translator.js"></script>
+<script src="../core/rtl.js"></script>
+
+<script src="explorer.js"></script>
+
+</body>
+</html>
