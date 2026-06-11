@@ -1,1 +1,490 @@
-jhhhh
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="description" content="BX Node Dashboard">
+<meta name="theme-color" content="#00d4ff">
+
+<title>BX Node</title>
+
+<link rel="stylesheet" href="node.css">
+
+</head>
+<body>
+
+<header class="node-header">
+
+<div class="node-brand">
+
+<h1>BX Node</h1>
+
+<span>
+BX Chain Infrastructure
+</span>
+
+</div>
+
+<nav class="node-nav">
+
+<a href="#overview">Overview</a>
+<a href="#network">Network</a>
+<a href="#peers">Peers</a>
+<a href="#sync">Sync</a>
+<a href="#rpc">RPC</a>
+<a href="#validators">Validators</a>
+<a href="#system">System</a>
+
+</nav>
+
+<div class="node-actions">
+
+<button id="startNodeBtn">
+Start
+</button>
+
+<button id="restartNodeBtn">
+Restart
+</button>
+
+<button id="stopNodeBtn">
+Stop
+</button>
+
+</div>
+
+</header>
+
+<main class="node-main">
+
+<section class="hero">
+
+<div class="hero-content">
+
+<h2>
+BX Node Dashboard
+</h2>
+
+<p>
+Monitor node health, network synchronization,
+validator connectivity, RPC services and system performance.
+</p>
+
+<div class="hero-buttons">
+
+<button id="connectNodeBtn">
+Connect Network
+</button>
+
+<button id="openExplorerBtn">
+Open Explorer
+</button>
+
+</div>
+
+</div>
+
+<div class="hero-status">
+
+<div class="status-card">
+
+<span>Status</span>
+
+<h3 id="nodeStatus">
+OFFLINE
+</h3>
+
+</div>
+
+<div class="status-card">
+
+<span>Version</span>
+
+<h3 id="nodeVersion">
+1.0.0
+</h3>
+
+</div>
+
+</div>
+
+</section>
+
+<section id="overview" class="stats-grid">
+
+<div class="stat-card">
+<span>Block Height</span>
+<h3 id="nodeBlockHeight">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Connected Peers</span>
+<h3 id="peerCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Sync Progress</span>
+<h3 id="syncProgress">0%</h3>
+</div>
+
+<div class="stat-card">
+<span>TPS</span>
+<h3 id="nodeTPS">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Latency</span>
+<h3 id="networkLatency">0ms</h3>
+</div>
+
+<div class="stat-card">
+<span>Pending TX</span>
+<h3 id="pendingTransactions">0</h3>
+</div>
+
+</section>
+
+<section id="network" class="panel">
+
+<div class="panel-header">
+
+<h2>
+Network Information
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>Network</label>
+<p>BX Chain</p>
+</div>
+
+<div class="info-card">
+<label>Chain ID</label>
+<p>BX-MAINNET</p>
+</div>
+
+<div class="info-card">
+<label>Consensus</label>
+<p>BX-POS</p>
+</div>
+
+<div class="info-card">
+<label>Protocol</label>
+<p>BXP2P</p>
+</div>
+
+<div class="info-card">
+<label>Status</label>
+<p id="networkStatus">ONLINE</p>
+</div>
+
+<div class="info-card">
+<label>RPC</label>
+<p id="rpcEndpoint">
+http://localhost:8545
+</p>
+</div>
+
+</div>
+
+</section>
+
+<section id="sync" class="panel">
+
+<div class="panel-header">
+
+<h2>
+Synchronization
+</h2>
+
+</div>
+
+<div class="sync-wrapper">
+
+<div class="sync-progress">
+
+<div
+id="syncBar"
+class="sync-bar"
+></div>
+
+</div>
+
+<p id="syncLabel">
+Waiting for synchronization...
+</p>
+
+</div>
+
+</section>
+
+<section id="peers" class="panel">
+
+<div class="panel-header">
+
+<h2>
+Connected Peers
+</h2>
+
+<span id="peerCounter">
+0 Peers
+</span>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>ID</th>
+<th>Address</th>
+<th>Region</th>
+<th>Latency</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="peerTable"></tbody>
+
+</table>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Latest Blocks
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Height</th>
+<th>Hash</th>
+<th>Validator</th>
+<th>TX</th>
+<th>Time</th>
+</tr>
+
+</thead>
+
+<tbody id="blockTable"></tbody>
+
+</table>
+
+</section>
+
+<section id="rpc" class="panel">
+
+<div class="panel-header">
+
+<h2>
+RPC Services
+</h2>
+
+</div>
+
+<div class="rpc-grid">
+
+<div class="rpc-card">
+<span>RPC Endpoint</span>
+<h4 id="rpcAddress">
+http://localhost:8545
+</h4>
+</div>
+
+<div class="rpc-card">
+<span>WebSocket</span>
+<h4 id="wsAddress">
+ws://localhost:8546
+</h4>
+</div>
+
+<div class="rpc-card">
+<span>Requests</span>
+<h4 id="rpcRequests">
+0
+</h4>
+</div>
+
+<div class="rpc-card">
+<span>Errors</span>
+<h4 id="rpcErrors">
+0
+</h4>
+</div>
+
+</div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Mempool
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>Pending</label>
+<p id="pendingTx">
+0
+</p>
+</div>
+
+<div class="info-card">
+<label>Queued</label>
+<p id="queuedTx">
+0
+</p>
+</div>
+
+<div class="info-card">
+<label>Rejected</label>
+<p id="rejectedTx">
+0
+</p>
+</div>
+
+<div class="info-card">
+<label>Size</label>
+<p id="mempoolSize">
+0 MB
+</p>
+</div>
+
+</div>
+
+</section>
+
+<section id="validators" class="panel">
+
+<div class="panel-header">
+
+<h2>
+Validators
+</h2>
+
+</div>
+
+<div
+id="validatorGrid"
+class="validator-grid"
+></div>
+
+</section>
+
+<section id="system" class="panel">
+
+<div class="panel-header">
+
+<h2>
+System Resources
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>CPU</label>
+<p id="cpuUsage">
+0%
+</p>
+</div>
+
+<div class="info-card">
+<label>Memory</label>
+<p id="memoryUsage">
+0%
+</p>
+</div>
+
+<div class="info-card">
+<label>Disk</label>
+<p id="diskUsage">
+0%
+</p>
+</div>
+
+<div class="info-card">
+<label>Uptime</label>
+<p id="uptime">
+0h
+</p>
+</div>
+
+</div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Node Logs
+</h2>
+
+</div>
+
+<div
+id="nodeLogs"
+class="node-logs"
+>
+
+<div class="log-item">
+BX Node Initialized
+</div>
+
+</div>
+
+</section>
+
+</main>
+
+<footer class="node-footer">
+
+<div>
+BX Node
+</div>
+
+<div>
+BX Chain
+</div>
+
+<div>
+BX-POS
+</div>
+
+<div>
+Powered by BXS Network
+</div>
+
+</footer>
+
+<script src="../core/app.js"></script>
+<script src="../core/language.js"></script>
+<script src="../core/translator.js"></script>
+<script src="../core/rtl.js"></script>
+
+<script src="node.js"></script>
+
+</body>
+</html>
