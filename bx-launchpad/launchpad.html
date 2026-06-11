@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="description" content="BX Launchpad">
+
+<title>BX Launchpad</title>
+
+<link rel="stylesheet" href="launchpad.css">
+
+</head>
+<body>
+
+<header class="launchpad-header">
+
+<div class="launchpad-brand">
+
+<h1>BX Launchpad</h1>
+
+<span>
+Fund. Launch. Scale.
+</span>
+
+</div>
+
+<nav class="launchpad-nav">
+
+<a href="#overview">Overview</a>
+<a href="#projects">Projects</a>
+<a href="#invest">Invest</a>
+<a href="#launches">Launches</a>
+<a href="#portfolio">Portfolio</a>
+<a href="#activity">Activity</a>
+
+</nav>
+
+<div class="launchpad-actions">
+
+<button id="refreshLaunchpadBtn">
+Refresh
+</button>
+
+</div>
+
+</header>
+
+<main class="launchpad-main">
+
+<section class="launchpad-hero">
+
+<div class="hero-content">
+
+<h2>
+BX Launchpad
+</h2>
+
+<p>
+Discover, invest and launch projects on BX Chain.
+Access ecosystem launches, token sales, governance fundraising
+and startup financing from one platform.
+</p>
+
+</div>
+
+<div class="hero-stats">
+
+<div class="hero-card">
+
+<span>Total Raised</span>
+
+<h3 id="totalRaised">
+0 BX
+</h3>
+
+</div>
+
+<div class="hero-card">
+
+<span>Active Launches</span>
+
+<h3 id="activeLaunches">
+0
+</h3>
+
+</div>
+
+</div>
+
+</section>
+
+<section
+id="overview"
+class="stats-grid"
+>
+
+<div class="stat-card">
+<span>Projects</span>
+<h3 id="projectCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Investors</span>
+<h3 id="investorCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Launches</span>
+<h3 id="launchCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Raised</span>
+<h3 id="raisedAmount">0 BX</h3>
+</div>
+
+<div class="stat-card">
+<span>Success Rate</span>
+<h3 id="successRate">0%</h3>
+</div>
+
+<div class="stat-card">
+<span>Status</span>
+<h3 id="launchpadStatus">ONLINE</h3>
+</div>
+
+</section>
+
+<section
+id="projects"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Featured Projects
+</h2>
+
+</div>
+
+<div
+id="projectGrid"
+class="project-grid"
+></div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Launch Categories
+</h2>
+
+</div>
+
+<div class="categories-grid">
+
+<div class="category-card">Ecosystem</div>
+<div class="category-card">AI</div>
+<div class="category-card">Game</div>
+<div class="category-card">Meme</div>
+<div class="category-card">DeFi</div>
+<div class="category-card">Infrastructure</div>
+<div class="category-card">NFT</div>
+<div class="category-card">Social</div>
+
+</div>
+
+</section>
+
+<section
+id="invest"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Invest In Project
+</h2>
+
+</div>
+
+<form id="investForm">
+
+<select id="projectSelect">
+
+<option value="">
+Select Project
+</option>
+
+</select>
+
+<input
+type="number"
+id="investAmount"
+placeholder="Amount BX"
+required
+>
+
+<button type="submit">
+Invest BX
+</button>
+
+</form>
+
+</section>
+
+<section
+id="launches"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Active Launches
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Project</th>
+<th>Category</th>
+<th>Raised</th>
+<th>Target</th>
+<th>Progress</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="launchesTable"></tbody>
+
+</table>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Upcoming Launches
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Project</th>
+<th>Date</th>
+<th>Category</th>
+<th>Target</th>
+</tr>
+
+</thead>
+
+<tbody id="upcomingTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="portfolio"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Investment Portfolio
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Project</th>
+<th>Invested</th>
+<th>Allocation</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="portfolioTable"></tbody>
+
+</table>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Launchpad Statistics
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>Completed Launches</label>
+<p id="completedLaunches">0</p>
+</div>
+
+<div class="info-card">
+<label>Total Investors</label>
+<p id="totalInvestors">0</p>
+</div>
+
+<div class="info-card">
+<label>Total Projects</label>
+<p id="totalProjects">0</p>
+</div>
+
+<div class="info-card">
+<label>Total Volume</label>
+<p id="totalVolume">0 BX</p>
+</div>
+
+</div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Launchpad Activity
+</h2>
+
+</div>
+
+<div
+id="launchpadLogs"
+class="launchpad-logs"
+>
+
+<div class="log-item">
+Launchpad Ready
+</div>
+
+</div>
+
+</section>
+
+</main>
+
+<footer class="launchpad-footer">
+
+<div>
+BX Launchpad
+</div>
+
+<div>
+BX Chain
+</div>
+
+<div>
+Startup Funding
+</div>
+
+<div>
+Powered By BXS Network
+</div>
+
+</footer>
+
+<script src="../core/app.js"></script>
+<script src="../core/language.js"></script>
+<script src="../core/translator.js"></script>
+<script src="../core/rtl.js"></script>
+
+<script src="launchpad.js"></script>
+
+</body>
+</html>
