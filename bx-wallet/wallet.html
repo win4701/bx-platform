@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="description" content="BX Wallet">
+
+<title>BX Wallet</title>
+
+<link rel="stylesheet" href="wallet.css">
+
+</head>
+<body>
+
+<header class="wallet-header">
+
+<div class="wallet-brand">
+
+<h1>BX Wallet</h1>
+
+<span>
+Secure BX Chain Wallet
+</span>
+
+</div>
+
+<nav class="wallet-nav">
+
+<a href="#dashboard">Dashboard</a>
+<a href="#assets">Assets</a>
+<a href="#send">Send</a>
+<a href="#receive">Receive</a>
+<a href="#staking">Staking</a>
+<a href="#history">History</a>
+
+</nav>
+
+<div class="wallet-actions">
+
+<button id="refreshWalletBtn">
+Refresh
+</button>
+
+<button id="lockWalletBtn">
+Lock
+</button>
+
+</div>
+
+</header>
+
+<main class="wallet-main">
+
+<section class="wallet-hero">
+
+<div class="hero-content">
+
+<h2>
+BX Wallet
+</h2>
+
+<p>
+Manage BX assets, stake coins, receive rewards,
+explore portfolio performance and interact with the BX ecosystem.
+</p>
+
+</div>
+
+<div class="wallet-address-box">
+
+<span>
+Wallet Address
+</span>
+
+<h4 id="walletAddress">
+bx0000000000000000000000000000000000000000
+</h4>
+
+<button id="copyAddressBtn">
+Copy
+</button>
+
+</div>
+
+</section>
+
+<section
+id="dashboard"
+class="stats-grid"
+>
+
+<div class="stat-card">
+
+<span>Total Balance</span>
+
+<h3 id="totalBalance">
+0 BX
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>Available</span>
+
+<h3 id="availableBalance">
+0 BX
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>Staked</span>
+
+<h3 id="stakedBalance">
+0 BX
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>Rewards</span>
+
+<h3 id="walletRewards">
+0 BX
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>Assets</span>
+
+<h3 id="assetCount">
+0
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>Transactions</span>
+
+<h3 id="transactionCount">
+0
+</h3>
+
+</div>
+
+</section>
+
+<section
+id="assets"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Portfolio
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Asset</th>
+<th>Symbol</th>
+<th>Balance</th>
+<th>Value</th>
+</tr>
+
+</thead>
+
+<tbody id="assetTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="send"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Send Assets
+</h2>
+
+</div>
+
+<form id="sendForm">
+
+<input
+type="text"
+id="sendAddress"
+placeholder="Recipient Address"
+required
+>
+
+<input
+type="number"
+id="sendAmount"
+placeholder="Amount"
+required
+>
+
+<select id="sendAsset">
+
+<option value="BX">
+BX
+</option>
+
+</select>
+
+<button type="submit">
+Send Transaction
+</button>
+
+</form>
+
+</section>
+
+<section
+id="receive"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Receive Assets
+</h2>
+
+</div>
+
+<div class="receive-box">
+
+<h4 id="receiveAddress">
+bx0000000000000000000000000000000000000000
+</h4>
+
+<div id="walletQr">
+
+QR CODE
+
+</div>
+
+<button id="copyReceiveBtn">
+Copy Address
+</button>
+
+</div>
+
+</section>
+
+<section
+id="staking"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+BX Staking
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>Staked</label>
+<p id="stakingAmount">
+0 BX
+</p>
+</div>
+
+<div class="info-card">
+<label>APY</label>
+<p id="stakingAPY">
+0%
+</p>
+</div>
+
+<div class="info-card">
+<label>Rewards</label>
+<p id="stakingRewards">
+0 BX
+</p>
+</div>
+
+<div class="info-card">
+<label>Status</label>
+<p id="stakingStatus">
+Inactive
+</p>
+</div>
+
+</div>
+
+<form id="stakeForm">
+
+<input
+type="number"
+id="stakeAmountInput"
+placeholder="Stake Amount"
+>
+
+<button type="submit">
+Stake BX
+</button>
+
+</form>
+
+</section>
+
+<section
+id="history"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Transaction History
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Hash</th>
+<th>Type</th>
+<th>Amount</th>
+<th>Status</th>
+<th>Date</th>
+</tr>
+
+</thead>
+
+<tbody id="historyTable"></tbody>
+
+</table>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Wallet Security
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>Seed Backup</label>
+<p id="seedStatus">
+Secured
+</p>
+</div>
+
+<div class="info-card">
+<label>2FA</label>
+<p id="twoFactorStatus">
+Enabled
+</p>
+</div>
+
+<div class="info-card">
+<label>Device</label>
+<p id="deviceStatus">
+Trusted
+</p>
+</div>
+
+<div class="info-card">
+<label>Encryption</label>
+<p>
+AES-256
+</p>
+</div>
+
+</div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+BX Ecosystem Access
+</h2>
+
+</div>
+
+<div class="ecosystem-grid">
+
+<div class="eco-card">
+BX Explorer
+</div>
+
+<div class="eco-card">
+BX Studio
+</div>
+
+<div class="eco-card">
+BX Deploy
+</div>
+
+<div class="eco-card">
+BX Launchpad
+</div>
+
+<div class="eco-card">
+BX Governance
+</div>
+
+<div class="eco-card">
+BX Bridge
+</div>
+
+</div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Wallet Activity
+</h2>
+
+</div>
+
+<div
+id="walletLogs"
+class="wallet-logs"
+>
+
+<div class="log-item">
+Wallet Initialized
+</div>
+
+</div>
+
+</section>
+
+</main>
+
+<footer class="wallet-footer">
+
+<div>
+BX Wallet
+</div>
+
+<div>
+BX Chain
+</div>
+
+<div>
+BX12 Standard
+</div>
+
+<div>
+Powered By BXS Network
+</div>
+
+</footer>
+
+<script src="../core/app.js"></script>
+<script src="../core/language.js"></script>
+<script src="../core/translator.js"></script>
+<script src="../core/rtl.js"></script>
+
+<script src="wallet.js"></script>
+
+</body>
+</html>
