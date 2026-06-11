@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="description" content="BX Chain - Powered by BXS Network">
+<title>BX Chain</title>
+
+<link rel="stylesheet" href="chain.css">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+</head>
+<body>
+
+<header class="chain-header">
+
+<div class="chain-brand">
+<h1>BX Chain</h1>
+<span>Powered by BXS Network</span>
+</div>
+
+<nav class="chain-nav">
+
+<a href="#overview">Overview</a>
+<a href="#network">Network</a>
+<a href="#blocks">Blocks</a>
+<a href="#validators">Validators</a>
+<a href="#treasury">Treasury</a>
+<a href="#governance">DAO</a>
+
+</nav>
+
+<div class="chain-actions">
+
+<button id="languageBtn">
+Language
+</button>
+
+<button id="walletBtn">
+Connect Wallet
+</button>
+
+</div>
+
+</header>
+
+<main class="chain-main">
+
+<section class="hero">
+
+<div class="hero-content">
+
+<h2>
+Build.
+Deploy.
+Govern.
+</h2>
+
+<p>
+The next-generation blockchain ecosystem powered by BX Chain.
+Deploy complete projects, launch tokens, manage DAO governance and scale globally.
+</p>
+
+<div class="hero-buttons">
+
+<button id="deployBtn">
+Deploy Ecosystem
+</button>
+
+<button id="explorerBtn">
+Open Explorer
+</button>
+
+</div>
+
+</div>
+
+</section>
+
+<section id="overview" class="stats-grid">
+
+<div class="stat-card">
+<span>Latest Block</span>
+<h3 id="latestBlock">
+0
+</h3>
+</div>
+
+<div class="stat-card">
+<span>Total Transactions</span>
+<h3 id="totalTransactions">
+0
+</h3>
+</div>
+
+<div class="stat-card">
+<span>Validators</span>
+<h3 id="validatorCount">
+0
+</h3>
+</div>
+
+<div class="stat-card">
+<span>TPS</span>
+<h3 id="networkTPS">
+0
+</h3>
+</div>
+
+<div class="stat-card">
+<span>Projects</span>
+<h3 id="projectCount">
+0
+</h3>
+</div>
+
+<div class="stat-card">
+<span>DAO</span>
+<h3 id="daoCount">
+0
+</h3>
+</div>
+
+</section>
+
+<section id="network" class="panel">
+
+<div class="panel-title">
+<h2>BX Coin</h2>
+</div>
+
+<div class="network-grid">
+
+<div class="info-card">
+<label>Name</label>
+<p>Bloxio</p>
+</div>
+
+<div class="info-card">
+<label>Symbol</label>
+<p>BX</p>
+</div>
+
+<div class="info-card">
+<label>Supply</label>
+<p>1,000,000,000</p>
+</div>
+
+<div class="info-card">
+<label>Decimals</label>
+<p>12</p>
+</div>
+
+<div class="info-card">
+<label>Standard</label>
+<p>BX12</p>
+</div>
+
+<div class="info-card">
+<label>Status</label>
+<p id="networkStatus">
+ONLINE
+</p>
+</div>
+
+</div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-title">
+<h2>Address Standards</h2>
+</div>
+
+<div class="address-grid">
+
+<div class="address-card">
+<h4>Wallet</h4>
+<p>bx........................................</p>
+</div>
+
+<div class="address-card">
+<h4>Contract</h4>
+<p>xb........................................</p>
+</div>
+
+<div class="address-card">
+<h4>DAO</h4>
+<p>bxd.......................................</p>
+</div>
+
+<div class="address-card">
+<h4>Treasury</h4>
+<p>bxt.......................................</p>
+</div>
+
+<div class="address-card">
+<h4>Validator</h4>
+<p>bxv.......................................</p>
+</div>
+
+</div>
+
+</section>
+
+<section id="blocks" class="panel">
+
+<div class="panel-title">
+<h2>Latest Blocks</h2>
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Height</th>
+<th>Hash</th>
+<th>Validator</th>
+<th>TX</th>
+<th>Time</th>
+</tr>
+
+</thead>
+
+<tbody id="blocksTable"></tbody>
+
+</table>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-title">
+<h2>Latest Transactions</h2>
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Hash</th>
+<th>From</th>
+<th>To</th>
+<th>Amount</th>
+<th>Fee</th>
+</tr>
+
+</thead>
+
+<tbody id="transactionsTable"></tbody>
+
+</table>
+
+</section>
+
+<section id="validators" class="panel">
+
+<div class="panel-title">
+<h2>Validators</h2>
+</div>
+
+<div id="validatorsGrid" class="validators-grid"></div>
+
+</section>
+
+<section id="treasury" class="panel">
+
+<div class="panel-title">
+<h2>Treasury</h2>
+</div>
+
+<div class="treasury-card">
+
+<p>
+Address:
+</p>
+
+<h4 id="treasuryAddress">
+bxt0000000000000000000000000000000000000
+</h4>
+
+<p>
+Balance:
+</p>
+
+<h3 id="treasuryBalance">
+0 BX
+</h3>
+
+</div>
+
+</section>
+
+<section id="governance" class="panel">
+
+<div class="panel-title">
+<h2>Governance</h2>
+</div>
+
+<div class="governance-grid">
+
+<div class="gov-card">
+<span>Proposals</span>
+<h3 id="proposalCount">
+0
+</h3>
+</div>
+
+<div class="gov-card">
+<span>Votes</span>
+<h3 id="voteCount">
+0
+</h3>
+</div>
+
+<div class="gov-card">
+<span>Treasury Actions</span>
+<h3 id="treasuryActions">
+0
+</h3>
+</div>
+
+</div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-title">
+<h2>Project Registry</h2>
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Project ID</th>
+<th>Asset ID</th>
+<th>Category</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="projectRegistry"></tbody>
+
+</table>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-title">
+<h2>Deploy Ecosystem</h2>
+</div>
+
+<form id="deployForm">
+
+<input
+type="text"
+placeholder="Project Name"
+id="projectName"
+>
+
+<input
+type="text"
+placeholder="Token Symbol"
+id="projectSymbol"
+>
+
+<select id="projectCategory">
+
+<option>Ecosystem</option>
+<option>AI</option>
+<option>Game</option>
+<option>Meme</option>
+<option>DeFi</option>
+<option>NFT</option>
+<option>Social</option>
+
+</select>
+
+<textarea
+id="projectDescription"
+maxlength="600"
+placeholder="Project Description"
+></textarea>
+
+<input
+type="url"
+placeholder="Website"
+id="projectWebsite"
+>
+
+<input
+type="url"
+placeholder="Telegram"
+id="projectTelegram"
+>
+
+<input
+type="url"
+placeholder="Twitter"
+id="projectTwitter"
+>
+
+<button
+type="submit"
+>
+Deploy Ecosystem
+</button>
+
+</form>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-title">
+<h2>BX Ecosystem</h2>
+</div>
+
+<div class="ecosystem-grid">
+
+<div class="eco-card">BX Wallet</div>
+<div class="eco-card">BX Explorer</div>
+<div class="eco-card">BX Studio</div>
+<div class="eco-card">BX Deploy</div>
+<div class="eco-card">BX Launchpad</div>
+<div class="eco-card">BX Governance</div>
+<div class="eco-card">BX Bridge</div>
+<div class="eco-card">BX Identity</div>
+<div class="eco-card">BX Validator</div>
+
+</div>
+
+</section>
+
+</main>
+
+<footer class="chain-footer">
+
+<div>
+BX Chain
+</div>
+
+<div>
+BX Coin
+</div>
+
+<div>
+BX12 Standard
+</div>
+
+<div>
+One Deploy. One Ecosystem.
+</div>
+
+</footer>
+
+<script src="../core/app.js"></script>
+<script src="../core/language.js"></script>
+<script src="../core/translator.js"></script>
+<script src="../core/rtl.js"></script>
+
+<script src="chain.js"></script>
+
+</body>
+</html>
