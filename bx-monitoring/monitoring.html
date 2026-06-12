@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>BX Monitoring</title>
+
+<meta
+name="description"
+content="BX Monitoring - Network Monitoring & Infrastructure Analytics"
+>
+
+<link
+rel="stylesheet"
+href="monitoring.css"
+>
+
+</head>
+<body>
+
+<header class="monitoring-header">
+
+<div class="monitoring-brand">
+
+<h1>BX Monitoring</h1>
+
+<span>
+Network Operations Center
+</span>
+
+</div>
+
+<nav class="monitoring-nav">
+
+<a href="#overview">Overview</a>
+<a href="#network">Network</a>
+<a href="#nodes">Nodes</a>
+<a href="#validators">Validators</a>
+<a href="#security">Security</a>
+<a href="#activity">Activity</a>
+
+</nav>
+
+<div class="monitoring-actions">
+
+<button id="refreshMonitoringBtn">
+Refresh
+</button>
+
+<button id="exportReportBtn">
+Export Report
+</button>
+
+</div>
+
+</header>
+
+<main class="monitoring-main">
+
+<section class="monitoring-hero">
+
+<div class="hero-content">
+
+<h2>
+BX Network Monitoring
+</h2>
+
+<p>
+
+Real-time monitoring center for BX Chain,
+Validators, Nodes, Bridge Infrastructure,
+DAO Systems, APIs, Wallet Services,
+Launchpad Services and Global Network Health.
+
+</p>
+
+</div>
+
+<div class="hero-cards">
+
+<div class="hero-card">
+
+<span>
+Network Health
+</span>
+
+<h3 id="networkHealth">
+100%
+</h3>
+
+</div>
+
+<div class="hero-card">
+
+<span>
+Active Nodes
+</span>
+
+<h3 id="activeNodes">
+0
+</h3>
+
+</div>
+
+<div class="hero-card">
+
+<span>
+TPS
+</span>
+
+<h3 id="networkTPS">
+0
+</h3>
+
+</div>
+
+</div>
+
+</section>
+
+<section
+id="overview"
+class="stats-grid"
+>
+
+<div class="stat-card">
+<span>Nodes</span>
+<h3 id="nodeCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Validators</span>
+<h3 id="validatorCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Blocks</span>
+<h3 id="blockCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Transactions</span>
+<h3 id="transactionCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Bridge Routes</span>
+<h3 id="bridgeCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Status</span>
+<h3 id="monitoringStatus">
+ONLINE
+</h3>
+</div>
+
+</section>
+
+<section
+id="network"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Network Status
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>Mainnet</label>
+<p>ONLINE</p>
+</div>
+
+<div class="info-card">
+<label>Consensus</label>
+<p>ACTIVE</p>
+</div>
+
+<div class="info-card">
+<label>Finality</label>
+<p id="finalityTime">
+0s
+</p>
+</div>
+
+<div class="info-card">
+<label>Block Time</label>
+<p id="blockTime">
+0s
+</p>
+</div>
+
+<div class="info-card">
+<label>Memory Usage</label>
+<p id="memoryUsage">
+0%
+</p>
+</div>
+
+<div class="info-card">
+<label>CPU Usage</label>
+<p id="cpuUsage">
+0%
+</p>
+</div>
+
+</div>
+
+</section>
+
+<section
+id="nodes"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Node Monitoring
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Node</th>
+<th>Region</th>
+<th>Latency</th>
+<th>Blocks</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="nodesTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="validators"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Validator Monitoring
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Validator</th>
+<th>Stake</th>
+<th>Uptime</th>
+<th>Performance</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="validatorsTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="security"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Security Center
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Service</th>
+<th>Status</th>
+<th>Threats</th>
+<th>Updated</th>
+</tr>
+
+</thead>
+
+<tbody id="securityTable"></tbody>
+
+</table>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Infrastructure Services
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Service</th>
+<th>Uptime</th>
+<th>Latency</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="servicesTable"></tbody>
+
+</table>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Analytics Dashboard
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+
+<label>
+Total Requests
+</label>
+
+<p id="requestCount">
+0
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>
+Average TPS
+</label>
+
+<p id="averageTPS">
+0
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>
+System Uptime
+</label>
+
+<p id="uptimeValue">
+99.99%
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>
+Alerts
+</label>
+
+<p id="alertCount">
+0
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>
+Healthy Services
+</label>
+
+<p id="healthyServices">
+0
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>
+Risk Level
+</label>
+
+<p>
+LOW
+</p>
+
+</div>
+
+</div>
+
+</section>
+
+<section
+id="activity"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+System Activity
+</h2>
+
+</div>
+
+<div
+id="monitoringLogs"
+class="monitoring-logs"
+>
+
+<div class="log-item">
+BX Monitoring Started
+</div>
+
+</div>
+
+</section>
+
+</main>
+
+<footer class="monitoring-footer">
+
+<div>
+BX Monitoring
+</div>
+
+<div>
+BX Chain
+</div>
+
+<div>
+Infrastructure Analytics
+</div>
+
+<div>
+Powered By BXS Network
+</div>
+
+</footer>
+
+<script src="../core/app.js"></script>
+<script src="../core/language.js"></script>
+<script src="../core/translator.js"></script>
+<script src="../core/rtl.js"></script>
+
+<script src="monitoring.js"></script>
+
+</body>
+</html>
