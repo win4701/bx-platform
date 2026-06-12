@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="description" content="BX Governance">
+
+<title>BX Governance</title>
+
+<link rel="stylesheet" href="governance.css">
+
+</head>
+<body>
+
+<header class="governance-header">
+
+<div class="governance-brand">
+
+<h1>BX Governance</h1>
+
+<span>
+BX DAO Governance Hub
+</span>
+
+</div>
+
+<nav class="governance-nav">
+
+<a href="#overview">Overview</a>
+<a href="#proposals">Proposals</a>
+<a href="#voting">Voting</a>
+<a href="#treasury">Treasury</a>
+<a href="#delegates">Delegates</a>
+<a href="#activity">Activity</a>
+
+</nav>
+
+<div class="governance-actions">
+
+<button id="newProposalBtn">
+New Proposal
+</button>
+
+<button id="refreshGovernanceBtn">
+Refresh
+</button>
+
+</div>
+
+</header>
+
+<main class="governance-main">
+
+<section class="governance-hero">
+
+<div class="hero-content">
+
+<h2>
+BX Governance
+</h2>
+
+<p>
+Manage proposals, voting, treasury decisions,
+community governance and decentralized ecosystem
+management across BX Chain.
+</p>
+
+</div>
+
+<div class="hero-stats">
+
+<div class="hero-card">
+
+<span>Active Votes</span>
+
+<h3 id="activeVotes">
+0
+</h3>
+
+</div>
+
+<div class="hero-card">
+
+<span>DAO Members</span>
+
+<h3 id="daoMembers">
+0
+</h3>
+
+</div>
+
+</div>
+
+</section>
+
+<section
+id="overview"
+class="stats-grid"
+>
+
+<div class="stat-card">
+<span>Proposals</span>
+<h3 id="proposalCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Votes</span>
+<h3 id="voteCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Delegates</span>
+<h3 id="delegateCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Treasury</span>
+<h3 id="treasuryBalance">0 BX</h3>
+</div>
+
+<div class="stat-card">
+<span>Participation</span>
+<h3 id="participationRate">0%</h3>
+</div>
+
+<div class="stat-card">
+<span>Status</span>
+<h3 id="governanceStatus">ONLINE</h3>
+</div>
+
+</section>
+
+<section
+id="proposals"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Create Proposal
+</h2>
+
+</div>
+
+<form id="proposalForm">
+
+<input
+type="text"
+id="proposalTitle"
+placeholder="Proposal Title"
+required
+>
+
+<select id="proposalType">
+
+<option>Treasury</option>
+<option>Protocol</option>
+<option>Validator</option>
+<option>Token</option>
+<option>Governance</option>
+
+</select>
+
+<textarea
+id="proposalDescription"
+placeholder="Proposal Description"
+></textarea>
+
+<button type="submit">
+Submit Proposal
+</button>
+
+</form>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Active Proposals
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>ID</th>
+<th>Title</th>
+<th>Type</th>
+<th>Votes</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="proposalTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="voting"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Voting Center
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Proposal</th>
+<th>For</th>
+<th>Against</th>
+<th>Result</th>
+</tr>
+
+</thead>
+
+<tbody id="votingTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="treasury"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+DAO Treasury
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>Balance</label>
+<p id="daoTreasuryBalance">
+0 BX
+</p>
+</div>
+
+<div class="info-card">
+<label>Revenue</label>
+<p id="daoRevenue">
+0 BX
+</p>
+</div>
+
+<div class="info-card">
+<label>Expenses</label>
+<p id="daoExpenses">
+0 BX
+</p>
+</div>
+
+<div class="info-card">
+<label>Treasury Status</label>
+<p>
+Active
+</p>
+</div>
+
+</div>
+
+</section>
+
+<section
+id="delegates"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Delegates
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Delegate</th>
+<th>Voting Power</th>
+<th>Votes</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="delegateTable"></tbody>
+
+</table>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Governance Analytics
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>Total Members</label>
+<p id="totalMembers">0</p>
+</div>
+
+<div class="info-card">
+<label>Executed</label>
+<p id="executedProposals">0</p>
+</div>
+
+<div class="info-card">
+<label>Rejected</label>
+<p id="rejectedProposals">0</p>
+</div>
+
+<div class="info-card">
+<label>Success Rate</label>
+<p id="successRate">0%</p>
+</div>
+
+</div>
+
+</section>
+
+<section
+id="activity"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Governance Activity
+</h2>
+
+</div>
+
+<div
+id="governanceLogs"
+class="governance-logs"
+>
+
+<div class="log-item">
+Governance Ready
+</div>
+
+</div>
+
+</section>
+
+</main>
+
+<footer class="governance-footer">
+
+<div>
+BX Governance
+</div>
+
+<div>
+BX DAO
+</div>
+
+<div>
+Community Voting
+</div>
+
+<div>
+Powered By BXS Network
+</div>
+
+</footer>
+
+<script src="../core/app.js"></script>
+<script src="../core/language.js"></script>
+<script src="../core/translator.js"></script>
+<script src="../core/rtl.js"></script>
+
+<script src="governance.js"></script>
+
+</body>
+  </html>
