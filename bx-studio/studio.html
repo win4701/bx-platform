@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="description" content="BX Studio">
+
+<title>BX Studio</title>
+
+<link rel="stylesheet" href="studio.css">
+
+</head>
+<body>
+
+<header class="studio-header">
+
+<div class="studio-brand">
+
+<h1>BX Studio</h1>
+
+<span>
+Build Everything On BX Chain
+</span>
+
+</div>
+
+<nav class="studio-nav">
+
+<a href="#overview">Overview</a>
+<a href="#workspace">Workspace</a>
+<a href="#projects">Projects</a>
+<a href="#contracts">Contracts</a>
+<a href="#dao">DAO</a>
+<a href="#analytics">Analytics</a>
+
+</nav>
+
+<div class="studio-actions">
+
+<button id="newProjectBtn">
+New Project
+</button>
+
+<button id="refreshStudioBtn">
+Refresh
+</button>
+
+</div>
+
+</header>
+
+<main class="studio-main">
+
+<section class="studio-hero">
+
+<div class="hero-content">
+
+<h2>
+BX Studio
+</h2>
+
+<p>
+Complete development environment for building,
+deploying and managing projects, smart contracts,
+tokens, DAO structures and launchpad integrations
+on BX Chain.
+</p>
+
+</div>
+
+<div class="hero-status">
+
+<div class="hero-card">
+
+<span>
+Projects
+</span>
+
+<h3 id="heroProjects">
+0
+</h3>
+
+</div>
+
+<div class="hero-card">
+
+<span>
+Deployments
+</span>
+
+<h3 id="heroDeployments">
+0
+</h3>
+
+</div>
+
+</div>
+
+</section>
+
+<section
+id="overview"
+class="stats-grid"
+>
+
+<div class="stat-card">
+<span>Projects</span>
+<h3 id="projectCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Contracts</span>
+<h3 id="contractCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Tokens</span>
+<h3 id="tokenCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>DAO</span>
+<h3 id="daoCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Deployments</span>
+<h3 id="deploymentCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Status</span>
+<h3 id="studioStatus">ONLINE</h3>
+</div>
+
+</section>
+
+<section
+id="workspace"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Developer Workspace
+</h2>
+
+</div>
+
+<textarea
+id="studioEditor"
+placeholder="Write BX Contract or Project Configuration..."
+></textarea>
+
+<div class="workspace-actions">
+
+<button id="saveWorkspaceBtn">
+Save
+</button>
+
+<button id="compileBtn">
+Compile
+</button>
+
+<button id="deployBtn">
+Deploy
+</button>
+
+</div>
+
+</section>
+
+<section
+id="projects"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Projects
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>ID</th>
+<th>Name</th>
+<th>Category</th>
+<th>Status</th>
+<th>Date</th>
+</tr>
+
+</thead>
+
+<tbody id="projectsTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="contracts"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Contracts
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Address</th>
+<th>Name</th>
+<th>Type</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="contractsTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="dao"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+DAO Registry
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>ID</th>
+<th>Name</th>
+<th>Members</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="daoTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="analytics"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Studio Analytics
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>Total Builds</label>
+<p id="totalBuilds">0</p>
+</div>
+
+<div class="info-card">
+<label>Total Deploys</label>
+<p id="totalDeploys">0</p>
+</div>
+
+<div class="info-card">
+<label>Success Rate</label>
+<p id="successRate">0%</p>
+</div>
+
+<div class="info-card">
+<label>Network</label>
+<p>BX Mainnet</p>
+</div>
+
+</div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Studio Activity
+</h2>
+
+</div>
+
+<div
+id="studioLogs"
+class="studio-logs"
+>
+
+<div class="log-item">
+BX Studio Ready
+</div>
+
+</div>
+
+</section>
+
+</main>
+
+<footer class="studio-footer">
+
+<div>
+BX Studio
+</div>
+
+<div>
+BX Chain
+</div>
+
+<div>
+Developer Platform
+</div>
+
+<div>
+Powered By BXS Network
+</div>
+
+</footer>
+
+<script src="../core/app.js"></script>
+<script src="../core/language.js"></script>
+<script src="../core/translator.js"></script>
+<script src="../core/rtl.js"></script>
+
+<script src="studio.js"></script>
+
+</body>
+  </html>
