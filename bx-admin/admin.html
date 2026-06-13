@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>BXS Network Admin</title>
+
+<link rel="stylesheet" href="./admin.css">
+
+</head>
+
+<body>
+
+<div id="bx-admin-app">
+
+    <!-- ===================================== -->
+    <!-- HEADER -->
+    <!-- ===================================== -->
+
+    <header class="admin-header">
+
+        <div class="admin-logo">
+            <h1>BXS NETWORK</h1>
+            <span>ROOT ADMIN PANEL</span>
+        </div>
+
+        <div class="admin-session">
+
+            <span id="admin-name">
+                ROOT_ADMIN
+            </span>
+
+            <span id="network-status">
+                MAINNET ONLINE
+            </span>
+
+            <button id="logout-btn">
+                Logout
+            </button>
+
+        </div>
+
+    </header>
+
+    <!-- ===================================== -->
+    <!-- SIDEBAR -->
+    <!-- ===================================== -->
+
+    <aside class="admin-sidebar">
+
+        <ul>
+
+            <li data-page="dashboard">
+                Dashboard
+            </li>
+
+            <li data-page="wallets">
+                Wallets
+            </li>
+
+            <li data-page="transfers">
+                Transfers
+            </li>
+
+            <li data-page="withdrawals">
+                Withdrawals
+            </li>
+
+            <li data-page="deposits">
+                Deposits
+            </li>
+
+            <li data-page="assets">
+                Assets
+            </li>
+
+            <li data-page="treasury">
+                Treasury
+            </li>
+
+            <li data-page="bridge">
+                Bridge
+            </li>
+
+            <li data-page="validators">
+                Validators
+            </li>
+
+            <li data-page="governance">
+                Governance
+            </li>
+
+            <li data-page="users">
+                Users
+            </li>
+
+            <li data-page="permissions">
+                Permissions
+            </li>
+
+            <li data-page="monitoring">
+                Monitoring
+            </li>
+
+            <li data-page="audit">
+                Audit Logs
+            </li>
+
+            <li data-page="security">
+                Security Logs
+            </li>
+
+            <li data-page="emergency">
+                Emergency Controls
+            </li>
+
+        </ul>
+
+    </aside>
+
+    <!-- ===================================== -->
+    <!-- MAIN CONTENT -->
+    <!-- ===================================== -->
+
+    <main class="admin-content">
+
+        <!-- Dashboard -->
+
+        <section id="dashboard-page">
+
+            <h2>Network Overview</h2>
+
+            <div class="stats-grid">
+
+                <div class="stat-card">
+                    <h3>Total Wallets</h3>
+                    <span id="wallet-count">0</span>
+                </div>
+
+                <div class="stat-card">
+                    <h3>Total Validators</h3>
+                    <span id="validator-count">0</span>
+                </div>
+
+                <div class="stat-card">
+                    <h3>Total Supply BX</h3>
+                    <span id="supply-count">0</span>
+                </div>
+
+                <div class="stat-card">
+                    <h3>Treasury Balance</h3>
+                    <span id="treasury-balance">0 BX</span>
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- Wallets -->
+
+        <section id="wallets-page">
+
+            <h2>Wallet Management</h2>
+
+            <button>
+                Create Wallet
+            </button>
+
+            <button>
+                Freeze Wallet
+            </button>
+
+            <button>
+                Unfreeze Wallet
+            </button>
+
+            <button>
+                Blacklist Wallet
+            </button>
+
+            <button>
+                Whitelist Wallet
+            </button>
+
+            <table id="wallet-table"></table>
+
+        </section>
+
+        <!-- Transfers -->
+
+        <section id="transfers-page">
+
+            <h2>Transfer Management</h2>
+
+            <button>
+                Internal Transfer
+            </button>
+
+            <button>
+                Treasury Transfer
+            </button>
+
+            <button>
+                Reverse Transfer
+            </button>
+
+            <table id="transfer-table"></table>
+
+        </section>
+
+        <!-- Withdrawals -->
+
+        <section id="withdrawals-page">
+
+            <h2>Withdrawal Center</h2>
+
+            <button>
+                Approve Withdrawal
+            </button>
+
+            <button>
+                Reject Withdrawal
+            </button>
+
+            <button>
+                Pause Withdrawals
+            </button>
+
+            <table id="withdraw-table"></table>
+
+        </section>
+
+        <!-- Assets -->
+
+        <section id="assets-page">
+
+            <h2>BX Assets Control</h2>
+
+            <button>Mint Asset</button>
+            <button>Burn Asset</button>
+            <button>Freeze Asset</button>
+            <button>Resume Asset</button>
+
+            <table id="asset-table"></table>
+
+        </section>
+
+        <!-- Treasury -->
+
+        <section id="treasury-page">
+
+            <h2>Treasury Management</h2>
+
+            <button>Reserve Funds</button>
+            <button>Release Funds</button>
+            <button>Reward Distribution</button>
+
+            <table id="treasury-table"></table>
+
+        </section>
+
+        <!-- Bridge -->
+
+        <section id="bridge-page">
+
+            <h2>Bridge Control</h2>
+
+            <button>Pause Bridge</button>
+            <button>Resume Bridge</button>
+            <button>Approve Transfer</button>
+
+            <table id="bridge-table"></table>
+
+        </section>
+
+        <!-- Validators -->
+
+        <section id="validators-page">
+
+            <h2>Validator Management</h2>
+
+            <button>Add Validator</button>
+            <button>Suspend Validator</button>
+            <button>Reward Validator</button>
+            <button>Slash Validator</button>
+
+            <table id="validator-table"></table>
+
+        </section>
+
+        <!-- Governance -->
+
+        <section id="governance-page">
+
+            <h2>Governance Control</h2>
+
+            <button>Create Proposal</button>
+            <button>Execute Proposal</button>
+            <button>Cancel Proposal</button>
+
+            <table id="proposal-table"></table>
+
+        </section>
+
+        <!-- Users -->
+
+        <section id="users-page">
+
+            <h2>User Management</h2>
+
+            <button>Create User</button>
+            <button>Suspend User</button>
+
+            <table id="users-table"></table>
+
+        </section>
+
+        <!-- Permissions -->
+
+        <section id="permissions-page">
+
+            <h2>Role Management</h2>
+
+            <table id="permissions-table"></table>
+
+        </section>
+
+        <!-- Monitoring -->
+
+        <section id="monitoring-page">
+
+            <h2>Network Monitoring</h2>
+
+            <div id="monitoring-container"></div>
+
+        </section>
+
+        <!-- Audit -->
+
+        <section id="audit-page">
+
+            <h2>Audit Logs</h2>
+
+            <pre id="audit-log"></pre>
+
+        </section>
+
+        <!-- Security -->
+
+        <section id="security-page">
+
+            <h2>Security Logs</h2>
+
+            <pre id="security-log"></pre>
+
+        </section>
+
+        <!-- Emergency -->
+
+        <section id="emergency-page">
+
+            <h2>Emergency Controls</h2>
+
+            <button class="danger">
+                PAUSE NETWORK
+            </button>
+
+            <button class="danger">
+                PAUSE BRIDGE
+            </button>
+
+            <button class="danger">
+                PAUSE WITHDRAWALS
+            </button>
+
+            <button class="danger">
+                PAUSE GOVERNANCE
+            </button>
+
+            <button class="danger">
+                EMERGENCY LOCKDOWN
+            </button>
+
+        </section>
+
+    </main>
+
+</div>
+
+<script src="./admin.js"></script>
+
+</body>
+</html>
