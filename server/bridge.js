@@ -26,6 +26,7 @@ class BXBridge extends EventEmitter {
 
         this.supportedChains = new Set([
             "BXS",
+            "BXC",
             "BTC",
             "ETH",
             "BNB",
