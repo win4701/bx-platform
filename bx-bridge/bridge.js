@@ -3,57 +3,40 @@
 /*
 ==================================================
 BXS NETWORK
-BRIDGE CORE ENGINE
-Version: 4.0.0
+BRIDGE CORE
+Version: 5.0.0
 ==================================================
 */
 
-const EventEmitter = require("events");
 const crypto = require("crypto");
+const EventEmitter = require("events");
 
-class BXBridgeCore extends EventEmitter {
+class BXBridge extends EventEmitter {
 
     constructor(options = {}) {
 
         super();
 
-        this.adapters = options.adapters || {};
+        this.storage =
+            options.storage;
 
-        this.validator =
-            options.validator;
+        this.config =
+            options.config;
 
-        this.liquidity =
-            options.liquidity;
-
-        this.recovery =
-            options.recovery;
-
-        this.fees =
-            options.fees;
-
-        this.queue =
-            options.queue;
-
-        this.security =
-            options.security;
-
-        this.monitoring =
-            options.monitoring;
-
-        this.audit =
-            options.audit;
+        this.adapters =
+            options.adapters || {};
 
     }
 
     /*
     ==========================================
-    TRANSFER
+    CREATE TRANSFER
     ==========================================
     */
 
-    async transfer(payload) {
+    async createTransfer(payload) {
 
-        await this.validate(payload);
+        this.validate(payload);
 
         const transfer = {
 
@@ -78,6 +61,14 @@ class BXBridgeCore extends EventEmitter {
             recipient:
                 payload.recipient,
 
+            fee:
+                this.calculateFee(
+                    payload.amount
+                ),
+
+            confirmations:
+                0,
+
             status:
                 "PENDING",
 
@@ -86,17 +77,12 @@ class BXBridgeCore extends EventEmitter {
 
         };
 
-        transfer.fee =
-            await this.fees.calculate(
-                transfer
-            );
-
-        await this.queue.enqueue(
+        await this.storage.saveTransfer(
             transfer
         );
 
-        await this.auditLog(
-            "BRIDGE_TRANSFER_CREATED",
+        this.emit(
+            "transfer.created",
             transfer
         );
 
@@ -106,15 +92,31 @@ class BXBridgeCore extends EventEmitter {
 
     /*
     ==========================================
-    PROCESS
+    PROCESS TRANSFER
     ==========================================
     */
 
-    async process(transfer) {
+    async processTransfer(id) {
+
+        const transfer =
+
+            await this.storage
+                .getTransfer(id);
+
+        if (!transfer) {
+
+            throw new Error(
+                "Transfer not found"
+            );
+
+        }
 
         const adapter =
+
             this.getAdapter(
+
                 transfer.destinationChain
+
             );
 
         if (!adapter) {
@@ -128,15 +130,26 @@ class BXBridgeCore extends EventEmitter {
         transfer.status =
             "PROCESSING";
 
-        await this.auditLog(
-            "BRIDGE_TRANSFER_PROCESSING",
-            transfer
-        );
-
-        const result =
-            await adapter.transfer(
+        await this.storage
+            .updateTransfer(
+                transfer.id,
                 transfer
             );
+
+        const result =
+
+            await adapter.transfer({
+
+                asset:
+                    transfer.asset,
+
+                amount:
+                    transfer.amount,
+
+                recipient:
+                    transfer.recipient
+
+            });
 
         transfer.status =
             "COMPLETED";
@@ -147,8 +160,14 @@ class BXBridgeCore extends EventEmitter {
         transfer.completedAt =
             Date.now();
 
-        await this.auditLog(
-            "BRIDGE_TRANSFER_COMPLETED",
+        await this.storage
+            .updateTransfer(
+                transfer.id,
+                transfer
+            );
+
+        this.emit(
+            "transfer.completed",
             transfer
         );
 
@@ -162,23 +181,61 @@ class BXBridgeCore extends EventEmitter {
     ==========================================
     */
 
-    async validate(payload) {
+    validate(payload) {
 
-        await this.validator
-            .validateTransfer(
-                payload
+        if (
+
+            !payload.asset
+
+        ) {
+
+            throw new Error(
+                "Asset required"
             );
 
-        await this.security
-            .validateTransfer(
-                payload
+        }
+
+        if (
+
+            !payload.amount ||
+
+            payload.amount <= 0
+
+        ) {
+
+            throw new Error(
+                "Invalid amount"
             );
 
-        await this.liquidity
-            .verifyLiquidity(
-                payload.asset,
-                payload.amount
+        }
+
+        if (
+
+            !payload.sender ||
+
+            !payload.recipient
+
+        ) {
+
+            throw new Error(
+                "Address required"
             );
+
+        }
+
+        if (
+
+            payload.sourceChain ===
+
+            payload.destinationChain
+
+        ) {
+
+            throw new Error(
+                "Invalid route"
+            );
+
+        }
 
         return true;
 
@@ -190,58 +247,89 @@ class BXBridgeCore extends EventEmitter {
     ==========================================
     */
 
-    async confirmations(
-        chain,
-        txHash
+    async updateConfirmations(
+        id,
+        count
     ) {
-
-        const adapter =
-            this.getAdapter(
-                chain
-            );
-
-        return adapter.confirmations(
-            txHash
-        );
-
-    }
-
-    /*
-    ==========================================
-    STATUS
-    ==========================================
-    */
-
-    async status(
-        chain,
-        txHash
-    ) {
-
-        const adapter =
-            this.getAdapter(
-                chain
-            );
-
-        return adapter.status(
-            txHash
-        );
-
-    }
-
-    /*
-    ==========================================
-    RETRY
-    ==========================================
-    */
-
-    async retry(id) {
 
         const transfer =
-            await this.recovery
+
+            await this.storage
                 .getTransfer(id);
 
-        return this.process(
-            transfer
+        if (!transfer) {
+
+            return false;
+
+        }
+
+        transfer.confirmations =
+            count;
+
+        const required =
+
+            this.requiredConfirmations(
+
+                transfer.destinationChain
+
+            );
+
+        if (
+
+            count >= required
+
+        ) {
+
+            transfer.status =
+                "CONFIRMED";
+        }
+
+        await this.storage
+            .updateTransfer(
+                id,
+                transfer
+            );
+
+        return transfer;
+
+    }
+
+    /*
+    ==========================================
+    FEES
+    ==========================================
+    */
+
+    calculateFee(amount) {
+
+        const rate =
+
+            this.config.FEES
+                .DEFAULT;
+
+        return (
+            Number(amount) * rate
+        );
+
+    }
+
+    /*
+    ==========================================
+    REQUIRED CONFIRMATIONS
+    ==========================================
+    */
+
+    requiredConfirmations(
+        chain
+    ) {
+
+        return (
+
+            this.config
+                .CONFIRMATIONS[
+                    chain
+                ] || 0
+
         );
 
     }
@@ -252,18 +340,78 @@ class BXBridgeCore extends EventEmitter {
     ==========================================
     */
 
-    async recover(id) {
+    async recoverTransfer(id) {
 
-        return this.recovery
-            .recoverTransfer(
-                id
-            );
+        const transfer =
+
+            await this.storage
+                .getTransfer(id);
+
+        if (!transfer) {
+
+            return null;
+
+        }
+
+        if (
+
+            transfer.status !==
+            "FAILED"
+
+        ) {
+
+            return transfer;
+
+        }
+
+        return this.processTransfer(
+            id
+        );
 
     }
 
     /*
     ==========================================
-    ROUTER
+    TRANSFER STATUS
+    ==========================================
+    */
+
+    async status(id) {
+
+        return this.storage
+            .getTransfer(id);
+
+    }
+
+    /*
+    ==========================================
+    PENDING
+    ==========================================
+    */
+
+    async pending() {
+
+        return this.storage
+            .pendingTransfers();
+
+    }
+
+    /*
+    ==========================================
+    FAILED
+    ==========================================
+    */
+
+    async failed() {
+
+        return this.storage
+            .failedTransfers();
+
+    }
+
+    /*
+    ==========================================
+    ADAPTER
     ==========================================
     */
 
@@ -283,7 +431,7 @@ class BXBridgeCore extends EventEmitter {
 
     async health() {
 
-        const health = {};
+        const result = {};
 
         for (
 
@@ -295,15 +443,37 @@ class BXBridgeCore extends EventEmitter {
 
         ) {
 
-            health[chain] =
+            try {
 
-                await this.adapters[
-                    chain
-                ].health();
+                result[chain] =
+
+                    await this.adapters[
+                        chain
+                    ].health();
+
+            }
+
+            catch {
+
+                result[chain] = {
+                    online: false
+                };
+
+            }
 
         }
 
-        return health;
+        return {
+
+            online: true,
+
+            adapters:
+                result,
+
+            timestamp:
+                Date.now()
+
+        };
 
     }
 
@@ -315,44 +485,24 @@ class BXBridgeCore extends EventEmitter {
 
     async metrics() {
 
-        return this.monitoring
-            .metrics();
+        return {
 
-    }
+            pending:
 
-    /*
-    ==========================================
-    AUDIT
-    ==========================================
-    */
+                (
+                    await this.pending()
+                ).length,
 
-    async auditLog(
-        action,
-        metadata
-    ) {
+            failed:
 
-        if (!this.audit) {
+                (
+                    await this.failed()
+                ).length
 
-            return;
-        }
-
-        await this.audit.log({
-
-            category:
-                "BRIDGE",
-
-            action,
-
-            severity:
-                "HIGH",
-
-            metadata
-
-        });
+        };
 
     }
 
 }
 
-module.exports =
-    BXBridgeCore;
+module.exports = BXBridge;
