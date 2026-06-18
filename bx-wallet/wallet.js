@@ -1,577 +1,413 @@
 "use strict";
 
-window.BXWallet=(function(){
+/*
+====================================================
+BXS NETWORK
+WALLET ENGINE
+Version: 1.0.0
+====================================================
+*/
 
-const State={
+const EventEmitter = require("events");
 
-wallet:{
-address:"bx8f4d7a9c2b5e1f6a3d8c7b4e2f1a9d6c3b8e7f",
-balance:125000,
-available:100000,
-staked:25000,
-rewards:1250
-},
+class WalletEngine extends EventEmitter {
 
-staking:{
-apy:12,
-status:"ACTIVE",
-rewards:1250
-},
+    constructor(options = {}) {
 
-security:{
-seed:"Secured",
-twoFA:"Enabled",
-device:"Trusted"
-},
+        super();
 
-assets:[],
-history:[],
-logs:[]
-};
+        this.accounts =
+            options.accounts;
 
-const $=s=>document.querySelector(s);
-
-function set(id,value){
+        this.mnemonic =
+            options.mnemonic;
 
-const el=document.getElementById(id);
-
-if(el){
-el.textContent=value;
-}
-
-}
-
-function format(value){
-
-return Number(value||0)
-.toLocaleString();
-
-}
-
-function log(message){
-
-State.logs.unshift({
-
-time:new Date()
-.toLocaleTimeString(),
-
-message
+        this.keystore =
+            options.keystore;
 
-});
-
-renderLogs();
+        this.signing =
+            options.signing;
 
-}
+        this.recovery =
+            options.recovery;
 
-function updateWallet(){
+        this.config =
+            options.config;
 
-set(
-"walletAddress",
-State.wallet.address
-);
+        this.wallet = null;
 
-set(
-"receiveAddress",
-State.wallet.address
-);
-
-set(
-"totalBalance",
-`${format(
-State.wallet.balance
-)} BX`
-);
+        this.locked = true;
 
-set(
-"availableBalance",
-`${format(
-State.wallet.available
-)} BX`
-);
+    }
 
-set(
-"stakedBalance",
-`${format(
-State.wallet.staked
-)} BX`
-);
+    /*
+    ==========================================
+    CREATE WALLET
+    ==========================================
+    */
 
-set(
-"walletRewards",
-`${format(
-State.wallet.rewards
-)} BX`
-);
-
-set(
-"assetCount",
-State.assets.length
-);
-
-set(
-"transactionCount",
-State.history.length
-);
+    async createWallet(
+        password
+    ) {
 
-set(
-"stakingAmount",
-`${format(
-State.wallet.staked
-)} BX`
-);
+        const mnemonic =
 
-set(
-"stakingAPY",
-`${State.staking.apy}%`
-);
+            await this.mnemonic.generate();
 
-set(
-"stakingRewards",
-`${format(
-State.staking.rewards
-)} BX`
-);
-
-set(
-"stakingStatus",
-State.staking.status
-);
+        const seed =
 
-set(
-"seedStatus",
-State.security.seed
-);
+            await this.mnemonic.seed(
+                mnemonic
+            );
 
-set(
-"twoFactorStatus",
-State.security.twoFA
-);
+        const account =
 
-set(
-"deviceStatus",
-State.security.device
-);
-
-}
-
-function renderAssets(){
-
-const tbody=
-$("#assetTable");
-
-if(!tbody)return;
-
-tbody.innerHTML="";
-
-State.assets.forEach(asset=>{
+            await this.accounts.create(
+                seed
+            );
 
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${asset.name}</td>
-<td>${asset.symbol}</td>
-<td>${asset.balance}</td>
-<td>${asset.value}</td>
-</tr>
-`
-);
+        const keystore =
 
-});
+            await this.keystore.encrypt({
 
-}
+                address:
+                    account.address,
 
-function renderHistory(){
+                privateKey:
+                    account.privateKey
 
-const tbody=
-$("#historyTable");
+            },
 
-if(!tbody)return;
+            password);
 
-tbody.innerHTML="";
+        this.wallet = {
 
-State.history.forEach(tx=>{
+            mnemonic,
 
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${tx.hash}</td>
-<td>${tx.type}</td>
-<td>${tx.amount}</td>
-<td>${tx.status}</td>
-<td>${tx.date}</td>
-</tr>
-`
-);
+            address:
+                account.address,
 
-});
+            keystore,
 
-}
+            createdAt:
+                Date.now()
 
-function renderLogs(){
+        };
 
-const box=
-$("#walletLogs");
+        this.locked = false;
 
-if(!box)return;
+        this.emit(
+            "wallet.created",
+            this.wallet
+        );
 
-box.innerHTML="";
+        return this.wallet;
 
-State.logs
-.slice(0,50)
-.forEach(item=>{
+    }
 
-box.insertAdjacentHTML(
-"beforeend",
-`
-<div class="log-item">
-[${item.time}]
-${item.message}
-</div>
-`
-);
+    /*
+    ==========================================
+    LOAD WALLET
+    ==========================================
+    */
 
-});
+    async loadWallet(
+        keystore,
+        password
+    ) {
 
-}
+        const account =
 
-function createDemoData(){
+            await this.keystore.decrypt(
 
-State.assets.push({
-name:"Bloxio",
-symbol:"BX",
-balance:"125,000",
-value:"125,000 BX"
-});
+                keystore,
 
-State.assets.push({
-name:"USD Coin",
-symbol:"USDC",
-balance:"2,500",
-value:"2,500 USDC"
-});
+                password
 
-State.assets.push({
-name:"Dogecoin",
-symbol:"DOGE",
-balance:"10,000",
-value:"10,000 DOGE"
-});
+            );
 
-for(let i=1;i<=15;i++){
+        this.wallet = {
 
-State.history.push({
+            address:
+                account.address,
 
-hash:
-`TX${Math.random()
-.toString(36)
-.substring(2,12)}`,
+            keystore
 
-type:
-i%2===0
-?"SEND"
-:"RECEIVE",
+        };
 
-amount:
-`${100*i} BX`,
+        this.locked = false;
 
-status:"CONFIRMED",
+        this.emit(
+            "wallet.loaded",
+            account.address
+        );
 
-date:
-new Date()
-.toLocaleDateString()
+        return this.wallet;
 
-});
+    }
 
-}
+    /*
+    ==========================================
+    LOCK
+    ==========================================
+    */
 
-log("Wallet Initialized");
-log("BX Chain Connected");
-log("Portfolio Loaded");
+    lock() {
 
-}
+        this.locked = true;
 
-function copyAddress(){
+        this.emit(
+            "wallet.locked"
+        );
 
-navigator.clipboard
-.writeText(
-State.wallet.address
-);
+        return true;
 
-log(
-"Wallet address copied"
-);
+    }
 
-}
+    /*
+    ==========================================
+    UNLOCK
+    ==========================================
+    */
 
-function handleSend(){
+    async unlock(
+        password
+    ) {
 
-const form=
-$("#sendForm");
+        if (
+            !this.wallet
+        ) {
 
-if(!form)return;
+            throw new Error(
+                "Wallet not loaded"
+            );
 
-form.addEventListener(
-"submit",
-e=>{
+        }
 
-e.preventDefault();
+        await this.keystore.decrypt(
 
-const address=
-$("#sendAddress").value;
+            this.wallet.keystore,
 
-const amount=
-Number(
-$("#sendAmount").value
-);
+            password
 
-if(
-!address||
-!amount||
-amount<=0
-){
-return;
-}
+        );
 
-State.wallet.available-=
-amount;
+        this.locked = false;
 
-State.wallet.balance-=
-amount;
+        this.emit(
+            "wallet.unlocked"
+        );
 
-State.history.unshift({
+        return true;
 
-hash:
-`TX${Date.now()}`,
+    }
 
-type:"SEND",
+    /*
+    ==========================================
+    STATUS
+    ==========================================
+    */
 
-amount:
-`${amount} BX`,
+    status() {
 
-status:"PENDING",
+        return {
 
-date:
-new Date()
-.toLocaleDateString()
+            loaded:
+                !!this.wallet,
 
-});
+            locked:
+                this.locked,
 
-updateWallet();
+            address:
 
-renderHistory();
+                this.wallet
+                    ?.address ||
 
-log(
-`Sent ${amount} BX`
-);
+                null
 
-form.reset();
+        };
 
-}
-);
+    }
 
-}
+    /*
+    ==========================================
+    ACCOUNT
+    ==========================================
+    */
 
-function handleStake(){
+    address() {
 
-const form=
-$("#stakeForm");
+        return this.wallet
+            ?.address;
 
-if(!form)return;
+    }
 
-form.addEventListener(
-"submit",
-e=>{
+    /*
+    ==========================================
+    CREATE ACCOUNT
+    ==========================================
+    */
 
-e.preventDefault();
+    async createAccount() {
 
-const amount=
-Number(
-$("#stakeAmountInput")
-.value
-);
+        if (
+            this.locked
+        ) {
 
-if(
-amount<=0||
-amount>
-State.wallet.available
-){
-return;
-}
+            throw new Error(
+                "Wallet locked"
+            );
 
-State.wallet.available-=
-amount;
+        }
 
-State.wallet.staked+=
-amount;
+        return this.accounts.create();
+    }
 
-State.staking.status=
-"ACTIVE";
+    async accountsList() {
 
-updateWallet();
+        return this.accounts.list();
+    }
 
-log(
-`${amount} BX Staked`
-);
+    /*
+    ==========================================
+    SIGN TRANSACTION
+    ==========================================
+    */
 
-form.reset();
+    async signTransaction(
+        transaction
+    ) {
 
-}
-);
+        if (
+            this.locked
+        ) {
+
+            throw new Error(
+                "Wallet locked"
+            );
+
+        }
+
+        return this.signing
+            .signTransaction(
+                transaction
+            );
+
+    }
+
+    /*
+    ==========================================
+    SIGN MESSAGE
+    ==========================================
+    */
+
+    async signMessage(
+        message
+    ) {
+
+        if (
+            this.locked
+        ) {
+
+            throw new Error(
+                "Wallet locked"
+            );
+
+        }
+
+        return this.signing
+            .signMessage(
+                message
+            );
+
+    }
+
+    /*
+    ==========================================
+    BACKUP
+    ==========================================
+    */
+
+    backup() {
+
+        if (
+            !this.wallet
+        ) {
+
+            return null;
+
+        }
+
+        return {
+
+            address:
+                this.wallet.address,
+
+            keystore:
+                this.wallet.keystore,
+
+            createdAt:
+                this.wallet.createdAt
+
+        };
+
+    }
+
+    /*
+    ==========================================
+    RECOVERY
+    ==========================================
+    */
+
+    async recoverFromMnemonic(
+        mnemonic
+    ) {
+
+        return this.recovery
+            .recoverFromMnemonic(
+                mnemonic
+            );
+
+    }
+
+    async recoverFromKeystore(
+        keystore,
+        password
+    ) {
+
+        return this.recovery
+            .recoverFromKeystore(
+                keystore,
+                password
+            );
+
+    }
+
+    /*
+    ==========================================
+    HEALTH
+    ==========================================
+    */
+
+    health() {
+
+        return {
+
+            online: true,
+
+            loaded:
+                !!this.wallet,
+
+            locked:
+                this.locked,
+
+            timestamp:
+                Date.now()
+
+        };
+
+    }
 
 }
 
-function bindEvents(){
-
-$("#copyAddressBtn")
-?.addEventListener(
-"click",
-copyAddress
-);
-
-$("#copyReceiveBtn")
-?.addEventListener(
-"click",
-copyAddress
-);
-
-$("#refreshWalletBtn")
-?.addEventListener(
-"click",
-()=>{
-
-updateWallet();
-
-renderAssets();
-
-renderHistory();
-
-log(
-"Wallet refreshed"
-);
-
-}
-);
-
-$("#lockWalletBtn")
-?.addEventListener(
-"click",
-()=>{
-
-log(
-"Wallet locked"
-);
-
-}
-);
-
-handleSend();
-
-handleStake();
-
-}
-
-function connectSocket(){
-
-if(!window.io)return;
-
-const socket=io();
-
-socket.on(
-"wallet:update",
-data=>{
-
-Object.assign(
-State.wallet,
-data
-);
-
-updateWallet();
-
-}
-);
-
-socket.on(
-"wallet:transaction",
-tx=>{
-
-State.history.unshift(
-tx
-);
-
-renderHistory();
-
-updateWallet();
-
-}
-);
-
-socket.on(
-"wallet:log",
-message=>{
-
-log(message);
-
-}
-);
-
-}
-
-function startRealtime(){
-
-setInterval(()=>{
-
-if(
-State.wallet.staked>0
-){
-
-State.wallet.rewards+=1;
-
-State.staking.rewards+=1;
-
-updateWallet();
-
-}
-
-},10000);
-
-}
-
-function init(){
-
-createDemoData();
-
-updateWallet();
-
-renderAssets();
-
-renderHistory();
-
-renderLogs();
-
-bindEvents();
-
-connectSocket();
-
-startRealtime();
-
-console.log(
-"BX Wallet Ready"
-);
-
-}
-
-return{
-
-init,
-state:State
-
-};
-
-})();
-
-document.addEventListener(
-"DOMContentLoaded",
-()=>BXWallet.init()
-);
+module.exports = WalletEngine;
