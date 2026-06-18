@@ -1,615 +1,449 @@
 "use strict";
 
-window.BXValidator=(function(){
-
-const State={
-
-validator:{
-name:"BX Validator",
-address:"bxv0000000000000000000000000000000000000",
-status:"ONLINE",
-version:"1.0.0",
-rank:1,
-uptime:99.98,
-commission:5
-},
-
-staking:{
-selfStake:500000,
-delegatedStake:2500000,
-totalStake:3000000
-},
-
-rewards:{
-daily:125,
-weekly:875,
-monthly:3750,
-claimable:420
-},
-
-monitoring:{
-cpu:22,
-memory:37,
-disk:18,
-latency:14,
-peers:48,
-sync:100
-},
-
-network:{
-blocksProduced:12548
-},
-
-delegators:[],
-blocks:[],
-logs:[]
-};
-
-const $=selector=>document.querySelector(selector);
-
-function set(id,value){
-
-const el=document.getElementById(id);
-
-if(el){
-el.textContent=value;
-}
-
-}
-
-function format(value){
-
-return Number(value||0)
-.toLocaleString();
-
-}
-
-function updateOverview(){
-
-set(
-"validatorStatus",
-State.validator.status
-);
-
-set(
-"validatorRank",
-`#${State.validator.rank}`
-);
-
-set(
-"blocksProduced",
-format(
-State.network.blocksProduced
-)
-);
-
-set(
-"totalStake",
-`${format(
-State.staking.totalStake
-)} BX`
-);
-
-set(
-"delegatorCount",
-State.delegators.length
-);
-
-set(
-"validatorRewards",
-`${format(
-State.rewards.claimable
-)} BX`
-);
-
-set(
-"validatorUptime",
-`${State.validator.uptime}%`
-);
-
-set(
-"validatorCommission",
-`${State.validator.commission}%`
-);
-
-set(
-"validatorName",
-State.validator.name
-);
-
-set(
-"validatorAddress",
-State.validator.address
-);
-
-set(
-"validatorVersion",
-State.validator.version
-);
-
-set(
-"validatorNetworkStatus",
-State.validator.status
-);
-
-set(
-"selfStake",
-`${format(
-State.staking.selfStake
-)} BX`
-);
-
-set(
-"delegatedStake",
-`${format(
-State.staking.delegatedStake
-)} BX`
-);
-
-set(
-"stakeAmount",
-`${format(
-State.staking.totalStake
-)} BX`
-);
-
-set(
-"dailyRewards",
-`${format(
-State.rewards.daily
-)} BX`
-);
-
-set(
-"weeklyRewards",
-`${format(
-State.rewards.weekly
-)} BX`
-);
-
-set(
-"monthlyRewards",
-`${format(
-State.rewards.monthly
-)} BX`
-);
-
-set(
-"claimableRewards",
-`${format(
-State.rewards.claimable
-)} BX`
-);
-
-set(
-"cpuUsage",
-`${State.monitoring.cpu}%`
-);
-
-set(
-"memoryUsage",
-`${State.monitoring.memory}%`
-);
-
-set(
-"diskUsage",
-`${State.monitoring.disk}%`
-);
-
-set(
-"validatorLatency",
-`${State.monitoring.latency}ms`
-);
-
-set(
-"peerCount",
-State.monitoring.peers
-);
-
-set(
-"syncProgress",
-`${State.monitoring.sync}%`
-);
-
-}
-
-function renderBlocks(){
-
-const tbody=
-$("#validatorBlocks");
+/*
+====================================================
+BXS NETWORK
+VALIDATOR ENGINE
+Version: 1.0.0
+====================================================
+*/
 
-if(!tbody)return;
+const EventEmitter = require("events");
 
-tbody.innerHTML="";
+class ValidatorEngine extends EventEmitter {
 
-State.blocks.forEach(block=>{
+    constructor(options = {}) {
 
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${block.height}</td>
-<td>${block.hash}</td>
-<td>${block.transactions}</td>
-<td>${block.reward} BX</td>
-<td>${block.time}</td>
-</tr>
-`
-);
+        super();
 
-});
-
-}
+        this.registry =
+            options.registry;
 
-function renderDelegators(){
+        this.staking =
+            options.staking;
 
-const tbody=
-$("#delegatorsTable");
+        this.slashing =
+            options.slashing;
 
-if(!tbody)return;
+        this.rewards =
+            options.rewards;
 
-tbody.innerHTML="";
+        this.performance =
+            options.performance;
 
-State.delegators.forEach(user=>{
+        this.consensus =
+            options.consensus;
 
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${user.wallet}</td>
-<td>${user.stake} BX</td>
-<td>${user.rewards} BX</td>
-<td>${user.status}</td>
-</tr>
-`
-);
+        this.config =
+            options.config;
 
-});
+        this.running = false;
 
-}
+    }
 
-function renderLogs(){
+    /*
+    ==========================================
+    LIFECYCLE
+    ==========================================
+    */
 
-const container=
-$("#validatorLogs");
+    async start() {
 
-if(!container)return;
+        if (this.running) {
 
-container.innerHTML="";
+            return true;
 
-State.logs
-.slice(0,100)
-.forEach(log=>{
+        }
 
-container.insertAdjacentHTML(
-"beforeend",
-`
-<div class="log-item">
-[${log.time}]
-${log.message}
-</div>
-`
-);
+        this.running = true;
 
-});
+        this.emit(
+            "validator.started"
+        );
 
-}
+        return true;
 
-function addLog(message){
+    }
 
-State.logs.unshift({
+    async stop() {
 
-time:
-new Date()
-.toLocaleTimeString(),
+        if (!this.running) {
 
-message
+            return true;
 
-});
+        }
 
-renderLogs();
+        this.running = false;
 
-}
+        this.emit(
+            "validator.stopped"
+        );
 
-function createDemoData(){
+        return true;
 
-for(let i=1;i<=15;i++){
+    }
 
-State.blocks.push({
+    isRunning() {
 
-height:
-10000+i,
+        return this.running;
 
-hash:
-`BXB${Math.random()
-.toString(36)
-.slice(2,12)}`,
+    }
 
-transactions:
-Math.floor(
-Math.random()*120
-),
+    /*
+    ==========================================
+    REGISTRY
+    ==========================================
+    */
 
-reward:
-(
-Math.random()*4
-).toFixed(2),
+    async register(
+        validator
+    ) {
 
-time:
-new Date()
-.toLocaleTimeString()
+        const result =
 
-});
+            await this.registry
+                .register(
+                    validator
+                );
 
-}
+        this.emit(
+            "validator.registered",
+            result
+        );
 
-for(let i=1;i<=20;i++){
+        return result;
 
-State.delegators.push({
+    }
 
-wallet:
-`bx${i}A9K${i}P2X`,
+    async remove(
+        address
+    ) {
 
-stake:
-format(
-1000*i
-),
+        return this.registry.remove(
+            address
+        );
 
-rewards:
-format(
-50*i
-),
+    }
 
-status:"ACTIVE"
+    async get(
+        address
+    ) {
 
-});
+        return this.registry.get(
+            address
+        );
 
-}
+    }
 
-addLog(
-"Validator initialized"
-);
+    async list() {
 
-addLog(
-"Connected to BX Network"
-);
+        return this.registry.list();
 
-addLog(
-"Synchronization completed"
-);
+    }
 
-}
+    /*
+    ==========================================
+    STAKING
+    ==========================================
+    */
 
-function startValidator(){
+    async stake(
+        address,
+        amount
+    ) {
 
-State.validator.status=
-"ONLINE";
+        return this.staking.stake(
+            address,
+            amount
+        );
 
-updateOverview();
+    }
 
-addLog(
-"Validator started"
-);
+    async unstake(
+        address,
+        amount
+    ) {
 
-}
+        return this.staking.unstake(
+            address,
+            amount
+        );
 
-function stopValidator(){
+    }
 
-State.validator.status=
-"OFFLINE";
+    async delegation(
+        delegator,
+        validator,
+        amount
+    ) {
 
-updateOverview();
+        return this.staking.delegate(
 
-addLog(
-"Validator stopped"
-);
+            delegator,
 
-}
+            validator,
 
-function restartValidator(){
+            amount
 
-addLog(
-"Validator restarting..."
-);
+        );
 
-setTimeout(()=>{
+    }
 
-State.validator.status=
-"ONLINE";
+    /*
+    ==========================================
+    CONSENSUS
+    ==========================================
+    */
 
-updateOverview();
+    async proposeBlock(
+        validator,
+        block
+    ) {
 
-addLog(
-"Validator restarted"
-);
+        if (!this.running) {
 
-},1000);
+            throw new Error(
+                "Validator engine stopped"
+            );
 
-}
+        }
 
-function claimRewards(){
+        return this.consensus
+            .proposeBlock(
+                validator,
+                block
+            );
 
-addLog(
-`Claimed ${State.rewards.claimable} BX`
-);
+    }
 
-State.rewards.claimable=0;
+    async vote(
+        validator,
+        proposal
+    ) {
 
-updateOverview();
+        return this.consensus.vote(
+            validator,
+            proposal
+        );
 
-}
+    }
 
-function bindEvents(){
+    /*
+    ==========================================
+    PERFORMANCE
+    ==========================================
+    */
 
-$("#startValidatorBtn")
-?.addEventListener(
-"click",
-startValidator
-);
+    async recordProducedBlock(
+        address,
+        block
+    ) {
 
-$("#stopValidatorBtn")
-?.addEventListener(
-"click",
-stopValidator
-);
+        return this.performance
+            .recordProducedBlock(
+                address,
+                block
+            );
 
-$("#restartValidatorBtn")
-?.addEventListener(
-"click",
-restartValidator
-);
+    }
 
-$("#claimRewardsBtn")
-?.addEventListener(
-"click",
-claimRewards
-);
+    async recordMissedBlock(
+        address
+    ) {
 
-$("#stakeBtn")
-?.addEventListener(
-"click",
-()=>{
+        return this.performance
+            .recordMissedBlock(
+                address
+            );
 
-addLog(
-"Opening staking module"
-);
+    }
 
-}
-);
+    async score(
+        address
+    ) {
+
+        return this.performance
+            .score(
+                address
+            );
+
+    }
+
+    /*
+    ==========================================
+    REWARDS
+    ==========================================
+    */
+
+    async distributeRewards(
+        block
+    ) {
+
+        return this.rewards
+            .distribute(
+                block
+            );
+
+    }
+
+    async validatorReward(
+        address
+    ) {
+
+        return this.rewards
+            .validatorReward(
+                address
+            );
+
+    }
+
+    /*
+    ==========================================
+    SLASHING
+    ==========================================
+    */
+
+    async slash(
+        address,
+        reason
+    ) {
+
+        const result =
+
+            await this.slashing
+                .slash(
+                    address,
+                    reason
+                );
+
+        this.emit(
+            "validator.slashed",
+            result
+        );
+
+        return result;
+
+    }
+
+    async jail(
+        address,
+        reason
+    ) {
+
+        return this.slashing.jail(
+            address,
+            reason
+        );
+
+    }
+
+    async unjail(
+        address
+    ) {
+
+        return this.slashing.unjail(
+            address
+        );
+
+    }
+
+    /*
+    ==========================================
+    ACTIVE SET
+    ==========================================
+    */
+
+    async activeValidators() {
+
+        return this.registry
+            .activeValidators();
+
+    }
+
+    async topValidators() {
+
+        return this.registry
+            .topValidators(
+
+                this.config
+                    ?.CONSENSUS
+                    ?.MAX_VALIDATORS || 101
+
+            );
+
+    }
+
+    /*
+    ==========================================
+    HEALTH
+    ==========================================
+    */
+
+    async health() {
+
+        return {
+
+            online:
+                this.running,
+
+            validators:
+
+                await this.registry
+                    .count(),
+
+            active:
+
+                (
+                    await this
+                        .activeValidators()
+                ).length,
+
+            timestamp:
+                Date.now()
+
+        };
+
+    }
+
+    /*
+    ==========================================
+    STATISTICS
+    ==========================================
+    */
+
+    async statistics() {
+
+        return {
+
+            registry:
+
+                await this.registry
+                    .statistics(),
+
+            staking:
+
+                await this.staking
+                    .statistics(),
+
+            rewards:
+
+                await this.rewards
+                    .statistics(),
+
+            slashing:
+
+                await this.slashing
+                    .statistics(),
+
+            performance:
+
+                await this.performance
+                    .statistics()
+
+        };
+
+    }
 
 }
 
-function connectSocket(){
-
-if(!window.io)return;
-
-const socket=io();
-
-socket.on(
-"validator:update",
-data=>{
-
-Object.assign(
-State.validator,
-data
-);
-
-updateOverview();
-
-}
-);
-
-socket.on(
-"validator:block",
-block=>{
-
-State.blocks.unshift(
-block
-);
-
-State.network.blocksProduced++;
-
-renderBlocks();
-
-updateOverview();
-
-}
-);
-
-socket.on(
-"validator:delegator",
-delegator=>{
-
-State.delegators.unshift(
-delegator
-);
-
-renderDelegators();
-
-updateOverview();
-
-}
-);
-
-socket.on(
-"validator:log",
-message=>{
-
-addLog(
-message
-);
-
-}
-);
-
-}
-
-function startMonitoring(){
-
-setInterval(()=>{
-
-if(
-State.validator.status!=="ONLINE"
-)return;
-
-State.monitoring.cpu=
-20+
-Math.floor(
-Math.random()*20
-);
-
-State.monitoring.memory=
-30+
-Math.floor(
-Math.random()*25
-);
-
-State.monitoring.latency=
-10+
-Math.floor(
-Math.random()*20
-);
-
-updateOverview();
-
-},5000);
-
-}
-
-function init(){
-
-createDemoData();
-
-updateOverview();
-
-renderBlocks();
-
-renderDelegators();
-
-renderLogs();
-
-bindEvents();
-
-connectSocket();
-
-startMonitoring();
-
-console.log(
-"BX Validator Ready"
-);
-
-}
-
-return{
-
-init,
-state:State
-
-};
-
-})();
-
-document.addEventListener(
-"DOMContentLoaded",
-()=>BXValidator.init()
-);
+module.exports = ValidatorEngine;
