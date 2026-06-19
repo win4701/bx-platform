@@ -1,698 +1,410 @@
 "use strict";
 
-window.BXExplorer=(function(){
+/*
+====================================================
+BXS NETWORK
+EXPLORER ENGINE
+Version: 3.0.0
+====================================================
+*/
 
-const State={
+const EventEmitter = require("events");
 
-network:{
-status:"ONLINE",
-tps:1250,
-latestBlock:0,
-totalTransactions:0,
-wallets:0,
-contracts:0,
-projects:0,
-validators:0
-},
-
-treasury:{
-address:"bxt0000000000000000000000000000000000000",
-balance:2500000,
-actions:15
-},
-
-blocks:[],
-transactions:[],
-wallets:[],
-contracts:[],
-projects:[],
-assets:[],
-daos:[],
-validators:[],
-logs:[]
-};
-
-const $=selector=>document.querySelector(selector);
-
-function set(id,value){
-
-const el=document.getElementById(id);
-
-if(el){
-el.textContent=value;
-}
-
-}
-
-function format(value){
-
-return Number(value||0)
-.toLocaleString();
+class ExplorerEngine extends EventEmitter {
 
-}
+    constructor(options = {}) {
 
-function addLog(message){
+        super();
 
-State.logs.unshift({
-
-time:new Date()
-.toLocaleTimeString(),
-
-message
-
-});
-
-renderLogs();
-
-}
-
-function updateOverview(){
+        this.blocks =
+            options.blocks;
 
-set(
-"latestBlock",
-State.network.latestBlock
-);
+        this.transactions =
+            options.transactions;
 
-set(
-"totalTransactions",
-format(
-State.network.totalTransactions
-)
-);
+        this.validators =
+            options.validators;
 
-set(
-"walletCount",
-format(
-State.network.wallets
-)
-);
-
-set(
-"contractCount",
-format(
-State.network.contracts
-)
-);
+        this.wallets =
+            options.wallets;
 
-set(
-"projectCount",
-format(
-State.network.projects
-)
-);
+        this.search =
+            options.search;
 
-set(
-"validatorCount",
-format(
-State.network.validators
-)
-);
+        this.stats =
+            options.stats;
 
-set(
-"networkStatus",
-State.network.status
-);
+        this.tokens =
+            options.tokens;
 
-set(
-"networkTPS",
-State.network.tps
-);
+        this.mempool =
+            options.mempool;
 
-set(
-"treasuryAddress",
-State.treasury.address
-);
+        this.treasury =
+            options.treasury;
 
-set(
-"treasuryBalance",
-`${format(
-State.treasury.balance
-)} BX`
-);
+        this.bridge =
+            options.bridge;
 
-set(
-"treasuryActions",
-State.treasury.actions
-);
+        this.config =
+            options.config;
 
-}
+        this.started = false;
+    }
 
-function renderBlocks(){
+    /*
+    ==========================================
+    LIFECYCLE
+    ==========================================
+    */
 
-const tbody=
-$("#blocksTable");
+    async start() {
 
-if(!tbody)return;
+        if (this.started) {
 
-tbody.innerHTML="";
+            return true;
+        }
 
-State.blocks.forEach(item=>{
+        this.started = true;
 
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${item.height}</td>
-<td>${item.hash}</td>
-<td>${item.validator}</td>
-<td>${item.transactions}</td>
-<td>${item.time}</td>
-</tr>
-`
-);
+        this.emit(
+            "explorer.started"
+        );
 
-});
+        return true;
+    }
 
-}
+    async stop() {
 
-function renderTransactions(){
+        this.started = false;
 
-const tbody=
-$("#transactionsTable");
+        this.emit(
+            "explorer.stopped"
+        );
 
-if(!tbody)return;
+        return true;
+    }
 
-tbody.innerHTML="";
+    /*
+    ==========================================
+    BLOCKS
+    ==========================================
+    */
 
-State.transactions.forEach(item=>{
+    async block(height) {
 
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${item.hash}</td>
-<td>${item.from}</td>
-<td>${item.to}</td>
-<td>${item.amount}</td>
-<td>${item.fee}</td>
-</tr>
-`
-);
+        return this.blocks
+            .getBlock(height);
+    }
 
-});
+    async blockByHash(hash) {
 
-}
+        return this.blocks
+            .getBlockByHash(hash);
+    }
 
-function renderWallets(){
+    async latestBlocks(limit = 20) {
 
-const tbody=
-$("#walletTable");
+        return this.blocks
+            .latestBlocks(limit);
+    }
 
-if(!tbody)return;
+    /*
+    ==========================================
+    TRANSACTIONS
+    ==========================================
+    */
 
-tbody.innerHTML="";
+    async transaction(hash) {
 
-State.wallets.forEach(item=>{
+        return this.transactions
+            .getTransaction(hash);
+    }
 
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${item.address}</td>
-<td>${item.balance}</td>
-<td>${item.transactions}</td>
-<td>${item.status}</td>
-</tr>
-`
-);
+    async latestTransactions(limit = 50) {
 
-});
+        return this.transactions
+            .latestTransactions(limit);
+    }
 
-}
+    /*
+    ==========================================
+    VALIDATORS
+    ==========================================
+    */
 
-function renderContracts(){
+    async validator(address) {
 
-const tbody=
-$("#contractTable");
+        return this.validators
+            .getValidator(address);
+    }
 
-if(!tbody)return;
+    async activeValidators() {
 
-tbody.innerHTML="";
+        return this.validators
+            .activeValidators();
+    }
 
-State.contracts.forEach(item=>{
+    /*
+    ==========================================
+    WALLETS
+    ==========================================
+    */
 
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${item.address}</td>
-<td>${item.name}</td>
-<td>${item.type}</td>
-<td>${item.status}</td>
-</tr>
-`
-);
+    async wallet(address) {
 
-});
+        return this.wallets
+            .getWallet(address);
+    }
 
-}
+    async walletTransactions(address) {
 
-function renderProjects(){
+        return this.wallets
+            .transactions(address);
+    }
 
-const tbody=
-$("#projectTable");
+    /*
+    ==========================================
+    TOKENS
+    ==========================================
+    */
 
-if(!tbody)return;
+    async token(contract) {
 
-tbody.innerHTML="";
+        if (!this.tokens) {
 
-State.projects.forEach(item=>{
+            return null;
+        }
 
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${item.id}</td>
-<td>${item.name}</td>
-<td>${item.category}</td>
-<td>${item.status}</td>
-</tr>
-`
-);
+        return this.tokens
+            .getToken(contract);
+    }
 
-});
+    /*
+    ==========================================
+    MEMPOOL
+    ==========================================
+    */
 
-}
+    async pendingTransactions() {
 
-function renderAssets(){
+        if (!this.mempool) {
 
-const tbody=
-$("#assetTable");
+            return [];
+        }
 
-if(!tbody)return;
+        return this.mempool
+            .pending();
+    }
 
-tbody.innerHTML="";
+    /*
+    ==========================================
+    TREASURY
+    ==========================================
+    */
 
-State.assets.forEach(item=>{
+    async treasuryStatus() {
 
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${item.id}</td>
-<td>${item.symbol}</td>
-<td>${item.supply}</td>
-<td>${item.owner}</td>
-</tr>
-`
-);
+        if (!this.treasury) {
 
-});
+            return null;
+        }
 
-}
+        return this.treasury
+            .statistics();
+    }
 
-function renderDaos(){
+    /*
+    ==========================================
+    BRIDGE
+    ==========================================
+    */
 
-const tbody=
-$("#daoTable");
+    async bridgeStatus() {
 
-if(!tbody)return;
+        if (!this.bridge) {
 
-tbody.innerHTML="";
+            return null;
+        }
 
-State.daos.forEach(item=>{
+        return this.bridge
+            .statistics();
+    }
 
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${item.id}</td>
-<td>${item.name}</td>
-<td>${item.members}</td>
-<td>${item.status}</td>
-</tr>
-`
-);
+    /*
+    ==========================================
+    GLOBAL SEARCH
+    ==========================================
+    */
 
-});
+    async query(value) {
 
-}
+        return this.search
+            .search(value);
+    }
 
-function renderValidators(){
+    /*
+    ==========================================
+    NETWORK OVERVIEW
+    ==========================================
+    */
 
-const tbody=
-$("#validatorTable");
+    async overview() {
 
-if(!tbody)return;
+        return {
 
-tbody.innerHTML="";
+            chain:
 
-State.validators.forEach(item=>{
+                await this.stats
+                    .chainStats(),
 
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${item.name}</td>
-<td>${item.stake}</td>
-<td>${item.blocks}</td>
-<td>${item.uptime}%</td>
-</tr>
-`
-);
+            transactions:
 
-});
+                await this.stats
+                    .transactionStats(),
 
-}
+            validators:
 
-function renderLogs(){
+                await this.stats
+                    .validatorStats(),
 
-const box=
-$("#explorerLogs");
+            treasury:
 
-if(!box)return;
+                this.treasury
 
-box.innerHTML="";
+                    ? await this.treasury
+                        .statistics()
 
-State.logs
-.slice(0,50)
-.forEach(log=>{
+                    : null,
 
-box.insertAdjacentHTML(
-"beforeend",
-`
-<div class="log-item">
-[${log.time}]
-${log.message}
-</div>
-`
-);
+            bridge:
 
-});
+                this.bridge
 
-}
+                    ? await this.bridge
+                        .statistics()
 
-function search(){
+                    : null
 
-const value=
-$("#globalSearch")
-?.value
-?.trim()
-?.toLowerCase();
+        };
+    }
 
-if(!value)return;
+    /*
+    ==========================================
+    DASHBOARD
+    ==========================================
+    */
 
-addLog(
-`Search: ${value}`
-);
+    async dashboard() {
 
-alert(
-`Explorer Search: ${value}`
-);
+        return {
 
-}
+            latestBlocks:
 
-function bindEvents(){
+                await this.latestBlocks(10),
 
-$("#searchBtn")
-?.addEventListener(
-"click",
-search
-);
+            latestTransactions:
 
-$("#refreshBtn")
-?.addEventListener(
-"click",
-()=>{
+                await this.latestTransactions(20),
 
-location.reload();
+            validators:
 
-}
-);
+                await this.activeValidators(),
 
-$("#globalSearch")
-?.addEventListener(
-"keypress",
-event=>{
+            network:
 
-if(event.key==="Enter"){
+                await this.overview()
 
-search();
+        };
+    }
+
+    /*
+    ==========================================
+    MODULES
+    ==========================================
+    */
+
+    modules() {
+
+        return {
+
+            blocks:
+                !!this.blocks,
+
+            transactions:
+                !!this.transactions,
+
+            validators:
+                !!this.validators,
+
+            wallets:
+                !!this.wallets,
+
+            search:
+                !!this.search,
+
+            stats:
+                !!this.stats,
+
+            tokens:
+                !!this.tokens,
+
+            mempool:
+                !!this.mempool,
+
+            treasury:
+                !!this.treasury,
+
+            bridge:
+                !!this.bridge
+
+        };
+    }
+
+    /*
+    ==========================================
+    STATISTICS
+    ==========================================
+    */
+
+    async statistics() {
+
+        return {
+
+            started:
+                this.started,
+
+            modules:
+                this.modules(),
+
+            timestamp:
+                Date.now()
+
+        };
+    }
+
+    /*
+    ==========================================
+    HEALTH
+    ==========================================
+    */
+
+    async health() {
+
+        return {
+
+            online:
+                this.started,
+
+            modules:
+                this.modules(),
+
+            timestamp:
+                Date.now()
+
+        };
+    }
 
 }
 
-}
-);
-
-}
-
-function connectSocket(){
-
-if(!window.io)return;
-
-const socket=io();
-
-socket.on(
-"explorer:block",
-block=>{
-
-State.blocks.unshift(block);
-
-State.network.latestBlock=
-block.height;
-
-renderBlocks();
-
-updateOverview();
-
-}
-);
-
-socket.on(
-"explorer:transaction",
-tx=>{
-
-State.transactions.unshift(tx);
-
-State.network.totalTransactions++;
-
-renderTransactions();
-
-updateOverview();
-
-}
-);
-
-socket.on(
-"explorer:log",
-message=>{
-
-addLog(message);
-
-}
-);
-
-}
-
-function createDemoData(){
-
-for(let i=1;i<=15;i++){
-
-State.blocks.push({
-
-height:15000+i,
-
-hash:
-`BXB${Math.random()
-.toString(36)
-.slice(2,12)}`,
-
-validator:
-`bxv${i}`,
-
-transactions:
-Math.floor(
-Math.random()*150
-),
-
-time:
-new Date()
-.toLocaleTimeString()
-
-});
-
-}
-
-for(let i=1;i<=20;i++){
-
-State.transactions.push({
-
-hash:
-`TX${Math.random()
-.toString(36)
-.slice(2,12)}`,
-
-from:
-`bx${i}A`,
-
-to:
-`bx${i}B`,
-
-amount:
-`${100*i} BX`,
-
-fee:"0.001 BX"
-
-});
-
-}
-
-for(let i=1;i<=20;i++){
-
-State.wallets.push({
-
-address:
-`bx${Math.random()
-.toString(36)
-.slice(2,14)}`,
-
-balance:
-`${1000*i} BX`,
-
-transactions:
-i*5,
-
-status:"ACTIVE"
-
-});
-
-}
-
-for(let i=1;i<=10;i++){
-
-State.contracts.push({
-
-address:
-`xb${Math.random()
-.toString(36)
-.slice(2,14)}`,
-
-name:`Contract ${i}`,
-
-type:"BX12",
-
-status:"ACTIVE"
-
-});
-
-}
-
-for(let i=1;i<=10;i++){
-
-State.projects.push({
-
-id:`P${i}`,
-
-name:`Project ${i}`,
-
-category:"Ecosystem",
-
-status:"ACTIVE"
-
-});
-
-}
-
-for(let i=1;i<=10;i++){
-
-State.assets.push({
-
-id:`A${i}`,
-
-symbol:`TOK${i}`,
-
-supply:
-format(1000000*i),
-
-owner:`bxOwner${i}`
-
-});
-
-}
-
-for(let i=1;i<=5;i++){
-
-State.daos.push({
-
-id:`D${i}`,
-
-name:`DAO ${i}`,
-
-members:100*i,
-
-status:"ACTIVE"
-
-});
-
-}
-
-for(let i=1;i<=10;i++){
-
-State.validators.push({
-
-name:`Validator ${i}`,
-
-stake:
-format(500000*i),
-
-blocks:
-1000*i,
-
-uptime:99.9
-
-});
-
-}
-
-State.network.latestBlock=15015;
-State.network.totalTransactions=250000;
-State.network.wallets=50000;
-State.network.contracts=1200;
-State.network.projects=400;
-State.network.validators=100;
-
-addLog("BX Explorer Started");
-addLog("Connected To BX Chain");
-addLog("Registry Loaded");
-
-}
-
-function init(){
-
-createDemoData();
-
-updateOverview();
-
-renderBlocks();
-renderTransactions();
-renderWallets();
-renderContracts();
-renderProjects();
-renderAssets();
-renderDaos();
-renderValidators();
-renderLogs();
-
-bindEvents();
-
-connectSocket();
-
-console.log(
-"BX Explorer Ready"
-);
-
-}
-
-return{
-
-init,
-state:State
-
-};
-
-})();
-
-document.addEventListener(
-"DOMContentLoaded",
-()=>BXExplorer.init()
-);
+module.exports = ExplorerEngine;
