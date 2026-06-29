@@ -1,241 +1,106 @@
 "use strict";
 
 /*
-==================================================
+====================================================
 BXS NETWORK
-BRIDGE CORE
-Version: 5.0.0
-==================================================
+BRIDGE ENGINE
+Version: 3.0.0
+====================================================
 */
 
-const crypto = require("crypto");
 const EventEmitter = require("events");
 
-class BXBridge extends EventEmitter {
+class Bridge extends EventEmitter {
 
     constructor(options = {}) {
 
         super();
 
+        this.transfers =
+            options.transfers;
+
+        this.relayer =
+            options.relayer;
+
+        this.validators =
+            options.validators;
+
+        this.proof =
+            options.proof;
+
+        this.messages =
+            options.messages;
+
+        this.networks =
+            options.networks;
+
+        this.assets =
+            options.assets;
+
+        this.adapters =
+            options.adapters;
+
+        this.api =
+            options.api;
+
         this.storage =
             options.storage;
 
+        this.cache =
+            options.cache;
+
         this.config =
-            options.config;
+            options.config || {};
 
-        this.adapters =
-            options.adapters || {};
+        this.started =
+            false;
 
-    }
+        this.startedAt =
+            null;
 
-    /*
-    ==========================================
-    CREATE TRANSFER
-    ==========================================
-    */
+        this.metrics = {
 
-    async createTransfer(payload) {
+            transfers: 0,
 
-        this.validate(payload);
+            deposits: 0,
 
-        const transfer = {
+            withdrawals: 0,
 
-            id:
-                crypto.randomUUID(),
+            relayed: 0,
 
-            asset:
-                payload.asset,
+            verified: 0,
 
-            amount:
-                Number(payload.amount),
-
-            sourceChain:
-                payload.sourceChain,
-
-            destinationChain:
-                payload.destinationChain,
-
-            sender:
-                payload.sender,
-
-            recipient:
-                payload.recipient,
-
-            fee:
-                this.calculateFee(
-                    payload.amount
-                ),
-
-            confirmations:
-                0,
-
-            status:
-                "PENDING",
-
-            createdAt:
-                Date.now()
+            failed: 0
 
         };
 
-        await this.storage.saveTransfer(
-            transfer
-        );
-
-        this.emit(
-            "transfer.created",
-            transfer
-        );
-
-        return transfer;
-
     }
 
     /*
     ==========================================
-    PROCESS TRANSFER
+    START
     ==========================================
     */
 
-    async processTransfer(id) {
+    async start() {
 
-        const transfer =
+        if (this.started) {
 
-            await this.storage
-                .getTransfer(id);
-
-        if (!transfer) {
-
-            throw new Error(
-                "Transfer not found"
-            );
+            return true;
 
         }
 
-        const adapter =
+        await this.networks?.initialize?.();
 
-            this.getAdapter(
+        await this.adapters?.initialize?.();
 
-                transfer.destinationChain
+        await this.relayer?.start?.();
 
-            );
+        this.started = true;
 
-        if (!adapter) {
+        this.startedAt = Date.now();
 
-            throw new Error(
-                "Adapter not found"
-            );
-
-        }
-
-        transfer.status =
-            "PROCESSING";
-
-        await this.storage
-            .updateTransfer(
-                transfer.id,
-                transfer
-            );
-
-        const result =
-
-            await adapter.transfer({
-
-                asset:
-                    transfer.asset,
-
-                amount:
-                    transfer.amount,
-
-                recipient:
-                    transfer.recipient
-
-            });
-
-        transfer.status =
-            "COMPLETED";
-
-        transfer.txHash =
-            result.txHash;
-
-        transfer.completedAt =
-            Date.now();
-
-        await this.storage
-            .updateTransfer(
-                transfer.id,
-                transfer
-            );
-
-        this.emit(
-            "transfer.completed",
-            transfer
-        );
-
-        return transfer;
-
-    }
-
-    /*
-    ==========================================
-    VALIDATION
-    ==========================================
-    */
-
-    validate(payload) {
-
-        if (
-
-            !payload.asset
-
-        ) {
-
-            throw new Error(
-                "Asset required"
-            );
-
-        }
-
-        if (
-
-            !payload.amount ||
-
-            payload.amount <= 0
-
-        ) {
-
-            throw new Error(
-                "Invalid amount"
-            );
-
-        }
-
-        if (
-
-            !payload.sender ||
-
-            !payload.recipient
-
-        ) {
-
-            throw new Error(
-                "Address required"
-            );
-
-        }
-
-        if (
-
-            payload.sourceChain ===
-
-            payload.destinationChain
-
-        ) {
-
-            throw new Error(
-                "Invalid route"
-            );
-
-        }
+        this.emit("started");
 
         return true;
 
@@ -243,169 +108,200 @@ class BXBridge extends EventEmitter {
 
     /*
     ==========================================
-    CONFIRMATIONS
+    STOP
     ==========================================
     */
 
-    async updateConfirmations(
-        id,
-        count
-    ) {
+    async stop() {
 
-        const transfer =
+        await this.relayer?.stop?.();
 
-            await this.storage
-                .getTransfer(id);
+        await this.adapters?.shutdown?.();
 
-        if (!transfer) {
+        this.started = false;
 
-            return false;
+        this.emit("stopped");
 
-        }
-
-        transfer.confirmations =
-            count;
-
-        const required =
-
-            this.requiredConfirmations(
-
-                transfer.destinationChain
-
-            );
-
-        if (
-
-            count >= required
-
-        ) {
-
-            transfer.status =
-                "CONFIRMED";
-        }
-
-        await this.storage
-            .updateTransfer(
-                id,
-                transfer
-            );
-
-        return transfer;
+        return true;
 
     }
 
     /*
     ==========================================
-    FEES
+    TRANSFER
     ==========================================
     */
 
-    calculateFee(amount) {
+    async transfer(request) {
 
-        const rate =
+        const result =
 
-            this.config.FEES
-                .DEFAULT;
+            await this.transfers
+                ?.transfer?.(request);
 
-        return (
-            Number(amount) * rate
-        );
+        this.metrics.transfers++;
 
-    }
+        this.emit(
 
-    /*
-    ==========================================
-    REQUIRED CONFIRMATIONS
-    ==========================================
-    */
+            "transfer",
 
-    requiredConfirmations(
-        chain
-    ) {
-
-        return (
-
-            this.config
-                .CONFIRMATIONS[
-                    chain
-                ] || 0
+            result
 
         );
 
+        return result;
+
     }
 
     /*
     ==========================================
-    RECOVERY
+    DEPOSIT
     ==========================================
     */
 
-    async recoverTransfer(id) {
+    async deposit(request) {
 
-        const transfer =
+        const result =
 
-            await this.storage
-                .getTransfer(id);
+            await this.transfers
+                ?.deposit?.(request);
 
-        if (!transfer) {
+        this.metrics.deposits++;
 
-            return null;
+        this.emit(
 
-        }
+            "deposit",
 
-        if (
+            result
 
-            transfer.status !==
-            "FAILED"
-
-        ) {
-
-            return transfer;
-
-        }
-
-        return this.processTransfer(
-            id
         );
 
-    }
-
-    /*
-    ==========================================
-    TRANSFER STATUS
-    ==========================================
-    */
-
-    async status(id) {
-
-        return this.storage
-            .getTransfer(id);
+        return result;
 
     }
 
     /*
     ==========================================
-    PENDING
+    WITHDRAW
     ==========================================
     */
 
-    async pending() {
+    async withdraw(request) {
 
-        return this.storage
-            .pendingTransfers();
+        const result =
+
+            await this.transfers
+                ?.withdraw?.(request);
+
+        this.metrics.withdrawals++;
+
+        this.emit(
+
+            "withdraw",
+
+            result
+
+        );
+
+        return result;
 
     }
 
     /*
     ==========================================
-    FAILED
+    VERIFY PROOF
     ==========================================
     */
 
-    async failed() {
+    async verify(proof) {
 
-        return this.storage
-            .failedTransfers();
+        const valid =
+
+            await this.proof
+                ?.verify?.(proof);
+
+        if (valid) {
+
+            this.metrics.verified++;
+
+        }
+
+        return valid;
+
+    }
+
+    /*
+    ==========================================
+    RELAY MESSAGE
+    ==========================================
+    */
+
+    async relay(message) {
+
+        const result =
+
+            await this.relayer
+                ?.relay?.(message);
+
+        this.metrics.relayed++;
+
+        return result;
+
+    }
+
+    /*
+    ==========================================
+    SEND MESSAGE
+    ==========================================
+    */
+
+    async send(message) {
+
+        return this.messages
+            ?.send?.(message);
+
+    }
+
+    /*
+    ==========================================
+    RECEIVE MESSAGE
+    ==========================================
+    */
+
+    async receive(message) {
+
+        return this.messages
+            ?.receive?.(message);
+
+    }
+
+    /*
+    ==========================================
+    NETWORK
+    ==========================================
+    */
+
+    network(name) {
+
+        return this.networks
+            ?.get?.(name)
+
+            || null;
+
+    }
+
+    /*
+    ==========================================
+    ASSET
+    ==========================================
+    */
+
+    asset(symbol) {
+
+        return this.assets
+            ?.get?.(symbol)
+
+            || null;
 
     }
 
@@ -415,11 +311,113 @@ class BXBridge extends EventEmitter {
     ==========================================
     */
 
-    getAdapter(chain) {
+    adapter(network) {
 
-        return this.adapters[
-            chain
-        ];
+        return this.adapters
+            ?.get?.(network)
+
+            || null;
+
+    }
+
+    /*
+    ==========================================
+    API
+    ==========================================
+    */
+
+    routes() {
+
+        return this.api
+            ?.routes?.()
+
+            || [];
+
+    }
+
+    /*
+    ==========================================
+    DASHBOARD
+    ==========================================
+    */
+
+    async dashboard() {
+
+        return {
+
+            bridge:
+                this.status(),
+
+            relayer:
+
+                this.relayer
+                    ?.statistics?.(),
+
+            validators:
+
+                this.validators
+                    ?.statistics?.(),
+
+            transfers:
+
+                this.transfers
+                    ?.statistics?.(),
+
+            networks:
+
+                this.networks
+                    ?.statistics?.(),
+
+            assets:
+
+                this.assets
+                    ?.statistics?.()
+
+        };
+
+    }
+
+    /*
+    ==========================================
+    STATUS
+    ==========================================
+    */
+
+    status() {
+
+        return {
+
+            running:
+                this.started,
+
+            uptime:
+
+                this.started
+
+                    ? Date.now() - this.startedAt
+
+                    : 0,
+
+            startedAt:
+                this.startedAt
+
+        };
+
+    }
+
+    /*
+    ==========================================
+    STATISTICS
+    ==========================================
+    */
+
+    statistics() {
+
+        return {
+
+            ...this.metrics
+
+        };
 
     }
 
@@ -429,46 +427,29 @@ class BXBridge extends EventEmitter {
     ==========================================
     */
 
-    async health() {
-
-        const result = {};
-
-        for (
-
-            const chain of
-
-            Object.keys(
-                this.adapters
-            )
-
-        ) {
-
-            try {
-
-                result[chain] =
-
-                    await this.adapters[
-                        chain
-                    ].health();
-
-            }
-
-            catch {
-
-                result[chain] = {
-                    online: false
-                };
-
-            }
-
-        }
+    health() {
 
         return {
 
-            online: true,
+            online:
+                this.started,
 
-            adapters:
-                result,
+            service:
+                "bridge",
+
+            version:
+                "3.0.0",
+
+            uptime:
+
+                this.started
+
+                    ? Date.now() - this.startedAt
+
+                    : 0,
+
+            statistics:
+                this.statistics(),
 
             timestamp:
                 Date.now()
@@ -477,32 +458,6 @@ class BXBridge extends EventEmitter {
 
     }
 
-    /*
-    ==========================================
-    METRICS
-    ==========================================
-    */
-
-    async metrics() {
-
-        return {
-
-            pending:
-
-                (
-                    await this.pending()
-                ).length,
-
-            failed:
-
-                (
-                    await this.failed()
-                ).length
-
-        };
-
-    }
-
 }
 
-module.exports = BXBridge;
+module.exports = Bridge;
