@@ -1,485 +1,503 @@
 "use strict";
 
-window.BXDeploy=(function(){
+/*
+====================================================
+BXS NETWORK
+DEPLOYMENT ENGINE
+Version: 3.0.0
+====================================================
+*/
 
-const State={
+const EventEmitter = require("events");
 
-stats:{
-deployments:12,
-projects:12,
-tokens:12,
-contracts:12,
-daos:12,
-status:"READY"
-},
+class Deploy extends EventEmitter {
 
-deployments:[],
+    constructor(options = {}) {
 
-project:{
-name:"",
-symbol:"",
-category:"Ecosystem",
-description:"",
-website:"",
-telegram:"",
-twitter:"",
-youtube:"",
-logo:null
-},
+        super();
 
-logs:[]
-};
+        this.builder =
+            options.builder;
 
-const $=selector=>document.querySelector(selector);
+        this.artifacts =
+            options.artifacts;
 
-function set(id,value){
+        this.packages =
+            options.packages;
 
-const el=document.getElementById(id);
+        this.release =
+            options.release;
 
-if(el){
-el.textContent=value;
+        this.environments =
+            options.environments;
+
+        this.targets =
+            options.targets;
+
+        this.nodes =
+            options.nodes;
+
+        this.services =
+            options.services;
+
+        this.contracts =
+            options.contracts;
+
+        this.migrations =
+            options.migrations;
+
+        this.rollback =
+            options.rollback;
+
+        this.verifier =
+            options.verifier;
+
+        this.health =
+            options.health;
+
+        this.backup =
+            options.backup;
+
+        this.restore =
+            options.restore;
+
+        this.hooks =
+            options.hooks;
+
+        this.secrets =
+            options.secrets;
+
+        this.registry =
+            options.registry;
+
+        this.storage =
+            options.storage;
+
+        this.cache =
+            options.cache;
+
+        this.config =
+            options.config || {};
+
+        this.started =
+            false;
+
+        this.startedAt =
+            null;
+
+        this.metrics = {
+
+            deployments: 0,
+
+            succeeded: 0,
+
+            failed: 0,
+
+            rollback: 0,
+
+            verified: 0
+
+        };
+
+    }
+
+    /*
+    ==========================================
+    START
+    ==========================================
+    */
+
+    async start() {
+
+        if (this.started) {
+
+            return true;
+
+        }
+
+        this.started = true;
+
+        this.startedAt =
+            Date.now();
+
+        this.emit("started");
+
+        return true;
+
+    }
+
+    /*
+    ==========================================
+    STOP
+    ==========================================
+    */
+
+    async stop() {
+
+        this.started = false;
+
+        this.emit("stopped");
+
+        return true;
+
+    }
+
+    /*
+    ==========================================
+    BUILD
+    ==========================================
+    */
+
+    async build(project) {
+
+        return this.builder
+            ?.build?.(project);
+
+    }
+
+    /*
+    ==========================================
+    PACKAGE
+    ==========================================
+    */
+
+    async package(project) {
+
+        return this.packages
+            ?.create?.(project);
+
+    }
+
+    /*
+    ==========================================
+    DEPLOY
+    ==========================================
+    */
+
+    async deploy(request) {
+
+        await this.hooks
+            ?.beforeDeploy?.(
+                request
+            );
+
+        const result =
+
+            await this.targets
+                ?.deploy?.(
+                    request
+                );
+
+        this.metrics.deployments++;
+
+        if (
+
+            result?.success
+
+        ) {
+
+            this.metrics.succeeded++;
+
+        }
+
+        else {
+
+            this.metrics.failed++;
+
+        }
+
+        await this.registry
+            ?.register?.(
+                result
+            );
+
+        await this.hooks
+            ?.afterDeploy?.(
+                result
+            );
+
+        this.emit(
+
+            "deploy",
+
+            result
+
+        );
+
+        return result;
+
+    }
+
+    /*
+    ==========================================
+    VERIFY
+    ==========================================
+    */
+
+    async verify(id) {
+
+        const ok =
+
+            await this.verifier
+                ?.verify?.(
+                    id
+                );
+
+        if (ok) {
+
+            this.metrics.verified++;
+
+        }
+
+        return ok;
+
+    }
+
+    /*
+    ==========================================
+    HEALTH
+    ==========================================
+    */
+
+    async check(id) {
+
+        return this.health
+            ?.check?.(id);
+
+    }
+
+    /*
+    ==========================================
+    MIGRATE
+    ==========================================
+    */
+
+    async migrate(target) {
+
+        return this.migrations
+            ?.run?.(
+                target
+            );
+
+    }
+
+    /*
+    ==========================================
+    CONTRACT
+    ==========================================
+    */
+
+    async contract(data) {
+
+        return this.contracts
+            ?.deploy?.(
+                data
+            );
+
+    }
+
+    /*
+    ==========================================
+    NODE
+    ==========================================
+    */
+
+    async node(data) {
+
+        return this.nodes
+            ?.deploy?.(
+                data
+            );
+
+    }
+
+    /*
+    ==========================================
+    SERVICE
+    ==========================================
+    */
+
+    async service(data) {
+
+        return this.services
+            ?.deploy?.(
+                data
+            );
+
+    }
+
+    /*
+    ==========================================
+    BACKUP
+    ==========================================
+    */
+
+    async createBackup() {
+
+        return this.backup
+            ?.create?.();
+
+    }
+
+    /*
+    ==========================================
+    RESTORE
+    ==========================================
+    */
+
+    async restoreBackup(id) {
+
+        return this.restore
+            ?.restore?.(
+                id
+            );
+
+    }
+
+    /*
+    ==========================================
+    ROLLBACK
+    ==========================================
+    */
+
+    async rollbackDeployment(id) {
+
+        this.metrics.rollback++;
+
+        return this.rollback
+            ?.execute?.(
+                id
+            );
+
+    }
+
+    /*
+    ==========================================
+    STATUS
+    ==========================================
+    */
+
+    status() {
+
+        return {
+
+            running:
+                this.started,
+
+            uptime:
+
+                this.started
+
+                    ? Date.now() -
+
+                    this.startedAt
+
+                    : 0,
+
+            startedAt:
+                this.startedAt
+
+        };
+
+    }
+
+    /*
+    ==========================================
+    DASHBOARD
+    ==========================================
+    */
+
+    async dashboard() {
+
+        return {
+
+            deploy:
+                this.status(),
+
+            registry:
+
+                this.registry
+                    ?.statistics?.(),
+
+            targets:
+
+                this.targets
+                    ?.statistics?.(),
+
+            builder:
+
+                this.builder
+                    ?.statistics?.(),
+
+            verifier:
+
+                this.verifier
+                    ?.statistics?.(),
+
+            health:
+
+                this.health
+                    ?.statistics?.()
+
+        };
+
+    }
+
+    /*
+    ==========================================
+    STATISTICS
+    ==========================================
+    */
+
+    statistics() {
+
+        return {
+
+            ...this.metrics
+
+        };
+
+    }
+
+    /*
+    ==========================================
+    HEALTH
+    ==========================================
+    */
+
+    healthStatus() {
+
+        return {
+
+            online:
+                this.started,
+
+            service:
+                "deploy",
+
+            version:
+                "3.0.0",
+
+            uptime:
+
+                this.started
+
+                    ? Date.now()
+
+                    - this.startedAt
+
+                    : 0,
+
+            statistics:
+                this.statistics(),
+
+            timestamp:
+                Date.now()
+
+        };
+
+    }
+
 }
 
-}
-
-function generateAddress(prefix){
-
-const chars=
-"abcdefghijklmnopqrstuvwxyz0123456789";
-
-let address=prefix;
-
-for(let i=0;i<40;i++){
-
-address+=
-chars[
-Math.floor(
-Math.random()*chars.length
-)
-];
-
-}
-
-return address;
-
-}
-
-function addLog(message){
-
-State.logs.unshift({
-
-time:new Date()
-.toLocaleTimeString(),
-
-message
-
-});
-
-renderLogs();
-
-}
-
-function updateDashboard(){
-
-set(
-"deployCount",
-State.stats.deployments
-);
-
-set(
-"projectCount",
-State.stats.projects
-);
-
-set(
-"tokenCount",
-State.stats.tokens
-);
-
-set(
-"daoCount",
-State.stats.daos
-);
-
-set(
-"contractCount",
-State.stats.contracts
-);
-
-set(
-"deployStatus",
-State.stats.status
-);
-
-const contract=
-$("#contractAddress");
-
-if(contract){
-
-contract.textContent=
-generateAddress("xb");
-
-}
-
-}
-
-function renderDeployments(){
-
-const tbody=
-$("#deploymentsTable");
-
-if(!tbody)return;
-
-tbody.innerHTML="";
-
-State.deployments.forEach(item=>{
-
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${item.id}</td>
-<td>${item.project}</td>
-<td>${item.category}</td>
-<td>${item.status}</td>
-<td>${item.date}</td>
-</tr>
-`
-);
-
-});
-
-}
-
-function renderLogs(){
-
-const box=
-$("#deployLogs");
-
-if(!box)return;
-
-box.innerHTML="";
-
-State.logs
-.slice(0,50)
-.forEach(log=>{
-
-box.insertAdjacentHTML(
-"beforeend",
-`
-<div class="log-item">
-[${log.time}]
-${log.message}
-</div>
-`
-);
-
-});
-
-}
-
-function collectProjectData(){
-
-State.project.name=
-$("#projectName")?.value||"";
-
-State.project.symbol=
-$("#projectSymbol")?.value||"";
-
-State.project.category=
-$("#projectCategory")?.value||"";
-
-State.project.description=
-$("#projectDescription")?.value||"";
-
-State.project.website=
-$("#website")?.value||"";
-
-State.project.telegram=
-$("#telegram")?.value||"";
-
-State.project.twitter=
-$("#twitter")?.value||"";
-
-State.project.youtube=
-$("#youtube")?.value||"";
-
-}
-
-function validateDeployment(){
-
-if(
-!State.project.name||
-!State.project.symbol
-){
-
-alert(
-"Project Name & Symbol Required"
-);
-
-return false;
-
-}
-
-return true;
-
-}
-
-function createDeployment(){
-
-collectProjectData();
-
-if(
-!validateDeployment()
-)return;
-
-const deployment={
-
-id:
-`DEP-${Date.now()}`,
-
-project:
-State.project.name,
-
-category:
-State.project.category,
-
-status:"DEPLOYED",
-
-date:
-new Date()
-.toLocaleDateString(),
-
-token:
-generateAddress("bx"),
-
-contract:
-generateAddress("xb"),
-
-dao:
-generateAddress("bxd"),
-
-treasury:
-generateAddress("bxt")
-
-};
-
-State.deployments.unshift(
-deployment
-);
-
-State.stats.deployments++;
-State.stats.projects++;
-State.stats.tokens++;
-State.stats.contracts++;
-State.stats.daos++;
-
-renderDeployments();
-updateDashboard();
-
-addLog(
-`${deployment.project} deployed`
-);
-
-alert(
-`Deployment Complete
-
-Token:
-${deployment.token}
-
-Contract:
-${deployment.contract}
-
-DAO:
-${deployment.dao}
-
-Treasury:
-${deployment.treasury}`
-);
-
-}
-
-function createDemoData(){
-
-for(let i=1;i<=10;i++){
-
-State.deployments.push({
-
-id:`DEP-${i}`,
-
-project:
-`Project ${i}`,
-
-category:
-[
-"Ecosystem",
-"Game",
-"AI",
-"DeFi"
-][i%4],
-
-status:"DEPLOYED",
-
-date:
-new Date()
-.toLocaleDateString()
-
-});
-
-}
-
-addLog(
-"BX Deploy Ready"
-);
-
-addLog(
-"BX12 Registry Loaded"
-);
-
-addLog(
-"Deploy Services Online"
-);
-
-}
-
-function bindEvents(){
-
-$("#deployButton")
-?.addEventListener(
-"click",
-createDeployment
-);
-
-$("#refreshDeployBtn")
-?.addEventListener(
-"click",
-()=>{
-
-updateDashboard();
-
-renderDeployments();
-
-addLog(
-"Dashboard Refreshed"
-);
-
-}
-);
-
-$("#projectLogo")
-?.addEventListener(
-"change",
-event=>{
-
-const file=
-event.target.files[0];
-
-if(file){
-
-State.project.logo=file;
-
-addLog(
-`Logo Uploaded: ${file.name}`
-);
-
-}
-
-}
-);
-
-}
-
-function connectSocket(){
-
-if(!window.io)return;
-
-const socket=io();
-
-socket.on(
-"deploy:new",
-deployment=>{
-
-State.deployments.unshift(
-deployment
-);
-
-renderDeployments();
-
-addLog(
-"New deployment detected"
-);
-
-}
-);
-
-socket.on(
-"deploy:status",
-status=>{
-
-State.stats.status=
-status;
-
-updateDashboard();
-
-}
-);
-
-socket.on(
-"deploy:log",
-message=>{
-
-addLog(message);
-
-}
-);
-
-}
-
-function startRealtime(){
-
-setInterval(()=>{
-
-set(
-"deployStatus",
-State.stats.status
-);
-
-},5000);
-
-}
-
-function init(){
-
-createDemoData();
-
-updateDashboard();
-
-renderDeployments();
-
-renderLogs();
-
-bindEvents();
-
-connectSocket();
-
-startRealtime();
-
-console.log(
-"BX Deploy Ready"
-);
-
-}
-
-return{
-
-init,
-state:State
-
-};
-
-})();
-
-document.addEventListener(
-"DOMContentLoaded",
-()=>BXDeploy.init()
-);
+module.exports = Deploy;
