@@ -1,503 +1,182 @@
 "use strict";
 
-/* ==========================================
-BXS NETWORK SDK
-Chain SDK
+/*
+====================================================
+BXS NETWORK
+SDK CHAIN
+Version: 3.0.0
+====================================================
+*/
 
-Version: 1.0.0
+class Chain {
 
-Features:
-- Network Status
-- Blocks
-- Transactions
-- Validators
-- Supply
-- Statistics
-- Explorer Integration
-- WebSocket Integration
-========================================== */
+    constructor(sdk) {
 
-class BXChainSDK {
+        this.sdk =
+            sdk;
 
-constructor(config = {}){
+    }
 
-this.apiUrl =
-config.apiUrl ||
-"http://localhost:3000/api/v1";
+    /*
+    ==========================================
+    NETWORK INFO
+    ==========================================
+    */
 
-this.wsUrl =
-config.wsUrl ||
-"ws://localhost:3000";
+    async info() {
 
-this.network =
-config.network ||
-"BX-1";
+        return this.sdk.client.get(
 
-this.socket = null;
+            "/chain"
 
-}
+        );
 
-/* ==========================================
-HTTP
-========================================== */
+    }
 
-async request(
-method,
-endpoint,
-data=null
-){
+    /*
+    ==========================================
+    CURRENT BLOCK
+    ==========================================
+    */
 
-const options = {
+    async latest() {
 
-method,
+        return this.sdk.client.get(
 
-headers:{
-"Content-Type":
-"application/json"
-}
+            "/chain/latest"
 
-};
+        );
 
-if(data){
+    }
 
-options.body =
-JSON.stringify(data);
+    /*
+    ==========================================
+    BLOCK
+    ==========================================
+    */
 
-}
+    async block(height) {
 
-const response =
-await fetch(
-`${this.apiUrl}${endpoint}`,
-options
-);
+        return this.sdk.client.get(
 
-return response.json();
+            `/chain/block/${height}`
 
-}
+        );
 
-/* ==========================================
-NETWORK
-========================================== */
+    }
 
-async status(){
+    /*
+    ==========================================
+    BLOCK HASH
+    ==========================================
+    */
 
-return this.request(
-"GET",
-"/chain/status"
-);
+    async hash(hash) {
 
-}
+        return this.sdk.client.get(
 
-async health(){
+            `/chain/hash/${hash}`
 
-return this.request(
-"GET",
-"/health"
-);
+        );
 
-}
+    }
 
-networkInfo(){
+    /*
+    ==========================================
+    TRANSACTION
+    ==========================================
+    */
 
-return {
+    async transaction(hash) {
 
-network:
-this.network,
+        return this.sdk.client.get(
 
-api:
-this.apiUrl,
+            `/chain/transaction/${hash}`
 
-ws:
-this.wsUrl,
+        );
 
-sdk:
-"1.0.0"
+    }
 
-};
+    /*
+    ==========================================
+    ACCOUNT
+    ==========================================
+    */
 
-}
+    async account(address) {
 
-/* ==========================================
-BLOCKS
-========================================== */
+        return this.sdk.client.get(
 
-async latestBlock(){
+            `/chain/account/${address}`
 
-return this.request(
-"GET",
-"/chain/latest-block"
-);
+        );
 
-}
+    }
 
-async block(height){
+    /*
+    ==========================================
+    VALIDATORS
+    ==========================================
+    */
 
-return this.request(
-"GET",
-`/explorer/block/${height}`
-);
+    async validators() {
 
-}
+        return this.sdk.client.get(
 
-async blocks(limit=50){
+            "/chain/validators"
 
-return this.request(
-"GET",
-`/chain/blocks?limit=${limit}`
-);
+        );
 
-}
+    }
 
-/* ==========================================
-TRANSACTIONS
-========================================== */
+    /*
+    ==========================================
+    MEMPOOL
+    ==========================================
+    */
 
-async transaction(hash){
+    async mempool() {
 
-return this.request(
-"GET",
-`/explorer/tx/${hash}`
-);
+        return this.sdk.client.get(
 
-}
+            "/chain/mempool"
 
-async transactions(limit=100){
+        );
 
-return this.request(
-"GET",
-`/chain/transactions?limit=${limit}`
-);
+    }
 
-}
+    /*
+    ==========================================
+    STATISTICS
+    ==========================================
+    */
 
-async sendTransaction(tx){
+    async statistics() {
 
-return this.request(
-"POST",
-"/chain/send",
-tx
-);
+        return this.sdk.client.get(
 
-}
+            "/chain/statistics"
 
-/* ==========================================
-VALIDATORS
-========================================== */
+        );
 
-async validators(){
+    }
 
-return this.request(
-"GET",
-"/validators"
-);
+    /*
+    ==========================================
+    HEALTH
+    ==========================================
+    */
+
+    async health() {
+
+        return this.sdk.client.get(
+
+            "/chain/health"
+
+        );
+
+    }
 
 }
 
-async validator(id){
-
-return this.request(
-"GET",
-`/validators/${id}`
-);
-
-}
-
-/* ==========================================
-SUPPLY
-========================================== */
-
-async supply(){
-
-return this.request(
-"GET",
-"/chain/supply"
-);
-
-}
-
-async treasury(){
-
-return this.request(
-"GET",
-"/treasury"
-);
-
-}
-
-/* ==========================================
-METRICS
-========================================== */
-
-async metrics(){
-
-return this.request(
-"GET",
-"/monitoring"
-);
-
-}
-
-async market(){
-
-return this.request(
-"GET",
-"/market"
-);
-
-}
-
-/* ==========================================
-SEARCH
-========================================== */
-
-async search(query){
-
-return this.request(
-"GET",
-`/explorer/search/${query}`
-);
-
-}
-
-/* ==========================================
-ADDRESS
-========================================== */
-
-async address(address){
-
-return this.request(
-"GET",
-`/wallet/${address}`
-);
-
-}
-
-isValidAddress(address){
-
-return /^bx[a-zA-Z0-9]{40}$/
-.test(address);
-
-}
-
-isValidHash(hash){
-
-return /^[a-fA-F0-9]{64}$/
-.test(hash);
-
-}
-
-/* ==========================================
-WEBSOCKET
-========================================== */
-
-connect(){
-
-if(
-typeof io ===
-"undefined"
-){
-
-console.warn(
-"Socket.IO Missing"
-);
-
-return false;
-
-}
-
-this.socket =
-io(this.wsUrl);
-
-return true;
-
-}
-
-disconnect(){
-
-if(this.socket){
-
-this.socket.disconnect();
-
-}
-
-}
-
-on(
-event,
-callback
-){
-
-if(
-this.socket
-){
-
-this.socket.on(
-event,
-callback
-);
-
-}
-
-}
-
-subscribeBlocks(callback){
-
-this.on(
-"chain:block",
-callback
-);
-
-}
-
-subscribeTransactions(callback){
-
-this.on(
-"chain:transaction",
-callback
-);
-
-}
-
-subscribeNetwork(callback){
-
-this.on(
-"chain:update",
-callback
-);
-
-}
-
-/* ==========================================
-EXPLORER LINKS
-========================================== */
-
-blockUrl(height){
-
-return `#/explorer/block/${height}`;
-
-}
-
-transactionUrl(hash){
-
-return `#/explorer/tx/${hash}`;
-
-}
-
-walletUrl(address){
-
-return `#/explorer/address/${address}`;
-
-}
-
-/* ==========================================
-FORMATTERS
-========================================== */
-
-formatBX(amount){
-
-return `${Number(amount)
-.toLocaleString()} BX`;
-
-}
-
-formatHeight(height){
-
-return Number(height)
-.toLocaleString();
-
-}
-
-/* ==========================================
-CACHE
-========================================== */
-
-cache(key,data){
-
-localStorage.setItem(
-
-`bx-chain-${key}`,
-
-JSON.stringify(data)
-
-);
-
-}
-
-cached(key){
-
-const value =
-
-localStorage.getItem(
-`bx-chain-${key}`
-);
-
-if(!value){
-
-return null;
-
-}
-
-return JSON.parse(value);
-
-}
-
-/* ==========================================
-INFO
-========================================== */
-
-info(){
-
-return {
-
-network:
-this.network,
-
-api:
-this.apiUrl,
-
-ws:
-this.wsUrl,
-
-connected:
-!!this.socket
-
-};
-
-}
-
-}
-
-/* ==========================================
-INSTANCE
-========================================== */
-
-const BXChain =
-new BXChainSDK({
-
-apiUrl:
-window.BX_API_URL ||
-"http://localhost:3000/api/v1",
-
-wsUrl:
-window.BX_WS_URL ||
-"http://localhost:3000"
-
-});
-
-/* ==========================================
-EXPORTS
-========================================== */
-
-window.BXChain =
-BXChain;
-
-window.BXChainSDK =
-BXChainSDK;
-
-/* ==========================================
-READY
-========================================== */
-
-console.log(
-"BX Chain SDK Ready"
-);
+module.exports = Chain;
