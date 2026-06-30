@@ -1,623 +1,220 @@
 "use strict";
 
-(function(global){
+/*
+====================================================
+BXS NETWORK
+SDK
+Version: 3.0.0
+====================================================
+*/
 
-class BXSDK {
+const Client = require("./client");
+const Provider = require("./provider");
 
-constructor(config={}){
+const Wallet = require("./wallet");
+const Chain = require("./chain");
+const Validator = require("./validator");
+const Governance = require("./governance");
+const Bridge = require("./bridge");
+const Deploy = require("./deploy");
 
-this.network=
-config.network ||
-"mainnet";
+const Contract = require("./contract");
+const Transaction = require("./transaction");
+const Account = require("./account");
+const Network = require("./network");
+const Event = require("./event");
+const Signer = require("./signer");
+const Cache = require("./cache");
+const Utils = require("./utils");
 
-this.api=
-config.api ||
-"https://api.bxchain.org/v1";
+class SDK {
 
-this.timeout=
-config.timeout ||
-15000;
+    constructor(options = {}) {
 
-this.version=
-"1.0.0";
+        this.config =
+            options;
+
+        /*
+        ======================================
+        CORE
+        ======================================
+        */
+
+        this.client =
+            new Client(options);
+
+        this.provider =
+            new Provider(options);
+
+        this.cache =
+            new Cache(options);
+
+        this.signer =
+            new Signer(options);
+
+        this.utils =
+            new Utils(options);
+
+        /*
+        ======================================
+        SERVICES
+        ======================================
+        */
+
+        this.wallet =
+            new Wallet(this);
+
+        this.chain =
+            new Chain(this);
+
+        this.validator =
+            new Validator(this);
+
+        this.governance =
+            new Governance(this);
+
+        this.bridge =
+            new Bridge(this);
+
+        this.deploy =
+            new Deploy(this);
+
+        this.contract =
+            new Contract(this);
+
+        this.transaction =
+            new Transaction(this);
+
+        this.account =
+            new Account(this);
+
+        this.network =
+            new Network(this);
+
+        this.event =
+            new Event(this);
+
+    }
+
+    /*
+    ==========================================
+    CONNECT
+    ==========================================
+    */
+
+    async connect(endpoint) {
+
+        return this.client.connect(
+
+            endpoint
+
+        );
+
+    }
+
+    /*
+    ==========================================
+    DISCONNECT
+    ==========================================
+    */
+
+    async disconnect() {
+
+        return this.client.disconnect();
+
+    }
+
+    /*
+    ==========================================
+    LOGIN
+    ==========================================
+    */
+
+    async login(credentials) {
+
+        return this.provider.login(
+
+            credentials
+
+        );
+
+    }
+
+    /*
+    ==========================================
+    LOGOUT
+    ==========================================
+    */
+
+    async logout() {
+
+        return this.provider.logout();
+
+    }
+
+    /*
+    ==========================================
+    STATUS
+    ==========================================
+    */
+
+    async status() {
+
+        return {
+
+            connected:
+
+                this.client.connected(),
+
+            provider:
+
+                this.provider.name(),
+
+            network:
+
+                await this.network.info()
+
+        };
+
+    }
+
+    /*
+    ==========================================
+    HEALTH
+    ==========================================
+    */
+
+    async health() {
+
+        return {
+
+            sdk:
+                "3.0.0",
+
+            client:
+
+                this.client.health(),
+
+            provider:
+
+                this.provider.health(),
+
+            cache:
+
+                this.cache.health(),
+
+            connected:
+
+                this.client.connected(),
+
+            timestamp:
+
+                Date.now()
+
+        };
+
+    }
 
 }
 
-/* =========================
-CORE
-========================= */
-
-async request(
-method,
-endpoint,
-body=null
-){
-
-const options={
-
-method,
-
-headers:{
-"Content-Type":
-"application/json"
-}
-
-};
-
-if(body){
-
-options.body=
-JSON.stringify(body);
-
-}
-
-try{
-
-const response=
-await fetch(
-`${this.api}${endpoint}`,
-options
-);
-
-return await response.json();
-
-}catch(error){
-
-return {
-
-success:false,
-
-message:error.message
-
-};
-
-}
-
-}
-
-/* =========================
-NETWORK
-========================= */
-
-async health(){
-
-return this.request(
-"GET",
-"/health"
-);
-
-}
-
-async status(){
-
-return this.request(
-"GET",
-"/chain/status"
-);
-
-}
-
-async block(height){
-
-return this.request(
-"GET",
-`/chain/block/${height}`
-);
-
-}
-
-async latestBlock(){
-
-return this.request(
-"GET",
-"/chain/latest"
-);
-
-}
-
-async transaction(hash){
-
-return this.request(
-"GET",
-`/tx/${hash}`
-);
-
-}
-
-/* =========================
-WALLET
-========================= */
-
-async wallet(address){
-
-return this.request(
-"GET",
-`/wallet/${address}`
-);
-
-}
-
-async balance(address){
-
-return this.request(
-"GET",
-`/wallet/${address}/balance`
-);
-
-}
-
-async history(address){
-
-return this.request(
-"GET",
-`/wallet/${address}/history`
-);
-
-}
-
-async send(data){
-
-return this.request(
-"POST",
-"/wallet/send",
-data
-);
-
-}
-
-/* =========================
-TOKEN
-========================= */
-
-async deployToken(data){
-
-return this.request(
-"POST",
-"/deploy/token",
-data
-);
-
-}
-
-async token(address){
-
-return this.request(
-"GET",
-`/token/${address}`
-);
-
-}
-
-async tokens(){
-
-return this.request(
-"GET",
-"/tokens"
-);
-
-}
-
-/* =========================
-CONTRACT
-========================= */
-
-async deployContract(data){
-
-return this.request(
-"POST",
-"/deploy/contract",
-data
-);
-
-}
-
-async contract(address){
-
-return this.request(
-"GET",
-`/contract/${address}`
-);
-
-}
-
-async execute(data){
-
-return this.request(
-"POST",
-"/contract/execute",
-data
-);
-
-}
-
-/* =========================
-DAO
-========================= */
-
-async daos(){
-
-return this.request(
-"GET",
-"/dao"
-);
-
-}
-
-async createDAO(data){
-
-return this.request(
-"POST",
-"/dao",
-data
-);
-
-}
-
-async proposals(){
-
-return this.request(
-"GET",
-"/dao/proposals"
-);
-
-}
-
-async vote(data){
-
-return this.request(
-"POST",
-"/dao/vote",
-data
-);
-
-}
-
-/* =========================
-DEPLOY
-========================= */
-
-async deployProject(data){
-
-return this.request(
-"POST",
-"/deploy/project",
-data
-);
-
-}
-
-async deployLaunchpad(data){
-
-return this.request(
-"POST",
-"/deploy/launchpad",
-data
-);
-
-}
-
-async deployTreasury(data){
-
-return this.request(
-"POST",
-"/deploy/treasury",
-data
-);
-
-}
-
-/* =========================
-BRIDGE
-========================= */
-
-async routes(){
-
-return this.request(
-"GET",
-"/bridge/routes"
-);
-
-}
-
-async assets(){
-
-return this.request(
-"GET",
-"/bridge/assets"
-);
-
-}
-
-async bridge(data){
-
-return this.request(
-"POST",
-"/bridge/transfer",
-data
-);
-
-}
-
-/* =========================
-IDENTITY
-========================= */
-
-async identities(){
-
-return this.request(
-"GET",
-"/identity"
-);
-
-}
-
-async createIdentity(data){
-
-return this.request(
-"POST",
-"/identity",
-data
-);
-
-}
-
-async registerDomain(data){
-
-return this.request(
-"POST",
-"/identity/domain",
-data
-);
-
-}
-
-/* =========================
-VALIDATOR
-========================= */
-
-async validators(){
-
-return this.request(
-"GET",
-"/validators"
-);
-
-}
-
-async validator(id){
-
-return this.request(
-"GET",
-`/validators/${id}`
-);
-
-}
-
-async stake(data){
-
-return this.request(
-"POST",
-"/validators/stake",
-data
-);
-
-}
-
-/* =========================
-LAUNCHPAD
-========================= */
-
-async launchpads(){
-
-return this.request(
-"GET",
-"/launchpad"
-);
-
-}
-
-async invest(data){
-
-return this.request(
-"POST",
-"/launchpad/invest",
-data
-);
-
-}
-
-/* =========================
-PROJECTS
-========================= */
-
-async projects(){
-
-return this.request(
-"GET",
-"/projects"
-);
-
-}
-
-async project(id){
-
-return this.request(
-"GET",
-`/projects/${id}`
-);
-
-}
-
-/* =========================
-MONITORING
-========================= */
-
-async monitoring(){
-
-return this.request(
-"GET",
-"/monitoring"
-);
-
-}
-
-async nodes(){
-
-return this.request(
-"GET",
-"/monitoring/nodes"
-);
-
-}
-
-async services(){
-
-return this.request(
-"GET",
-"/monitoring/services"
-);
-
-}
-
-/* =========================
-BX ADDRESS
-========================= */
-
-generateWallet(){
-
-const chars=
-"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-
-let address="bx";
-
-for(let i=0;i<40;i++){
-
-address+=
-chars.charAt(
-Math.floor(
-Math.random()*chars.length
-)
-);
-
-}
-
-return {
-
-address,
-
-network:
-this.network
-
-};
-
-}
-
-generateContract(){
-
-const chars=
-"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-
-let address="xb";
-
-for(let i=0;i<40;i++){
-
-address+=
-chars.charAt(
-Math.floor(
-Math.random()*chars.length
-)
-);
-
-}
-
-return {
-
-address,
-
-network:
-this.network
-
-};
-
-}
-
-/* =========================
-UTILS
-========================= */
-
-randomId(prefix="BX"){
-
-return (
-prefix+
-Date.now()+
-Math.floor(
-Math.random()*10000
-)
-);
-
-}
-
-toBX(amount){
-
-return Number(amount)
-.toFixed(12);
-
-}
-
-fromBX(amount){
-
-return Number(amount);
-
-}
-
-versionInfo(){
-
-return {
-
-sdk:this.version,
-
-network:this.network,
-
-api:this.api
-
-};
-
-}
-
-}
-
-/* =========================
-EXPORT
-========================= */
-
-global.BXSDK=
-BXSDK;
-
-if(
-typeof module!=="undefined"
-){
-
-module.exports=
-BXSDK;
-
-}
-
-})(window);
-
-/* =========================
-AUTO INSTANCE
-========================= */
-
-window.bx=
-new BXSDK({
-
-network:"mainnet",
-
-api:
-"https://api.bxchain.org/v1"
-
-});
-
-console.log(
-"BX SDK Ready"
-);
+module.exports = SDK;
