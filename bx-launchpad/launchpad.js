@@ -1,627 +1,267 @@
 "use strict";
 
-window.BXLaunchpad=(function(){
+/*
+====================================================
+BXS NETWORK
+LAUNCHPAD
+Version: 3.0.0
+====================================================
+*/
 
-const State={
+class BXLaunchpad {
 
-stats:{
-projects:148,
-investors:28472,
-launches:62,
-raised:125000000,
-successRate:94,
-status:"ONLINE",
-completed:57,
-volume:425000000
-},
+    constructor() {
 
-projects:[],
-launches:[],
-upcoming:[],
-portfolio:[],
-logs:[]
-};
+        this.ready =
+            false;
 
-const $=s=>document.querySelector(s);
+        this.projects =
+            [];
 
-function set(id,value){
-
-const el=document.getElementById(id);
-
-if(el){
-el.textContent=value;
-}
+        this.statistics =
+            {};
 
-}
+        this.initialize();
 
-function format(v){
+    }
 
-return Number(v||0)
-.toLocaleString();
+    /*
+    ==========================================
+    INITIALIZE
+    ==========================================
+    */
 
-}
+    async initialize() {
 
-function addLog(message){
+        this.bind();
 
-State.logs.unshift({
+        await this.refresh();
 
-time:new Date()
-.toLocaleTimeString(),
+        this.ready =
+            true;
 
-message
+    }
 
-});
+    /*
+    ==========================================
+    EVENTS
+    ==========================================
+    */
 
-renderLogs();
+    bind() {
 
-}
+        document
 
-function updateDashboard(){
+            .getElementById(
 
-set(
-"projectCount",
-format(State.stats.projects)
-);
+                "refreshLaunchpadBtn"
 
-set(
-"investorCount",
-format(State.stats.investors)
-);
+            )
 
-set(
-"launchCount",
-format(State.stats.launches)
-);
+            ?.addEventListener(
 
-set(
-"raisedAmount",
-`${format(
-State.stats.raised
-)} BX`
-);
+                "click",
 
-set(
-"successRate",
-`${State.stats.successRate}%`
-);
+                () =>
 
-set(
-"launchpadStatus",
-State.stats.status
-);
+                    this.refresh()
 
-set(
-"totalRaised",
-`${format(
-State.stats.raised
-)} BX`
-);
+            );
 
-set(
-"activeLaunches",
-State.launches.length
-);
+        document
 
-set(
-"completedLaunches",
-State.stats.completed
-);
+            .getElementById(
 
-set(
-"totalInvestors",
-format(
-State.stats.investors
-)
-);
+                "investForm"
 
-set(
-"totalProjects",
-format(
-State.stats.projects
-)
-);
+            )
 
-set(
-"totalVolume",
-`${format(
-State.stats.volume
-)} BX`
-);
+            ?.addEventListener(
 
-}
+                "submit",
 
-function renderProjects(){
+                event =>
 
-const grid=
-$("#projectGrid");
+                    this.invest(
 
-if(!grid)return;
+                        event
 
-grid.innerHTML="";
+                    )
 
-State.projects.forEach(project=>{
+            );
 
-grid.insertAdjacentHTML(
-"beforeend",
-`
-<div class="project-card">
+    }
 
-<div class="project-header">
+    /*
+    ==========================================
+    REFRESH
+    ==========================================
+    */
 
-<h3>${project.name}</h3>
+    async refresh() {
 
-<span>
-${project.category}
-</span>
+        await Promise.all([
 
-</div>
+            this.loadProjects(),
 
-<p>
-${project.description}
-</p>
+            this.loadStatistics(),
 
-<div class="project-footer">
+            this.loadLaunches(),
 
-<strong>
-${project.raised}
- BX
-</strong>
+            this.loadPortfolio(),
 
-</div>
+            this.loadActivity()
 
-</div>
-`
-);
+        ]);
 
-});
+    }
 
-}
+    /*
+    ==========================================
+    PROJECTS
+    ==========================================
+    */
 
-function renderLaunches(){
+    async loadProjects() {
 
-const tbody=
-$("#launchesTable");
+        return [];
 
-if(!tbody)return;
+    }
 
-tbody.innerHTML="";
+    /*
+    ==========================================
+    STATISTICS
+    ==========================================
+    */
 
-State.launches.forEach(item=>{
+    async loadStatistics() {
 
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${item.project}</td>
-<td>${item.category}</td>
-<td>${item.raised}</td>
-<td>${item.target}</td>
-<td>${item.progress}%</td>
-<td>${item.status}</td>
-</tr>
-`
-);
+        return {};
 
-});
+    }
 
-}
+    /*
+    ==========================================
+    LAUNCHES
+    ==========================================
+    */
 
-function renderUpcoming(){
+    async loadLaunches() {
 
-const tbody=
-$("#upcomingTable");
+        return [];
 
-if(!tbody)return;
+    }
 
-tbody.innerHTML="";
+    /*
+    ==========================================
+    PORTFOLIO
+    ==========================================
+    */
 
-State.upcoming.forEach(item=>{
+    async loadPortfolio() {
 
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${item.project}</td>
-<td>${item.date}</td>
-<td>${item.category}</td>
-<td>${item.target}</td>
-</tr>
-`
-);
+        return [];
 
-});
+    }
 
-}
+    /*
+    ==========================================
+    ACTIVITY
+    ==========================================
+    */
 
-function renderPortfolio(){
+    async loadActivity() {
 
-const tbody=
-$("#portfolioTable");
+        return [];
 
-if(!tbody)return;
+    }
 
-tbody.innerHTML="";
+    /*
+    ==========================================
+    INVEST
+    ==========================================
+    */
 
-State.portfolio.forEach(item=>{
+    async invest(event) {
 
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${item.project}</td>
-<td>${item.invested}</td>
-<td>${item.allocation}</td>
-<td>${item.status}</td>
-</tr>
-`
-);
+        event.preventDefault();
 
-});
+        return true;
 
-}
+    }
 
-function renderLogs(){
+    /*
+    ==========================================
+    PROJECT
+    ==========================================
+    */
 
-const box=
-$("#launchpadLogs");
+    async project(id) {
 
-if(!box)return;
+        return id;
 
-box.innerHTML="";
+    }
 
-State.logs
-.slice(0,50)
-.forEach(log=>{
+    /*
+    ==========================================
+    INVESTORS
+    ==========================================
+    */
 
-box.insertAdjacentHTML(
-"beforeend",
-`
-<div class="log-item">
-[${log.time}]
-${log.message}
-</div>
-`
-);
+    async investors(id) {
 
-});
+        return [];
+
+    }
+
+    /*
+    ==========================================
+    STATUS
+    ==========================================
+    */
+
+    status() {
+
+        return {
+
+            ready:
+
+                this.ready,
+
+            projects:
+
+                this.projects.length
+
+        };
+
+    }
+
+    /*
+    ==========================================
+    HEALTH
+    ==========================================
+    */
+
+    health() {
+
+        return {
+
+            module:
+
+                "launchpad",
+
+            status:
+
+                "online",
+
+            ready:
+
+                this.ready
+
+        };
+
+    }
 
 }
 
-function populateProjectSelect(){
-
-const select=
-$("#projectSelect");
-
-if(!select)return;
-
-State.projects.forEach(project=>{
-
-select.insertAdjacentHTML(
-"beforeend",
-`
-<option value="${project.name}">
-${project.name}
-</option>
-`
-);
-
-});
-
-}
-
-function handleInvestment(){
-
-const form=
-$("#investForm");
-
-if(!form)return;
-
-form.addEventListener(
-"submit",
-e=>{
-
-e.preventDefault();
-
-const project=
-$("#projectSelect").value;
-
-const amount=
-Number(
-$("#investAmount").value
-);
-
-if(
-!project||
-amount<=0
-){
-return;
-}
-
-State.portfolio.unshift({
-
-project,
-
-invested:
-`${amount} BX`,
-
-allocation:
-`${(
-Math.random()*5
-).toFixed(2)}%`,
-
-status:"ACTIVE"
-
-});
-
-renderPortfolio();
-
-addLog(
-`Invested ${amount} BX in ${project}`
-);
-
-form.reset();
-
-}
-);
-
-}
-
-function createDemoData(){
-
-for(let i=1;i<=8;i++){
-
-State.projects.push({
-
-name:
-`Project ${i}`,
-
-category:
-[
-"Ecosystem",
-"AI",
-"Game",
-"DeFi"
-][i%4],
-
-description:
-"BX Chain ecosystem project with launchpad support and treasury governance.",
-
-raised:
-format(
-100000*i
-)
-
-});
-
-}
-
-for(let i=1;i<=12;i++){
-
-State.launches.push({
-
-project:
-`Launch ${i}`,
-
-category:
-[
-"AI",
-"Game",
-"Meme",
-"DeFi"
-][i%4],
-
-raised:
-`${format(
-50000*i
-)} BX`,
-
-target:
-`${format(
-100000*i
-)} BX`,
-
-progress:
-Math.min(
-100,
-i*8
-),
-
-status:
-i<8
-?"LIVE"
-:"ENDING"
-
-});
-
-}
-
-for(let i=1;i<=6;i++){
-
-State.upcoming.push({
-
-project:
-`Upcoming ${i}`,
-
-date:
-new Date(
-Date.now()+i*86400000
-)
-.toLocaleDateString(),
-
-category:
-[
-"Ecosystem",
-"AI",
-"NFT"
-][i%3],
-
-target:
-`${format(
-200000*i
-)} BX`
-
-});
-
-}
-
-for(let i=1;i<=5;i++){
-
-State.portfolio.push({
-
-project:
-`Project ${i}`,
-
-invested:
-`${format(
-1000*i
-)} BX`,
-
-allocation:
-`${i*2}%`,
-
-status:"ACTIVE"
-
-});
-
-}
-
-addLog(
-"BX Launchpad Ready"
-);
-
-addLog(
-"Funding Engine Loaded"
-);
-
-addLog(
-"Projects Synced"
-);
-
-}
-
-function connectSocket(){
-
-if(!window.io)return;
-
-const socket=io();
-
-socket.on(
-"launchpad:project",
-project=>{
-
-State.projects.unshift(
-project
-);
-
-renderProjects();
-
-}
-);
-
-socket.on(
-"launchpad:launch",
-launch=>{
-
-State.launches.unshift(
-launch
-);
-
-renderLaunches();
-
-}
-);
-
-socket.on(
-"launchpad:log",
-message=>{
-
-addLog(message);
-
-}
-);
-
-}
-
-function bindEvents(){
-
-$("#refreshLaunchpadBtn")
-?.addEventListener(
-"click",
-()=>{
-
-updateDashboard();
-
-renderProjects();
-renderLaunches();
-renderUpcoming();
-renderPortfolio();
-
-addLog(
-"Launchpad Refreshed"
-);
-
-}
-);
-
-handleInvestment();
-
-}
-
-function startRealtime(){
-
-setInterval(()=>{
-
-State.stats.investors+=
-Math.floor(
-Math.random()*3
-);
-
-updateDashboard();
-
-},15000);
-
-}
-
-function init(){
-
-createDemoData();
-
-updateDashboard();
-
-renderProjects();
-
-renderLaunches();
-
-renderUpcoming();
-
-renderPortfolio();
-
-renderLogs();
-
-populateProjectSelect();
-
-bindEvents();
-
-connectSocket();
-
-startRealtime();
-
-console.log(
-"BX Launchpad Ready"
-);
-
-}
-
-return{
-
-init,
-state:State
-
-};
-
-})();
-
-document.addEventListener(
-"DOMContentLoaded",
-()=>BXLaunchpad.init()
-);
+window.Launchpad = new BXLaunchpad();
