@@ -1,396 +1,215 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="en">
 
 <head>
 
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
 
-<title>BXS Network Admin</title>
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0">
 
-<link rel="stylesheet" href="./admin.css">
+    <meta
+        name="description"
+        content="BXS Network Administration">
+
+    <meta
+        name="theme-color"
+        content="#0b0f1a">
+
+    <title>
+
+        BXS Network • Administration
+
+    </title>
+
+    <link
+        rel="icon"
+        href="../assets/favicon.ico">
+
+    <link
+        rel="stylesheet"
+        href="./admin.css">
 
 </head>
 
 <body>
 
-<div id="bx-admin-app">
-
-    <!-- ===================================== -->
+    <!-- ===================================================== -->
     <!-- HEADER -->
-    <!-- ===================================== -->
+    <!-- ===================================================== -->
 
-    <header class="admin-header">
+    <header id="header">
 
-        <div class="admin-logo">
-            <h1>BXS NETWORK</h1>
-            <span>ROOT ADMIN PANEL</span>
+        <div id="logo">
+
+            BXS NETWORK
+
         </div>
 
-        <div class="admin-session">
+        <div id="project">
 
-            <span id="admin-name">
-                ROOT_ADMIN
-            </span>
+            Administration
 
-            <span id="network-status">
-                MAINNET ONLINE
-            </span>
+        </div>
 
-            <button id="logout-btn">
-                Logout
-            </button>
+        <div id="network">
+
+            BX Mainnet
+
+        </div>
+
+        <div id="search">
+
+            <input
+                id="searchInput"
+                type="search"
+                placeholder="Search">
+
+        </div>
+
+        <div id="profile">
+
+            Administrator
 
         </div>
 
     </header>
 
-    <!-- ===================================== -->
+    <!-- ===================================================== -->
     <!-- SIDEBAR -->
-    <!-- ===================================== -->
+    <!-- ===================================================== -->
 
-    <aside class="admin-sidebar">
+    <aside id="sidebar">
 
-        <ul>
+        <nav>
 
-            <li data-page="dashboard">
-                Dashboard
-            </li>
+            <ul>
 
-            <li data-page="wallets">
-                Wallets
-            </li>
+                <li>Dashboard</li>
 
-            <li data-page="transfers">
-                Transfers
-            </li>
+                <li>Users</li>
 
-            <li data-page="withdrawals">
-                Withdrawals
-            </li>
+                <li>Validators</li>
 
-            <li data-page="deposits">
-                Deposits
-            </li>
+                <li>Wallets</li>
 
-            <li data-page="assets">
-                Assets
-            </li>
+                <li>Bridge</li>
 
-            <li data-page="treasury">
-                Treasury
-            </li>
+                <li>Governance</li>
 
-            <li data-page="bridge">
-                Bridge
-            </li>
+                <li>Treasury</li>
 
-            <li data-page="validators">
-                Validators
-            </li>
+                <li>Monitoring</li>
 
-            <li data-page="governance">
-                Governance
-            </li>
+                <li>Audit</li>
 
-            <li data-page="users">
-                Users
-            </li>
+                <li>Assets</li>
 
-            <li data-page="permissions">
-                Permissions
-            </li>
+                <li>Permissions</li>
 
-            <li data-page="monitoring">
-                Monitoring
-            </li>
+                <li>Emergency</li>
 
-            <li data-page="audit">
-                Audit Logs
-            </li>
+                <li>Transfers</li>
 
-            <li data-page="security">
-                Security Logs
-            </li>
+                <li>Deposits</li>
 
-            <li data-page="emergency">
-                Emergency Controls
-            </li>
+                <li>Withdrawals</li>
 
-        </ul>
+            </ul>
+
+        </nav>
 
     </aside>
 
-    <!-- ===================================== -->
-    <!-- MAIN CONTENT -->
-    <!-- ===================================== -->
+    <!-- ===================================================== -->
+    <!-- MAIN -->
+    <!-- ===================================================== -->
 
-    <main class="admin-content">
+    <main id="main">
 
-        <!-- Dashboard -->
+        <section id="overview">
 
-        <section id="dashboard-page">
+            <h2>
 
-            <h2>Network Overview</h2>
+                Overview
 
-            <div class="stats-grid">
-
-                <div class="stat-card">
-                    <h3>Total Wallets</h3>
-                    <span id="wallet-count">0</span>
-                </div>
-
-                <div class="stat-card">
-                    <h3>Total Validators</h3>
-                    <span id="validator-count">0</span>
-                </div>
-
-                <div class="stat-card">
-                    <h3>Total Supply BX</h3>
-                    <span id="supply-count">0</span>
-                </div>
-
-                <div class="stat-card">
-                    <h3>Treasury Balance</h3>
-                    <span id="treasury-balance">0 BX</span>
-                </div>
-
-            </div>
+            </h2>
 
         </section>
 
-        <!-- Wallets -->
+        <section id="workspace">
 
-        <section id="wallets-page">
+            <h2>
 
-            <h2>Wallet Management</h2>
+                Administration Workspace
 
-            <button>
-                Create Wallet
-            </button>
-
-            <button>
-                Freeze Wallet
-            </button>
-
-            <button>
-                Unfreeze Wallet
-            </button>
-
-            <button>
-                Blacklist Wallet
-            </button>
-
-            <button>
-                Whitelist Wallet
-            </button>
-
-            <table id="wallet-table"></table>
+            </h2>
 
         </section>
 
-        <!-- Transfers -->
+        <section id="activity">
 
-        <section id="transfers-page">
+            <h2>
 
-            <h2>Transfer Management</h2>
+                Activity
 
-            <button>
-                Internal Transfer
-            </button>
-
-            <button>
-                Treasury Transfer
-            </button>
-
-            <button>
-                Reverse Transfer
-            </button>
-
-            <table id="transfer-table"></table>
-
-        </section>
-
-        <!-- Withdrawals -->
-
-        <section id="withdrawals-page">
-
-            <h2>Withdrawal Center</h2>
-
-            <button>
-                Approve Withdrawal
-            </button>
-
-            <button>
-                Reject Withdrawal
-            </button>
-
-            <button>
-                Pause Withdrawals
-            </button>
-
-            <table id="withdraw-table"></table>
-
-        </section>
-
-        <!-- Assets -->
-
-        <section id="assets-page">
-
-            <h2>BX Assets Control</h2>
-
-            <button>Mint Asset</button>
-            <button>Burn Asset</button>
-            <button>Freeze Asset</button>
-            <button>Resume Asset</button>
-
-            <table id="asset-table"></table>
-
-        </section>
-
-        <!-- Treasury -->
-
-        <section id="treasury-page">
-
-            <h2>Treasury Management</h2>
-
-            <button>Reserve Funds</button>
-            <button>Release Funds</button>
-            <button>Reward Distribution</button>
-
-            <table id="treasury-table"></table>
-
-        </section>
-
-        <!-- Bridge -->
-
-        <section id="bridge-page">
-
-            <h2>Bridge Control</h2>
-
-            <button>Pause Bridge</button>
-            <button>Resume Bridge</button>
-            <button>Approve Transfer</button>
-
-            <table id="bridge-table"></table>
-
-        </section>
-
-        <!-- Validators -->
-
-        <section id="validators-page">
-
-            <h2>Validator Management</h2>
-
-            <button>Add Validator</button>
-            <button>Suspend Validator</button>
-            <button>Reward Validator</button>
-            <button>Slash Validator</button>
-
-            <table id="validator-table"></table>
-
-        </section>
-
-        <!-- Governance -->
-
-        <section id="governance-page">
-
-            <h2>Governance Control</h2>
-
-            <button>Create Proposal</button>
-            <button>Execute Proposal</button>
-            <button>Cancel Proposal</button>
-
-            <table id="proposal-table"></table>
-
-        </section>
-
-        <!-- Users -->
-
-        <section id="users-page">
-
-            <h2>User Management</h2>
-
-            <button>Create User</button>
-            <button>Suspend User</button>
-
-            <table id="users-table"></table>
-
-        </section>
-
-        <!-- Permissions -->
-
-        <section id="permissions-page">
-
-            <h2>Role Management</h2>
-
-            <table id="permissions-table"></table>
-
-        </section>
-
-        <!-- Monitoring -->
-
-        <section id="monitoring-page">
-
-            <h2>Network Monitoring</h2>
-
-            <div id="monitoring-container"></div>
-
-        </section>
-
-        <!-- Audit -->
-
-        <section id="audit-page">
-
-            <h2>Audit Logs</h2>
-
-            <pre id="audit-log"></pre>
-
-        </section>
-
-        <!-- Security -->
-
-        <section id="security-page">
-
-            <h2>Security Logs</h2>
-
-            <pre id="security-log"></pre>
-
-        </section>
-
-        <!-- Emergency -->
-
-        <section id="emergency-page">
-
-            <h2>Emergency Controls</h2>
-
-            <button class="danger">
-                PAUSE NETWORK
-            </button>
-
-            <button class="danger">
-                PAUSE BRIDGE
-            </button>
-
-            <button class="danger">
-                PAUSE WITHDRAWALS
-            </button>
-
-            <button class="danger">
-                PAUSE GOVERNANCE
-            </button>
-
-            <button class="danger">
-                EMERGENCY LOCKDOWN
-            </button>
+            </h2>
 
         </section>
 
     </main>
 
-</div>
+    <!-- ===================================================== -->
+    <!-- FOOTER -->
+    <!-- ===================================================== -->
 
-<script src="./admin.js"></script>
+    <footer id="footer">
+
+        <small>
+
+            BXS Network
+
+            Version 3.0.0
+
+        </small>
+
+    </footer>
+
+    <!-- ===================================================== -->
+    <!-- JAVASCRIPT -->
+    <!-- ===================================================== -->
+
+    <script src="./assets.js"></script>
+
+    <script src="./audit.js"></script>
+
+    <script src="./bridge.js"></script>
+
+    <script src="./deposits.js"></script>
+
+    <script src="./emergency.js"></script>
+
+    <script src="./governance.js"></script>
+
+    <script src="./monitoring.js"></script>
+
+    <script src="./permissions.js"></script>
+
+    <script src="./transfers.js"></script>
+
+    <script src="./treasury.js"></script>
+
+    <script src="./users.js"></script>
+
+    <script src="./validators.js"></script>
+
+    <script src="./wallet.js"></script>
+
+    <script src="./withdrawals.js"></script>
+
+    <script src="./admin.js"></script>
 
 </body>
-</html>
+
+ </html>
