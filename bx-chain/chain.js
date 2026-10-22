@@ -1,531 +1,643 @@
+
 "use strict";
 
-window.BXChain=(function(){
+class BXChainApp {
+  static version = "3.0.0";
+  static initialized = false;
+  static initializing = null;
+  static refreshing = null;
+  static destroyed = false;
+  static refreshTimer = null;
+  static domListeners = [];
+  static subscriptions = [];
+  static lastError = null;
 
-const State={
+  static config = {
+    autoRefresh: true,
+    refreshInterval: 15000,
+    refreshOnVisibility: true,
+    refreshOnOnline: true,
+    hydrateState: false,
+    persistState: false,
+    debug: false,
+    rootSelector: "[data-bx-chain]",
+    errorSelector: "[data-chain-error]",
+    loadingSelector: "[data-chain-loading]"
+  };
 
-network:{
-name:"BX Chain",
-symbol:"BX",
-decimals:12,
-supply:1000000000,
-status:"ONLINE",
-version:"1.0.0",
-tps:0,
-block:0
-},
+  static modules = {
+    blockchain: "ChainBlockchain",
+    blocks: "ChainBlock",
+    transactions: "ChainTransaction",
+    mempool: "ChainMempool",
+    validators: "ChainValidator",
+    consensus: "ChainConsensus",
+    genesis: "ChainGenesis",
+    network: "ChainNetwork",
+    synchronization: "ChainSynchronization",
+    forks: "ChainFork",
+    checkpoints: "ChainCheckpoint",
+    statistics: "ChainStatistics",
+    analytics: "ChainAnalytics",
+    notifications: "ChainNotification"
+  };
 
-validators:[],
-blocks:[],
-transactions:[],
-projects:[],
-governance:{
-proposals:0,
-votes:0,
-treasuryActions:0
-},
+  static getGlobal(name) {
+    if (typeof window !== "undefined" && window[name]) {
+      return window[name];
+    }
 
-treasury:{
-address:"bxt0000000000000000000000000000000000000",
-balance:0
+    if (typeof globalThis !== "undefined" && globalThis[name]) {
+      return globalThis[name];
+    }
+
+    return null;
+  }
+
+  static log(level, message, details = null) {
+    if (
+      level === "debug" &&
+      !this.config.debug
+    ) {
+      return;
+    }
+
+    const logger = console[level] || console.log;
+
+    if (details === null) {
+      logger.call(console, `[BXChain] ${message}`);
+    } else {
+      logger.call(console, `[BXChain] ${message}`, details);
+    }
+  }
+
+  static async initialize(options = {}) {
+    if (this.initialized) {
+      return this.getStatus();
+    }
+
+    if (this.initializing) {
+      return this.initializing;
+    }
+
+    this.config = {
+      ...this.config,
+      ...options
+    };
+
+    this.initializing = this.initializeInternal();
+
+    try {
+      return await this.initializing;
+    } finally {
+      this.initializing = null;
+    }
+  }
+
+  static async initializeInternal() {
+    this.destroyed = false;
+    this.lastError = null;
+
+    try {
+      const config = this.getGlobal("ChainConfig");
+
+      if (config && typeof config.initialize === "function") {
+        config.initialize({
+          ...(config.getAll ? config.getAll() : {}),
+          ...(this.config.chainConfig || {})
+        });
+      }
+
+      const storage = this.getGlobal("ChainStorage");
+
+      if (storage && typeof storage.initialize === "function") {
+        storage.initialize(
+          this.config.storageOptions || {}
+        );
+      }
+
+      const state = this.getGlobal("ChainState");
+
+      if (state && typeof state.initialize === "function") {
+        state.initialize();
+      }
+
+      if (this.config.hydrateState && state?.hydrate) {
+        await state.hydrate({
+          storage,
+          key: this.config.stateKey || "state"
+        });
+      }
+
+      this.bindEvents();
+      this.bindDOM();
+
+      this.initialized = true;
+
+      this.renderStatus("ready");
+
+      this.log("info", "Application initialized.");
+
+      if (this.config.autoRefresh) {
+        await this.refresh();
+        this.startAutoRefresh();
+      }
+
+      this.emit("initialized", this.getStatus());
+
+      return this.getStatus();
+    } catch (error) {
+      this.lastError = error;
+      this.renderError(error);
+      this.log("error", "Initialization failed.", error);
+
+      this.emit("error", {
+        phase: "initialize",
+        error
+      });
+
+      throw error;
+    }
+  }
+
+  static async refresh(options = {}) {
+    if (this.destroyed) {
+      throw new Error("BXChain application has been destroyed");
+    }
+
+    if (this.refreshing) {
+      return this.refreshing;
+    }
+
+    this.refreshing = this.refreshInternal(options);
+
+    try {
+      return await this.refreshing;
+    } finally {
+      this.refreshing = null;
+    }
+  }
+
+  static async refreshInternal(options = {}) {
+    const startedAt = Date.now();
+
+    this.renderStatus("loading");
+    this.emit("refresh:start", { timestamp: startedAt });
+
+    const entries = Object.entries(this.modules);
+
+    const results = await Promise.allSettled(
+      entries.map(async ([name, globalName]) => {
+        const module = this.getGlobal(globalName);
+
+        if (!module || typeof module.load !== "function") {
+          return {
+            name,
+            skipped: true,
+            reason: "Module unavailable"
+          };
+        }
+
+        return {
+          name,
+          data: await module.load()
+        };
+      })
+    );
+
+    const modules = {};
+    let succeeded = 0;
+    let failed = 0;
+    let skipped = 0;
+
+    results.forEach((result, index) => {
+      const [name] = entries[index];
+
+      if (result.status === "rejected") {
+        failed += 1;
+
+        modules[name] = {
+          success: false,
+          error: result.reason?.message || String(result.reason)
+        };
+
+        return;
+      }
+
+      if (result.value.skipped) {
+        skipped += 1;
+
+        modules[name] = {
+          success: false,
+          skipped: true,
+          reason: result.value.reason
+        };
+
+        return;
+      }
+
+      succeeded += 1;
+
+      modules[name] = {
+        success: true,
+        data: result.value.data
+      };
+    });
+
+    const summary = {
+      startedAt,
+      completedAt: Date.now(),
+      duration: Date.now() - startedAt,
+      total: entries.length,
+      succeeded,
+      failed,
+      skipped,
+      modules
+    };
+
+    this.lastError = failed > 0
+      ? new Error(`${failed} module(s) failed to refresh`)
+      : null;
+
+    if (this.config.persistState) {
+      const state = this.getGlobal("ChainState");
+
+      if (state?.persist) {
+        await state.persist({
+          key: this.config.stateKey || "state"
+        });
+      }
+    }
+
+    this.renderStatus(failed > 0 ? "partial" : "ready");
+
+    if (failed > 0) {
+      this.renderError(this.lastError);
+    } else {
+      this.clearError();
+    }
+
+    this.emit("refresh:complete", summary);
+
+    this.log("debug", "Refresh completed.", summary);
+
+    if (options.throwOnError && failed > 0) {
+      throw this.lastError;
+    }
+
+    return summary;
+  }
+
+  static startAutoRefresh() {
+    this.stopAutoRefresh();
+
+    if (
+      !this.config.autoRefresh ||
+      !Number.isFinite(this.config.refreshInterval) ||
+      this.config.refreshInterval < 1000
+    ) {
+      return false;
+    }
+
+    this.refreshTimer = setInterval(() => {
+      if (this.destroyed) return;
+
+      if (
+        this.config.refreshOnVisibility &&
+        typeof document !== "undefined" &&
+        document.hidden
+      ) {
+        return;
+      }
+
+      this.refresh().catch(error => {
+        this.log("error", "Background refresh failed.", error);
+      });
+    }, this.config.refreshInterval);
+
+    return true;
+  }
+
+  static stopAutoRefresh() {
+    if (this.refreshTimer !== null) {
+      clearInterval(this.refreshTimer);
+      this.refreshTimer = null;
+    }
+  }
+
+  static bindEvents() {
+    if (typeof document === "undefined") return;
+
+    const onVisibilityChange = () => {
+      if (
+        this.config.refreshOnVisibility &&
+        !document.hidden &&
+        this.initialized &&
+        !this.destroyed
+      ) {
+        this.refresh().catch(error => {
+          this.log("error", "Visibility refresh failed.", error);
+        });
+      }
+    };
+
+    const onOnline = () => {
+      if (
+        this.config.refreshOnOnline &&
+        this.initialized &&
+        !this.destroyed
+      ) {
+        this.refresh().catch(error => {
+          this.log("error", "Reconnect refresh failed.", error);
+        });
+      }
+    };
+
+    document.addEventListener(
+      "visibilitychange",
+      onVisibilityChange
+    );
+
+    this.domListeners.push([
+      document,
+      "visibilitychange",
+      onVisibilityChange
+    ]);
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("online", onOnline);
+
+      this.domListeners.push([
+        window,
+        "online",
+        onOnline
+      ]);
+    }
+  }
+
+  static bindDOM() {
+    if (typeof document === "undefined") return;
+
+    const refreshButtons = document.querySelectorAll(
+      "[data-chain-refresh]"
+    );
+
+    refreshButtons.forEach(button => {
+      const handler = event => {
+        event.preventDefault();
+
+        this.refresh().catch(error => {
+          this.log("error", "Manual refresh failed.", error);
+        });
+      };
+
+      button.addEventListener("click", handler);
+
+      this.domListeners.push([
+        button,
+        "click",
+        handler
+      ]);
+    });
+
+    const tabButtons = document.querySelectorAll(
+      "[data-chain-tab]"
+    );
+
+    tabButtons.forEach(button => {
+      const handler = () => {
+        this.setActiveTab(button.dataset.chainTab);
+      };
+
+      button.addEventListener("click", handler);
+
+      this.domListeners.push([
+        button,
+        "click",
+        handler
+      ]);
+    });
+  }
+
+  static setActiveTab(tabName) {
+    if (!tabName || typeof document === "undefined") {
+      return false;
+    }
+
+    document.querySelectorAll("[data-chain-tab]").forEach(button => {
+      const active = button.dataset.chainTab === tabName;
+
+      button.setAttribute("aria-selected", String(active));
+      button.classList.toggle("active", active);
+    });
+
+    document.querySelectorAll("[data-chain-panel]").forEach(panel => {
+      const active = panel.dataset.chainPanel === tabName;
+
+      panel.hidden = !active;
+      panel.classList.toggle("active", active);
+    });
+
+    const state = this.getGlobal("ChainState");
+
+    if (state?.setState) {
+      state.setState("ui.activeTab", tabName);
+    }
+
+    this.emit("tab:change", { tab: tabName });
+
+    return true;
+  }
+
+  static renderStatus(status) {
+    if (typeof document === "undefined") return;
+
+    document.querySelectorAll("[data-chain-status]").forEach(element => {
+      element.dataset.chainStatus = status;
+      element.setAttribute("aria-live", "polite");
+      element.textContent = status;
+    });
+
+    document.querySelectorAll(this.config.loadingSelector).forEach(element => {
+      element.hidden = status !== "loading";
+    });
+
+    document.querySelectorAll(this.config.rootSelector).forEach(element => {
+      element.dataset.chainAppStatus = status;
+    });
+  }
+
+  static renderError(error) {
+    if (typeof document === "undefined") return;
+
+    const message = error?.message || String(error || "Unknown error");
+
+    document.querySelectorAll(this.config.errorSelector).forEach(element => {
+      element.textContent = message;
+      element.hidden = false;
+      element.setAttribute("role", "alert");
+    });
+  }
+
+  static clearError() {
+    if (typeof document === "undefined") return;
+
+    document.querySelectorAll(this.config.errorSelector).forEach(element => {
+      element.textContent = "";
+      element.hidden = true;
+    });
+  }
+
+  static getModule(name) {
+    const globalName = this.modules[name];
+
+    return globalName ? this.getGlobal(globalName) : null;
+  }
+
+  static getModules() {
+    return Object.fromEntries(
+      Object.entries(this.modules).map(([name, globalName]) => [
+        name,
+        this.getGlobal(globalName)
+      ])
+    );
+  }
+
+  static getStatus() {
+    const modules = {};
+
+    for (const [name, globalName] of Object.entries(this.modules)) {
+      const module = this.getGlobal(globalName);
+
+      modules[name] = {
+        available: Boolean(module),
+        loading: Boolean(module?.state?.loading ?? module?.loading),
+        error: module?.state?.error?.message ??
+          module?.error?.message ??
+          null
+      };
+    }
+
+    return {
+      name: "BXChain",
+      version: this.version,
+      initialized: this.initialized,
+      destroyed: this.destroyed,
+      refreshing: Boolean(this.refreshing),
+      autoRefresh: Boolean(this.refreshTimer),
+      modules,
+      lastError: this.lastError?.message || null
+    };
+  }
+
+  static on(eventName, listener) {
+    const events = this.getGlobal("ChainEvents");
+
+    if (events?.on) {
+      const unsubscribe = events.on(eventName, listener);
+
+      this.subscriptions.push(unsubscribe);
+
+      return unsubscribe;
+    }
+
+    return () => {};
+  }
+
+  static emit(eventName, payload) {
+    const events = this.getGlobal("ChainEvents");
+
+    if (events?.emit) {
+      try {
+        events.emit(eventName, payload);
+      } catch (error) {
+        this.log("error", "Event dispatch failed.", error);
+      }
+    }
+  }
+
+  static async destroy(options = {}) {
+    this.destroyed = true;
+    this.stopAutoRefresh();
+
+    for (const [target, eventName, handler] of this.domListeners) {
+      target.removeEventListener(eventName, handler);
+    }
+
+    this.domListeners = [];
+
+    for (const unsubscribe of this.subscriptions) {
+      try {
+        if (typeof unsubscribe === "function") {
+          unsubscribe();
+        }
+      } catch {
+        // Continue cleanup.
+      }
+    }
+
+    this.subscriptions = [];
+
+    if (options.destroyCore === true) {
+      const core = this.getGlobal("BXChain");
+
+      if (core?.destroy) {
+        await core.destroy(options);
+      }
+    }
+
+    this.initialized = false;
+    this.initializing = null;
+    this.refreshing = null;
+
+    this.emit("destroyed", {
+      timestamp: Date.now()
+    });
+
+    return true;
+  }
+
+  static async restart(options = {}) {
+    await this.destroy();
+
+    this.destroyed = false;
+    this.initialized = false;
+
+    return this.initialize({
+      ...this.config,
+      ...options
+    });
+  }
 }
 
-};
+if (typeof window !== "undefined") {
+  window.BXChainApp = BXChainApp;
 
-const $=s=>document.querySelector(s);
-
-const $$=s=>document.querySelectorAll(s);
-
-function format(n){
-return Number(n||0).toLocaleString();
+  if (document.readyState === "loading") {
+    document.addEventListener(
+      "DOMContentLoaded",
+      () => {
+        if (
+          document.querySelector(BXChainApp.config.rootSelector) &&
+          document.documentElement.dataset.bxChainAutostart !== "false"
+        ) {
+          BXChainApp.initialize().catch(error => {
+            BXChainApp.log("error", "Autostart failed.", error);
+          });
+        }
+      },
+      { once: true }
+    );
+  } else if (
+    document.querySelector(BXChainApp.config.rootSelector) &&
+    document.documentElement.dataset.bxChainAutostart !== "false"
+  ) {
+    BXChainApp.initialize().catch(error => {
+      BXChainApp.log("error", "Autostart failed.", error);
+    });
+  }
 }
 
-function set(id,val){
-const el=document.getElementById(id);
-if(el)el.textContent=val;
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = BXChainApp;
 }
-
-function updateStats(){
-
-set(
-"latestBlock",
-State.network.block
-);
-
-set(
-"networkTPS",
-State.network.tps
-);
-
-set(
-"validatorCount",
-State.validators.length
-);
-
-set(
-"projectCount",
-State.projects.length
-);
-
-set(
-"daoCount",
-State.projects.length
-);
-
-set(
-"totalTransactions",
-State.transactions.length
-);
-
-set(
-"networkStatus",
-State.network.status
-);
-
-set(
-"proposalCount",
-State.governance.proposals
-);
-
-set(
-"voteCount",
-State.governance.votes
-);
-
-set(
-"treasuryActions",
-State.governance.treasuryActions
-);
-
-set(
-"treasuryBalance",
-`${format(State.treasury.balance)} BX`
-);
-
-}
-
-function renderBlocks(){
-
-const tbody=$("#blocksTable");
-
-if(!tbody)return;
-
-tbody.innerHTML="";
-
-State.blocks
-.slice(0,20)
-.forEach(block=>{
-
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${block.height}</td>
-<td>${block.hash}</td>
-<td>${block.validator}</td>
-<td>${block.txs}</td>
-<td>${block.time}</td>
-</tr>
-`
-);
-
-});
-
-}
-
-function renderTransactions(){
-
-const tbody=$("#transactionsTable");
-
-if(!tbody)return;
-
-tbody.innerHTML="";
-
-State.transactions
-.slice(0,20)
-.forEach(tx=>{
-
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${tx.hash}</td>
-<td>${tx.from}</td>
-<td>${tx.to}</td>
-<td>${tx.amount}</td>
-<td>${tx.fee}</td>
-</tr>
-`
-);
-
-});
-
-}
-
-function renderValidators(){
-
-const grid=$("#validatorsGrid");
-
-if(!grid)return;
-
-grid.innerHTML="";
-
-State.validators.forEach(v=>{
-
-grid.insertAdjacentHTML(
-"beforeend",
-`
-<div class="validator-card">
-
-<h4>${v.name}</h4>
-
-<p>${v.address}</p>
-
-<span>
-Stake:
-${format(v.stake)} BX
-</span>
-
-</div>
-`
-);
-
-});
-
-}
-
-function renderProjects(){
-
-const tbody=$("#projectRegistry");
-
-if(!tbody)return;
-
-tbody.innerHTML="";
-
-State.projects.forEach(project=>{
-
-tbody.insertAdjacentHTML(
-"beforeend",
-`
-<tr>
-<td>${project.id}</td>
-<td>${project.asset}</td>
-<td>${project.category}</td>
-<td>${project.status}</td>
-</tr>
-`
-);
-
-});
-
-}
-
-function createDemoData(){
-
-for(let i=1;i<=15;i++){
-
-State.blocks.push({
-
-height:i,
-
-hash:
-`BXB${Math.random()
-.toString(36)
-.substring(2,12)}`,
-
-validator:
-`bxv${i}`,
-
-txs:
-Math.floor(
-Math.random()*100
-),
-
-time:
-new Date()
-.toLocaleTimeString()
-
-});
-
-}
-
-for(let i=1;i<=20;i++){
-
-State.transactions.push({
-
-hash:
-`TXT${Math.random()
-.toString(36)
-.substring(2,12)}`,
-
-from:
-`bx${i}A`,
-
-to:
-`bx${i}B`,
-
-amount:
-Math.floor(
-Math.random()*1000
-),
-
-fee:
-"0.001 BX"
-
-});
-
-}
-
-for(let i=1;i<=5;i++){
-
-State.validators.push({
-
-name:
-`Validator ${i}`,
-
-address:
-`bxv${i}`,
-
-stake:
-500000*i
-
-});
-
-}
-
-State.projects.push({
-
-id:"P000001",
-
-asset:"A000001",
-
-category:"Ecosystem",
-
-status:"Active"
-
-});
-
-State.projects.push({
-
-id:"P000002",
-
-asset:"A000002",
-
-category:"Game",
-
-status:"Active"
-
-});
-
-State.network.block=
-State.blocks.length;
-
-State.network.tps=1500;
-
-State.treasury.balance=
-2500000;
-
-State.governance.proposals=12;
-
-State.governance.votes=327;
-
-State.governance.treasuryActions=4;
-
-}
-
-function handleDeploy(){
-
-const form=$("#deployForm");
-
-if(!form)return;
-
-form.addEventListener(
-"submit",
-e=>{
-
-e.preventDefault();
-
-const name=
-$("#projectName")?.value;
-
-const symbol=
-$("#projectSymbol")?.value;
-
-const category=
-$("#projectCategory")?.value;
-
-if(
-!name||
-!symbol
-){
-return;
-}
-
-const next=
-State.projects.length+1;
-
-State.projects.push({
-
-id:
-`P${String(next)
-.padStart(6,"0")}`,
-
-asset:
-`A${String(next)
-.padStart(6,"0")}`,
-
-category,
-
-status:"Pending"
-
-});
-
-renderProjects();
-
-updateStats();
-
-form.reset();
-
-alert(
-`Project ${name} deployed successfully`
-);
-
-}
-);
-
-}
-
-function bindButtons(){
-
-$("#deployBtn")
-?.addEventListener(
-"click",
-()=>{
-
-document
-.getElementById("deployForm")
-?.scrollIntoView({
-behavior:"smooth"
-});
-
-}
-);
-
-$("#explorerBtn")
-?.addEventListener(
-"click",
-()=>{
-
-location.href=
-"../bx-explorer/explorer.html";
-
-}
-);
-
-}
-
-function connectSocket(){
-
-if(
-!window.io
-)return;
-
-const socket=
-io();
-
-socket.on(
-"chain:stats",
-data=>{
-
-Object.assign(
-State.network,
-data
-);
-
-updateStats();
-
-}
-);
-
-socket.on(
-"chain:block",
-block=>{
-
-State.blocks.unshift(
-block
-);
-
-State.network.block++;
-
-renderBlocks();
-
-updateStats();
-
-}
-);
-
-socket.on(
-"chain:transaction",
-tx=>{
-
-State.transactions.unshift(
-tx
-);
-
-renderTransactions();
-
-updateStats();
-
-}
-);
-
-}
-
-function init(){
-
-createDemoData();
-
-updateStats();
-
-renderBlocks();
-
-renderTransactions();
-
-renderValidators();
-
-renderProjects();
-
-handleDeploy();
-
-bindButtons();
-
-connectSocket();
-
-console.log(
-"BX Chain Ready"
-);
-
-}
-
-return{
-
-init,
-
-state:State,
-
-renderBlocks,
-
-renderTransactions,
-
-renderValidators,
-
-renderProjects
-
-};
-
-})();
-
-document.addEventListener(
-"DOMContentLoaded",
-()=>BXChain.init()
-);
