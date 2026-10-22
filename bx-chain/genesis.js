@@ -1,163 +1,199 @@
+
 "use strict";
 
-/*
-====================================================
-BXS NETWORK
-GENESIS CONFIGURATION
-Version: 1.0.0
-====================================================
-*/
+class ChainGenesis {
+  static data = null;
+  static loading = false;
+  static error = null;
+  static lastUpdated = null;
+  static listeners = new Set();
 
-const crypto = require("crypto");
-
-const GENESIS_TIMESTAMP =
-    1735689600000; // 2025-01-01 UTC
-
-const GENESIS_VALIDATORS = [
-
-    {
-        address:
-            "BXS_VALIDATOR_01",
-
-        stake:
-            "100000000000000"
-    },
-
-    {
-        address:
-            "BXS_VALIDATOR_02",
-
-        stake:
-            "100000000000000"
-    },
-
-    {
-        address:
-            "BXS_VALIDATOR_03",
-
-        stake:
-            "100000000000000"
+  static API() {
+    if (typeof window !== "undefined" && window.ChainAPI) {
+      return window.ChainAPI;
     }
 
-];
-
-const GENESIS_ACCOUNTS = [
-
-    {
-        address:
-            "BXS_TREASURY",
-
-        balance:
-            "250000000000000000000"
-    },
-
-    {
-        address:
-            "BXS_FOUNDATION",
-
-        balance:
-            "150000000000000000000"
+    if (typeof globalThis !== "undefined" && globalThis.ChainAPI) {
+      return globalThis.ChainAPI;
     }
 
-];
+    throw new Error("ChainAPI is not initialized");
+  }
 
-const GENESIS_STATE = {
-
-    network: {
-
-        name:
-            "BXS Mainnet",
-
-        symbol:
-            "BX",
-
-        decimals:
-            12
-
-    },
-
-    supply: {
-
-        max:
-            "1000000000000000000000",
-
-        circulating:
-            "400000000000000000000"
-
-    },
-
-    treasury: {
-
-        address:
-            "BXS_TREASURY"
-
-    },
-
-    governance: {
-
-        enabled:
-            true
-
+  static subscribe(listener) {
+    if (typeof listener !== "function") {
+      throw new TypeError("Listener must be a function");
     }
 
-};
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
 
-const GENESIS_BLOCK = {
+  static emit() {
+    const state = this.getState();
 
-    version: 1,
+    for (const listener of this.listeners) {
+      try {
+        listener(state);
+      } catch (error) {
+        console.error("[ChainGenesis] Listener error:", error);
+      }
+    }
+  }
 
-    height: 0,
+  static getState() {
+    return {
+      data: this.data,
+      loading: this.loading,
+      error: this.error,
+      lastUpdated: this.lastUpdated
+    };
+  }
 
-    previousHash:
-        "0".repeat(64),
+  static normalize(response) {
+    if (!response || typeof response !== "object") {
+      throw new TypeError("Invalid genesis response");
+    }
 
-    timestamp:
-        GENESIS_TIMESTAMP,
+    const source = response.genesis ?? response.data ?? response;
 
-    transactions: [],
+    if (!source || typeof source !== "object") {
+      throw new TypeError("Genesis data is missing");
+    }
 
-    validator:
-        "GENESIS",
+    return {
+      ...source,
+      chainId: source.chainId ?? source.chain_id ?? null,
+      network: source.network ?? source.networkName ?? null,
+      genesisTime: source.genesisTime ?? source.genesis_time ?? null,
+      genesisHash: source.genesisHash ?? source.genesis_hash ?? null,
+      initialHeight: this.toNumber(
+        source.initialHeight ?? source.initial_height ?? source.height
+      ),
+      initialSupply:
+        source.initialSupply ?? source.initial_supply ?? source.totalSupply ?? null,
+      validators: Array.isArray(source.validators)
+        ? source.validators
+        : [],
+      allocations: Array.isArray(source.allocations)
+        ? source.allocations
+        : [],
+      parameters: source.parameters ?? source.consensusParams ?? null
+    };
+  }
 
-    stateRoot:
-        "",
+  static toNumber(value) {
+    if (value === null || value === undefined || value === "") {
+      return null;
+    }
 
-    merkleRoot:
-        "",
+    const number = Number(value);
+    return Number.isFinite(number) ? number : null;
+  }
 
-    nonce: 0
+  static async load(options = {}) {
+    if (this.loading && !options.force) {
+      return this.data;
+    }
 
-};
+    this.loading = true;
+    this.error = null;
+    this.emit();
 
-GENESIS_BLOCK.hash = crypto
+    try {
+      const api = this.API();
 
-    .createHash("sha256")
+      if (typeof api.getGenesis !== "function") {
+        throw new Error("ChainAPI must implement getGenesis()");
+      }
 
-    .update(
+      const response = await api.getGenesis(options);
 
-        JSON.stringify(
-            GENESIS_BLOCK
-        )
+      this.data = this.normalize(response);
+      this.lastUpdated = new Date().toISOString();
 
-    )
+      return this.data;
+    } catch (error) {
+      this.error = error;
+      throw error;
+    } finally {
+      this.loading = false;
+      this.emit();
+    }
+  }
 
-    .digest("hex");
+  static async refresh(options = {}) {
+    return this.load({ ...options, force: true });
+  }
 
-module.exports = {
+  static get() {
+    return this.data;
+  }
 
-    timestamp:
-        GENESIS_TIMESTAMP,
+  static getChainId() {
+    return this.data?.chainId ?? null;
+  }
 
-    block:
-        GENESIS_BLOCK,
+  static getNetwork() {
+    return this.data?.network ?? null;
+  }
 
-    validators:
-        GENESIS_VALIDATORS,
+  static getGenesisTime() {
+    return this.data?.genesisTime ?? null;
+  }
 
-    accounts:
-        GENESIS_ACCOUNTS,
+  static getGenesisHash() {
+    return this.data?.genesisHash ?? null;
+  }
 
-    state:
-        GENESIS_STATE
+  static getInitialHeight() {
+    return this.data?.initialHeight ?? null;
+  }
 
-};
+  static getInitialSupply() {
+    return this.data?.initialSupply ?? null;
+  }
+
+  static getValidators() {
+    return [...(this.data?.validators ?? [])];
+  }
+
+  static getAllocations() {
+    return [...(this.data?.allocations ?? [])];
+  }
+
+  static getParameters() {
+    return this.data?.parameters ?? null;
+  }
+
+  static isLoaded() {
+    return this.data !== null;
+  }
+
+  static getLastUpdated() {
+    return this.lastUpdated;
+  }
+
+  static getError() {
+    return this.error;
+  }
+
+  static isLoading() {
+    return this.loading;
+  }
+
+  static reset() {
+    this.data = null;
+    this.error = null;
+    this.lastUpdated = null;
+    this.emit();
+  }
+}
+
+if (typeof window !== "undefined") {
+  window.ChainGenesis = ChainGenesis;
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = ChainGenesis;
+}
