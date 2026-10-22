@@ -1,418 +1,190 @@
+
 "use strict";
 
-/* ==========================================
-BXS NETWORK
-MAIN SERVER BOOTSTRAP
-
-Modules:
-- Express
-- Routes
-- Middleware
-- Auth
-- Database
-- Cache
-- Logger
-- Scheduler
-- WebSocket
-
-Version: 1.0.0
-========================================== */
-
-require("dotenv").config();
+/**
+ * BXS Network — Server Application
+ * Version 3
+ *
+ * Responsibilities:
+ * - Configure Express
+ * - Register security and request middleware
+ * - Mount API routes
+ * - Normalize 404 and error responses
+ *
+ * This file does not start the listening server.
+ */
 
 const express = require("express");
-const http = require("http");
-const cors = require("cors");
-const helmet = require("helmet");
-const compression = require("compression");
 const path = require("path");
-
-/* ==========================================
-CORE MODULES
-========================================== */
-
-const routes =
-require("./routes");
-
-const middleware =
-require("./middleware");
-
-const {
-database
-} = require("./database");
-
-const {
-logger
-} = require("./logger");
-
-const {
-scheduler
-} = require("./scheduler");
-
-const {
-createWebSocket
-} = require("./websocket");
-
-/* ==========================================
-APP
-========================================== */
 
 const app = express();
 
-const server =
-http.createServer(app);
+const middleware = require("./middleware");
+const apiRouter = require("./routes");
 
-/* ==========================================
-CONFIG
-========================================== */
+const APP_NAME = "BXS Network";
+const API_PREFIX = process.env.API_PREFIX || "/api";
+const JSON_LIMIT = process.env.JSON_LIMIT || "1mb";
+const TRUST_PROXY = process.env.TRUST_PROXY === "true";
 
-const PORT =
-process.env.PORT || 3000;
+app.disable("x-powered-by");
 
-const HOST =
-process.env.HOST || "0.0.0.0";
+if (TRUST_PROXY) {
+  app.set("trust proxy", 1);
+}
 
-const APP_NAME =
-"BXS Network";
+app.set("name", APP_NAME);
+app.set("env", process.env.NODE_ENV || "development");
 
-const VERSION =
-"1.0.0";
+// ---------------------------------------------------------
+// Security headers
+// ---------------------------------------------------------
 
-/* ==========================================
-SECURITY
-========================================== */
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("X-Frame-Options", "DENY");
+  next();
+});
 
-app.use(
-helmet({
-crossOriginResourcePolicy:false
-})
-);
+// ---------------------------------------------------------
+// Request parsing
+// ---------------------------------------------------------
 
-app.use(cors({
-origin:"*",
-credentials:true
+app.use(express.json({ limit: JSON_LIMIT }));
+app.use(express.urlencoded({
+  extended: false,
+  limit: JSON_LIMIT,
 }));
 
-/* ==========================================
-COMPRESSION
-========================================== */
+// ---------------------------------------------------------
+// Shared middleware
+// Supports either a middleware function or a module exposing
+// a createMiddleware() / middleware property.
+// ---------------------------------------------------------
 
-app.use(
-compression()
-);
+function resolveMiddleware(moduleValue, name) {
+  if (typeof moduleValue === "function") {
+    return moduleValue;
+  }
 
-/* ==========================================
-BODY PARSER
-========================================== */
+  if (
+    moduleValue &&
+    typeof moduleValue.createMiddleware === "function"
+  ) {
+    return moduleValue.createMiddleware();
+  }
 
-app.use(
-express.json({
-limit:"50mb"
-})
-);
+  if (moduleValue && typeof moduleValue.middleware === "function") {
+    return moduleValue.middleware;
+  }
 
-app.use(
-express.urlencoded({
-extended:true,
-limit:"50mb"
-})
-);
+  if (moduleValue && typeof moduleValue.default === "function") {
+    return moduleValue.default;
+  }
 
-/* ==========================================
-MIDDLEWARE
-========================================== */
+  throw new TypeError(
+    `Invalid middleware export in ./middleware (${name}).`
+  );
+}
 
-app.use(
-middleware.requestId
-);
+app.use(resolveMiddleware(middleware, "middleware"));
 
-app.use(
-middleware.logger
-);
+// ---------------------------------------------------------
+// Basic service information
+// ---------------------------------------------------------
 
-app.use(
-middleware.sanitize
-);
-
-app.use(
-middleware.bodyGuard
-);
-
-app.use(
-middleware.rateLimit(
-500,
-60000
-)
-);
-
-/* ==========================================
-LOGGER
-========================================== */
-
-app.use(
-logger.middleware()
-);
-
-/* ==========================================
-STATIC FILES
-========================================== */
-
-app.use(
-"/",
-express.static(
-path.join(
-__dirname,
-"../public"
-)
-)
-);
-
-/* ==========================================
-SYSTEM ROUTES
-========================================== */
-
-app.get(
-"/health",
-async(req,res)=>{
-
-const db =
-await database.health();
-
-res.json({
-
-success:true,
-
-name:APP_NAME,
-
-version:VERSION,
-
-status:"ONLINE",
-
-database:
-db.connected,
-
-uptime:
-process.uptime(),
-
-memory:
-process.memoryUsage(),
-
-timestamp:
-Date.now()
-
+app.get("/", (req, res) => {
+  res.status(200).json({
+    success: true,
+    name: APP_NAME,
+    version: "3",
+    service: "server",
+    environment: app.get("env"),
+  });
 });
 
-}
-);
+// ---------------------------------------------------------
+// Health endpoint
+// Keep this lightweight; detailed health checks belong in
+// the monitoring module.
+// ---------------------------------------------------------
 
-/* ==========================================
-API ROUTES
-========================================== */
-
-app.use(
-"/api/v1",
-routes
-);
-
-/* ==========================================
-404
-========================================== */
-
-app.use(
-middleware.notFound
-);
-
-/* ==========================================
-ERROR HANDLER
-========================================== */
-
-app.use(
-middleware.errorHandler
-);
-
-/* ==========================================
-DATABASE
-========================================== */
-
-async function initializeDatabase(){
-
-try{
-
-await database.connect();
-
-logger.success(
-"Database Connected"
-);
-
-}
-catch(error){
-
-logger.error(
-"Database Connection Failed",
-{
-message:error.message
-}
-);
-
-}
-
-}
-
-/* ==========================================
-WEBSOCKET
-========================================== */
-
-function initializeWebSocket(){
-
-const ws =
-createWebSocket(
-server
-);
-
-logger.success(
-"WebSocket Initialized"
-);
-
-return ws;
-
-}
-
-/* ==========================================
-SCHEDULER
-========================================== */
-
-function initializeScheduler(){
-
-scheduler.start();
-
-logger.success(
-"Scheduler Started"
-);
-
-}
-
-/* ==========================================
-BOOTSTRAP
-========================================== */
-
-async function bootstrap(){
-
-logger.info(
-"Starting BXS Network..."
-);
-
-await initializeDatabase();
-
-initializeScheduler();
-
-initializeWebSocket();
-
-server.listen(
-PORT,
-HOST,
-()=>{
-
-logger.success(
-"BXS Network Started",
-{
-host:HOST,
-port:PORT
-}
-);
-
-console.log(`
-=========================================
-BXS NETWORK
-=========================================
-
-Status     : ONLINE
-Version    : ${VERSION}
-
-Host       : ${HOST}
-Port       : ${PORT}
-
-API        : /api/v1
-Health     : /health
-
-WebSocket  : ENABLED
-Scheduler  : ENABLED
-Database   : ENABLED
-
-=========================================
-`);
-
-}
-);
-
-}
-
-/* ==========================================
-SHUTDOWN
-========================================== */
-
-process.on(
-"SIGINT",
-shutdown
-);
-
-process.on(
-"SIGTERM",
-shutdown
-);
-
-async function shutdown(){
-
-logger.warning(
-"Graceful Shutdown..."
-);
-
-try{
-
-scheduler.stop();
-
-logger.info(
-"Scheduler Stopped"
-);
-
-server.close(()=>{
-
-logger.info(
-"HTTP Server Closed"
-);
-
-process.exit(0);
-
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    success: true,
+    status: "healthy",
+    service: "server",
+    timestamp: new Date().toISOString(),
+  });
 });
 
-}
-catch(error){
+// ---------------------------------------------------------
+// API routes
+// The router must export an Express Router or middleware.
+// ---------------------------------------------------------
 
-logger.error(
-"Shutdown Error",
-{
-message:error.message
-}
-);
-
-process.exit(1);
-
+if (typeof apiRouter !== "function") {
+  throw new TypeError(
+    "./routes must export an Express Router or middleware function."
+  );
 }
 
-}
+app.use(API_PREFIX, apiRouter);
 
-/* ==========================================
-START
-========================================== */
+// ---------------------------------------------------------
+// 404 handler
+// ---------------------------------------------------------
 
-bootstrap();
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    error: {
+      code: "NOT_FOUND",
+      message: "Route not found.",
+    },
+    path: req.originalUrl,
+  });
+});
 
-/* ==========================================
-EXPORTS
-========================================== */
+// ---------------------------------------------------------
+// Central error handler
+// ---------------------------------------------------------
 
-module.exports = {
+app.use((err, req, res, next) => {
+  if (res.headersSent) {
+    return next(err);
+  }
 
-app,
-server
+  const status = Number(err.status || err.statusCode) || 500;
+  const safeStatus = status >= 400 && status <= 599 ? status : 500;
 
-};
+  if (safeStatus >= 500 && app.get("env") !== "test") {
+    console.error("[BXS Server Error]", {
+      message: err.message,
+      method: req.method,
+      path: req.originalUrl,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  const response = {
+    success: false,
+    error: {
+      code: err.code || "INTERNAL_SERVER_ERROR",
+      message:
+        safeStatus >= 500 && app.get("env") === "production"
+          ? "An internal server error occurred."
+          : err.message || "Request failed.",
+    },
+  };
+
+  if (app.get("env") !== "production" && err.details !== undefined) {
+    response.error.details = err.details;
+  }
+
+  return res.status(safeStatus).json(response);
+});
+
+module.exports = app;
+module.exports.app = app;
