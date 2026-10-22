@@ -1,572 +1,620 @@
+
 "use strict";
 
-/*
-====================================================
-BXS NETWORK
-STATE ENGINE
-Version: 1.0.0
-====================================================
-*/
+class ChainState {
+  static version = 3;
+  static listeners = new Set();
+  static events = new Map();
+  static initialized = false;
+  static lastError = null;
 
-const crypto = require("crypto");
+  static defaults = {
+    blockchain: {
+      height: 0,
+      blockCount: 0,
+      transactionCount: 0,
+      validatorCount: 0,
+      status: "unknown"
+    },
+    network: {
+      status: "unknown",
+      peers: [],
+      peerCount: 0
+    },
+    synchronization: {
+      status: "unknown",
+      progress: 0,
+      localHeight: 0,
+      networkHeight: 0
+    },
+    consensus: {
+      status: "unknown",
+      height: 0,
+      round: 0
+    },
+    mempool: {
+      size: 0,
+      transactions: []
+    },
+    statistics: {},
+    analytics: {},
+    ui: {
+      loading: false,
+      refreshing: false,
+      activeTab: "overview",
+      error: null
+    }
+  };
 
-class State {
+  static data = ChainState.createDefaults();
+  static revision = 0;
+  static transactions = Promise.resolve();
 
-    constructor(options = {}) {
+  static createDefaults() {
+    return JSON.parse(JSON.stringify(this.defaults));
+  }
 
-        this.accounts =
-            new Map();
+  static initialize(initialState = {}) {
+    this.data = this.merge(
+      this.createDefaults(),
+      initialState
+    );
 
-        this.validators =
-            new Map();
+    this.initialized = true;
+    this.lastError = null;
+    this.revision += 1;
 
-        this.tokens =
-            new Map();
+    this.emit("initialized", this.getSnapshot());
 
-        this.governance =
-            new Map();
+    return this.getSnapshot();
+  }
 
-        this.metadata = {
-
-            height: 0,
-
-            stateRoot: null,
-
-            updatedAt: Date.now()
-
-        };
-
+  static merge(target, source) {
+    if (
+      !source ||
+      typeof source !== "object" ||
+      Array.isArray(source)
+    ) {
+      return target;
     }
 
-    /*
-    ==========================================
-    INITIALIZE
-    ==========================================
-    */
+    for (const [key, value] of Object.entries(source)) {
+      if (
+        value &&
+        typeof value === "object" &&
+        !Array.isArray(value)
+      ) {
+        const existing =
+          target[key] &&
+          typeof target[key] === "object" &&
+          !Array.isArray(target[key])
+            ? target[key]
+            : {};
 
-    async initialize(
-        genesis
-    ) {
-
-        if (
-            !genesis
-        ) {
-
-            return true;
-
-        }
-
-        if (
-            Array.isArray(
-                genesis.accounts
-            )
-        ) {
-
-            for (
-
-                const account
-
-                of
-
-                genesis.accounts
-
-            ) {
-
-                this.accounts.set(
-
-                    account.address,
-
-                    {
-
-                        balance:
-                            account.balance,
-
-                        nonce: 0
-
-                    }
-
-                );
-
-            }
-
-        }
-
-        this.updateStateRoot();
-
-        return true;
-
-    }
-
-    /*
-    ==========================================
-    ACCOUNT
-    ==========================================
-    */
-
-    account(
-        address
-    ) {
-
-        return (
-
-            this.accounts.get(
-                address
-            ) ||
-
-            {
-
-                balance: 0,
-
-                nonce: 0
-
-            }
-
+        target[key] = this.merge(
+          { ...existing },
+          value
         );
-
+      } else {
+        target[key] = value;
+      }
     }
 
-    createAccount(
-        address
+    return target;
+  }
+
+  static clone(value) {
+    if (typeof structuredClone === "function") {
+      try {
+        return structuredClone(value);
+      } catch {
+        // Fall back for values structuredClone cannot copy.
+      }
+    }
+
+    try {
+      return JSON.parse(JSON.stringify(value));
+    } catch {
+      return value;
+    }
+  }
+
+  static getSnapshot() {
+    return {
+      version: this.version,
+      revision: this.revision,
+      initialized: this.initialized,
+      data: this.clone(this.data)
+    };
+  }
+
+  static getState(path, fallback = undefined) {
+    if (!path) {
+      return this.getSnapshot().data;
+    }
+
+    const parts = Array.isArray(path)
+      ? path
+      : String(path).split(".").filter(Boolean);
+
+    let current = this.data;
+
+    for (const part of parts) {
+      if (
+        current === null ||
+        current === undefined ||
+        !Object.prototype.hasOwnProperty.call(
+          Object(current),
+          part
+        )
+      ) {
+        return fallback;
+      }
+
+      current = current[part];
+    }
+
+    return current === undefined ? fallback : current;
+  }
+
+  static hasState(path) {
+    const marker = Symbol("missing");
+    return this.getState(path, marker) !== marker;
+  }
+
+  static setState(path, value, options = {}) {
+    const parts = Array.isArray(path)
+      ? path.map(String)
+      : String(path).split(".").filter(Boolean);
+
+    if (parts.length === 0) {
+      throw new TypeError("State path cannot be empty");
+    }
+
+    let current = this.data;
+
+    for (let index = 0; index < parts.length - 1; index += 1) {
+      const part = parts[index];
+
+      if (
+        !current[part] ||
+        typeof current[part] !== "object" ||
+        Array.isArray(current[part])
+      ) {
+        current[part] = {};
+      }
+
+      current = current[part];
+    }
+
+    const key = parts[parts.length - 1];
+    const previous = current[key];
+
+    if (Object.is(previous, value)) {
+      return value;
+    }
+
+    current[key] = value;
+
+    this.commit({
+      type: "set",
+      path: parts.join("."),
+      previous: this.clone(previous),
+      value: this.clone(value),
+      silent: options.silent === true
+    });
+
+    return value;
+  }
+
+  static updateState(path, updater, options = {}) {
+    if (typeof updater !== "function") {
+      throw new TypeError("Updater must be a function");
+    }
+
+    const current = this.getState(path);
+    const next = updater(current);
+
+    this.setState(path, next, options);
+
+    return next;
+  }
+
+  static deleteState(path, options = {}) {
+    const parts = Array.isArray(path)
+      ? path.map(String)
+      : String(path).split(".").filter(Boolean);
+
+    if (parts.length === 0) return false;
+
+    let current = this.data;
+
+    for (let index = 0; index < parts.length - 1; index += 1) {
+      current = current?.[parts[index]];
+
+      if (!current || typeof current !== "object") {
+        return false;
+      }
+    }
+
+    const key = parts[parts.length - 1];
+
+    if (!Object.prototype.hasOwnProperty.call(current, key)) {
+      return false;
+    }
+
+    const previous = current[key];
+    delete current[key];
+
+    this.commit({
+      type: "delete",
+      path: parts.join("."),
+      previous: this.clone(previous),
+      value: undefined,
+      silent: options.silent === true
+    });
+
+    return true;
+  }
+
+  static patchState(path, patch, options = {}) {
+    if (
+      !patch ||
+      typeof patch !== "object" ||
+      Array.isArray(patch)
     ) {
-
-        if (
-
-            this.accounts.has(
-                address
-            )
-
-        ) {
-
-            return this.accounts.get(
-                address
-            );
-
-        }
-
-        const account = {
-
-            balance: 0,
-
-            nonce: 0
-
-        };
-
-        this.accounts.set(
-            address,
-            account
-        );
-
-        return account;
-
+      throw new TypeError("Patch must be an object");
     }
 
-    /*
-    ==========================================
-    BALANCE
-    ==========================================
-    */
+    const current = this.getState(path, {});
+    const next = this.merge(
+      current && typeof current === "object" && !Array.isArray(current)
+        ? this.clone(current)
+        : {},
+      patch
+    );
 
-    balance(
-        address
+    this.setState(path, next, options);
+
+    return next;
+  }
+
+  static replaceState(nextState, options = {}) {
+    if (
+      !nextState ||
+      typeof nextState !== "object" ||
+      Array.isArray(nextState)
     ) {
-
-        return this.account(
-            address
-        ).balance;
-
+      throw new TypeError("State must be an object");
     }
 
-    credit(
-        address,
-        amount
-    ) {
+    const previous = this.getSnapshot().data;
+    this.data = this.merge(
+      this.createDefaults(),
+      nextState
+    );
 
-        const account =
+    this.commit({
+      type: "replace",
+      path: "",
+      previous,
+      value: this.clone(this.data),
+      silent: options.silent === true
+    });
 
-            this.createAccount(
-                address
-            );
+    return this.getSnapshot();
+  }
 
-        account.balance +=
-            Number(amount);
+  static resetState(options = {}) {
+    const previous = this.getSnapshot().data;
 
-        this.updateStateRoot();
+    this.data = this.createDefaults();
 
-        return account.balance;
+    this.commit({
+      type: "reset",
+      path: "",
+      previous,
+      value: this.clone(this.data),
+      silent: options.silent === true
+    });
 
+    return this.getSnapshot();
+  }
+
+  static commit(change) {
+    this.revision += 1;
+    this.lastError = null;
+
+    const event = {
+      ...change,
+      revision: this.revision,
+      timestamp: Date.now()
+    };
+
+    if (!change.silent) {
+      this.notify(event);
+      this.emit("change", event);
+      this.emit(`change:${change.path}`, event);
     }
 
-    debit(
-        address,
-        amount
-    ) {
+    return event;
+  }
 
-        const account =
+  static notify(event) {
+    for (const listener of this.listeners) {
+      try {
+        listener(event, this.getSnapshot());
+      } catch (error) {
+        this.lastError = error;
+      }
+    }
+  }
 
-            this.createAccount(
-                address
-            );
-
-        if (
-
-            account.balance <
-            amount
-
-        ) {
-
-            throw new Error(
-                "Insufficient balance"
-            );
-
-        }
-
-        account.balance -=
-            Number(amount);
-
-        this.updateStateRoot();
-
-        return account.balance;
-
+  static subscribe(listener, options = {}) {
+    if (typeof listener !== "function") {
+      throw new TypeError("Listener must be a function");
     }
 
-    /*
-    ==========================================
-    NONCE
-    ==========================================
-    */
+    this.listeners.add(listener);
 
-    nonce(
-        address
-    ) {
-
-        return this.account(
-            address
-        ).nonce;
-
+    if (options.immediate === true) {
+      listener(
+        {
+          type: "snapshot",
+          path: "",
+          revision: this.revision,
+          timestamp: Date.now()
+        },
+        this.getSnapshot()
+      );
     }
 
-    incrementNonce(
-        address
-    ) {
+    return () => this.listeners.delete(listener);
+  }
 
-        const account =
-
-            this.createAccount(
-                address
-            );
-
-        account.nonce++;
-
-        return account.nonce;
-
+  static subscribePath(path, listener, options = {}) {
+    if (typeof listener !== "function") {
+      throw new TypeError("Listener must be a function");
     }
 
-    /*
-    ==========================================
-    VALIDATORS
-    ==========================================
-    */
+    const target = Array.isArray(path)
+      ? path.join(".")
+      : String(path);
 
-    validator(
-        address
-    ) {
+    return this.subscribe((event, snapshot) => {
+      const changed = event.path || "";
 
-        return this.validators.get(
-            address
-        );
+      if (
+        changed === target ||
+        changed.startsWith(`${target}.`) ||
+        target.startsWith(`${changed}.`) ||
+        changed === ""
+      ) {
+        listener(this.getState(target), event, snapshot);
+      }
+    }, options);
+  }
 
+  static on(eventName, listener) {
+    if (typeof listener !== "function") {
+      throw new TypeError("Listener must be a function");
     }
 
-    registerValidator(
-        validator
-    ) {
-
-        this.validators.set(
-
-            validator.address,
-
-            validator
-
-        );
-
-        this.updateStateRoot();
-
-        return validator;
-
+    if (!this.events.has(eventName)) {
+      this.events.set(eventName, new Set());
     }
 
-    /*
-    ==========================================
-    TOKENS
-    ==========================================
-    */
+    this.events.get(eventName).add(listener);
 
-    registerToken(
-        token
-    ) {
+    return () => this.off(eventName, listener);
+  }
 
-        this.tokens.set(
+  static once(eventName, listener) {
+    let unsubscribe;
 
-            token.symbol,
+    unsubscribe = this.on(eventName, (...args) => {
+      unsubscribe();
+      listener(...args);
+    });
 
-            token
+    return unsubscribe;
+  }
 
-        );
+  static off(eventName, listener) {
+    const callbacks = this.events.get(eventName);
 
-        this.updateStateRoot();
+    if (!callbacks) return false;
 
-        return token;
+    const removed = callbacks.delete(listener);
 
+    if (callbacks.size === 0) {
+      this.events.delete(eventName);
     }
 
-    token(
-        symbol
-    ) {
+    return removed;
+  }
 
-        return this.tokens.get(
-            symbol
-        );
+  static emit(eventName, payload) {
+    const callbacks = this.events.get(eventName);
 
+    if (!callbacks) return;
+
+    for (const callback of callbacks) {
+      try {
+        callback(payload);
+      } catch (error) {
+        this.lastError = error;
+      }
+    }
+  }
+
+  static async transaction(callback) {
+    if (typeof callback !== "function") {
+      throw new TypeError("Transaction callback must be a function");
     }
 
-    /*
-    ==========================================
-    APPLY TRANSACTION
-    ==========================================
-    */
+    const execute = async () => {
+      const before = this.getSnapshot().data;
 
-    async applyTransaction(
-        tx
-    ) {
+      try {
+        const result = await callback({
+          get: (path, fallback) => this.getState(path, fallback),
+          set: (path, value) =>
+            this.setState(path, value, { silent: true }),
+          update: (path, updater) =>
+            this.updateState(path, updater, { silent: true }),
+          patch: (path, patch) =>
+            this.patchState(path, patch, { silent: true }),
+          delete: path =>
+            this.deleteState(path, { silent: true })
+        });
 
-        switch (
+        this.commit({
+          type: "transaction",
+          path: "",
+          previous: before,
+          value: this.getSnapshot().data,
+          silent: false
+        });
 
-            tx.type
+        return result;
+      } catch (error) {
+        this.data = before;
+        this.revision += 1;
+        this.lastError = error;
 
-        ) {
+        this.emit("rollback", {
+          error,
+          revision: this.revision,
+          timestamp: Date.now()
+        });
 
-            case "TRANSFER":
+        throw error;
+      }
+    };
 
-                this.debit(
+    const operation = this.transactions.then(execute, execute);
 
-                    tx.sender,
+    this.transactions = operation.catch(() => undefined);
 
-                    tx.amount +
-                    tx.fee
+    return operation;
+  }
 
-                );
+  static async persist(options = {}) {
+    const storage =
+      options.storage ||
+      (typeof window !== "undefined" ? window.ChainStorage : null);
 
-                this.credit(
-
-                    tx.recipient,
-
-                    tx.amount
-
-                );
-
-                this.incrementNonce(
-                    tx.sender
-                );
-
-                break;
-
-            case "REWARD":
-
-                this.credit(
-
-                    tx.recipient,
-
-                    tx.amount
-
-                );
-
-                break;
-
-            default:
-
-                break;
-
-        }
-
-        this.updateStateRoot();
-
-        return true;
-
+    if (!storage || typeof storage.set !== "function") {
+      return false;
     }
 
-    /*
-    ==========================================
-    APPLY BLOCK
-    ==========================================
-    */
+    const key = options.key || "state";
 
-    async applyBlock(
-        block
-    ) {
+    try {
+      const success = await storage.set(key, {
+        version: this.version,
+        revision: this.revision,
+        data: this.data
+      });
 
-        for (
+      if (!success) {
+        throw new Error("Unable to persist chain state");
+      }
 
-            const tx
+      this.emit("persisted", {
+        key,
+        revision: this.revision,
+        timestamp: Date.now()
+      });
 
-            of
+      return true;
+    } catch (error) {
+      this.lastError = error;
+      this.emit("error", {
+        operation: "persist",
+        error
+      });
 
-            block.transactions
+      return false;
+    }
+  }
 
-        ) {
+  static async hydrate(options = {}) {
+    const storage =
+      options.storage ||
+      (typeof window !== "undefined" ? window.ChainStorage : null);
 
-            await this.applyTransaction(
-                tx
-            );
-
-        }
-
-        this.metadata.height =
-            block.height;
-
-        this.metadata.updatedAt =
-            Date.now();
-
-        this.updateStateRoot();
-
-        return true;
-
+    if (!storage || typeof storage.get !== "function") {
+      return false;
     }
 
-    /*
-    ==========================================
-    STATE ROOT
-    ==========================================
-    */
+    const key = options.key || "state";
 
-    updateStateRoot() {
+    try {
+      const stored = await storage.get(key, null);
 
-        const snapshot = {
+      if (!stored || typeof stored !== "object") {
+        return false;
+      }
 
-            accounts:
+      const restored =
+        stored.version === this.version && stored.data
+          ? stored.data
+          : stored.data || stored;
 
-                [...this.accounts],
+      this.replaceState(restored);
 
-            validators:
+      this.emit("hydrated", {
+        key,
+        revision: this.revision,
+        timestamp: Date.now()
+      });
 
-                [...this.validators],
+      return true;
+    } catch (error) {
+      this.lastError = error;
+      this.emit("error", {
+        operation: "hydrate",
+        error
+      });
 
-            tokens:
-
-                [...this.tokens]
-
-        };
-
-        this.metadata.stateRoot =
-
-            crypto
-
-                .createHash(
-                    "sha256"
-                )
-
-                .update(
-
-                    JSON.stringify(
-                        snapshot
-                    )
-
-                )
-
-                .digest("hex");
-
-        return this.metadata
-            .stateRoot;
-
+      return false;
     }
+  }
 
-    stateRoot() {
+  static getRevision() {
+    return this.revision;
+  }
 
-        return this.metadata
-            .stateRoot;
+  static getLastError() {
+    return this.lastError;
+  }
 
-    }
+  static getStatus() {
+    return {
+      version: this.version,
+      initialized: this.initialized,
+      revision: this.revision,
+      subscribers: this.listeners.size,
+      eventTypes: [...this.events.keys()],
+      lastError: this.lastError
+        ? String(this.lastError.message || this.lastError)
+        : null
+    };
+  }
 
-    /*
-    ==========================================
-    SNAPSHOT
-    ==========================================
-    */
-
-    snapshot() {
-
-        return {
-
-            accounts:
-                [...this.accounts],
-
-            validators:
-                [...this.validators],
-
-            tokens:
-                [...this.tokens],
-
-            metadata:
-                this.metadata
-
-        };
-
-    }
-
-    /*
-    ==========================================
-    STATISTICS
-    ==========================================
-    */
-
-    statistics() {
-
-        return {
-
-            accounts:
-                this.accounts.size,
-
-            validators:
-                this.validators.size,
-
-            tokens:
-                this.tokens.size,
-
-            height:
-                this.metadata.height,
-
-            stateRoot:
-                this.metadata
-                    .stateRoot
-
-        };
-
-    }
-
-    /*
-    ==========================================
-    HEALTH
-    ==========================================
-    */
-
-    health() {
-
-        return {
-
-            online: true,
-
-            height:
-                this.metadata.height,
-
-            accounts:
-                this.accounts.size,
-
-            timestamp:
-                Date.now()
-
-        };
-
-    }
-
+  static destroy() {
+    this.listeners.clear();
+    this.events.clear();
+    this.initialized = false;
+  }
 }
 
-module.exports = State;
+if (typeof window !== "undefined") {
+  window.ChainState = ChainState;
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = ChainState;
+}
