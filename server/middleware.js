@@ -1,608 +1,276 @@
+
 "use strict";
 
-/* ==========================================
-BXS NETWORK MIDDLEWARE
-Global Middleware Collection
-
-Modules:
-- Logger
-- Authentication
-- Authorization
-- Rate Limit
-- Validation
-- Security
-========================================== */
+/**
+ * BXS Network — Shared Middleware
+ * Version 3
+ *
+ * CommonJS + Express
+ * No business logic or blockchain operations belong here.
+ */
 
 const crypto = require("crypto");
 
-/* ==========================================
-LOGGER
-========================================== */
-
-const logger = (
-
-req,
-res,
-next
-
-)=>{
-
-const start =
-Date.now();
-
-res.on(
-"finish",
-()=>{
-
-console.log(
-`[${new Date().toISOString()}]`,
-req.method,
-req.originalUrl,
-res.statusCode,
-`${Date.now()-start}ms`
-);
-
-}
-);
-
-next();
-
+const config = {
+  requestIdHeader: "x-request-id",
+  jsonLimit: process.env.JSON_LIMIT || "1mb",
+  maxRequestIdLength: 128,
+  enableRequestLogging: process.env.NODE_ENV !== "test",
 };
 
-/* ==========================================
-REQUEST ID
-========================================== */
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-const requestId = (
+// ---------------------------------------------------------
+// Request ID
+// ---------------------------------------------------------
 
-req,
-res,
-next
+function requestId(req, res, next) {
+  const incoming = req.get(config.requestIdHeader);
+  const validIncoming =
+    typeof incoming === "string" &&
+    incoming.length <= config.maxRequestIdLength &&
+    /^[a-zA-Z0-9._-]+$/.test(incoming);
 
-)=>{
+  req.id = validIncoming ? incoming : crypto.randomUUID();
+  res.setHeader("X-Request-Id", req.id);
 
-req.requestId =
-crypto.randomUUID();
-
-res.setHeader(
-"x-request-id",
-req.requestId
-);
-
-next();
-
-};
-
-/* ==========================================
-AUTH
-========================================== */
-
-const authenticate = (
-
-req,
-res,
-next
-
-)=>{
-
-const token =
-
-req.headers.authorization
-?.replace(
-"Bearer ",
-""
-);
-
-if(!token){
-
-return res.status(401)
-.json({
-
-success:false,
-
-message:
-"Unauthorized"
-
-});
-
+  next();
 }
 
-req.user={
+// ---------------------------------------------------------
+// Request timing and logging
+// ---------------------------------------------------------
 
-id:"user-id",
+function requestLogger(req, res, next) {
+  const startedAt = Date.now();
 
-role:"user"
+  res.once("finish", () => {
+    if (!config.enableRequestLogging) return;
 
-};
+    const entry = {
+      requestId: req.id,
+      method: req.method,
+      path: req.path,
+      status: res.statusCode,
+      durationMs: Date.now() - startedAt,
+      timestamp: new Date().toISOString(),
+    };
 
-next();
+    // Do not log request bodies, authorization headers,
+    // cookies, private keys, or recovery phrases.
+    const logger = require("./logger");
+    const log =
+      typeof logger.info === "function"
+        ? logger.info.bind(logger)
+        : console.info.bind(console);
 
-};
+    log("[HTTP]", entry);
+  });
 
-/* ==========================================
-ADMIN
-========================================== */
-
-const adminOnly = (
-
-req,
-res,
-next
-
-)=>{
-
-if(
-req.user?.role !==
-"admin"
-){
-
-return res.status(403)
-.json({
-
-success:false,
-
-message:
-"Forbidden"
-
-});
-
+  next();
 }
 
-next();
+// ---------------------------------------------------------
+// Security headers
+// ---------------------------------------------------------
 
-};
+function securityHeaders(req, res, next) {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-site");
 
-/* ==========================================
-RATE LIMIT
-========================================== */
-
-const requests =
-new Map();
-
-const rateLimit = (
-
-limit = 100,
-windowMs = 60000
-
-)=>{
-
-return (
-
-req,
-res,
-next
-
-)=>{
-
-const ip =
-req.ip;
-
-const now =
-Date.now();
-
-if(
-!requests.has(ip)
-){
-
-requests.set(
-ip,
-[]
-);
-
+  next();
 }
 
-const hits =
-requests
-.get(ip)
-.filter(
-time =>
-now-time<windowMs
-);
+// ---------------------------------------------------------
+// Content type checks
+// ---------------------------------------------------------
 
-hits.push(now);
+function requireJsonForWrites(req, res, next) {
+  if (SAFE_METHODS.has(req.method)) {
+    return next();
+  }
 
-requests.set(
-ip,
-hits
-);
+  // Let multipart and other explicitly supported content types
+  // be handled by their dedicated parsers/routes.
+  if (
+    req.is("application/json") ||
+    req.is("application/*+json") ||
+    req.is("multipart/form-data") ||
+    req.is("application/x-www-form-urlencoded")
+  ) {
+    return next();
+  }
 
-if(
-hits.length > limit
-){
-
-return res.status(429)
-.json({
-
-success:false,
-
-message:
-"Too Many Requests"
-
-});
-
+  return res.status(415).json({
+    success: false,
+    error: {
+      code: "UNSUPPORTED_MEDIA_TYPE",
+      message: "Unsupported request content type.",
+    },
+    requestId: req.id,
+  });
 }
 
-next();
+// ---------------------------------------------------------
+// Basic request validation
+// ---------------------------------------------------------
 
-};
+function validateRequestBasics(options = {}) {
+  const maxUrlLength = options.maxUrlLength ?? 8192;
 
-};
+  return function requestBasics(req, res, next) {
+    if (req.originalUrl.length > maxUrlLength) {
+      return res.status(414).json({
+        success: false,
+        error: {
+          code: "URI_TOO_LONG",
+          message: "Request URL is too long.",
+        },
+        requestId: req.id,
+      });
+    }
 
-/* ==========================================
-API KEY
-========================================== */
-
-const apiKey = (
-
-req,
-res,
-next
-
-)=>{
-
-const key =
-
-req.headers[
-"x-api-key"
-];
-
-if(!key){
-
-return res.status(401)
-.json({
-
-success:false,
-
-message:
-"API Key Required"
-
-});
-
+    next();
+  };
 }
 
-next();
+// ---------------------------------------------------------
+// Async handler utility
+// Useful with Express versions that don't automatically
+// forward rejected async route-handler promises.
+// ---------------------------------------------------------
 
-};
+function asyncHandler(handler) {
+  if (typeof handler !== "function") {
+    throw new TypeError("asyncHandler expects a function.");
+  }
 
-/* ==========================================
-VALIDATION
-========================================== */
-
-const validateWallet = (
-
-req,
-res,
-next
-
-)=>{
-
-const address =
-
-req.params.address ||
-req.body.address;
-
-if(
-!address
-){
-
-return next();
-
+  return function wrappedHandler(req, res, next) {
+    Promise.resolve(handler(req, res, next)).catch(next);
+  };
 }
 
-const valid =
+// ---------------------------------------------------------
+// Not found handler
+// ---------------------------------------------------------
 
-/^bx[a-zA-Z0-9]{40}$/
-.test(address);
-
-if(!valid){
-
-return res.status(400)
-.json({
-
-success:false,
-
-message:
-"Invalid Wallet Address"
-
-});
-
+function notFound(req, res) {
+  res.status(404).json({
+    success: false,
+    error: {
+      code: "NOT_FOUND",
+      message: "Resource not found.",
+    },
+    requestId: req.id,
+  });
 }
 
-next();
+// ---------------------------------------------------------
+// Central error handler
+// ---------------------------------------------------------
 
-};
+function errorHandler(err, req, res, next) {
+  if (res.headersSent) {
+    return next(err);
+  }
 
-const validateContract=(
+  const rawStatus = Number(err.status || err.statusCode);
+  const status =
+    Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus <= 599
+      ? rawStatus
+      : 500;
 
-req,
-res,
-next
+  const isProduction = process.env.NODE_ENV === "production";
 
-)=>{
+  if (status >= 500) {
+    const logger = require("./logger");
+    const log =
+      typeof logger.error === "function"
+        ? logger.error.bind(logger)
+        : console.error.bind(console);
 
-const address =
+    log("[HTTP_ERROR]", {
+      requestId: req.id,
+      method: req.method,
+      path: req.path,
+      status,
+      message: err.message,
+      timestamp: new Date().toISOString(),
+    });
+  }
 
-req.params.address ||
-req.body.address;
+  const response = {
+    success: false,
+    error: {
+      code: err.code || (status === 500 ? "INTERNAL_SERVER_ERROR" : "REQUEST_ERROR"),
+      message:
+        status >= 500 && isProduction
+          ? "An internal server error occurred."
+          : err.message || "Request failed.",
+    },
+    requestId: req.id,
+  };
 
-if(
-!address
-){
+  // Only expose explicitly safe validation details.
+  if (
+    status < 500 &&
+    Array.isArray(err.validationErrors)
+  ) {
+    response.error.details = err.validationErrors;
+  }
 
-return next();
-
+  return res.status(status).json(response);
 }
 
-const valid =
+// ---------------------------------------------------------
+// Combined middleware
+//
+// app.js can use:
+//   app.use(middleware.createMiddleware());
+// ---------------------------------------------------------
 
-/^xb[a-zA-Z0-9]{40}$/
-.test(address);
+function createMiddleware(options = {}) {
+  const stack = [
+    requestId,
+    securityHeaders,
+    validateRequestBasics(options),
+    requestLogger,
+  ];
 
-if(!valid){
+  if (options.requireJsonForWrites === true) {
+    stack.push(requireJsonForWrites);
+  }
 
-return res.status(400)
-.json({
+  return function bxsMiddleware(req, res, next) {
+    let index = 0;
 
-success:false,
+    function run(error) {
+      if (error) return next(error);
 
-message:
-"Invalid Contract Address"
+      const handler = stack[index++];
+      if (!handler) return next();
 
-});
+      try {
+        handler(req, res, run);
+      } catch (err) {
+        next(err);
+      }
+    }
 
+    run();
+  };
 }
 
-next();
-
-};
-
-/* ==========================================
-BODY LIMIT
-========================================== */
-
-const bodyGuard = (
-
-req,
-res,
-next
-
-)=>{
-
-const size =
-
-JSON.stringify(
-req.body || {}
-).length;
-
-if(
-size >
-1024*1024
-){
-
-return res.status(413)
-.json({
-
-success:false,
-
-message:
-"Payload Too Large"
-
-});
-
-}
-
-next();
-
-};
-
-/* ==========================================
-SANITIZE
-========================================== */
-
-const sanitize = (
-
-req,
-res,
-next
-
-)=>{
-
-const clean=(obj)=>{
-
-if(
-typeof obj==="string"
-){
-
-return obj
-.replace(
-/</g,
-"&lt;"
-)
-.replace(
-/>/g,
-"&gt;"
-);
-
-}
-
-if(
-typeof obj==="object" &&
-obj!==null
-){
-
-Object.keys(obj)
-.forEach(key=>{
-
-obj[key]=
-clean(obj[key]);
-
-});
-
-}
-
-return obj;
-
-};
-
-req.body=
-clean(
-req.body
-);
-
-next();
-
-};
-
-/* ==========================================
-NETWORK STATUS
-========================================== */
-
-const networkOnline = (
-
-req,
-res,
-next
-
-)=>{
-
-const online=true;
-
-if(!online){
-
-return res.status(503)
-.json({
-
-success:false,
-
-message:
-"Network Offline"
-
-});
-
-}
-
-next();
-
-};
-
-/* ==========================================
-AUDIT
-========================================== */
-
-const audit = (
-
-req,
-res,
-next
-
-)=>{
-
-console.log({
-
-requestId:
-req.requestId,
-
-ip:req.ip,
-
-method:
-req.method,
-
-url:
-req.originalUrl
-
-});
-
-next();
-
-};
-
-/* ==========================================
-ERROR HANDLER
-========================================== */
-
-const errorHandler=(
-
-error,
-req,
-res,
-next
-
-)=>{
-
-console.error(
-error
-);
-
-res.status(500)
-.json({
-
-success:false,
-
-message:
-"Internal Server Error",
-
-requestId:
-req.requestId
-
-});
-
-};
-
-/* ==========================================
-NOT FOUND
-========================================== */
-
-const notFound=(
-
-req,
-res
-
-)=>{
-
-res.status(404)
-.json({
-
-success:false,
-
-message:
-"Route Not Found"
-
-});
-
-};
-
-/* ==========================================
-EXPORTS
-========================================== */
-
-module.exports={
-
-logger,
-
-requestId,
-
-authenticate,
-
-adminOnly,
-
-rateLimit,
-
-apiKey,
-
-validateWallet,
-
-validateContract,
-
-bodyGuard,
-
-sanitize,
-
-networkOnline,
-
-audit,
-
-errorHandler,
-
-notFound
-
-};
+module.exports = createMiddleware;
+module.exports.createMiddleware = createMiddleware;
+module.exports.requestId = requestId;
+module.exports.requestLogger = requestLogger;
+module.exports.securityHeaders = securityHeaders;
+module.exports.requireJsonForWrites = requireJsonForWrites;
+module.exports.validateRequestBasics = validateRequestBasics;
+module.exports.asyncHandler = asyncHandler;
+module.exports.notFound = notFound;
+module.exports.errorHandler = errorHandler;
+module.exports.config = config;
