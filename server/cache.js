@@ -1,673 +1,299 @@
+
 "use strict";
 
-/* ==========================================
-BXS NETWORK CACHE SYSTEM
-Version: 1.0.0
+const { EventEmitter } = require("events");
 
-Features:
-- Memory Cache
-- TTL Support
-- Auto Cleanup
-- Tags
-- Statistics
-- API Cache
-- Blockchain Cache
-========================================== */
+const DEFAULT_TTL_MS = 60 * 1000;
+const DEFAULT_MAX_ENTRIES = 5000;
+const CLEANUP_INTERVAL_MS = 30 * 1000;
 
-class BXCache {
+class MemoryCache extends EventEmitter {
+  constructor(options = {}) {
+    super();
 
-constructor(){
+    this.defaultTtlMs = this.validateTtl(
+      options.defaultTtlMs ?? DEFAULT_TTL_MS
+    );
 
-this.store = new Map();
+    this.maxEntries = this.validatePositiveInteger(
+      options.maxEntries ?? DEFAULT_MAX_ENTRIES,
+      "maxEntries"
+    );
 
-this.stats = {
+    this.store = new Map();
 
-hits:0,
+    this.stats = {
+      hits: 0,
+      misses: 0,
+      sets: 0,
+      deletes: 0,
+      evictions: 0,
+      expirations: 0,
+    };
 
-misses:0,
+    this.cleanupTimer = setInterval(() => {
+      this.cleanupExpired();
+    }, options.cleanupIntervalMs ?? CLEANUP_INTERVAL_MS);
 
-sets:0,
+    this.cleanupTimer.unref?.();
+  }
 
-deletes:0
+  validatePositiveInteger(value, name) {
+    if (!Number.isInteger(value) || value < 1) {
+      throw new TypeError(`${name} must be a positive integer`);
+    }
 
-};
+    return value;
+  }
 
-this.startCleanup();
+  validateTtl(value) {
+    if (!Number.isFinite(value) || value < 0) {
+      throw new TypeError("TTL must be a non-negative number");
+    }
 
+    return value;
+  }
+
+  validateKey(key) {
+    if (typeof key !== "string" || key.trim().length === 0) {
+      throw new TypeError("Cache key must be a non-empty string");
+    }
+
+    return key;
+  }
+
+  isExpired(entry) {
+    return entry.expiresAt !== null && entry.expiresAt <= Date.now();
+  }
+
+  removeExpiredEntry(key, entry) {
+    if (!this.isExpired(entry)) {
+      return false;
+    }
+
+    this.store.delete(key);
+    this.stats.expirations++;
+
+    this.emit("expired", { key });
+
+    return true;
+  }
+
+  get(key) {
+    this.validateKey(key);
+
+    const entry = this.store.get(key);
+
+    if (!entry) {
+      this.stats.misses++;
+      return undefined;
+    }
+
+    if (this.removeExpiredEntry(key, entry)) {
+      this.stats.misses++;
+      return undefined;
+    }
+
+    // Refresh insertion order to provide LRU-style eviction.
+    this.store.delete(key);
+    this.store.set(key, entry);
+
+    this.stats.hits++;
+
+    return entry.value;
+  }
+
+  has(key) {
+    this.validateKey(key);
+
+    const entry = this.store.get(key);
+
+    if (!entry) {
+      return false;
+    }
+
+    if (this.removeExpiredEntry(key, entry)) {
+      return false;
+    }
+
+    return true;
+  }
+
+  set(key, value, ttlMs = this.defaultTtlMs) {
+    this.validateKey(key);
+    this.validateTtl(ttlMs);
+
+    if (ttlMs === 0) {
+      this.delete(key);
+      return this;
+    }
+
+    const expiresAt =
+      ttlMs === Infinity ? null : Date.now() + ttlMs;
+
+    if (this.store.has(key)) {
+      this.store.delete(key);
+    }
+
+    this.store.set(key, {
+      value,
+      createdAt: Date.now(),
+      expiresAt,
+    });
+
+    this.stats.sets++;
+
+    this.evictOverflow();
+
+    this.emit("set", { key, expiresAt });
+
+    return this;
+  }
+
+  delete(key) {
+    this.validateKey(key);
+
+    const deleted = this.store.delete(key);
+
+    if (deleted) {
+      this.stats.deletes++;
+      this.emit("delete", { key });
+    }
+
+    return deleted;
+  }
+
+  del(key) {
+    return this.delete(key);
+  }
+
+  clear() {
+    const previousSize = this.store.size;
+
+    this.store.clear();
+
+    this.emit("clear", { previousSize });
+
+    return previousSize;
+  }
+
+  evictOverflow() {
+    while (this.store.size > this.maxEntries) {
+      const oldestKey = this.store.keys().next().value;
+
+      if (oldestKey === undefined) {
+        break;
+      }
+
+      this.store.delete(oldestKey);
+      this.stats.evictions++;
+
+      this.emit("evict", { key: oldestKey });
+    }
+  }
+
+  cleanupExpired() {
+    const now = Date.now();
+    let removed = 0;
+
+    for (const [key, entry] of this.store.entries()) {
+      if (entry.expiresAt !== null && entry.expiresAt <= now) {
+        this.store.delete(key);
+        this.stats.expirations++;
+        removed++;
+
+        this.emit("expired", { key });
+      }
+    }
+
+    return removed;
+  }
+
+  getOrSet(key, factory, ttlMs = this.defaultTtlMs) {
+    this.validateKey(key);
+
+    if (typeof factory !== "function") {
+      throw new TypeError("factory must be a function");
+    }
+
+    const existing = this.get(key);
+
+    if (existing !== undefined) {
+      return existing;
+    }
+
+    const value = factory();
+
+    if (value && typeof value.then === "function") {
+      return value.then((resolvedValue) => {
+        this.set(key, resolvedValue, ttlMs);
+        return resolvedValue;
+      });
+    }
+
+    this.set(key, value, ttlMs);
+
+    return value;
+  }
+
+  async getOrSetAsync(key, factory, ttlMs = this.defaultTtlMs) {
+    this.validateKey(key);
+
+    if (typeof factory !== "function") {
+      throw new TypeError("factory must be a function");
+    }
+
+    const existing = this.get(key);
+
+    if (existing !== undefined) {
+      return existing;
+    }
+
+    const value = await factory();
+
+    this.set(key, value, ttlMs);
+
+    return value;
+  }
+
+  keys() {
+    this.cleanupExpired();
+    return [...this.store.keys()];
+  }
+
+  size() {
+    this.cleanupExpired();
+    return this.store.size;
+  }
+
+  getStats() {
+    const totalRequests = this.stats.hits + this.stats.misses;
+
+    return {
+      ...this.stats,
+      entries: this.store.size,
+      maxEntries: this.maxEntries,
+      hitRate:
+        totalRequests === 0
+          ? 0
+          : Number((this.stats.hits / totalRequests).toFixed(4)),
+    };
+  }
+
+  resetStats() {
+    for (const key of Object.keys(this.stats)) {
+      this.stats[key] = 0;
+    }
+  }
+
+  close() {
+    clearInterval(this.cleanupTimer);
+    this.removeAllListeners();
+  }
 }
 
-/* ==========================================
-SET
-========================================== */
-
-set(
-key,
-value,
-ttl = 300
-){
-
-const expiresAt =
-
-Date.now() +
-(ttl * 1000);
-
-this.store.set(
-key,
-{
-value,
-expiresAt
-}
-);
-
-this.stats.sets++;
-
-return value;
-
-}
-
-/* ==========================================
-GET
-========================================== */
-
-get(key){
-
-const item =
-this.store.get(key);
-
-if(!item){
-
-this.stats.misses++;
-
-return null;
-
-}
-
-if(
-Date.now() >
-item.expiresAt
-){
-
-this.store.delete(key);
-
-this.stats.misses++;
-
-return null;
-
-}
-
-this.stats.hits++;
-
-return item.value;
-
-}
-
-/* ==========================================
-HAS
-========================================== */
-
-has(key){
-
-return (
-this.get(key) !== null
-);
-
-}
-
-/* ==========================================
-DELETE
-========================================== */
-
-delete(key){
-
-this.stats.deletes++;
-
-return this.store.delete(
-key
-);
-
-}
-
-/* ==========================================
-CLEAR
-========================================== */
-
-clear(){
-
-this.store.clear();
-
-}
-
-/* ==========================================
-REMEMBER
-========================================== */
-
-async remember(
-key,
-ttl,
-callback
-){
-
-const cached =
-this.get(key);
-
-if(cached){
-
-return cached;
-
-}
-
-const result =
-await callback();
-
-this.set(
-key,
-result,
-ttl
-);
-
-return result;
-
-}
-
-/* ==========================================
-INCREMENT
-========================================== */
-
-increment(
-key,
-value = 1
-){
-
-const current =
-this.get(key) || 0;
-
-const next =
-current + value;
-
-this.set(
-key,
-next
-);
-
-return next;
-
-}
-
-/* ==========================================
-DECREMENT
-========================================== */
-
-decrement(
-key,
-value = 1
-){
-
-const current =
-this.get(key) || 0;
-
-const next =
-current - value;
-
-this.set(
-key,
-next
-);
-
-return next;
-
-}
-
-/* ==========================================
-KEYS
-========================================== */
-
-keys(){
-
-return [
-...this.store.keys()
-];
-
-}
-
-/* ==========================================
-SIZE
-========================================== */
-
-size(){
-
-return this.store.size;
-
-}
-
-/* ==========================================
-CLEANUP
-========================================== */
-
-cleanup(){
-
-const now =
-Date.now();
-
-for(
-
-const [key,item]
-
-of this.store
-
-){
-
-if(
-now >
-item.expiresAt
-){
-
-this.store.delete(
-key
-);
-
-}
-
-}
-
-}
-
-/* ==========================================
-AUTO CLEANUP
-========================================== */
-
-startCleanup(){
-
-setInterval(()=>{
-
-this.cleanup();
-
-},60000);
-
-}
-
-/* ==========================================
-STATS
-========================================== */
-
-info(){
-
-return {
-
-items:
-this.store.size,
-
-hits:
-this.stats.hits,
-
-misses:
-this.stats.misses,
-
-sets:
-this.stats.sets,
-
-deletes:
-this.stats.deletes,
-
-hitRate:
-
-this.stats.hits +
-this.stats.misses
-
-?
-
-(
-
-this.stats.hits /
-
-(
-
-this.stats.hits +
-this.stats.misses
-
-)
-
-*100
-
-).toFixed(2)
-
-:
-
-0
-
-};
-
-}
-
-/* ==========================================
-API CACHE
-========================================== */
-
-apiKey(
-method,
-url
-){
-
-return `api:${method}:${url}`;
-
-}
-
-/* ==========================================
-BLOCK CACHE
-========================================== */
-
-block(
-height,
-data
-){
-
-return this.set(
-
-`block:${height}`,
-
-data,
-
-600
-
-);
-
-}
-
-getBlock(height){
-
-return this.get(
-
-`block:${height}`
-
-);
-
-}
-
-/* ==========================================
-TRANSACTION CACHE
-========================================== */
-
-transaction(
-hash,
-data
-){
-
-return this.set(
-
-`tx:${hash}`,
-
-data,
-
-600
-
-);
-
-}
-
-getTransaction(hash){
-
-return this.get(
-
-`tx:${hash}`
-
-);
-
-}
-
-/* ==========================================
-WALLET CACHE
-========================================== */
-
-wallet(
-address,
-data
-){
-
-return this.set(
-
-`wallet:${address}`,
-
-data,
-
-300
-
-);
-
-}
-
-getWallet(address){
-
-return this.get(
-
-`wallet:${address}`
-
-);
-
-}
-
-/* ==========================================
-VALIDATOR CACHE
-========================================== */
-
-validator(
-id,
-data
-){
-
-return this.set(
-
-`validator:${id}`,
-
-data,
-
-300
-
-);
-
-}
-
-getValidator(id){
-
-return this.get(
-
-`validator:${id}`
-
-);
-
-}
-
-/* ==========================================
-PROJECT CACHE
-========================================== */
-
-project(
-id,
-data
-){
-
-return this.set(
-
-`project:${id}`,
-
-data,
-
-300
-
-);
-
-}
-
-getProject(id){
-
-return this.get(
-
-`project:${id}`
-
-);
-
-}
-
-/* ==========================================
-DAO CACHE
-========================================== */
-
-dao(
-id,
-data
-){
-
-return this.set(
-
-`dao:${id}`,
-
-data,
-
-300
-
-);
-
-}
-
-getDAO(id){
-
-return this.get(
-
-`dao:${id}`
-
-);
-
-}
-
-/* ==========================================
-MARKET CACHE
-========================================== */
-
-market(
-pair,
-data
-){
-
-return this.set(
-
-`market:${pair}`,
-
-data,
-
-60
-
-);
-
-}
-
-getMarket(pair){
-
-return this.get(
-
-`market:${pair}`
-
-);
-
-}
-
-/* ==========================================
-NETWORK STATS
-========================================== */
-
-network(data){
-
-return this.set(
-
-"network:stats",
-
-data,
-
-30
-
-);
-
-}
-
-networkStats(){
-
-return this.get(
-"network:stats"
-);
-
-}
-
-}
-
-/* ==========================================
-INSTANCE
-========================================== */
-
-const cache =
-new BXCache();
-
-/* ==========================================
-MIDDLEWARE
-========================================== */
-
-function cacheMiddleware(
-ttl = 60
-){
-
-return (
-
-req,
-res,
-next
-
-)=>{
-
-const key =
-
-`${req.method}:${req.originalUrl}`;
-
-const cached =
-cache.get(key);
-
-if(cached){
-
-return res.json(
-cached
-);
-
-}
-
-const original =
-res.json;
-
-res.json = function(data){
-
-cache.set(
-key,
-data,
-ttl
-);
-
-return original.call(
-this,
-data
-);
-
-};
-
-next();
-
-};
-
-}
-
-/* ==========================================
-EXPORTS
-========================================== */
-
-module.exports = {
-
-BXCache,
-
-cache,
-
-cacheMiddleware
-
-};
+const cache = new MemoryCache();
+
+module.exports = cache;
+module.exports.MemoryCache = MemoryCache;
+module.exports.createCache = (options) => new MemoryCache(options);
