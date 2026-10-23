@@ -1,498 +1,479 @@
+
 "use strict";
 
-/* ==========================================
-BXS NETWORK SCHEDULER
-Cron & Background Jobs Engine
+const cron = require("node-cron");
+const crypto = require("crypto");
 
-Version: 1.0.0
+const DEFAULT_TIMEZONE = process.env.SCHEDULER_TIMEZONE || "UTC";
+const MAX_HISTORY = 200;
 
-Modules:
-- Blockchain
-- Validators
-- Treasury
-- DAO
-- Monitoring
-- Cache
-- Backup
-========================================== */
+let logger = console;
+let initialized = false;
+let shuttingDown = false;
 
-const EventEmitter =
-require("events");
+const jobs = new Map();
+const history = [];
 
-/* ==========================================
-SCHEDULER
-========================================== */
-
-class BXScheduler extends EventEmitter {
-
-constructor(){
-
-super();
-
-this.jobs =
-new Map();
-
-this.history = [];
-
-this.running = false;
-
+function log(level, message, metadata = {}) {
+  try {
+    if (typeof logger[level] === "function") {
+      logger[level](message, metadata);
+    }
+  } catch {
+    // Logging must not interrupt scheduled work.
+  }
 }
 
-/* ==========================================
-REGISTER JOB
-========================================== */
+function validateName(name) {
+  if (
+    typeof name !== "string" ||
+    !/^[a-zA-Z0-9:_-]{1,100}$/.test(name)
+  ) {
+    throw new TypeError(
+      "Task name must be 1-100 characters: letters, numbers, :, _ or -"
+    );
+  }
 
-register(
-name,
-interval,
-handler
-){
-
-this.jobs.set(
-name,
-{
-name,
-interval,
-handler,
-timer:null,
-runs:0,
-lastRun:null,
-enabled:true
-}
-);
-
-return this;
-
+  return name;
 }
 
-/* ==========================================
-START JOB
-========================================== */
-
-startJob(name){
-
-const job =
-this.jobs.get(name);
-
-if(!job) return false;
-
-if(job.timer)
-clearInterval(job.timer);
-
-job.timer =
-setInterval(
-async()=>{
-
-try{
-
-job.runs++;
-job.lastRun=
-Date.now();
-
-await job.handler();
-
-this.history.unshift({
-
-job:name,
-
-success:true,
-
-time:Date.now()
-
-});
-
-this.emit(
-"job:success",
-name
-);
-
-}catch(error){
-
-console.error(
-`Job Error [${name}]`,
-error
-);
-
-this.history.unshift({
-
-job:name,
-
-success:false,
-
-error:error.message,
-
-time:Date.now()
-
-});
-
-this.emit(
-"job:error",
-{
-name,
-error
-}
-);
-
+function validateCronExpression(expression) {
+  if (
+    typeof expression !== "string" ||
+    !cron.validate(expression)
+  ) {
+    throw new TypeError(`Invalid cron expression: ${expression}`);
+  }
 }
 
-},
-job.interval
-);
+function validatePositiveInteger(value, name, allowZero = false) {
+  const minimum = allowZero ? 0 : 1;
 
-return true;
+  if (!Number.isInteger(value) || value < minimum) {
+    throw new TypeError(
+      `${name} must be an integer >= ${minimum}`
+    );
+  }
 
+  return value;
 }
 
-/* ==========================================
-START ALL
-========================================== */
+function addHistory(entry) {
+  history.push({
+    id: crypto.randomUUID(),
+    timestamp: new Date().toISOString(),
+    ...entry,
+  });
 
-start(){
-
-if(this.running)
-return;
-
-this.running=true;
-
-for(
-const [name]
-of this.jobs
-){
-
-this.startJob(name);
-
+  while (history.length > MAX_HISTORY) {
+    history.shift();
+  }
 }
 
-console.log(
-"BX Scheduler Started"
-);
+async function executeTask(task, source = "scheduled") {
+  if (shuttingDown || task.running) {
+    return {
+      skipped: true,
+      reason: shuttingDown ? "shutting_down" : "already_running",
+    };
+  }
 
+  task.running = true;
+  task.lastStartedAt = new Date().toISOString();
+
+  const started = Date.now();
+  let lastError = null;
+  let attempts = 0;
+
+  try {
+    for (
+      let attempt = 0;
+      attempt <= task.retries;
+      attempt++
+    ) {
+      attempts++;
+
+      try {
+        const result = await task.handler({
+          taskName: task.name,
+          source,
+          attempt: attempts,
+          signal: task.abortController.signal,
+        });
+
+        task.lastStatus = "success";
+        task.lastError = null;
+        task.lastFinishedAt = new Date().toISOString();
+        task.runCount++;
+
+        addHistory({
+          taskName: task.name,
+          source,
+          status: "success",
+          attempts,
+          durationMs: Date.now() - started,
+        });
+
+        log("info", "Scheduled task completed", {
+          taskName: task.name,
+          source,
+          attempts,
+          durationMs: Date.now() - started,
+        });
+
+        return {
+          success: true,
+          result,
+          attempts,
+        };
+      } catch (error) {
+        lastError = error;
+
+        log("warn", "Scheduled task attempt failed", {
+          taskName: task.name,
+          attempt: attempts,
+          error: error.message,
+        });
+
+        if (attempt < task.retries) {
+          const delay =
+            task.retryDelayMs * Math.pow(2, attempt);
+
+          await new Promise((resolve) => {
+            setTimeout(resolve, delay);
+          });
+
+          if (shuttingDown || task.abortController.signal.aborted) {
+            throw new Error("Task aborted during retry");
+          }
+        }
+      }
+    }
+
+    throw lastError || new Error("Task failed");
+  } catch (error) {
+    task.lastStatus = "failed";
+    task.lastError = error.message;
+    task.lastFinishedAt = new Date().toISOString();
+    task.failureCount++;
+
+    addHistory({
+      taskName: task.name,
+      source,
+      status: "failed",
+      attempts,
+      durationMs: Date.now() - started,
+      error: error.message,
+    });
+
+    log("error", "Scheduled task failed", {
+      taskName: task.name,
+      source,
+      attempts,
+      error: error.message,
+    });
+
+    return {
+      success: false,
+      error: error.message,
+      attempts,
+    };
+  } finally {
+    task.running = false;
+  }
 }
 
-/* ==========================================
-STOP
-========================================== */
+function registerTask(options = {}) {
+  const {
+    name,
+    schedule,
+    handler,
+    timezone = DEFAULT_TIMEZONE,
+    retries = 2,
+    retryDelayMs = 1000,
+    runOnStart = false,
+    enabled = true,
+    scheduled = true,
+  } = options;
 
-stop(){
+  validateName(name);
+  validateCronExpression(schedule);
 
-for(
-const [,job]
-of this.jobs
-){
+  if (typeof handler !== "function") {
+    throw new TypeError("Task handler must be a function");
+  }
 
-if(job.timer){
+  validatePositiveInteger(retries, "retries", true);
+  validatePositiveInteger(retryDelayMs, "retryDelayMs", true);
 
-clearInterval(
-job.timer
-);
+  if (jobs.has(name)) {
+    throw new Error(`Task already registered: ${name}`);
+  }
 
+  if (typeof timezone !== "string" || !timezone.trim()) {
+    throw new TypeError("timezone must be a non-empty string");
+  }
+
+  const task = {
+    name,
+    schedule,
+    handler,
+    timezone,
+    retries,
+    retryDelayMs,
+    enabled: Boolean(enabled),
+    scheduled: Boolean(scheduled),
+    running: false,
+    runCount: 0,
+    failureCount: 0,
+    lastStatus: "never_run",
+    lastError: null,
+    lastStartedAt: null,
+    lastFinishedAt: null,
+    abortController: new AbortController(),
+    cronJob: null,
+  };
+
+  if (task.enabled && task.scheduled) {
+    task.cronJob = cron.schedule(
+      schedule,
+      () => {
+        executeTask(task, "scheduled").catch((error) => {
+          log("error", "Unexpected scheduler error", {
+            taskName: name,
+            error: error.message,
+          });
+        });
+      },
+      {
+        timezone,
+        name,
+        noOverlap: true,
+      }
+    );
+  }
+
+  jobs.set(name, task);
+
+  log("info", "Scheduled task registered", {
+    name,
+    schedule,
+    timezone,
+    enabled: task.enabled,
+  });
+
+  if (runOnStart && task.enabled) {
+    executeTask(task, "startup").catch((error) => {
+      log("error", "Startup task failed", {
+        taskName: name,
+        error: error.message,
+      });
+    });
+  }
+
+  return getTask(name);
 }
 
+function getTask(name) {
+  const task = jobs.get(name);
+
+  if (!task) {
+    return null;
+  }
+
+  return {
+    name: task.name,
+    schedule: task.schedule,
+    timezone: task.timezone,
+    enabled: task.enabled,
+    scheduled: task.scheduled,
+    running: task.running,
+    runCount: task.runCount,
+    failureCount: task.failureCount,
+    lastStatus: task.lastStatus,
+    lastError: task.lastError,
+    lastStartedAt: task.lastStartedAt,
+    lastFinishedAt: task.lastFinishedAt,
+  };
 }
 
-this.running=false;
-
+function listTasks() {
+  return Array.from(jobs.keys()).map(getTask);
 }
 
-/* ==========================================
-STOP JOB
-========================================== */
+function runTask(name) {
+  const task = jobs.get(name);
 
-stopJob(name){
+  if (!task) {
+    throw new Error(`Task not found: ${name}`);
+  }
 
-const job=
-this.jobs.get(name);
+  if (!task.enabled) {
+    throw new Error(`Task is disabled: ${name}`);
+  }
 
-if(
-job &&
-job.timer
-){
-
-clearInterval(
-job.timer
-);
-
+  return executeTask(task, "manual");
 }
 
+function stopTask(name) {
+  const task = jobs.get(name);
+
+  if (!task) {
+    return false;
+  }
+
+  if (task.cronJob) {
+    task.cronJob.stop();
+  }
+
+  task.enabled = false;
+
+  log("info", "Scheduled task stopped", { name });
+
+  return true;
 }
 
-/* ==========================================
-RUN NOW
-========================================== */
+function startTask(name) {
+  const task = jobs.get(name);
 
-async run(name){
+  if (!task) {
+    throw new Error(`Task not found: ${name}`);
+  }
 
-const job=
-this.jobs.get(name);
+  if (shuttingDown) {
+    throw new Error("Scheduler is shutting down");
+  }
 
-if(!job)
-return false;
+  task.enabled = true;
 
-await job.handler();
+  if (task.scheduled && task.cronJob) {
+    task.cronJob.start();
+  } else if (task.scheduled) {
+    task.cronJob = cron.schedule(
+      task.schedule,
+      () => {
+        executeTask(task, "scheduled").catch((error) => {
+          log("error", "Scheduled task failed unexpectedly", {
+            taskName: name,
+            error: error.message,
+          });
+        });
+      },
+      {
+        timezone: task.timezone,
+        name: task.name,
+        noOverlap: true,
+      }
+    );
+  }
 
-return true;
+  log("info", "Scheduled task started", { name });
 
+  return getTask(name);
 }
 
-/* ==========================================
-INFO
-========================================== */
+function unregisterTask(name) {
+  const task = jobs.get(name);
 
-info(){
+  if (!task) {
+    return false;
+  }
 
-return {
+  if (task.running) {
+    throw new Error(
+      `Cannot unregister a running task: ${name}`
+    );
+  }
 
-running:
-this.running,
+  if (task.cronJob) {
+    task.cronJob.stop();
+    task.cronJob.destroy();
+  }
 
-jobs:
-this.jobs.size,
+  task.abortController.abort();
+  jobs.delete(name);
 
-history:
-this.history.length
+  log("info", "Scheduled task unregistered", { name });
 
-};
-
+  return true;
 }
 
-/* ==========================================
-LIST
-========================================== */
+function getHistory(options = {}) {
+  const limit = Math.min(
+    Math.max(Number.parseInt(options.limit, 10) || 50, 1),
+    MAX_HISTORY
+  );
 
-list(){
+  const taskName = options.taskName;
 
-return Array.from(
+  const filtered = taskName
+    ? history.filter((entry) => entry.taskName === taskName)
+    : history;
 
-this.jobs.values()
-
-).map(job=>({
-
-name:
-job.name,
-
-interval:
-job.interval,
-
-runs:
-job.runs,
-
-lastRun:
-job.lastRun
-
-}));
-
+  return filtered.slice(-limit).reverse();
 }
 
+function initialize(options = {}) {
+  if (initialized) {
+    return module.exports;
+  }
+
+  logger = options.logger || console;
+  shuttingDown = false;
+  initialized = true;
+
+  log("info", "Scheduler initialized");
+
+  return module.exports;
 }
 
-/* ==========================================
-INSTANCE
-========================================== */
+async function shutdown(options = {}) {
+  shuttingDown = true;
 
-const scheduler =
-new BXScheduler();
+  for (const task of jobs.values()) {
+    if (task.cronJob) {
+      task.cronJob.stop();
+    }
+  }
 
-/* ==========================================
-BLOCKCHAIN JOBS
-========================================== */
+  const waitForRunning = options.waitForRunning !== false;
+  const timeoutMs = options.timeoutMs ?? 10000;
 
-scheduler.register(
+  if (waitForRunning) {
+    const deadline = Date.now() + timeoutMs;
 
-"block-generator",
+    while (
+      Array.from(jobs.values()).some((task) => task.running) &&
+      Date.now() < deadline
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
 
-10000,
+  for (const task of jobs.values()) {
+    if (task.cronJob) {
+      task.cronJob.destroy();
+    }
 
-async()=>{
+    if (task.running) {
+      task.abortController.abort();
+    }
+  }
 
-console.log(
-"[CHAIN] New Block"
-);
+  initialized = false;
 
-/* generate block */
-
+  log("info", "Scheduler shut down");
 }
-
-);
-
-scheduler.register(
-
-"validator-rewards",
-
-60000,
-
-async()=>{
-
-console.log(
-"[VALIDATOR] Rewards"
-);
-
-/* distribute rewards */
-
-}
-
-);
-
-/* ==========================================
-DAO
-========================================== */
-
-scheduler.register(
-
-"dao-execution",
-
-30000,
-
-async()=>{
-
-console.log(
-"[DAO] Execute Proposals"
-);
-
-}
-
-);
-
-/* ==========================================
-TREASURY
-========================================== */
-
-scheduler.register(
-
-"treasury-update",
-
-60000,
-
-async()=>{
-
-console.log(
-"[TREASURY] Sync"
-);
-
-}
-
-);
-
-/* ==========================================
-CACHE
-========================================== */
-
-scheduler.register(
-
-"cache-cleanup",
-
-300000,
-
-async()=>{
-
-try{
-
-const { cache } =
-require("./cache");
-
-cache.cleanup();
-
-console.log(
-"[CACHE] Cleaned"
-);
-
-}catch(error){
-
-console.error(error);
-
-}
-
-}
-
-);
-
-/* ==========================================
-MONITORING
-========================================== */
-
-scheduler.register(
-
-"node-monitor",
-
-15000,
-
-async()=>{
-
-console.log(
-"[MONITORING] Node Health"
-);
-
-}
-
-);
-
-/* ==========================================
-MARKET
-========================================== */
-
-scheduler.register(
-
-"market-update",
-
-20000,
-
-async()=>{
-
-console.log(
-"[MARKET] Update Prices"
-);
-
-}
-
-);
-
-/* ==========================================
-BACKUP
-========================================== */
-
-scheduler.register(
-
-"database-backup",
-
-3600000,
-
-async()=>{
-
-console.log(
-"[BACKUP] Database Backup"
-);
-
-}
-
-);
-
-/* ==========================================
-LOG CLEANUP
-========================================== */
-
-scheduler.register(
-
-"log-cleanup",
-
-86400000,
-
-async()=>{
-
-console.log(
-"[LOGS] Cleanup"
-);
-
-}
-
-);
-
-/* ==========================================
-EXPORTS
-========================================== */
 
 module.exports = {
-
-BXScheduler,
-
-scheduler
-
+  initialize,
+  registerTask,
+  getTask,
+  listTasks,
+  runTask,
+  startTask,
+  stopTask,
+  unregisterTask,
+  getHistory,
+  shutdown,
 };
