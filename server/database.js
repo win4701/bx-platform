@@ -1,487 +1,198 @@
+
 "use strict";
 
-/* ==========================================
-BXS NETWORK DATABASE LAYER
-Version: 1.0.0
-
-Supported:
-- PostgreSQL
-- SQLite (Development)
-- Generic Repository Pattern
-
-Collections:
-- users
-- wallets
-- projects
-- tokens
-- contracts
-- daos
-- validators
-- treasury
-- transactions
-- blocks
-- launchpads
-- identities
-========================================== */
-
-const { Pool } = require("pg");
-
-/* ==========================================
-CONFIG
-========================================== */
-
-const DATABASE_URL =
-process.env.DATABASE_URL ||
-"postgresql://postgres:postgres@localhost:5432/bxs";
-
-const pool =
-new Pool({
-connectionString: DATABASE_URL
-});
-
-/* ==========================================
-CORE
-========================================== */
-
-class BXDatabase {
-
-constructor(){
-
-this.connected=false;
-
-}
-
-/* ==========================================
-CONNECT
-========================================== */
-
-async connect(){
-
-try{
-
-await pool.query(
-"SELECT NOW()"
-);
-
-this.connected=true;
-
-console.log(
-"BX Database Connected"
-);
-
-return true;
-
-}catch(error){
-
-console.error(
-"Database Error:",
-error.message
-);
-
-return false;
-
-}
-
-}
-
-/* ==========================================
-QUERY
-========================================== */
-
-async query(
-sql,
-params=[]
-){
-
-try{
-
-const result =
-await pool.query(
-sql,
-params
-);
-
-return result.rows;
-
-}catch(error){
-
-console.error(
-error
-);
-
-throw error;
-
-}
-
-}
-
-/* ==========================================
-FIND ONE
-========================================== */
-
-async findOne(
-table,
-field,
-value
-){
-
-const rows =
-await this.query(
-
-`SELECT * FROM ${table}
-WHERE ${field}=$1
-LIMIT 1`,
-
-[value]
-
-);
-
-return rows[0] || null;
-
-}
-
-/* ==========================================
-FIND MANY
-========================================== */
-
-async find(
-table,
-limit=100
-){
-
-return this.query(
-
-`SELECT * FROM ${table}
-LIMIT $1`,
-
-[limit]
-
-);
-
-}
-
-/* ==========================================
-INSERT
-========================================== */
-
-async insert(
-table,
-data
-){
-
-const keys =
-Object.keys(data);
-
-const values =
-Object.values(data);
-
-const placeholders =
-keys.map(
-(_,i)=>`$${i+1}`
-);
-
-const sql=`
-
-INSERT INTO ${table}
-(${keys.join(",")})
-VALUES
-(${placeholders.join(",")})
-RETURNING *
-
-`;
-
-const rows=
-await this.query(
-sql,
-values
-);
-
-return rows[0];
-
-}
-
-/* ==========================================
-UPDATE
-========================================== */
-
-async update(
-table,
-id,
-data
-){
-
-const keys =
-Object.keys(data);
-
-const values =
-Object.values(data);
-
-const fields =
-keys.map(
-(key,index)=>
-
-`${key}=$${index+1}`
-
-);
-
-const sql=`
-
-UPDATE ${table}
-SET ${fields.join(",")}
-WHERE id=$${keys.length+1}
-RETURNING *
-
-`;
-
-const rows=
-await this.query(
-sql,
-[
-...values,
-id
-]
-);
-
-return rows[0];
-
-}
-
-/* ==========================================
-DELETE
-========================================== */
-
-async delete(
-table,
-id
-){
-
-await this.query(
-
-`DELETE FROM ${table}
-WHERE id=$1`,
-
-[id]
-
-);
-
-return true;
-
-}
-
-/* ==========================================
-COUNT
-========================================== */
-
-async count(table){
-
-const rows=
-await this.query(
-
-`SELECT COUNT(*) AS total
-FROM ${table}`
-
-);
-
-return Number(
-rows[0].total
-);
-
-}
-
-/* ==========================================
-TRANSACTION
-========================================== */
-
-async transaction(callback){
-
-const client=
-await pool.connect();
-
-try{
-
-await client.query(
-"BEGIN"
-);
-
-const result=
-await callback(client);
-
-await client.query(
-"COMMIT"
-);
-
-return result;
-
-}catch(error){
-
-await client.query(
-"ROLLBACK"
-);
-
-throw error;
-
-}finally{
-
-client.release();
-
-}
-
-}
-
-/* ==========================================
-HEALTH
-========================================== */
-
-async health(){
-
-try{
-
-await this.query(
-"SELECT NOW()"
-);
-
-return {
-
-success:true,
-
-connected:true
-
+const mongoose = require("mongoose");
+
+const DEFAULT_OPTIONS = {
+  serverSelectionTimeoutMS: 10000,
+  connectTimeoutMS: 10000,
+  socketTimeoutMS: 45000,
+  maxPoolSize: 20,
+  minPoolSize: 2,
+  retryWrites: true,
 };
 
-}catch{
+let connectionPromise = null;
+let isShuttingDown = false;
 
-return {
+function getMongoUri() {
+  const uri = process.env.MONGODB_URI || process.env.DATABASE_URL;
 
-success:false,
+  if (!uri) {
+    throw new Error(
+      "Missing MONGODB_URI or DATABASE_URL environment variable"
+    );
+  }
 
-connected:false
+  if (
+    !uri.startsWith("mongodb://") &&
+    !uri.startsWith("mongodb+srv://")
+  ) {
+    throw new Error("Database URI must use mongodb:// or mongodb+srv://");
+  }
 
-};
-
+  return uri;
 }
 
+function log(level, message, details = {}) {
+  const payload = {
+    timestamp: new Date().toISOString(),
+    level,
+    component: "database",
+    message,
+    ...details,
+  };
+
+  const output = JSON.stringify(payload);
+
+  if (level === "error") {
+    console.error(output);
+  } else if (level === "warn") {
+    console.warn(output);
+  } else {
+    console.info(output);
+  }
 }
 
-/* ==========================================
-NETWORK STATS
-========================================== */
+function getConnectionState() {
+  const states = {
+    0: "disconnected",
+    1: "connected",
+    2: "connecting",
+    3: "disconnecting",
+  };
 
-async stats(){
-
-return {
-
-users:
-await this.count(
-"users"
-),
-
-wallets:
-await this.count(
-"wallets"
-),
-
-projects:
-await this.count(
-"projects"
-),
-
-tokens:
-await this.count(
-"tokens"
-),
-
-contracts:
-await this.count(
-"contracts"
-),
-
-daos:
-await this.count(
-"daos"
-),
-
-validators:
-await this.count(
-"validators"
-),
-
-blocks:
-await this.count(
-"blocks"
-),
-
-transactions:
-await this.count(
-"transactions"
-)
-
-};
-
+  return {
+    state: states[mongoose.connection.readyState] || "unknown",
+    readyState: mongoose.connection.readyState,
+    host: mongoose.connection.host || null,
+    name: mongoose.connection.name || null,
+  };
 }
 
+async function connectDatabase(options = {}) {
+  if (isShuttingDown) {
+    throw new Error("Database is shutting down");
+  }
+
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+
+  if (connectionPromise) {
+    return connectionPromise;
+  }
+
+  const uri = getMongoUri();
+  const connectionOptions = {
+    ...DEFAULT_OPTIONS,
+    ...options,
+  };
+
+  connectionPromise = mongoose
+    .connect(uri, connectionOptions)
+    .then(() => {
+      log("info", "Database connected", {
+        host: mongoose.connection.host || null,
+        database: mongoose.connection.name || null,
+      });
+
+      return mongoose.connection;
+    })
+    .catch((error) => {
+      log("error", "Database connection failed", {
+        error: error.message,
+      });
+
+      throw error;
+    })
+    .finally(() => {
+      connectionPromise = null;
+    });
+
+  return connectionPromise;
 }
 
-/* ==========================================
-TABLES
-========================================== */
+async function disconnectDatabase() {
+  isShuttingDown = true;
 
-const TABLES = {
+  try {
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.disconnect();
+    }
 
-USERS:
-"users",
+    log("info", "Database disconnected");
+  } catch (error) {
+    log("error", "Database disconnection failed", {
+      error: error.message,
+    });
 
-WALLETS:
-"wallets",
+    throw error;
+  } finally {
+    connectionPromise = null;
+  }
+}
 
-PROJECTS:
-"projects",
+async function checkDatabaseHealth() {
+  const state = getConnectionState();
 
-TOKENS:
-"tokens",
+  if (mongoose.connection.readyState !== 1) {
+    return {
+      healthy: false,
+      ...state,
+      checkedAt: new Date().toISOString(),
+    };
+  }
 
-CONTRACTS:
-"contracts",
+  try {
+    await mongoose.connection.db.admin().ping();
 
-DAOS:
-"daos",
+    return {
+      healthy: true,
+      ...getConnectionState(),
+      checkedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    return {
+      healthy: false,
+      ...getConnectionState(),
+      checkedAt: new Date().toISOString(),
+      error: error.message,
+    };
+  }
+}
 
-VALIDATORS:
-"validators",
+function resetShutdownState() {
+  isShuttingDown = false;
+}
 
-TREASURY:
-"treasury",
+function registerDatabaseEvents() {
+  mongoose.connection.on("connected", () => {
+    log("info", "Mongoose connection established");
+  });
 
-TRANSACTIONS:
-"transactions",
+  mongoose.connection.on("reconnected", () => {
+    log("info", "Mongoose reconnected");
+  });
 
-BLOCKS:
-"blocks",
+  mongoose.connection.on("disconnected", () => {
+    log("warn", "Mongoose disconnected");
+  });
 
-LAUNCHPADS:
-"launchpads",
+  mongoose.connection.on("error", (error) => {
+    log("error", "Mongoose connection error", {
+      error: error.message,
+    });
+  });
+}
 
-IDENTITIES:
-"identities"
-
-};
-
-/* ==========================================
-INSTANCE
-========================================== */
-
-const database =
-new BXDatabase();
-
-/* ==========================================
-EXPORTS
-========================================== */
+registerDatabaseEvents();
 
 module.exports = {
-
-database,
-
-TABLES,
-
-pool
-
+  mongoose,
+  connectDatabase,
+  disconnectDatabase,
+  checkDatabaseHealth,
+  getConnectionState,
+  resetShutdownState,
 };
