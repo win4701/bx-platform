@@ -1,0 +1,17 @@
+{
+  "name": "bx-wallet",
+  "version": "3.0.0",
+  "private": true,
+  "description": "BX Wallet V3 modular wallet scaffold",
+  "main": "wallet.js",
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check wallet.js && node --check accounts.js && node --check address.js && node --check hd-wallet.js && node --check keystore.js && node --check mnemonic.js && node --check recovery.js && node --check signing.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bip39": "^3.1.0"
+  }
+}
