@@ -1,50 +1,162 @@
+
 'use strict';
 
-// IMPORTANT: this is a provisional address codec. Confirm the canonical BXS
-// network address format before using it for real transfers.
-const crypto = require('node:crypto');
+const { WalletError } = require('./utils/errors');
 
-class Address {
-  static PREFIX = 'BXS';
+const DEFAULT_MAX_ADDRESS_LENGTH = 256;
 
-  static checksum(body) {
-    return crypto.createHash('sha256').update(body).digest('hex').slice(0, 8).toUpperCase();
+/**
+ * Validates the basic representation of an address.
+ * This does not prove that the address is valid on the BXS network.
+ *
+ * @param {unknown} address
+ * @param {{ maxLength?: number }} options
+ * @returns {string}
+ */
+function normalizeAddress(address, options = {}) {
+  const maxLength = options.maxLength ?? DEFAULT_MAX_ADDRESS_LENGTH;
+
+  if (typeof address !== 'string') {
+    throw new WalletError(
+      'INVALID_ADDRESS',
+      'Address must be a string.'
+    );
   }
 
-  static generate(publicKeyBytes) {
-    const input = Buffer.isBuffer(publicKeyBytes) ? publicKeyBytes : Buffer.from(publicKeyBytes);
-    const sha = crypto.createHash('sha256').update(input).digest();
-    const hash = crypto.createHash('ripemd160').update(sha).digest('hex').toUpperCase();
-    const body = `${Address.PREFIX}${hash}`;
-    return body + Address.checksum(body);
+  const normalized = address.trim();
+
+  if (normalized.length === 0) {
+    throw new WalletError(
+      'INVALID_ADDRESS',
+      'Address cannot be empty.'
+    );
   }
 
-  static validate(address) {
-    if (typeof address !== 'string' || !address.startsWith(Address.PREFIX)) return false;
-    const normalized = address.toUpperCase();
-    if (!/^BXS[0-9A-F]{40}[0-9A-F]{8}$/.test(normalized)) return false;
-    const body = normalized.slice(0, -8);
-    return normalized.slice(-8) === Address.checksum(body);
+  if (
+    !Number.isSafeInteger(maxLength) ||
+    maxLength < 1 ||
+    normalized.length > maxLength
+  ) {
+    throw new WalletError(
+      'INVALID_ADDRESS',
+      'Address has an invalid length.'
+    );
   }
 
-  static normalize(address) {
-    if (typeof address !== 'string') throw new TypeError('Address must be a string');
-    return address.trim().toUpperCase();
+  // Reject control characters and whitespace inside the address.
+  if (/[\u0000-\u0020\u007F]/.test(normalized)) {
+    throw new WalletError(
+      'INVALID_ADDRESS',
+      'Address contains whitespace or control characters.'
+    );
   }
 
-  static equals(a, b) {
-    try { return Address.normalize(a) === Address.normalize(b); } catch { return false; }
-  }
-
-  static decode(address) {
-    if (!Address.validate(address)) return null;
-    return Buffer.from(address.slice(Address.PREFIX.length, -8), 'hex');
-  }
-
-  static short(address) {
-    if (typeof address !== 'string' || address.length < 20) return '';
-    return `${address.slice(0, 10)}...${address.slice(-8)}`;
-  }
+  return normalized;
 }
 
-module.exports = Address;
+/**
+ * Validates an address using the official network-specific validator.
+ *
+ * The validator should verify the network's actual address format,
+ * checksum, prefix, and any other required rules.
+ *
+ * @param {unknown} address
+ * @param {(address: string) => boolean|Promise<boolean>} validator
+ * @returns {Promise<string>}
+ */
+async function validateAddress(address, validator) {
+  const normalized = normalizeAddress(address);
+
+  if (typeof validator !== 'function') {
+    throw new WalletError(
+      'ADDRESS_VALIDATOR_REQUIRED',
+      'A network-specific address validator is required.',
+      { status: 500, expose: false }
+    );
+  }
+
+  let valid;
+
+  try {
+    valid = await validator(normalized);
+  } catch (error) {
+    throw new WalletError(
+      'ADDRESS_VALIDATION_FAILED',
+      'Unable to validate the address.',
+      {
+        status: 500,
+        cause: error instanceof Error ? error : undefined,
+        expose: false,
+      }
+    );
+  }
+
+  if (valid !== true) {
+    throw new WalletError(
+      'INVALID_ADDRESS',
+      'Address is not valid for the configured network.'
+    );
+  }
+
+  return normalized;
+}
+
+/**
+ * Compares two address strings.
+ *
+ * Address comparison is case-sensitive by default because the official
+ * BXS address encoding rules must determine whether case is significant.
+ *
+ * @param {string} first
+ * @param {string} second
+ * @param {{ caseInsensitive?: boolean }} options
+ * @returns {boolean}
+ */
+function addressesEqual(first, second, options = {}) {
+  const a = normalizeAddress(first);
+  const b = normalizeAddress(second);
+
+  if (options.caseInsensitive === true) {
+    return a.toLowerCase() === b.toLowerCase();
+  }
+
+  return a === b;
+}
+
+/**
+ * Checks whether an address belongs to an allowed list.
+ *
+ * @param {string} address
+ * @param {string[]} allowedAddresses
+ * @param {{ caseInsensitive?: boolean }} options
+ * @returns {boolean}
+ */
+function isAddressAllowed(address, allowedAddresses, options = {}) {
+  const normalized = normalizeAddress(address);
+
+  if (!Array.isArray(allowedAddresses)) {
+    throw new WalletError(
+      'INVALID_INPUT',
+      'allowedAddresses must be an array.'
+    );
+  }
+
+  return allowedAddresses.some((candidate) => {
+    if (typeof candidate !== 'string') {
+      return false;
+    }
+
+    try {
+      return addressesEqual(normalized, candidate, options);
+    } catch {
+      return false;
+    }
+  });
+}
+
+module.exports = {
+  normalizeAddress,
+  validateAddress,
+  addressesEqual,
+  isAddressAllowed,
+};
