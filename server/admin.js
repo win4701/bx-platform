@@ -1,537 +1,368 @@
+
 "use strict";
 
-/*
-=====================================================
-BXS NETWORK
-ROOT ADMIN AUTHORITY ENGINE
-Version: 3.0.0
-=====================================================
-*/
+/**
+ * BXS Network — Admin Routes
+ * Version 3
+ *
+ * Requires:
+ *   express
+ *   ./auth
+ *   ./permissions
+ *
+ * Business operations should delegate to existing modules.
+ * Never trust admin roles or permissions supplied by clients.
+ */
 
-const EventEmitter = require("events");
+const express = require("express");
+const auth = require("./auth");
+const permissions = require("./permissions");
 
-class BXAdmin extends EventEmitter {
+const router = express.Router();
 
-    constructor(deps = {}) {
+const ROUTE_PREFIX = "/admin";
+const ADMIN_ROLE = process.env.BXS_ADMIN_ROLE || "admin";
 
-        super();
+// ---------------------------------------------------------
+// Dependencies
+// ---------------------------------------------------------
 
-        this.audit = deps.audit;
-        this.permissions = deps.permissions;
+const services = {
+  users: null,
+  audit: null,
+  monitoring: null,
+  emergency: null,
+};
 
-        this.modules = {
-
-            treasury: deps.treasury,
-            bridge: deps.bridge,
-            assets: deps.assets,
-            validators: deps.validators,
-            governance: deps.governance,
-            monitoring: deps.monitoring,
-            users: deps.users,
-            emergency: deps.emergency,
-            wallets: deps.wallets
-
-        };
-
-        this.activeSessions = new Map();
-
+function initialize(options = {}) {
+  for (const name of Object.keys(services)) {
+    if (options[name] !== undefined) {
+      services[name] = options[name];
     }
+  }
 
-    /* ==========================================
-       ROOT AUTH
-    ========================================== */
-
-    async authorize(admin, permission) {
-
-        if (!admin)
-            throw new Error("Admin required");
-
-        if (admin.role === "ROOT_ADMIN")
-            return true;
-
-        const allowed =
-            await this.permissions.has(
-                admin.id,
-                permission
-            );
-
-        if (!allowed)
-            throw new Error(
-                "Permission denied"
-            );
-
-        return true;
-
-    }
-
-    /* ==========================================
-       TREASURY
-    ========================================== */
-
-    async treasuryTransfer(
-        admin,
-        payload
-    ) {
-
-        await this.authorize(
-            admin,
-            "TREASURY_TRANSFER"
-        );
-
-        const result =
-            await this.modules
-                .treasury
-                .transfer(payload);
-
-        await this.log(
-            admin,
-            "TREASURY_TRANSFER",
-            payload
-        );
-
-        return result;
-
-    }
-
-    /* ==========================================
-       ASSETS
-    ========================================== */
-
-    async mintAsset(
-        admin,
-        payload
-    ) {
-
-        await this.authorize(
-            admin,
-            "ASSET_MINT"
-        );
-
-        const result =
-            await this.modules
-                .assets
-                .mint(payload);
-
-        await this.log(
-            admin,
-            "ASSET_MINT",
-            payload
-        );
-
-        return result;
-
-    }
-
-    async burnAsset(
-        admin,
-        payload
-    ) {
-
-        await this.authorize(
-            admin,
-            "ASSET_BURN"
-        );
-
-        const result =
-            await this.modules
-                .assets
-                .burn(payload);
-
-        await this.log(
-            admin,
-            "ASSET_BURN",
-            payload
-        );
-
-        return result;
-
-    }
-
-    async freezeAsset(
-        admin,
-        payload
-    ) {
-
-        await this.authorize(
-            admin,
-            "ASSET_FREEZE"
-        );
-
-        return this.modules
-            .assets
-            .freeze(payload);
-
-    }
-
-    /* ==========================================
-       WALLETS
-    ========================================== */
-
-    async freezeWallet(
-        admin,
-        address
-    ) {
-
-        await this.authorize(
-            admin,
-            "WALLET_FREEZE"
-        );
-
-        return this.modules
-            .wallets
-            .freeze(address);
-
-    }
-
-    async unfreezeWallet(
-        admin,
-        address
-    ) {
-
-        await this.authorize(
-            admin,
-            "WALLET_UNFREEZE"
-        );
-
-        return this.modules
-            .wallets
-            .unfreeze(address);
-
-    }
-
-    /* ==========================================
-       BRIDGE
-    ========================================== */
-
-    async bridgeTransfer(
-        admin,
-        payload
-    ) {
-
-        await this.authorize(
-            admin,
-            "BRIDGE_TRANSFER"
-        );
-
-        return this.modules
-            .bridge
-            .transfer(payload);
-
-    }
-
-    async pauseBridge(admin) {
-
-        await this.authorize(
-            admin,
-            "BRIDGE_PAUSE"
-        );
-
-        return this.modules
-            .bridge
-            .pause();
-
-    }
-
-    async resumeBridge(admin) {
-
-        await this.authorize(
-            admin,
-            "BRIDGE_RESUME"
-        );
-
-        return this.modules
-            .bridge
-            .resume();
-
-    }
-
-    /* ==========================================
-       VALIDATORS
-    ========================================== */
-
-    async addValidator(
-        admin,
-        validator
-    ) {
-
-        await this.authorize(
-            admin,
-            "VALIDATOR_ADD"
-        );
-
-        return this.modules
-            .validators
-            .add(validator);
-
-    }
-
-    async removeValidator(
-        admin,
-        validatorId
-    ) {
-
-        await this.authorize(
-            admin,
-            "VALIDATOR_REMOVE"
-        );
-
-        return this.modules
-            .validators
-            .remove(validatorId);
-
-    }
-
-    async slashValidator(
-        admin,
-        validatorId
-    ) {
-
-        await this.authorize(
-            admin,
-            "VALIDATOR_SLASH"
-        );
-
-        return this.modules
-            .validators
-            .slash(validatorId);
-
-    }
-
-    /* ==========================================
-       USERS
-    ========================================== */
-
-    async freezeUser(
-        admin,
-        userId
-    ) {
-
-        await this.authorize(
-            admin,
-            "USER_FREEZE"
-        );
-
-        return this.modules
-            .users
-            .freeze(userId);
-
-    }
-
-    async deleteUser(
-        admin,
-        userId
-    ) {
-
-        await this.authorize(
-            admin,
-            "USER_DELETE"
-        );
-
-        return this.modules
-            .users
-            .delete(userId);
-
-    }
-
-    /* ==========================================
-       GOVERNANCE
-    ========================================== */
-
-    async createProposal(
-        admin,
-        proposal
-    ) {
-
-        await this.authorize(
-            admin,
-            "GOVERNANCE_CREATE"
-        );
-
-        return this.modules
-            .governance
-            .createProposal(
-                proposal
-            );
-
-    }
-
-    async executeProposal(
-        admin,
-        proposalId
-    ) {
-
-        await this.authorize(
-            admin,
-            "GOVERNANCE_EXECUTE"
-        );
-
-        return this.modules
-            .governance
-            .executeProposal(
-                proposalId
-            );
-
-    }
-
-    /* ==========================================
-       NETWORK
-    ========================================== */
-
-    async pauseNetwork(admin) {
-
-        await this.authorize(
-            admin,
-            "NETWORK_PAUSE"
-        );
-
-        return this.modules
-            .emergency
-            .pauseNetwork();
-
-    }
-
-    async resumeNetwork(admin) {
-
-        await this.authorize(
-            admin,
-            "NETWORK_RESUME"
-        );
-
-        return this.modules
-            .emergency
-            .resumeNetwork();
-
-    }
-
-    /* ==========================================
-       MONITORING
-    ========================================== */
-
-    async dashboard() {
-
-        return {
-
-            network:
-                await this.modules
-                    .monitoring
-                    .networkStatus(),
-
-            validators:
-                await this.modules
-                    .validators
-                    .statistics(),
-
-            treasury:
-                await this.modules
-                    .treasury
-                    .statistics(),
-
-            bridge:
-                await this.modules
-                    .bridge
-                    .statistics()
-
-        };
-
-    }
-
-    /* ==========================================
-       PERMISSIONS
-    ========================================== */
-
-    async assignRole(
-        admin,
-        userId,
-        role
-    ) {
-
-        await this.authorize(
-            admin,
-            "ROLE_ASSIGN"
-        );
-
-        return this.permissions
-            .assignRole(
-                userId,
-                role
-            );
-
-    }
-
-    async revokeRole(
-        admin,
-        userId
-    ) {
-
-        await this.authorize(
-            admin,
-            "ROLE_REVOKE"
-        );
-
-        return this.permissions
-            .revokeRole(
-                userId
-            );
-
-    }
-
-    /* ==========================================
-       AUDIT
-    ========================================== */
-
-    async log(
-        admin,
-        action,
-        payload
-    ) {
-
-        if (!this.audit)
-            return;
-
-        await this.audit.log({
-
-            actor:
-                admin.id,
-
-            role:
-                admin.role,
-
-            action,
-
-            payload,
-
-            timestamp:
-                Date.now()
-
-        });
-
-    }
-
-    /* ==========================================
-       SYSTEM
-    ========================================== */
-
-    health() {
-
-        return {
-
-            online: true,
-
-            modules:
-                Object.keys(
-                    this.modules
-                ),
-
-            sessions:
-                this.activeSessions.size,
-
-            timestamp:
-                Date.now()
-
-        };
-
-    }
-
+  return module.exports;
 }
 
-module.exports = BXAdmin;
+function requireService(name) {
+  const service = services[name];
+
+  if (!service) {
+    const error = new Error(
+      `Admin service "${name}" has not been configured.`
+    );
+    error.status = 503;
+    error.code = "ADMIN_SERVICE_UNAVAILABLE";
+    throw error;
+  }
+
+  return service;
+}
+
+function asyncHandler(handler) {
+  return (req, res, next) => {
+    Promise.resolve(handler(req, res, next)).catch(next);
+  };
+}
+
+function validateObject(value, label) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value)
+  ) {
+    const error = new Error(`${label} must be an object.`);
+    error.status = 400;
+    error.code = "INVALID_REQUEST";
+    throw error;
+  }
+}
+
+function validateId(value, label = "id") {
+  if (
+    value === undefined ||
+    value === null ||
+    String(value).trim() === ""
+  ) {
+    const error = new Error(`${label} is required.`);
+    error.status = 400;
+    error.code = "INVALID_ARGUMENT";
+    throw error;
+  }
+
+  return String(value).trim();
+}
+
+function pagination(query = {}) {
+  const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
+  const limit = Math.min(
+    100,
+    Math.max(1, Number.parseInt(query.limit, 10) || 20)
+  );
+
+  return { page, limit };
+}
+
+function auditAction(action) {
+  return asyncHandler(async (req, res, next) => {
+    res.once("finish", () => {
+      const audit = services.audit;
+      if (!audit) return;
+
+      const record = {
+        action,
+        actorId: req.user?.id ?? req.user?._id ?? null,
+        requestId: req.id || null,
+        method: req.method,
+        path: req.path,
+        statusCode: res.statusCode,
+        timestamp: new Date().toISOString(),
+      };
+
+      try {
+        const result =
+          typeof audit === "function"
+            ? audit(record)
+            : typeof audit.record === "function"
+              ? audit.record(record)
+              : null;
+
+        if (result && typeof result.catch === "function") {
+          result.catch((error) => {
+            console.error("[BXS Admin] Audit recording failed:", error.message);
+          });
+        }
+      } catch (error) {
+        console.error("[BXS Admin] Audit recording failed:", error.message);
+      }
+    });
+
+    next();
+  });
+}
+
+// ---------------------------------------------------------
+// Route protection
+// ---------------------------------------------------------
+
+router.use(auth.authenticate);
+router.use(permissions.requireRole(ADMIN_ROLE));
+
+// ---------------------------------------------------------
+// Admin status
+// ---------------------------------------------------------
+
+router.get("/status", asyncHandler(async (req, res) => {
+  const monitoring = services.monitoring;
+
+  let monitoringStatus = { available: Boolean(monitoring) };
+
+  if (monitoring && typeof monitoring.getStatus === "function") {
+    monitoringStatus = await monitoring.getStatus();
+  }
+
+  res.json({
+    success: true,
+    data: {
+      service: "BXS Admin API",
+      version: "3",
+      monitoring: monitoringStatus,
+    },
+    requestId: req.id || null,
+  });
+}));
+
+// ---------------------------------------------------------
+// Users
+// ---------------------------------------------------------
+
+router.get(
+  "/users",
+  permissions.requirePermission("users:read"),
+  auditAction("admin.users.list"),
+  asyncHandler(async (req, res) => {
+    const users = requireService("users");
+    const result = await users.list(pagination(req.query));
+
+    res.json({ success: true, data: result });
+  })
+);
+
+router.get(
+  "/users/:userId",
+  permissions.requirePermission("users:read"),
+  auditAction("admin.users.read"),
+  asyncHandler(async (req, res) => {
+    const users = requireService("users");
+    const userId = validateId(req.params.userId, "userId");
+    const user = await users.getById(userId);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "USER_NOT_FOUND", message: "User not found." },
+      });
+    }
+
+    res.json({ success: true, data: user });
+  })
+);
+
+router.patch(
+  "/users/:userId",
+  permissions.requirePermission("users:write"),
+  auditAction("admin.users.update"),
+  asyncHandler(async (req, res) => {
+    const users = requireService("users");
+    const userId = validateId(req.params.userId, "userId");
+
+    validateObject(req.body, "User update");
+
+    // Prevent clients from modifying privilege fields through this route.
+    const forbiddenFields = [
+      "role",
+      "roles",
+      "permissions",
+      "passwordHash",
+      "privateKey",
+      "seedPhrase",
+    ];
+
+    for (const field of forbiddenFields) {
+      if (Object.prototype.hasOwnProperty.call(req.body, field)) {
+        return res.status(400).json({
+          success: false,
+          error: {
+            code: "FORBIDDEN_FIELD",
+            message: `Field "${field}" cannot be updated through this endpoint.`,
+          },
+        });
+      }
+    }
+
+    const updated = await users.update(userId, req.body, {
+      actorId: req.user.id ?? req.user._id,
+    });
+
+    res.json({ success: true, data: updated });
+  })
+);
+
+router.post(
+  "/users/:userId/disable",
+  permissions.requirePermission("users:disable"),
+  auditAction("admin.users.disable"),
+  asyncHandler(async (req, res) => {
+    const users = requireService("users");
+    const userId = validateId(req.params.userId, "userId");
+
+    if (String(req.user.id ?? req.user._id) === userId) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "SELF_DISABLE_NOT_ALLOWED",
+          message: "You cannot disable your own account.",
+        },
+      });
+    }
+
+    const result = await users.disable(userId, {
+      actorId: req.user.id ?? req.user._id,
+      reason: req.body?.reason,
+    });
+
+    res.json({ success: true, data: result });
+  })
+);
+
+// ---------------------------------------------------------
+// Monitoring
+// ---------------------------------------------------------
+
+router.get(
+  "/monitoring",
+  permissions.requirePermission("monitoring:read"),
+  auditAction("admin.monitoring.read"),
+  asyncHandler(async (req, res) => {
+    const monitoring = requireService("monitoring");
+
+    if (typeof monitoring.getStatus !== "function") {
+      return res.status(501).json({
+        success: false,
+        error: {
+          code: "OPERATION_NOT_SUPPORTED",
+          message: "Monitoring status is not implemented.",
+        },
+      });
+    }
+
+    const status = await monitoring.getStatus();
+    res.json({ success: true, data: status });
+  })
+);
+
+// ---------------------------------------------------------
+// Emergency controls
+// These operations must be implemented by the existing
+// emergency service and must never be simulated here.
+// ---------------------------------------------------------
+
+router.post(
+  "/emergency/:action",
+  permissions.requirePermission("permissions:manage"),
+  auditAction("admin.emergency.execute"),
+  asyncHandler(async (req, res) => {
+    const emergency = requireService("emergency");
+    const action = validateId(req.params.action, "action");
+
+    const allowedActions = new Set([
+      "pause",
+      "resume",
+      "status",
+    ]);
+
+    if (!allowedActions.has(action)) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "INVALID_EMERGENCY_ACTION",
+          message: "Unsupported emergency action.",
+        },
+      });
+    }
+
+    if (typeof emergency.execute !== "function") {
+      return res.status(501).json({
+        success: false,
+        error: {
+          code: "OPERATION_NOT_SUPPORTED",
+          message: "Emergency operation is not implemented.",
+        },
+      });
+    }
+
+    const result = await emergency.execute(action, {
+      actorId: req.user.id ?? req.user._id,
+      requestId: req.id,
+      reason: req.body?.reason,
+    });
+
+    res.json({ success: true, data: result });
+  })
+);
+
+// ---------------------------------------------------------
+// Admin API information
+// ---------------------------------------------------------
+
+router.get("/", (req, res) => {
+  res.json({
+    success: true,
+    service: "BXS Admin API",
+    version: "3",
+  });
+});
+
+module.exports = router;
+module.exports.router = router;
+module.exports.initialize = initialize;
