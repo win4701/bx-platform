@@ -1,633 +1,583 @@
+
 "use strict";
 
-/* ==========================================
-BXS NETWORK WEBSOCKET SERVER
-Realtime Gateway
+const WebSocket = require("ws");
+const jwt = require("jsonwebtoken");
+const http = require("http");
+const crypto = require("crypto");
 
-Modules:
-- Chain
-- Wallet
-- Explorer
-- Deploy
-- DAO
-- Bridge
-- Identity
-- Monitoring
-- Launchpad
-========================================== */
+const DEFAULT_HEARTBEAT_INTERVAL = 30000;
+const DEFAULT_MAX_PAYLOAD = 64 * 1024;
+const DEFAULT_MAX_CLIENTS = 5000;
 
-const { Server } =
-require("socket.io");
+const CLIENT_STATES = Object.freeze({
+  CONNECTING: "connecting",
+  AUTHENTICATED: "authenticated",
+  CLOSING: "closing",
+  CLOSED: "closed",
+});
 
-/* ==========================================
-CLASS
-========================================== */
+let webSocketServer = null;
+let heartbeatTimer = null;
+let logger = console;
+let authenticateToken = null;
 
-class BXWebSocketServer {
+const clients = new Map();
+const subscriptions = new Map();
 
-constructor(server){
+function initialize(options = {}) {
+  if (webSocketServer) {
+    throw new Error("WebSocket server is already initialized");
+  }
 
-this.server = server;
+  const {
+    server,
+    path = "/ws",
+    jwtSecret = process.env.JWT_SECRET,
+    verifyClientToken,
+    log = console,
+    heartbeatInterval = DEFAULT_HEARTBEAT_INTERVAL,
+    maxPayload = DEFAULT_MAX_PAYLOAD,
+    maxClients = DEFAULT_MAX_CLIENTS,
+  } = options;
 
-this.io = null;
+  if (!server || !(server instanceof http.Server)) {
+    throw new TypeError(
+      "initialize() requires an existing Node.js HTTP server"
+    );
+  }
 
-this.clients =
-new Map();
+  if (typeof verifyClientToken === "function") {
+    authenticateToken = verifyClientToken;
+  } else {
+    if (!jwtSecret || jwtSecret.length < 32) {
+      throw new Error(
+        "Provide verifyClientToken or a JWT_SECRET of at least 32 characters"
+      );
+    }
 
-this.channels =
-new Map();
+    authenticateToken = async (token) => {
+      return jwt.verify(token, jwtSecret, {
+        algorithms: ["HS256"],
+        issuer: process.env.JWT_ISSUER || undefined,
+        audience: process.env.JWT_AUDIENCE || undefined,
+      });
+    };
+  }
 
-this.stats = {
+  logger = log;
 
-connections:0,
+  webSocketServer = new WebSocket.Server({
+    server,
+    path,
+    maxPayload,
+    perMessageDeflate: false,
+    clientTracking: false,
+  });
 
-messages:0,
+  webSocketServer.on("connection", handleConnection);
 
-subscriptions:0
+  webSocketServer.on("error", (error) => {
+    writeLog("error", "WebSocket server error", {
+      error: error.message,
+    });
+  });
 
-};
+  heartbeatTimer = setInterval(() => {
+    heartbeatClients();
+  }, heartbeatInterval);
 
+  heartbeatTimer.unref?.();
+
+  writeLog("info", "WebSocket server initialized", {
+    path,
+  });
+
+  return module.exports;
 }
 
-/* ==========================================
-INIT
-========================================== */
-
-initialize(){
-
-this.io =
-new Server(
-this.server,
-{
-cors:{
-origin:"*",
-methods:[
-"GET",
-"POST"
-]
-}
-}
-);
-
-this.listen();
-
-console.log(
-"BX WebSocket Started"
-);
-
-return this.io;
-
+function writeLog(level, message, metadata = {}) {
+  try {
+    if (typeof logger[level] === "function") {
+      logger[level](message, metadata);
+    }
+  } catch {
+    // Logging errors must not crash the WebSocket server.
+  }
 }
 
-/* ==========================================
-LISTEN
-========================================== */
+function handleConnection(socket, request) {
+  if (clients.size >= DEFAULT_MAX_CLIENTS) {
+    socket.close(1013, "Server capacity reached");
+    return;
+  }
 
-listen(){
+  const clientId = crypto.randomUUID();
 
-this.io.on(
-"connection",
-socket=>{
+  const client = {
+    id: clientId,
+    socket,
+    state: CLIENT_STATES.CONNECTING,
+    userId: null,
+    role: null,
+    subscriptions: new Set(),
+    isAlive: true,
+    connectedAt: new Date().toISOString(),
+    remoteAddress: request.socket.remoteAddress || null,
+  };
 
-this.connect(socket);
+  clients.set(clientId, client);
 
-}
-);
+  socket.on("pong", () => {
+    client.isAlive = true;
+  });
 
-}
+  socket.on("message", (data, isBinary) => {
+    handleMessage(client, data, isBinary).catch((error) => {
+      writeLog("warn", "WebSocket message handler failed", {
+        clientId,
+        error: error.message,
+      });
 
-/* ==========================================
-CONNECT
-========================================== */
+      sendError(socket, "INTERNAL_ERROR", "Unable to process message");
+    });
+  });
 
-connect(socket){
+  socket.on("close", () => {
+    removeClient(clientId);
+  });
 
-this.stats.connections++;
+  socket.on("error", (error) => {
+    writeLog("warn", "WebSocket client error", {
+      clientId,
+      error: error.message,
+    });
 
-this.clients.set(
-socket.id,
-{
-id:socket.id,
-connectedAt:Date.now(),
-channels:[]
-}
-);
+    removeClient(clientId);
+  });
 
-console.log(
-"WS Connected:",
-socket.id
-);
-
-socket.emit(
-"welcome",
-{
-network:"BXS Network",
-status:"ONLINE"
-}
-);
-
-this.registerEvents(
-socket
-);
-
-}
-
-/* ==========================================
-EVENTS
-========================================== */
-
-registerEvents(socket){
-
-socket.on(
-"subscribe",
-data=>{
-
-this.subscribe(
-socket,
-data.channel
-);
-
-}
-);
-
-socket.on(
-"unsubscribe",
-data=>{
-
-this.unsubscribe(
-socket,
-data.channel
-);
-
-}
-);
-
-socket.on(
-"ping",
-data=>{
-
-socket.emit(
-"pong",
-{
-time:Date.now(),
-client:data
-}
-);
-
-}
-);
-
-socket.on(
-"auth",
-data=>{
-
-socket.authenticated=true;
-
-socket.emit(
-"auth:success",
-{
-success:true
-}
-);
-
-}
-);
-
-socket.on(
-"disconnect",
-()=>{
-
-this.disconnect(
-socket
-);
-
-}
-);
-
-socket.onAny(
-(event,data)=>{
-
-this.stats.messages++;
-
-console.log(
-"[WS]",
-event
-);
-
-}
-);
-
+  send(socket, {
+    type: "connection.established",
+    clientId,
+    timestamp: new Date().toISOString(),
+    authenticationRequired: true,
+  });
 }
 
-/* ==========================================
-SUBSCRIBE
-========================================== */
+async function handleMessage(client, data, isBinary) {
+  if (isBinary) {
+    return closeClient(client, 1003, "Binary messages are unsupported");
+  }
 
-subscribe(
-socket,
-channel
-){
+  let message;
 
-if(!channel)
-return;
+  try {
+    message = JSON.parse(data.toString("utf8"));
+  } catch {
+    sendError(client.socket, "INVALID_JSON", "Message must be valid JSON");
+    return;
+  }
 
-socket.join(channel);
+  if (
+    !message ||
+    typeof message !== "object" ||
+    Array.isArray(message) ||
+    typeof message.type !== "string"
+  ) {
+    sendError(client.socket, "INVALID_MESSAGE", "Invalid message format");
+    return;
+  }
 
-const client=
-this.clients.get(
-socket.id
-);
+  if (client.state !== CLIENT_STATES.AUTHENTICATED) {
+    if (message.type !== "auth") {
+      sendError(
+        client.socket,
+        "AUTH_REQUIRED",
+        "Authenticate before sending other messages"
+      );
+      return;
+    }
 
-if(client){
+    await authenticateClient(client, message.token);
+    return;
+  }
 
-client.channels.push(
-channel
-);
+  switch (message.type) {
+    case "ping":
+      send(client.socket, {
+        type: "pong",
+        timestamp: new Date().toISOString(),
+      });
+      break;
 
+    case "subscribe":
+      subscribeClient(client, message.channel);
+      break;
+
+    case "unsubscribe":
+      unsubscribeClient(client, message.channel);
+      break;
+
+    default:
+      sendError(
+        client.socket,
+        "UNKNOWN_MESSAGE_TYPE",
+        "Unsupported message type"
+      );
+  }
 }
 
-this.stats.subscriptions++;
+async function authenticateClient(client, token) {
+  if (typeof token !== "string" || token.length > 8192) {
+    sendError(
+      client.socket,
+      "INVALID_TOKEN",
+      "A valid authentication token is required"
+    );
+    return;
+  }
 
-socket.emit(
-"subscribed",
-{
-channel
-}
-);
+  try {
+    const decoded = await authenticateToken(token);
 
-}
+    const userId = decoded.id || decoded.sub || decoded.userId;
 
-/* ==========================================
-UNSUBSCRIBE
-========================================== */
+    if (!userId) {
+      sendError(
+        client.socket,
+        "INVALID_TOKEN",
+        "Token does not identify a user"
+      );
+      return;
+    }
 
-unsubscribe(
-socket,
-channel
-){
+    client.userId = String(userId);
+    client.role = decoded.role || null;
+    client.state = CLIENT_STATES.AUTHENTICATED;
 
-socket.leave(channel);
+    send(client.socket, {
+      type: "auth.success",
+      clientId: client.id,
+      userId: client.userId,
+      timestamp: new Date().toISOString(),
+    });
 
-socket.emit(
-"unsubscribed",
-{
-channel
-}
-);
+    writeLog("info", "WebSocket client authenticated", {
+      clientId: client.id,
+      userId: client.userId,
+    });
+  } catch {
+    sendError(
+      client.socket,
+      "AUTH_FAILED",
+      "Authentication failed"
+    );
 
-}
-
-/* ==========================================
-DISCONNECT
-========================================== */
-
-disconnect(socket){
-
-this.clients.delete(
-socket.id
-);
-
-console.log(
-"WS Disconnected:",
-socket.id
-);
-
-}
-
-/* ==========================================
-BROADCAST
-========================================== */
-
-broadcast(
-event,
-payload={}
-){
-
-this.io.emit(
-event,
-payload
-);
-
+    closeClient(client, 1008, "Authentication failed");
+  }
 }
 
-/* ==========================================
-CHANNEL EMIT
-========================================== */
+function normalizeChannel(channel) {
+  if (typeof channel !== "string") {
+    return null;
+  }
 
-channel(
-name,
-event,
-payload={}
-){
+  const normalized = channel.trim();
 
-this.io.to(name)
-.emit(
-event,
-payload
-);
+  if (
+    normalized.length < 1 ||
+    normalized.length > 100 ||
+    !/^[a-zA-Z0-9:_-]+$/.test(normalized)
+  ) {
+    return null;
+  }
 
+  return normalized;
 }
 
-/* ==========================================
-CHAIN
-========================================== */
+function canSubscribe(client, channel) {
+  // Users may subscribe to public channels and their own private channel.
+  if (channel === "public:assets") {
+    return true;
+  }
 
-block(block){
+  if (channel === "public:network") {
+    return true;
+  }
 
-this.channel(
+  if (channel.startsWith("user:")) {
+    return channel === `user:${client.userId}`;
+  }
 
-"chain",
+  if (channel.startsWith("wallet:")) {
+    // Wallet ownership must be checked by the application before allowing
+    // subscriptions to wallet-specific data.
+    return false;
+  }
 
-"chain:block",
+  if (channel.startsWith("admin:")) {
+    return ["admin", "superadmin", "owner"].includes(
+      String(client.role || "").toLowerCase()
+    );
+  }
 
-block
-
-);
-
+  return false;
 }
 
-transaction(tx){
+function subscribeClient(client, rawChannel) {
+  const channel = normalizeChannel(rawChannel);
 
-this.channel(
+  if (!channel) {
+    sendError(client.socket, "INVALID_CHANNEL", "Invalid channel");
+    return;
+  }
 
-"chain",
+  if (!canSubscribe(client, channel)) {
+    sendError(
+      client.socket,
+      "SUBSCRIPTION_DENIED",
+      "You are not allowed to subscribe to this channel"
+    );
+    return;
+  }
 
-"chain:transaction",
+  if (client.subscriptions.has(channel)) {
+    return;
+  }
 
-tx
+  client.subscriptions.add(channel);
 
-);
+  if (!subscriptions.has(channel)) {
+    subscriptions.set(channel, new Set());
+  }
 
+  subscriptions.get(channel).add(client.id);
+
+  send(client.socket, {
+    type: "subscription.success",
+    channel,
+    timestamp: new Date().toISOString(),
+  });
 }
 
-/* ==========================================
-WALLET
-========================================== */
+function unsubscribeClient(client, rawChannel) {
+  const channel = normalizeChannel(rawChannel);
 
-walletUpdate(data){
+  if (!channel) {
+    sendError(client.socket, "INVALID_CHANNEL", "Invalid channel");
+    return;
+  }
 
-this.channel(
+  removeSubscription(client, channel);
 
-"wallet",
-
-"wallet:update",
-
-data
-
-);
-
+  send(client.socket, {
+    type: "subscription.removed",
+    channel,
+    timestamp: new Date().toISOString(),
+  });
 }
 
-/* ==========================================
-EXPLORER
-========================================== */
+function removeSubscription(client, channel) {
+  client.subscriptions.delete(channel);
 
-explorerUpdate(data){
+  const members = subscriptions.get(channel);
 
-this.channel(
+  if (!members) {
+    return;
+  }
 
-"explorer",
+  members.delete(client.id);
 
-"explorer:update",
-
-data
-
-);
-
+  if (members.size === 0) {
+    subscriptions.delete(channel);
+  }
 }
 
-/* ==========================================
-DAO
-========================================== */
+function send(socket, payload) {
+  if (socket.readyState !== WebSocket.OPEN) {
+    return false;
+  }
 
-proposal(data){
-
-this.channel(
-
-"dao",
-
-"dao:proposal",
-
-data
-
-);
-
+  try {
+    socket.send(JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-vote(data){
-
-this.channel(
-
-"dao",
-
-"dao:vote",
-
-data
-
-);
-
+function sendError(socket, code, message) {
+  send(socket, {
+    type: "error",
+    error: {
+      code,
+      message,
+    },
+    timestamp: new Date().toISOString(),
+  });
 }
 
-/* ==========================================
-BRIDGE
-========================================== */
+function publish(channel, event, payload = {}) {
+  if (!webSocketServer) {
+    throw new Error("WebSocket server is not initialized");
+  }
 
-bridgeTransfer(data){
+  const normalizedChannel = normalizeChannel(channel);
 
-this.channel(
+  if (!normalizedChannel) {
+    throw new TypeError("Invalid channel");
+  }
 
-"bridge",
+  if (typeof event !== "string" || event.length > 100) {
+    throw new TypeError("Invalid event name");
+  }
 
-"bridge:transfer",
+  const memberIds = subscriptions.get(normalizedChannel);
 
-data
+  if (!memberIds || memberIds.size === 0) {
+    return 0;
+  }
 
-);
+  const message = {
+    type: "event",
+    channel: normalizedChannel,
+    event,
+    payload,
+    timestamp: new Date().toISOString(),
+  };
 
+  let delivered = 0;
+
+  for (const clientId of memberIds) {
+    const client = clients.get(clientId);
+
+    if (
+      client &&
+      client.state === CLIENT_STATES.AUTHENTICATED &&
+      send(client.socket, message)
+    ) {
+      delivered++;
+    }
+  }
+
+  return delivered;
 }
 
-/* ==========================================
-IDENTITY
-========================================== */
+function publishToUser(userId, event, payload = {}) {
+  const channel = `user:${String(userId)}`;
 
-identity(data){
-
-this.channel(
-
-"identity",
-
-"identity:update",
-
-data
-
-);
-
+  return publish(channel, event, payload);
 }
 
-/* ==========================================
-LAUNCHPAD
-========================================== */
+function heartbeatClients() {
+  for (const client of clients.values()) {
+    if (client.socket.readyState !== WebSocket.OPEN) {
+      removeClient(client.id);
+      continue;
+    }
 
-launchpad(data){
+    if (!client.isAlive) {
+      closeClient(client, 1001, "Heartbeat timeout");
+      continue;
+    }
 
-this.channel(
+    client.isAlive = false;
 
-"launchpad",
-
-"launchpad:update",
-
-data
-
-);
-
+    try {
+      client.socket.ping();
+    } catch {
+      closeClient(client, 1011, "Heartbeat failed");
+    }
+  }
 }
 
-/* ==========================================
-MONITORING
-========================================== */
+function closeClient(client, code = 1000, reason = "Connection closed") {
+  if (!client || !client.socket) {
+    return;
+  }
 
-monitoring(data){
+  client.state = CLIENT_STATES.CLOSING;
 
-this.channel(
-
-"monitoring",
-
-"monitoring:update",
-
-data
-
-);
-
+  try {
+    if (
+      client.socket.readyState === WebSocket.OPEN ||
+      client.socket.readyState === WebSocket.CONNECTING
+    ) {
+      client.socket.close(code, reason);
+    }
+  } catch {
+    try {
+      client.socket.terminate();
+    } catch {
+      // Ignore errors while cleaning up a broken socket.
+    }
+  }
 }
 
-/* ==========================================
-NOTIFICATION
-========================================== */
+function removeClient(clientId) {
+  const client = clients.get(clientId);
 
-notify(message){
+  if (!client) {
+    return;
+  }
 
-this.broadcast(
+  for (const channel of client.subscriptions) {
+    removeSubscription(client, channel);
+  }
 
-"notification",
-
-{
-
-message,
-
-time:Date.now()
-
+  client.state = CLIENT_STATES.CLOSED;
+  clients.delete(clientId);
 }
 
-);
+function getStats() {
+  let authenticatedClients = 0;
 
+  for (const client of clients.values()) {
+    if (client.state === CLIENT_STATES.AUTHENTICATED) {
+      authenticatedClients++;
+    }
+  }
+
+  return {
+    initialized: Boolean(webSocketServer),
+    totalClients: clients.size,
+    authenticatedClients,
+    channels: subscriptions.size,
+  };
 }
 
-/* ==========================================
-HEARTBEAT
-========================================== */
+async function close() {
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  }
 
-heartbeat(){
+  if (!webSocketServer) {
+    return;
+  }
 
-setInterval(()=>{
+  const server = webSocketServer;
+  webSocketServer = null;
 
-this.broadcast(
-"heartbeat",
-{
-time:Date.now()
+  for (const client of clients.values()) {
+    closeClient(client, 1001, "Server shutting down");
+  }
+
+  await new Promise((resolve) => {
+    server.close(() => resolve());
+  });
+
+  clients.clear();
+  subscriptions.clear();
+  authenticateToken = null;
+
+  writeLog("info", "WebSocket server closed");
 }
-);
-
-},15000);
-
-}
-
-/* ==========================================
-REALTIME DEMO
-========================================== */
-
-simulate(){
-
-setInterval(()=>{
-
-this.channel(
-"chain",
-"chain:update",
-{
-
-height:
-Math.floor(
-Math.random()*1000000
-),
-
-tps:
-Math.floor(
-Math.random()*5000
-)
-
-}
-);
-
-},5000);
-
-}
-
-/* ==========================================
-STATS
-========================================== */
-
-info(){
-
-return {
-
-clients:
-this.clients.size,
-
-connections:
-this.stats.connections,
-
-messages:
-this.stats.messages,
-
-subscriptions:
-this.stats.subscriptions
-
-};
-
-}
-
-}
-
-/* ==========================================
-FACTORY
-========================================== */
-
-function createWebSocket(
-server
-){
-
-const ws =
-new BXWebSocketServer(
-server
-);
-
-ws.initialize();
-
-ws.heartbeat();
-
-ws.simulate();
-
-return ws;
-
-}
-
-/* ==========================================
-EXPORT
-========================================== */
 
 module.exports = {
-
-BXWebSocketServer,
-
-createWebSocket
-
+  initialize,
+  publish,
+  publishToUser,
+  getStats,
+  close,
 };
