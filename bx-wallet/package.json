@@ -1,17 +1,2 @@
-{
-  "name": "bx-wallet",
-  "version": "3.0.0",
-  "private": true,
-  "description": "BX Wallet V3 modular wallet scaffold",
-  "main": "wallet.js",
-  "scripts": {
-    "test": "node --test",
-    "check": "node --check wallet.js && node --check accounts.js && node --check address.js && node --check hd-wallet.js && node --check keystore.js && node --check mnemonic.js && node --check recovery.js && node --check signing.js"
-  },
-  "engines": {
-    "node": ">=20"
-  },
-  "dependencies": {
-    "bip39": "^3.1.0"
-  }
-}
+{ "name": "bx-wallet-v3", "version": "3.0.0", "description": "A modular wallet application for the BXS Network.", "private": true, "license": "UNLICENSED", "author": "BX Wallet Team", "main": "wallet.js", "type": "commonjs", "engines": { "node": ">=20.0.0" }, "scripts": { "test": "node --test", "test:wallet": "node --test tests/wallet.test.js", "test:mnemonic": "node --test tests/mnemonic.test.js", "test:signing": "node --test tests/signing.test.js", "test:recovery": "node --test tests/recovery.test.js", "test:watch": "node --test --watch", "check": "node --check wallet.js", "check:tests": "node --check tests/wallet.test.js && node --check tests/mnemonic.test.js && node --check tests/signing.test.js && node --check tests/recovery.test.js" }, "keywords": [ "bx-wallet", "bxs", "blockchain", "cryptocurrency", "wallet", "nodejs", "express" ], "dependencies": {}, "devDependencies": {} }
+
