@@ -4,18 +4,20 @@
  * BX Admin V3
  * Main application controller.
  *
- * This file handles:
+ * Responsibilities:
  * - Application initialization
- * - Navigation and page routing
+ * - Authentication initialization
+ * - Router integration
+ * - Page rendering
  * - Sidebar interactions
  * - Page metadata
- * - Dashboard summary loading
  * - Network status display
  * - Global error handling
  *
- * Important:
- * API endpoints and response formats must be confirmed
- * against the actual BXS Network backend before production use.
+ * Navigation and permission checks are handled
+ * exclusively by core/router.js.
+ *
+ * Backend authorization is mandatory.
  */
 
 (function () {
@@ -26,54 +28,67 @@
       title: 'Dashboard',
       description: 'Network overview and system health.'
     },
+
     users: {
       title: 'Users',
       description: 'Manage network users and account access.'
     },
+
     wallets: {
       title: 'Wallets',
       description: 'Review wallet accounts and balances.'
     },
+
     assets: {
       title: 'Assets',
       description: 'Manage network assets and token information.'
     },
+
     deposits: {
       title: 'Deposits',
       description: 'Monitor incoming deposits.'
     },
+
     withdrawals: {
       title: 'Withdrawals',
       description: 'Review and manage withdrawal requests.'
     },
+
     transfers: {
       title: 'Transfers',
       description: 'Monitor network transfers.'
     },
+
     treasury: {
       title: 'Treasury',
       description: 'Review treasury activity and balances.'
     },
+
     validators: {
       title: 'Validators',
       description: 'Monitor validators and network participation.'
     },
+
     bridge: {
       title: 'Bridge',
       description: 'Monitor cross-network bridge activity.'
     },
+
     governance: {
       title: 'Governance',
       description: 'Review governance proposals and decisions.'
     },
+
     monitoring: {
       title: 'Monitoring',
       description: 'Monitor network services and system metrics.'
     },
+
     audit: {
       title: 'Audit',
       description: 'Review administrative and security audit records.'
     },
+
     emergency: {
       title: 'Emergency',
       description: 'Review critical network incidents and controls.'
@@ -84,17 +99,24 @@
     currentPage: 'dashboard',
     initialized: false,
     isNavigating: false,
-    networkStatus: 'unknown'
+    networkStatus: 'unknown',
+    renderId: 0
   };
 
   const elements = {};
+
+  let routerUnsubscribe = null;
+
+  // =====================================
+  // DOM HELPERS
+  // =====================================
 
   function getElement(id) {
     return document.getElementById(id);
   }
 
   function cacheElements() {
-    [
+    const ids = [
       'admin-sidebar',
       'sidebar-toggle',
       'sidebar-close',
@@ -112,10 +134,21 @@
       'admin-name',
       'admin-role',
       'server-time',
-      'notification-container'
-    ].forEach(function (id) {
+      'notification-container',
+      'dashboard-overview'
+    ];
+
+    ids.forEach(function (id) {
       elements[id] = getElement(id);
     });
+  }
+
+  function setText(element, value) {
+    if (!element) {
+      return;
+    }
+
+    element.textContent = String(value ?? '');
   }
 
   function showElement(element) {
@@ -130,18 +163,27 @@
     }
   }
 
-  function setText(element, value) {
-    if (element) {
-      element.textContent = String(value ?? '');
-    }
-  }
+  // =====================================
+  // PAGE METADATA
+  // =====================================
 
   function setPageMetadata(pageName) {
     const module = MODULES[pageName] || MODULES.dashboard;
 
-    setText(elements['page-title'], module.title + ' | BX Admin');
-    setText(elements['page-heading'], module.title);
-    setText(elements['page-description'], module.description);
+    setText(
+      elements['page-title'],
+      module.title + ' | BX Admin'
+    );
+
+    setText(
+      elements['page-heading'],
+      module.title
+    );
+
+    setText(
+      elements['page-description'],
+      module.description
+    );
 
     document.title = module.title + ' | BX Admin';
   }
@@ -163,6 +205,10 @@
       }
     });
   }
+
+  // =====================================
+  // SIDEBAR
+  // =====================================
 
   function closeSidebar() {
     const sidebar = elements['admin-sidebar'];
@@ -188,183 +234,12 @@
     }
 
     const isOpen = sidebar.classList.toggle('open');
+
     const toggle = elements['sidebar-toggle'];
 
     if (toggle) {
       toggle.setAttribute('aria-expanded', String(isOpen));
     }
-  }
-
-  function showLoading() {
-    showElement(elements['initial-loading']);
-    hideElement(elements['page-error']);
-
-    if (elements['module-content']) {
-      elements['module-content'].setAttribute('aria-busy', 'true');
-    }
-  }
-
-  function hideLoading() {
-    hideElement(elements['initial-loading']);
-
-    if (elements['module-content']) {
-      elements['module-content'].setAttribute('aria-busy', 'false');
-    }
-  }
-
-  function showPageError(message) {
-    const errorElement = elements['page-error'];
-
-    if (!errorElement) {
-      console.error(message);
-      return;
-    }
-
-    errorElement.textContent =
-      message || 'Unable to load this page. Please try again.';
-
-    showElement(errorElement);
-  }
-
-  function clearPageContent() {
-    const container = elements['module-content'];
-
-    if (container) {
-      container.replaceChildren();
-    }
-  }
-
-  function renderPlaceholder(pageName) {
-    const container = elements['module-content'];
-
-    if (!container) {
-      return;
-    }
-
-    const module = MODULES[pageName] || MODULES.dashboard;
-
-    const section = document.createElement('section');
-    section.className = 'panel module-placeholder';
-
-    const heading = document.createElement('h2');
-    heading.textContent = module.title;
-
-    const description = document.createElement('p');
-    description.textContent =
-      'The ' + module.title +
-      ' module has not been connected yet.';
-
-    section.append(heading, description);
-    container.replaceChildren(section);
-  }
-
-  function getModuleHandler(pageName) {
-    const handlers = {
-      dashboard: BXAdmin.dashboard,
-      users: BXAdmin.users,
-      wallets: BXAdmin.wallets,
-      assets: BXAdmin.assets,
-      deposits: BXAdmin.deposits,
-      withdrawals: BXAdmin.withdrawals,
-      transfers: BXAdmin.transfers,
-      treasury: BXAdmin.treasury,
-      validators: BXAdmin.validators,
-      bridge: BXAdmin.bridge,
-      governance: BXAdmin.governance,
-      monitoring: BXAdmin.monitoring,
-      audit: BXAdmin.audit,
-      emergency: BXAdmin.emergency
-    };
-
-    return handlers[pageName];
-  }
-
-  async function renderPage(pageName) {
-    if (!MODULES[pageName]) {
-      pageName = 'dashboard';
-    }
-
-    if (state.isNavigating) {
-      return;
-    }
-
-    state.isNavigating = true;
-    state.currentPage = pageName;
-
-    setPageMetadata(pageName);
-    setActiveNavigation(pageName);
-    closeSidebar();
-    showLoading();
-    clearPageContent();
-
-    try {
-      const handler = getModuleHandler(pageName);
-
-      if (handler && typeof handler.render === 'function') {
-        await handler.render({
-          container: elements['module-content'],
-          page: pageName,
-          state: state
-        });
-      } else {
-        renderPlaceholder(pageName);
-      }
-
-      hideElement(elements['page-error']);
-    } catch (error) {
-      console.error('BX Admin page error:', error);
-
-      showPageError(
-        'An error occurred while loading this module.'
-      );
-    } finally {
-      hideLoading();
-      state.isNavigating = false;
-    }
-  }
-
-  function navigate(pageName) {
-    if (!MODULES[pageName]) {
-      return;
-    }
-
-    const nextHash = '#' + pageName;
-
-    if (window.location.hash !== nextHash) {
-      window.location.hash = nextHash;
-      return;
-    }
-
-    renderPage(pageName);
-  }
-
-  function handleRouteChange() {
-    const pageName = window.location.hash
-      .replace(/^#\/?/, '')
-      .split('/')[0];
-
-    renderPage(MODULES[pageName] ? pageName : 'dashboard');
-  }
-
-  function bindNavigation() {
-    document.addEventListener('click', function (event) {
-      const link = event.target.closest('[data-route]');
-
-      if (!link) {
-        return;
-      }
-
-      const pageName = link.dataset.route;
-
-      if (!MODULES[pageName]) {
-        return;
-      }
-
-      event.preventDefault();
-      navigate(pageName);
-    });
-
-    window.addEventListener('hashchange', handleRouteChange);
   }
 
   function bindSidebar() {
@@ -386,11 +261,292 @@
     });
   }
 
+  // =====================================
+  // LOADING AND ERRORS
+  // =====================================
+
+  function showLoading() {
+    showElement(elements['initial-loading']);
+
+    hideElement(elements['page-error']);
+
+    const container = elements['module-content'];
+
+    if (container) {
+      container.setAttribute('aria-busy', 'true');
+    }
+  }
+
+  function hideLoading() {
+    hideElement(elements['initial-loading']);
+
+    const container = elements['module-content'];
+
+    if (container) {
+      container.setAttribute('aria-busy', 'false');
+    }
+  }
+
+  function showPageError(message) {
+    const errorElement = elements['page-error'];
+
+    const safeMessage =
+      message || 'Unable to load this page. Please try again.';
+
+    if (!errorElement) {
+      console.error(safeMessage);
+      return;
+    }
+
+    errorElement.textContent = safeMessage;
+
+    showElement(errorElement);
+  }
+
+  function clearPageError() {
+    const errorElement = elements['page-error'];
+
+    if (errorElement) {
+      errorElement.textContent = '';
+      hideElement(errorElement);
+    }
+  }
+
+  function clearPageContent() {
+    const container = elements['module-content'];
+
+    if (container) {
+      container.replaceChildren();
+    }
+  }
+
+  // =====================================
+  // MODULE HANDLERS
+  // =====================================
+
+  function getModuleHandler(pageName) {
+    const handlers = {
+      dashboard: BXAdmin.dashboard,
+      users: BXAdmin.users,
+      wallets: BXAdmin.wallets,
+      assets: BXAdmin.assets,
+      deposits: BXAdmin.deposits,
+      withdrawals: BXAdmin.withdrawals,
+      transfers: BXAdmin.transfers,
+      treasury: BXAdmin.treasury,
+      validators: BXAdmin.validators,
+      bridge: BXAdmin.bridge,
+      governance: BXAdmin.governance,
+      monitoring: BXAdmin.monitoring,
+      audit: BXAdmin.audit,
+      emergency: BXAdmin.emergency
+    };
+
+    return handlers[pageName] || null;
+  }
+
+  function renderPlaceholder(pageName) {
+    const container = elements['module-content'];
+
+    if (!container) {
+      return;
+    }
+
+    const module = MODULES[pageName] || MODULES.dashboard;
+
+    const section = document.createElement('section');
+    section.className = 'panel module-placeholder';
+
+    const heading = document.createElement('h2');
+    heading.textContent = module.title;
+
+    const description = document.createElement('p');
+
+    description.textContent =
+      'The ' + module.title +
+      ' module has not been connected yet.';
+
+    section.append(heading, description);
+
+    container.replaceChildren(section);
+  }
+
+  // =====================================
+  // PAGE RENDERING
+  // =====================================
+
+  async function renderPage(pageName) {
+    if (!MODULES[pageName]) {
+      console.warn('Unknown BX Admin page:', pageName);
+      return false;
+    }
+
+    const container = elements['module-content'];
+
+    if (!container) {
+      console.error('Module content container was not found.');
+      return false;
+    }
+
+    /*
+     * Every render gets a unique ID.
+     * Older asynchronous renders cannot overwrite
+     * a newer page.
+     */
+    const renderId = ++state.renderId;
+
+    state.currentPage = pageName;
+    state.isNavigating = true;
+
+    setPageMetadata(pageName);
+    setActiveNavigation(pageName);
+    closeSidebar();
+
+    showLoading();
+    clearPageError();
+    clearPageContent();
+
+    try {
+      const handler = getModuleHandler(pageName);
+
+      if (handler && typeof handler.render === 'function') {
+        await handler.render({
+          container: container,
+          page: pageName,
+          state: state
+        });
+      } else {
+        renderPlaceholder(pageName);
+      }
+
+      /*
+       * Ignore completion from an outdated render.
+       */
+      if (renderId !== state.renderId) {
+        return false;
+      }
+
+      hideElement(elements['page-error']);
+
+      return true;
+
+    } catch (error) {
+      /*
+       * Ignore errors from an outdated render.
+       */
+      if (renderId !== state.renderId) {
+        return false;
+      }
+
+      console.error(
+        'BX Admin page error:',
+        error
+      );
+
+      showPageError(
+        'An error occurred while loading this module.'
+      );
+
+      if (
+        BXAdmin.errorHandler &&
+        typeof BXAdmin.errorHandler.handle === 'function'
+      ) {
+        try {
+          BXAdmin.errorHandler.handle(error);
+        } catch (handlerError) {
+          console.error(
+            'Error handler failed:',
+            handlerError
+          );
+        }
+      }
+
+      return false;
+
+    } finally {
+      if (renderId === state.renderId) {
+        hideLoading();
+        state.isNavigating = false;
+      }
+    }
+  }
+
+  // =====================================
+  // ROUTER INTEGRATION
+  // =====================================
+
+  function initializeRouter() {
+    const router = BXAdmin.router;
+
+    if (!router) {
+      throw new Error(
+        'BXAdmin.router is not available. Check core/router.js.'
+      );
+    }
+
+    if (typeof router.start !== 'function') {
+      throw new Error(
+        'BXAdmin.router.start() is not available.'
+      );
+    }
+
+    /*
+     * Subscribe to router events.
+     * Navigation itself remains the router's responsibility.
+     */
+    if (
+      typeof router.subscribe === 'function' &&
+      !routerUnsubscribe
+    ) {
+      routerUnsubscribe = router.subscribe(
+        function (eventName, payload) {
+          if (eventName === 'accessDenied') {
+            console.warn(
+              'Router access denied:',
+              payload
+            );
+          }
+
+          if (eventName === 'notFound') {
+            console.warn(
+              'Router route not found:',
+              payload
+            );
+          }
+        }
+      );
+    }
+
+    /*
+     * Start router only after authentication initialization.
+     * The router performs its own permission checks.
+     */
+    router.start();
+  }
+
+  function navigate(pageName, options) {
+    const router = BXAdmin.router;
+
+    if (!router || typeof router.navigate !== 'function') {
+      console.error('Router is not available.');
+      return false;
+    }
+
+    return router.navigate(pageName, options);
+  }
+
+  // =====================================
+  // NETWORK STATUS
+  // =====================================
+
   function updateNetworkStatus(status) {
-    const normalizedStatus =
-      ['online', 'offline', 'degraded'].includes(status)
-        ? status
-        : 'unknown';
+    const normalizedStatus = [
+      'online',
+      'offline',
+      'degraded'
+    ].includes(status)
+      ? status
+      : 'unknown';
 
     state.networkStatus = normalizedStatus;
 
@@ -417,16 +573,20 @@
       unknown: 'Unknown'
     };
 
-    setText(statusText, labels[normalizedStatus]);
-    setText(footerNetwork, labels[normalizedStatus]);
-  }
-
-  function updateServerTime() {
     setText(
-      elements['server-time'],
-      new Date().toLocaleString()
+      statusText,
+      labels[normalizedStatus]
+    );
+
+    setText(
+      footerNetwork,
+      labels[normalizedStatus]
     );
   }
+
+  // =====================================
+  // ENVIRONMENT AND PROFILE
+  // =====================================
 
   function initializeEnvironment() {
     const config = window.BXAdminConfig || {};
@@ -440,46 +600,78 @@
   function initializeProfile() {
     const session = BXAdmin.session;
 
-    if (!session) {
+    if (
+      !session ||
+      typeof session.getUser !== 'function'
+    ) {
       return;
     }
 
-    if (typeof session.getUser === 'function') {
-      const user = session.getUser();
+    const user = session.getUser();
 
-      if (user) {
-        setText(
-          elements['admin-name'],
-          user.name || user.username || 'Administrator'
-        );
-
-        setText(
-          elements['admin-role'],
-          user.role || 'Admin'
-        );
-      }
+    if (!user) {
+      return;
     }
+
+    setText(
+      elements['admin-name'],
+      user.name || user.username || 'Administrator'
+    );
+
+    setText(
+      elements['admin-role'],
+      user.role || 'Admin'
+    );
   }
+
+  function updateServerTime() {
+    setText(
+      elements['server-time'],
+      new Date().toLocaleString()
+    );
+  }
+
+  // =====================================
+  // ERROR HANDLING
+  // =====================================
 
   function initializeErrorHandling() {
     window.addEventListener('error', function (event) {
-      console.error('BX Admin runtime error:', event.error || event.message);
+      console.error(
+        'BX Admin runtime error:',
+        event.error || event.message
+      );
     });
 
-    window.addEventListener('unhandledrejection', function (event) {
-      console.error('BX Admin unhandled promise rejection:', event.reason);
-    });
+    window.addEventListener(
+      'unhandledrejection',
+      function (event) {
+        console.error(
+          'BX Admin unhandled promise rejection:',
+          event.reason
+        );
+      }
+    );
   }
+
+  // =====================================
+  // AUTHENTICATION
+  // =====================================
 
   async function initializeAuthentication() {
     const auth = BXAdmin.auth;
 
-    if (!auth || typeof auth.initialize !== 'function') {
-      return;
+    if (
+      auth &&
+      typeof auth.initialize === 'function'
+    ) {
+      await auth.initialize();
     }
-
-    await auth.initialize();
   }
+
+  // =====================================
+  // APPLICATION INITIALIZATION
+  // =====================================
 
   async function initialize() {
     if (state.initialized) {
@@ -487,49 +679,104 @@
     }
 
     cacheElements();
+
     initializeErrorHandling();
     initializeEnvironment();
-    bindNavigation();
+
     bindSidebar();
+
     updateServerTime();
     updateNetworkStatus('unknown');
 
+    showLoading();
+
     try {
+      /*
+       * Authentication must finish before the router starts.
+       * The permission manager must be ready before router.start().
+       */
       await initializeAuthentication();
+
       initializeProfile();
 
+      initializeRouter();
+
       state.initialized = true;
-      handleRouteChange();
+
     } catch (error) {
-      console.error('BX Admin initialization failed:', error);
+      console.error(
+        'BX Admin initialization failed:',
+        error
+      );
 
       showPageError(
-        'Unable to initialize the admin session. Please sign in again.'
+        'Unable to initialize the admin panel. ' +
+        'Please check your session and permissions.'
       );
 
       hideLoading();
+
+      state.initialized = false;
     }
   }
+
+  // =====================================
+  // PUBLIC APPLICATION API
+  // =====================================
 
   BXAdmin.app = {
     initialize: initialize,
+
     navigate: navigate,
+
     renderPage: renderPage,
+
     updateNetworkStatus: updateNetworkStatus,
+
     closeSidebar: closeSidebar,
+
     getState: function () {
       return Object.assign({}, state);
     },
+
     getModules: function () {
       return Object.assign({}, MODULES);
+    },
+
+    destroy: function () {
+      state.renderId += 1;
+      state.isNavigating = false;
+      state.initialized = false;
+
+      if (typeof routerUnsubscribe === 'function') {
+        routerUnsubscribe();
+        routerUnsubscribe = null;
+      }
+
+      if (
+        BXAdmin.router &&
+        typeof BXAdmin.router.stop === 'function'
+      ) {
+        BXAdmin.router.stop();
+      }
+
+      closeSidebar();
+      hideLoading();
     }
   };
 
+  // =====================================
+  // BOOTSTRAP
+  // =====================================
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initialize, {
-      once: true
-    });
+    document.addEventListener(
+      'DOMContentLoaded',
+      initialize,
+      { once: true }
+    );
   } else {
     initialize();
   }
+
 })();
