@@ -1,426 +1,951 @@
-"use strict";
+'use strict';
 
 /*
 =====================================================
 BXS NETWORK
 CONSENSUS ENGINE
-Version: 2.0.0
+Version: 3.0.0
+=====================================================
+
+Main responsibilities:
+- Consensus round orchestration
+- Proposer selection
+- Block proposal registration
+- Vote management
+- Quorum processing
+- Finality integration
+- Round timeout handling
+- Consensus health and statistics
+
+Modules:
+- proposer.js
+- voting.js
+- finality.js
+
+IMPORTANT:
+This is a consensus orchestration layer.
+It does not independently implement a complete
+distributed consensus protocol or network transport.
 =====================================================
 */
 
-const EventEmitter = require("events");
+const crypto = require('crypto');
+const EventEmitter = require('events');
 
-class BXConsensus extends EventEmitter {
+const proposer = require('./proposer');
+const voting = require('./voting');
+const finality = require('./finality');
 
-    constructor(options = {}) {
+class BXConsensusEngine extends EventEmitter {
+
+    constructor(config = {}) {
 
         super();
 
-        this.state = "IDLE";
+        this.config = {
+            networkId: config.networkId ?? 'bxs-mainnet',
 
-        this.round = 0;
+            epoch: config.epoch ?? 1,
 
-        this.epoch = 1;
+            roundTimeout: config.roundTimeout ?? 30000,
 
-        this.currentBlock = null;
+            maxActiveRounds: config.maxActiveRounds ?? 1000,
 
-        this.currentProposer = null;
+            autoFinalize: config.autoFinalize ?? true
+        };
 
-        this.validators = [];
+        this.rounds = new Map();
 
-        this.startedAt = null;
+        this.currentRound = null;
 
         this.statistics = {
-
-            rounds: 0,
-            finalizedBlocks: 0,
-            rejectedBlocks: 0,
-            failedRounds: 0
-
+            roundsStarted: 0,
+            proposalsCreated: 0,
+            proposalsRejected: 0,
+            votesAccepted: 0,
+            blocksFinalized: 0,
+            failedRounds: 0,
+            timedOutRounds: 0
         };
 
-    }
-
-    /* =====================================================
-       INITIALIZATION
-    ===================================================== */
-
-    initialize({
-
-        proposer,
-
-        voting,
-
-        finality,
-
-        mempool
-
-    }) {
-
-        this.proposer =
-            proposer;
-
-        this.voting =
-            voting;
-
-        this.finality =
-            finality;
-
-        this.mempool =
-            mempool;
-
-        return true;
+        this.validateConfig();
 
     }
 
     /* =====================================================
-       VALIDATORS
+       CONFIGURATION
     ===================================================== */
 
-    setValidators(validators = []) {
-
-        this.validators =
-            validators;
-
-    }
-
-    getValidators() {
-
-        return this.validators;
-
-    }
-
-    validatorCount() {
-
-        return this.validators.length;
-
-    }
-
-    /* =====================================================
-       START CONSENSUS
-    ===================================================== */
-
-    async start() {
+    validateConfig() {
 
         if (
-            this.state !== "IDLE"
+            typeof this.config.networkId !== 'string' ||
+            this.config.networkId.trim() === ''
         ) {
-
-            return false;
-
-        }
-
-        this.state = "RUNNING";
-
-        this.startedAt =
-            Date.now();
-
-        this.emit(
-            "consensus:started"
-        );
-
-        return true;
-
-    }
-
-    /* =====================================================
-       STOP CONSENSUS
-    ===================================================== */
-
-    async stop() {
-
-        this.state = "STOPPED";
-
-        this.emit(
-            "consensus:stopped"
-        );
-
-        return true;
-
-    }
-
-    /* =====================================================
-       ROUND
-    ===================================================== */
-
-    async startRound() {
-
-        if (
-            this.state !== "RUNNING"
-        ) {
-
-            throw new Error(
-                "Consensus not running"
+            throw new TypeError(
+                'networkId must be a non-empty string'
             );
-
         }
 
-        this.round++;
+        if (
+            !Number.isSafeInteger(this.config.epoch) ||
+            this.config.epoch < 0
+        ) {
+            throw new RangeError(
+                'epoch must be a non-negative safe integer'
+            );
+        }
 
-        this.statistics.rounds++;
+        if (
+            !Number.isSafeInteger(this.config.roundTimeout) ||
+            this.config.roundTimeout <= 0
+        ) {
+            throw new RangeError(
+                'roundTimeout must be a positive integer'
+            );
+        }
 
-        this.emit(
+        if (
+            !Number.isSafeInteger(this.config.maxActiveRounds) ||
+            this.config.maxActiveRounds < 1
+        ) {
+            throw new RangeError(
+                'maxActiveRounds must be a positive integer'
+            );
+        }
 
-            "round:started",
+        if (typeof this.config.autoFinalize !== 'boolean') {
+            throw new TypeError(
+                'autoFinalize must be a boolean'
+            );
+        }
 
-            {
-                round: this.round,
-                epoch: this.epoch
+    }
+
+    /* =====================================================
+       HASH
+    ===================================================== */
+
+    hash(value) {
+
+        return crypto
+            .createHash('sha256')
+            .update(String(value), 'utf8')
+            .digest('hex');
+
+    }
+
+    /* =====================================================
+       ROUND ID
+    ===================================================== */
+
+    createRoundId(epoch, roundNumber) {
+
+        if (
+            !Number.isSafeInteger(epoch) ||
+            epoch < 0 ||
+            !Number.isSafeInteger(roundNumber) ||
+            roundNumber < 0
+        ) {
+            throw new RangeError(
+                'Invalid epoch or round number'
+            );
+        }
+
+        return `${this.config.networkId}:${epoch}:${roundNumber}`;
+
+    }
+
+    /* =====================================================
+       ROUND LOOKUP
+    ===================================================== */
+
+    getRound(roundId) {
+
+        if (
+            roundId === undefined ||
+            roundId === null
+        ) {
+            return null;
+        }
+
+        return this.rounds.get(
+            String(roundId)
+        ) || null;
+
+    }
+
+    /* =====================================================
+       VALIDATE DEPENDENCIES
+    ===================================================== */
+
+    validateDependencies() {
+
+        const required = [
+            [proposer, 'select'],
+            [voting, 'createRound'],
+            [voting, 'castVote'],
+            [voting, 'process'],
+            [finality, 'commit']
+        ];
+
+        for (const [module, method] of required) {
+
+            if (
+                !module ||
+                typeof module[method] !== 'function'
+            ) {
+                throw new Error(
+                    `Consensus dependency is missing: ${method}`
+                );
             }
 
-        );
+        }
 
-        return this.round;
+        return true;
 
     }
 
     /* =====================================================
-       SELECT PROPOSER
+       VALIDATE VALIDATOR SET
     ===================================================== */
 
-    async selectProposer() {
+    validateValidators(validators) {
 
-        this.currentProposer =
-
-            await this.proposer.select(
-
-                this.validators,
-
-                this.round
-
+        if (
+            !Array.isArray(validators) ||
+            validators.length === 0
+        ) {
+            throw new Error(
+                'A non-empty validator set is required'
             );
+        }
 
-        this.emit(
+        const seen = new Set();
 
-            "proposer:selected",
+        for (const validator of validators) {
 
-            this.currentProposer
+            if (
+                !validator ||
+                typeof validator !== 'object' ||
+                validator.id === undefined ||
+                validator.id === null ||
+                validator.active !== true ||
+                validator.slashed === true
+            ) {
+                continue;
+            }
 
-        );
+            const id = String(validator.id);
 
-        return this.currentProposer;
+            if (seen.has(id)) {
+                throw new Error(
+                    `Duplicate validator ID: ${id}`
+                );
+            }
+
+            seen.add(id);
+
+        }
+
+        if (!seen.size) {
+            throw new Error(
+                'No active validators available'
+            );
+        }
+
+        return true;
 
     }
 
     /* =====================================================
-       CREATE BLOCK
+       CREATE ROUND
     ===================================================== */
 
-    async createBlock() {
+    async startRound({
+        epoch = this.config.epoch,
+        roundNumber,
+        validators,
+        seed = ''
+    }) {
 
-        const transactions =
+        this.validateDependencies();
 
-            this.mempool
-                .selectForBlock(
-                    1000
-                );
+        this.validateValidators(validators);
 
-        const block = {
+        if (
+            !Number.isSafeInteger(epoch) ||
+            epoch < 0
+        ) {
+            throw new RangeError(
+                'Invalid epoch'
+            );
+        }
 
-            height:
-                this.round,
+        if (
+            !Number.isSafeInteger(roundNumber) ||
+            roundNumber < 0
+        ) {
+            throw new RangeError(
+                'Invalid roundNumber'
+            );
+        }
 
-            epoch:
-                this.epoch,
+        const roundId = this.createRoundId(
+            epoch,
+            roundNumber
+        );
 
-            proposer:
-                this.currentProposer,
+        if (this.rounds.has(roundId)) {
+            throw new Error(
+                'Consensus round already exists'
+            );
+        }
 
-            timestamp:
-                Date.now(),
+        if (
+            this.rounds.size >=
+            this.config.maxActiveRounds
+        ) {
+            throw new Error(
+                'Maximum active rounds limit reached'
+            );
+        }
 
-            transactions
+        const selectedProposer = await proposer.select(
+            validators,
+            roundNumber,
+            {
+                epoch,
+                seed
+            }
+        );
 
+        if (!selectedProposer) {
+            throw new Error(
+                'Unable to select a proposer'
+            );
+        }
+
+        const round = {
+            roundId,
+            epoch,
+            roundNumber,
+            networkId: this.config.networkId,
+
+            proposerId: String(selectedProposer.id),
+
+            validators: validators.map(validator => ({
+                ...validator
+            })),
+
+            block: null,
+
+            status: 'PROPOSER_SELECTED',
+
+            createdAt: Date.now(),
+
+            expiresAt:
+                Date.now() + this.config.roundTimeout,
+
+            result: null
         };
 
-        this.currentBlock =
-            block;
+        this.rounds.set(roundId, round);
 
-        this.emit(
-            "block:proposed",
-            block
-        );
+        this.currentRound = roundId;
 
-        return block;
+        this.statistics.roundsStarted++;
+
+        this.emit('round:started', {
+            roundId,
+            epoch,
+            roundNumber,
+            proposerId: round.proposerId
+        });
+
+        this.emit('proposer:selected', {
+            roundId,
+            proposer: selectedProposer
+        });
+
+        return {
+            roundId,
+            epoch,
+            roundNumber,
+            proposer: selectedProposer,
+            status: round.status,
+            expiresAt: round.expiresAt
+        };
 
     }
 
     /* =====================================================
-       VOTING
+       BLOCK HASH
     ===================================================== */
 
-    async vote() {
+    calculateBlockHash(block) {
 
-        const result =
+        if (
+            !block ||
+            typeof block !== 'object'
+        ) {
+            throw new TypeError(
+                'Invalid block'
+            );
+        }
 
-            await this.voting.process({
+        const payload = {
+            networkId: this.config.networkId,
+            height: block.height,
+            previousHash: block.previousHash ?? null,
+            timestamp: block.timestamp,
+            proposer: block.proposer ?? null,
+            transactions: block.transactions ?? []
+        };
 
-                block:
-                    this.currentBlock,
-
-                validators:
-                    this.validators
-
-            });
-
-        this.emit(
-
-            "block:voted",
-
-            result
-
+        return this.hash(
+            JSON.stringify(payload)
         );
+
+    }
+
+    /* =====================================================
+       PROPOSE BLOCK
+    ===================================================== */
+
+    async proposeBlock({
+        roundId,
+        proposerId,
+        block
+    }) {
+
+        const round = this.getRound(roundId);
+
+        if (!round) {
+            throw new Error(
+                'Consensus round not found'
+            );
+        }
+
+        if (round.status !== 'PROPOSER_SELECTED') {
+            throw new Error(
+                'Round is not accepting a proposal'
+            );
+        }
+
+        if (Date.now() >= round.expiresAt) {
+
+            this.expireRound(roundId);
+
+            throw new Error(
+                'Consensus round has expired'
+            );
+
+        }
+
+        if (
+            String(proposerId) !== round.proposerId
+        ) {
+
+            this.statistics.proposalsRejected++;
+
+            throw new Error(
+                'Only the selected proposer can submit a block'
+            );
+
+        }
+
+        if (
+            !block ||
+            typeof block !== 'object' ||
+            Array.isArray(block)
+        ) {
+            throw new TypeError(
+                'A valid block is required'
+            );
+        }
+
+        if (
+            !Number.isSafeInteger(block.height) ||
+            block.height < 0
+        ) {
+            throw new Error(
+                'Invalid block height'
+            );
+        }
+
+        if (
+            !Number.isFinite(block.timestamp) ||
+            block.timestamp < 0
+        ) {
+            throw new Error(
+                'Invalid block timestamp'
+            );
+        }
+
+        const blockPayload = {
+            ...block,
+            proposer: round.proposerId
+        };
+
+        const calculatedHash = this.calculateBlockHash(
+            blockPayload
+        );
+
+        if (
+            block.hash !== undefined &&
+            block.hash !== calculatedHash
+        ) {
+
+            this.statistics.proposalsRejected++;
+
+            throw new Error(
+                'Submitted block hash does not match calculated hash'
+            );
+
+        }
+
+        const proposedBlock = {
+            ...blockPayload,
+            hash: calculatedHash,
+            roundId: round.roundId,
+            epoch: round.epoch,
+            networkId: this.config.networkId
+        };
+
+        try {
+
+            voting.createRound(
+                round.roundId,
+                round.validators,
+                proposedBlock.hash
+            );
+
+        } catch (error) {
+
+            this.statistics.proposalsRejected++;
+
+            throw error;
+
+        }
+
+        round.block = proposedBlock;
+
+        round.status = 'VOTING';
+
+        this.statistics.proposalsCreated++;
+
+        this.emit('block:proposed', {
+            roundId: round.roundId,
+            block: proposedBlock
+        });
+
+        this.emit('voting:started', {
+            roundId: round.roundId,
+            blockHash: proposedBlock.hash
+        });
+
+        return {
+            accepted: true,
+            roundId: round.roundId,
+            block: proposedBlock,
+            status: round.status
+        };
+
+    }
+
+    /* =====================================================
+       CAST VOTE
+    ===================================================== */
+
+    async castVote({
+        roundId,
+        validatorId,
+        blockHash,
+        vote,
+        signature
+    }) {
+
+        const round = this.getRound(roundId);
+
+        if (!round) {
+            throw new Error(
+                'Consensus round not found'
+            );
+        }
+
+        if (round.status !== 'VOTING') {
+            throw new Error(
+                'Round is not accepting votes'
+            );
+        }
+
+        if (Date.now() >= round.expiresAt) {
+
+            this.expireRound(roundId);
+
+            throw new Error(
+                'Consensus round has expired'
+            );
+
+        }
+
+        if (!round.block) {
+            throw new Error(
+                'Round has no proposed block'
+            );
+        }
+
+        if (blockHash !== round.block.hash) {
+            throw new Error(
+                'Vote block hash mismatch'
+            );
+        }
+
+        const result = await voting.castVote({
+            roundId,
+            validatorId,
+            blockHash,
+            vote,
+            signature
+        });
+
+        this.statistics.votesAccepted++;
+
+        this.emit('vote:accepted', {
+            roundId,
+            validatorId: String(validatorId),
+            blockHash,
+            vote
+        });
 
         return result;
 
     }
 
     /* =====================================================
-       FINALITY
+       PROCESS ROUND
     ===================================================== */
 
-    async finalize(voteResult) {
+    async processRound(roundId) {
 
-        const finalized =
+        const round = this.getRound(roundId);
 
-            await this.finality.commit({
+        if (!round) {
+            throw new Error(
+                'Consensus round not found'
+            );
+        }
 
-                block:
-                    this.currentBlock,
+        if (
+            round.status === 'FINALIZED' ||
+            round.status === 'REJECTED' ||
+            round.status === 'EXPIRED'
+        ) {
+            return round.result;
+        }
 
-                votes:
-                    voteResult
+        if (round.status !== 'VOTING' || !round.block) {
+            throw new Error(
+                'Round is not ready for processing'
+            );
+        }
 
+        if (Date.now() >= round.expiresAt) {
+
+            this.expireRound(roundId);
+
+            return round.result;
+
+        }
+
+        const result = await voting.process({
+            block: round.block,
+            validators: round.validators,
+            roundId: round.roundId
+        });
+
+        if (result.approved) {
+
+            round.status = 'APPROVED';
+
+            this.emit('round:approved', {
+                roundId,
+                blockHash: round.block.hash,
+                result
             });
 
-        if (finalized) {
+            if (this.config.autoFinalize) {
+                return this.finalizeRound(roundId);
+            }
 
-            this.statistics
-                .finalizedBlocks++;
+        } else if (result.rejected) {
 
-            this.emit(
+            round.status = 'REJECTED';
 
-                "block:finalized",
+            this.statistics.failedRounds++;
 
-                this.currentBlock
+            this.emit('round:rejected', {
+                roundId,
+                blockHash: round.block.hash,
+                result
+            });
 
-            );
+        } else if (result.status === 'EXPIRED') {
+
+            this.expireRound(roundId);
+
+            return round.result;
 
         }
 
-        return finalized;
+        round.result = {
+            ...result,
+            roundId,
+            blockHash: round.block.hash,
+            status: round.status
+        };
+
+        return round.result;
 
     }
 
     /* =====================================================
-       REJECT BLOCK
+       FINALIZE ROUND
     ===================================================== */
 
-    rejectBlock(reason) {
+    async finalizeRound(roundId) {
 
-        this.statistics
-            .rejectedBlocks++;
+        const round = this.getRound(roundId);
 
-        this.emit(
+        if (!round) {
+            throw new Error(
+                'Consensus round not found'
+            );
+        }
 
-            "block:rejected",
+        if (round.status !== 'APPROVED') {
+            throw new Error(
+                'Round has not been approved'
+            );
+        }
 
-            {
-                reason,
-                block:
-                    this.currentBlock
+        if (!round.block) {
+            throw new Error(
+                'Round has no block to finalize'
+            );
+        }
+
+        const result = round.result;
+
+        if (
+            !result ||
+            result.approved !== true ||
+            result.blockHash !== round.block.hash
+        ) {
+            throw new Error(
+                'Invalid approval result'
+            );
+        }
+
+        const committed = await finality.commit({
+            block: round.block,
+            votes: {
+                ...result,
+                approved: true,
+                blockHash: round.block.hash
+            }
+        });
+
+        if (!committed) {
+
+            round.status = 'FINALITY_FAILED';
+
+            round.result = {
+                ...result,
+                status: round.status
+            };
+
+            this.emit('finality:failed', {
+                roundId,
+                blockHash: round.block.hash
+            });
+
+            return round.result;
+
+        }
+
+        round.status = 'FINALIZED';
+
+        round.finalizedAt = Date.now();
+
+        round.result = {
+            ...result,
+            approved: true,
+            finalized: true,
+            blockHash: round.block.hash,
+            status: 'FINALIZED'
+        };
+
+        this.statistics.blocksFinalized++;
+
+        this.emit('block:finalized', {
+            roundId,
+            block: round.block,
+            result: round.result
+        });
+
+        return round.result;
+
+    }
+
+    /* =====================================================
+       EXPIRE ROUND
+    ===================================================== */
+
+    expireRound(roundId) {
+
+        const round = this.getRound(roundId);
+
+        if (!round) {
+            return false;
+        }
+
+        if (
+            round.status === 'FINALIZED' ||
+            round.status === 'REJECTED' ||
+            round.status === 'EXPIRED'
+        ) {
+            return false;
+        }
+
+        round.status = 'EXPIRED';
+
+        round.expiredAt = Date.now();
+
+        this.statistics.timedOutRounds++;
+
+        if (round.block) {
+
+            try {
+                voting.expireRound(roundId);
+            } catch (_) {
+                // Round may not have reached the voting stage.
             }
 
-        );
+        }
+
+        round.result = {
+            approved: false,
+            rejected: false,
+            finalized: false,
+            status: 'EXPIRED',
+            roundId
+        };
+
+        this.emit('round:expired', {
+            roundId,
+            proposerId: round.proposerId
+        });
+
+        return true;
 
     }
 
     /* =====================================================
-       COMPLETE ROUND
+       CLEANUP
     ===================================================== */
 
-    async executeRound() {
+    cleanupRounds() {
 
-        try {
+        let removed = 0;
 
-            await this.startRound();
-
-            await this.selectProposer();
-
-            await this.createBlock();
-
-            const votes =
-                await this.vote();
+        for (const [roundId, round] of this.rounds) {
 
             if (
-
-                !votes.approved
-
+                round.status === 'FINALIZED' ||
+                round.status === 'REJECTED' ||
+                round.status === 'EXPIRED' ||
+                round.status === 'FINALITY_FAILED'
             ) {
 
-                this.rejectBlock(
-                    "INSUFFICIENT_VOTES"
-                );
+                this.rounds.delete(roundId);
 
-                return false;
+                voting.clearRound(roundId);
 
-            }
-
-            const finalized =
-
-                await this.finalize(
-                    votes
-                );
-
-            if (!finalized) {
-
-                this.statistics
-                    .failedRounds++;
-
-                return false;
+                removed++;
 
             }
-
-            return true;
-
-        } catch (error) {
-
-            this.statistics
-                .failedRounds++;
-
-            this.emit(
-
-                "consensus:error",
-
-                error
-
-            );
-
-            return false;
 
         }
+
+        if (
+            this.currentRound &&
+            !this.rounds.has(this.currentRound)
+        ) {
+            this.currentRound = null;
+        }
+
+        return removed;
 
     }
 
     /* =====================================================
-       EPOCH
+       ROUND STATUS
     ===================================================== */
 
-    nextEpoch() {
+    getRoundStatus(roundId) {
 
-        this.epoch++;
+        const round = this.getRound(roundId);
 
-        this.round = 0;
+        if (!round) {
+            return null;
+        }
 
-        this.emit(
+        return {
+            roundId: round.roundId,
+            epoch: round.epoch,
+            roundNumber: round.roundNumber,
+            proposerId: round.proposerId,
+            blockHash: round.block?.hash ?? null,
+            status: round.status,
+            createdAt: round.createdAt,
+            expiresAt: round.expiresAt,
+            finalizedAt: round.finalizedAt ?? null
+        };
 
-            "epoch:changed",
+    }
 
-            this.epoch
+    /* =====================================================
+       CURRENT ROUND
+    ===================================================== */
 
+    getCurrentRound() {
+
+        if (!this.currentRound) {
+            return null;
+        }
+
+        return this.getRoundStatus(
+            this.currentRound
         );
 
-        return this.epoch;
+    }
+
+    /* =====================================================
+       CHAIN STATE
+    ===================================================== */
+
+    getChainState() {
+
+        if (
+            !finality ||
+            typeof finality.chainState !== 'function'
+        ) {
+            return null;
+        }
+
+        return finality.chainState();
 
     }
 
@@ -430,80 +955,71 @@ class BXConsensus extends EventEmitter {
 
     health() {
 
+        const activeRounds = [...this.rounds.values()]
+            .filter(round =>
+                ![
+                    'FINALIZED',
+                    'REJECTED',
+                    'EXPIRED',
+                    'FINALITY_FAILED'
+                ].includes(round.status)
+            ).length;
+
         return {
-
-            state:
-                this.state,
-
-            epoch:
-                this.epoch,
-
-            round:
-                this.round,
-
-            validators:
-                this.validatorCount(),
-
-            startedAt:
-                this.startedAt
-
+            version: '3.0.0',
+            networkId: this.config.networkId,
+            epoch: this.config.epoch,
+            activeRounds,
+            currentRound: this.currentRound,
+            proposer: proposer.health
+                ? proposer.health([])
+                : null,
+            voting: voting.health
+                ? voting.health()
+                : null,
+            finality: finality.health
+                ? finality.health()
+                : null
         };
 
     }
 
     /* =====================================================
-       STATS
+       STATISTICS
     ===================================================== */
 
-    getStatistics() {
+    statisticsReport() {
 
         return {
-
+            version: '3.0.0',
             ...this.statistics,
-
-            currentEpoch:
-                this.epoch,
-
-            currentRound:
-                this.round
-
+            activeRounds: this.rounds.size
         };
 
     }
 
     /* =====================================================
-       CURRENT STATE
+       SHUTDOWN
     ===================================================== */
 
-    snapshot() {
+    shutdown() {
 
-        return {
+        this.rounds.clear();
 
-            state:
-                this.state,
+        this.currentRound = null;
 
-            epoch:
-                this.epoch,
+        this.removeAllListeners();
 
-            round:
-                this.round,
-
-            proposer:
-                this.currentProposer,
-
-            block:
-                this.currentBlock
-
-        };
+        return true;
 
     }
 
 }
 
-/* =====================================================
-   EXPORT
+/*
+=====================================================
+EXPORT
 =====================================================
 */
 
-module.exports =
-    new BXConsensus();
+module.exports = new BXConsensusEngine();
