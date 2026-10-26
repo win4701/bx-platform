@@ -1,15 +1,31 @@
-"use strict";
+'use strict';
 
 /*
 =====================================================
 BXS NETWORK
 FINALITY ENGINE
-Version: 2.0.0
+Version: 3.0.0
+=====================================================
+
+Responsibilities:
+- Block finalization
+- Block sequence validation
+- Finality hash generation
+- Checkpoint management
+- Finality verification
+- Rollback protection
+- Finalized block audit
+- Statistics and health
+
+IMPORTANT:
+This module provides local finality management.
+Distributed consensus safety requires additional
+network-level validation and persistent storage.
 =====================================================
 */
 
-const crypto = require("crypto");
-const EventEmitter = require("events");
+const crypto = require('crypto');
+const EventEmitter = require('events');
 
 class BXFinalityEngine extends EventEmitter {
 
@@ -18,96 +34,120 @@ class BXFinalityEngine extends EventEmitter {
         super();
 
         this.config = {
-
-            finalityDepth:
-                config.finalityDepth || 10,
-
-            checkpointInterval:
-                config.checkpointInterval || 100
-
+            finalityDepth: config.finalityDepth ?? 10,
+            checkpointInterval: config.checkpointInterval ?? 100,
+            maxBlocks: config.maxBlocks ?? 100000
         };
 
         this.finalizedBlocks = new Map();
-
         this.checkpoints = new Map();
 
         this.statistics = {
-
             finalizedBlocks: 0,
             rejectedBlocks: 0,
-            checkpoints: 0
-
+            checkpoints: 0,
+            duplicateBlocks: 0,
+            invalidBlocks: 0,
+            verificationFailures: 0
         };
+
+        this.validateConfig();
 
     }
 
     /* =====================================================
-       COMMIT BLOCK
+       CONFIGURATION
     ===================================================== */
 
-    async commit({
+    validateConfig() {
 
-        block,
-
-        votes
-
-    }) {
-
-        if (!block) {
-
-            return false;
-
+        if (
+            !Number.isSafeInteger(this.config.finalityDepth) ||
+            this.config.finalityDepth < 0
+        ) {
+            throw new RangeError(
+                'finalityDepth must be a non-negative integer'
+            );
         }
 
         if (
-
-            !votes ||
-
-            !votes.approved
-
+            !Number.isSafeInteger(this.config.checkpointInterval) ||
+            this.config.checkpointInterval < 1
         ) {
-
-            this.statistics
-                .rejectedBlocks++;
-
-            return false;
-
+            throw new RangeError(
+                'checkpointInterval must be a positive integer'
+            );
         }
 
-        block.finalized = true;
-
-        block.finalizedAt =
-            Date.now();
-
-        block.finalityHash =
-            this.calculateFinalityHash(
-                block
+        if (
+            !Number.isSafeInteger(this.config.maxBlocks) ||
+            this.config.maxBlocks < 1
+        ) {
+            throw new RangeError(
+                'maxBlocks must be a positive integer'
             );
+        }
 
-        this.finalizedBlocks.set(
+    }
 
-            block.height,
+    /* =====================================================
+       VALIDATE BLOCK STRUCTURE
+    ===================================================== */
 
-            block
+    validateBlock(block) {
 
-        );
+        if (
+            !block ||
+            typeof block !== 'object' ||
+            Array.isArray(block)
+        ) {
+            return false;
+        }
 
-        this.statistics
-            .finalizedBlocks++;
+        if (
+            !Number.isSafeInteger(block.height) ||
+            block.height < 0
+        ) {
+            return false;
+        }
 
-        this.emit(
+        if (
+            typeof block.hash !== 'string' ||
+            block.hash.trim() === ''
+        ) {
+            return false;
+        }
 
-            "block:finalized",
+        if (
+            typeof block.timestamp !== 'number' ||
+            !Number.isFinite(block.timestamp) ||
+            block.timestamp < 0
+        ) {
+            return false;
+        }
 
-            block
-
-        );
-
-        this.createCheckpoint(
-            block
-        );
+        if (
+            block.previousHash !== undefined &&
+            block.previousHash !== null &&
+            typeof block.previousHash !== 'string'
+        ) {
+            return false;
+        }
 
         return true;
+
+    }
+
+    /* =====================================================
+       HASH UTILITIES
+    ===================================================== */
+
+    hashValue(value) {
+
+        return crypto
+            .createHash('sha256')
+            .update(value, 'utf8')
+            .digest('hex');
 
     }
 
@@ -117,31 +157,221 @@ class BXFinalityEngine extends EventEmitter {
 
     calculateFinalityHash(block) {
 
-        return crypto
+        if (!this.validateBlock(block)) {
+            throw new Error(
+                'Cannot calculate finality hash for invalid block'
+            );
+        }
 
-            .createHash("sha256")
+        const payload = JSON.stringify({
+            protocol: 'BXS-FINALITY-V3',
+            height: block.height,
+            hash: block.hash,
+            previousHash: block.previousHash ?? null,
+            proposer: block.proposer?.id ?? block.proposer ?? null,
+            timestamp: block.timestamp
+        });
 
-            .update(
+        return this.hashValue(payload);
 
-                JSON.stringify({
+    }
 
-                    height:
-                        block.height,
+    /* =====================================================
+       BLOCK SEQUENCE VALIDATION
+    ===================================================== */
 
-                    hash:
-                        block.hash,
+    validateSequence(block) {
 
-                    proposer:
-                        block.proposer,
+        if (!this.validateBlock(block)) {
+            return {
+                valid: false,
+                reason: 'INVALID_BLOCK'
+            };
+        }
 
-                    timestamp:
-                        block.timestamp
+        if (this.finalizedBlocks.has(block.height)) {
+            return {
+                valid: false,
+                reason: 'HEIGHT_ALREADY_FINALIZED'
+            };
+        }
 
-                })
+        const latest = this.latest();
 
-            )
+        // Genesis block.
+        if (!latest) {
 
-            .digest("hex");
+            if (block.height !== 0) {
+                return {
+                    valid: false,
+                    reason: 'INVALID_GENESIS_HEIGHT'
+                };
+            }
+
+            return {
+                valid: true
+            };
+
+        }
+
+        if (block.height !== latest.height + 1) {
+            return {
+                valid: false,
+                reason: 'INVALID_BLOCK_HEIGHT'
+            };
+        }
+
+        if (
+            typeof block.previousHash !== 'string' ||
+            block.previousHash !== latest.hash
+        ) {
+            return {
+                valid: false,
+                reason: 'PREVIOUS_HASH_MISMATCH'
+            };
+        }
+
+        if (block.timestamp < latest.timestamp) {
+            return {
+                valid: false,
+                reason: 'INVALID_BLOCK_TIMESTAMP'
+            };
+        }
+
+        return {
+            valid: true
+        };
+
+    }
+
+    /* =====================================================
+       VALIDATE VOTING RESULT
+    ===================================================== */
+
+    validateVotingResult(block, votes) {
+
+        if (
+            !votes ||
+            typeof votes !== 'object' ||
+            votes.approved !== true
+        ) {
+            return false;
+        }
+
+        if (
+            votes.blockHash !== undefined &&
+            votes.blockHash !== block.hash
+        ) {
+            return false;
+        }
+
+        return true;
+
+    }
+
+    /* =====================================================
+       COMMIT BLOCK
+    ===================================================== */
+
+    async commit({ block, votes }) {
+
+        if (!this.validateBlock(block)) {
+
+            this.statistics.invalidBlocks++;
+
+            this.statistics.rejectedBlocks++;
+
+            return false;
+
+        }
+
+        if (this.finalizedBlocks.has(block.height)) {
+
+            this.statistics.duplicateBlocks++;
+
+            this.statistics.rejectedBlocks++;
+
+            return false;
+
+        }
+
+        if (!this.validateVotingResult(block, votes)) {
+
+            this.statistics.rejectedBlocks++;
+
+            return false;
+
+        }
+
+        if (
+            this.finalizedBlocks.size >=
+            this.config.maxBlocks
+        ) {
+
+            throw new Error(
+                'Maximum finalized blocks limit reached'
+            );
+
+        }
+
+        const sequence = this.validateSequence(block);
+
+        if (!sequence.valid) {
+
+            this.statistics.invalidBlocks++;
+
+            this.statistics.rejectedBlocks++;
+
+            this.emit('block:rejected', {
+                height: block.height,
+                hash: block.hash,
+                reason: sequence.reason
+            });
+
+            return false;
+
+        }
+
+        // Create an independent block snapshot.
+        const finalizedBlock = {
+            ...block,
+            proposer: block.proposer &&
+                typeof block.proposer === 'object'
+                ? { ...block.proposer }
+                : block.proposer,
+            transactions: Array.isArray(block.transactions)
+                ? block.transactions.map(tx =>
+                    tx && typeof tx === 'object'
+                        ? { ...tx }
+                        : tx
+                )
+                : block.transactions
+        };
+
+        finalizedBlock.finalized = true;
+        finalizedBlock.finalizedAt = Date.now();
+
+        finalizedBlock.finalityHash =
+            this.calculateFinalityHash(finalizedBlock);
+
+        // Store immutable block data.
+        Object.freeze(finalizedBlock);
+
+        this.finalizedBlocks.set(
+            finalizedBlock.height,
+            finalizedBlock
+        );
+
+        this.statistics.finalizedBlocks++;
+
+        this.emit(
+            'block:finalized',
+            finalizedBlock
+        );
+
+        this.createCheckpoint(finalizedBlock);
+
+        return true;
 
     }
 
@@ -151,27 +381,90 @@ class BXFinalityEngine extends EventEmitter {
 
     verify(block) {
 
+        if (!this.validateBlock(block)) {
+            return false;
+        }
+
+        if (block.finalized !== true) {
+            return false;
+        }
+
         if (
-
-            !block.finalityHash
-
+            typeof block.finalityHash !== 'string' ||
+            block.finalityHash.length !== 64
         ) {
+            return false;
+        }
+
+        try {
+
+            const expected = this.calculateFinalityHash(
+                block
+            );
+
+            const actualBuffer = Buffer.from(
+                block.finalityHash,
+                'hex'
+            );
+
+            const expectedBuffer = Buffer.from(
+                expected,
+                'hex'
+            );
+
+            if (
+                actualBuffer.length !== expectedBuffer.length
+            ) {
+                return false;
+            }
+
+            return crypto.timingSafeEqual(
+                actualBuffer,
+                expectedBuffer
+            );
+
+        } catch (error) {
+
+            this.statistics.verificationFailures++;
 
             return false;
 
         }
 
-        const hash =
-            this.calculateFinalityHash(
-                block
-            );
+    }
 
-        return (
+    /* =====================================================
+       VERIFY STORED BLOCK
+    ===================================================== */
 
-            hash ===
-            block.finalityHash
+    verifyStoredBlock(height) {
 
-        );
+        const block = this.getBlock(height);
+
+        if (!block) {
+            return false;
+        }
+
+        if (!this.verify(block)) {
+            this.statistics.verificationFailures++;
+            return false;
+        }
+
+        if (height > 0) {
+
+            const previous = this.getBlock(height - 1);
+
+            if (
+                !previous ||
+                block.previousHash !== previous.hash
+            ) {
+                this.statistics.verificationFailures++;
+                return false;
+            }
+
+        }
+
+        return true;
 
     }
 
@@ -181,84 +474,114 @@ class BXFinalityEngine extends EventEmitter {
 
     getBlock(height) {
 
-        return this.finalizedBlocks.get(
-            height
-        );
+        if (!Number.isSafeInteger(height) || height < 0) {
+            return null;
+        }
+
+        return this.finalizedBlocks.get(height) || null;
 
     }
 
     /* =====================================================
-       LATEST FINALIZED
+       GET LATEST BLOCK
     ===================================================== */
 
     latest() {
 
-        const blocks =
-
-            [...this.finalizedBlocks.values()];
-
-        if (!blocks.length)
+        if (!this.finalizedBlocks.size) {
             return null;
+        }
 
-        return blocks.sort(
+        const height = Math.max(
+            ...this.finalizedBlocks.keys()
+        );
 
-            (a, b) =>
-
-                b.height -
-                a.height
-
-        )[0];
+        return this.finalizedBlocks.get(height) || null;
 
     }
 
     /* =====================================================
-       CHECKPOINTS
+       CREATE CHECKPOINT
     ===================================================== */
 
     createCheckpoint(block) {
 
         if (
-
-            block.height %
-
-            this.config
-                .checkpointInterval !== 0
-
+            !this.validateBlock(block) ||
+            block.height % this.config.checkpointInterval !== 0
         ) {
-
-            return;
+            return null;
         }
 
-        const checkpoint = {
+        if (this.checkpoints.has(block.height)) {
+            return this.checkpoints.get(block.height);
+        }
 
-            height:
-                block.height,
-
-            hash:
-                block.hash,
-
-            timestamp:
-                Date.now()
-
+        const checkpointPayload = {
+            protocol: 'BXS-CHECKPOINT-V3',
+            height: block.height,
+            hash: block.hash,
+            finalityHash: block.finalityHash,
+            timestamp: block.finalizedAt
         };
 
+        const checkpoint = Object.freeze({
+            ...checkpointPayload,
+            checkpointHash: this.hashValue(
+                JSON.stringify(checkpointPayload)
+            )
+        });
+
         this.checkpoints.set(
-
             block.height,
-
             checkpoint
-
         );
 
-        this.statistics
-            .checkpoints++;
+        this.statistics.checkpoints++;
 
         this.emit(
-
-            "checkpoint:created",
-
+            'checkpoint:created',
             checkpoint
+        );
 
+        return checkpoint;
+
+    }
+
+    /* =====================================================
+       VERIFY CHECKPOINT
+    ===================================================== */
+
+    verifyCheckpoint(height) {
+
+        const checkpoint = this.getCheckpoint(height);
+
+        if (!checkpoint) {
+            return false;
+        }
+
+        const block = this.getBlock(height);
+
+        if (!block || !this.verify(block)) {
+            return false;
+        }
+
+        const payload = {
+            protocol: checkpoint.protocol,
+            height: checkpoint.height,
+            hash: checkpoint.hash,
+            finalityHash: checkpoint.finalityHash,
+            timestamp: checkpoint.timestamp
+        };
+
+        const expected = this.hashValue(
+            JSON.stringify(payload)
+        );
+
+        return (
+            checkpoint.checkpointHash === expected &&
+            checkpoint.hash === block.hash &&
+            checkpoint.finalityHash === block.finalityHash
         );
 
     }
@@ -269,9 +592,11 @@ class BXFinalityEngine extends EventEmitter {
 
     getCheckpoint(height) {
 
-        return this.checkpoints.get(
-            height
-        );
+        if (!Number.isSafeInteger(height) || height < 0) {
+            return null;
+        }
+
+        return this.checkpoints.get(height) || null;
 
     }
 
@@ -281,18 +606,23 @@ class BXFinalityEngine extends EventEmitter {
 
     isFinal(height) {
 
-        const latest =
-            this.latest();
-
-        if (!latest)
+        if (
+            !Number.isSafeInteger(height) ||
+            height < 0
+        ) {
             return false;
+        }
+
+        const block = this.getBlock(height);
+        const latest = this.latest();
+
+        if (!block || !latest) {
+            return false;
+        }
 
         return (
-
-            latest.height -
-            height >=
+            latest.height - height >=
             this.config.finalityDepth
-
         );
 
     }
@@ -303,9 +633,28 @@ class BXFinalityEngine extends EventEmitter {
 
     canRollback(height) {
 
-        return !this.isFinal(
-            height
-        );
+        if (
+            !Number.isSafeInteger(height) ||
+            height < 0
+        ) {
+            return false;
+        }
+
+        const block = this.getBlock(height);
+
+        if (!block) {
+            return true;
+        }
+
+        if (block.locked === true) {
+            return false;
+        }
+
+        if (this.isFinal(height)) {
+            return false;
+        }
+
+        return true;
 
     }
 
@@ -315,15 +664,33 @@ class BXFinalityEngine extends EventEmitter {
 
     lockBlock(height) {
 
-        const block =
-            this.finalizedBlocks.get(
-                height
-            );
+        const block = this.getBlock(height);
 
-        if (!block)
+        if (!block) {
             return false;
+        }
 
-        block.locked = true;
+        if (block.locked === true) {
+            return true;
+        }
+
+        const lockedBlock = Object.freeze({
+            ...block,
+            locked: true
+        });
+
+        this.finalizedBlocks.set(
+            height,
+            lockedBlock
+        );
+
+        this.emit(
+            'block:locked',
+            {
+                height,
+                hash: lockedBlock.hash
+            }
+        );
 
         return true;
 
@@ -335,22 +702,22 @@ class BXFinalityEngine extends EventEmitter {
 
     chainState() {
 
-        const latest =
-            this.latest();
+        const latest = this.latest();
 
         return {
+            version: '3.0.0',
 
-            finalized:
-                this.finalizedBlocks.size,
+            finalized: this.finalizedBlocks.size,
 
-            checkpoints:
-                this.checkpoints.size,
+            checkpoints: this.checkpoints.size,
 
-            latestHeight:
-                latest
-                    ? latest.height
-                    : 0
+            latestHeight: latest
+                ? latest.height
+                : -1,
 
+            latestHash: latest
+                ? latest.hash
+                : null
         };
 
     }
@@ -361,31 +728,21 @@ class BXFinalityEngine extends EventEmitter {
 
     audit(height) {
 
-        const block =
-            this.finalizedBlocks.get(
-                height
-            );
+        const block = this.getBlock(height);
 
-        if (!block)
+        if (!block) {
             return null;
+        }
 
         return {
-
-            height:
-                block.height,
-
-            hash:
-                block.hash,
-
-            finalized:
-                block.finalized,
-
-            finalizedAt:
-                block.finalizedAt,
-
-            locked:
-                block.locked || false
-
+            height: block.height,
+            hash: block.hash,
+            previousHash: block.previousHash ?? null,
+            finalized: block.finalized,
+            finalizedAt: block.finalizedAt,
+            finalityHash: block.finalityHash,
+            locked: block.locked === true,
+            verified: this.verifyStoredBlock(height)
         };
 
     }
@@ -396,21 +753,22 @@ class BXFinalityEngine extends EventEmitter {
 
     health() {
 
+        const latest = this.latest();
+
         return {
+            version: '3.0.0',
 
-            finalizedBlocks:
+            finalizedBlocks: this.finalizedBlocks.size,
 
-                this.finalizedBlocks.size,
+            checkpoints: this.checkpoints.size,
 
-            checkpoints:
+            finalityDepth: this.config.finalityDepth,
 
-                this.checkpoints.size,
+            latestHeight: latest
+                ? latest.height
+                : -1,
 
-            finalityDepth:
-
-                this.config
-                    .finalityDepth
-
+            healthy: true
         };
 
     }
@@ -422,15 +780,13 @@ class BXFinalityEngine extends EventEmitter {
     statisticsReport() {
 
         return {
+            version: '3.0.0',
 
             ...this.statistics,
 
-            finalized:
-                this.finalizedBlocks.size,
+            finalized: this.finalizedBlocks.size,
 
-            checkpoints:
-                this.checkpoints.size
-
+            checkpoints: this.checkpoints.size
         };
 
     }
@@ -442,21 +798,25 @@ class BXFinalityEngine extends EventEmitter {
     snapshot() {
 
         return {
+            version: '3.0.0',
 
-            finalizedBlocks:
-                this.finalizedBlocks.size,
+            finalizedBlocks: this.finalizedBlocks.size,
 
-            latest:
-                this.latest(),
+            latest: this.latest(),
 
-            checkpoints:
-                this.checkpoints.size
+            checkpoints: this.checkpoints.size,
 
+            statistics: this.statisticsReport()
         };
 
     }
 
 }
 
-module.exports =
-    new BXFinalityEngine();
+/*
+=====================================================
+EXPORT
+=====================================================
+*/
+
+module.exports = new BXFinalityEngine();
