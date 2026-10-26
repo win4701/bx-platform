@@ -8,7 +8,9 @@
     name="description"
     content="BX Network Administration Panel"
   >
+
   <meta name="theme-color" content="#101827">
+  <meta name="color-scheme" content="dark light">
 
   <title>BX Admin | Administration Panel</title>
 
@@ -22,6 +24,7 @@
 </head>
 
 <body>
+  <!-- Accessibility -->
   <a class="skip-link" href="#main-content">
     Skip to main content
   </a>
@@ -29,13 +32,17 @@
   <div class="bx-admin">
     <div class="app-shell">
 
-      <!-- Sidebar -->
+      <!-- =====================================
+           SIDEBAR
+      ====================================== -->
+
       <aside
         id="admin-sidebar"
         class="sidebar"
         aria-label="Main navigation"
       >
         <div class="sidebar-header">
+
           <a class="brand" href="#dashboard">
             <span class="brand-logo">BX</span>
 
@@ -53,8 +60,10 @@
           >
             &times;
           </button>
+
         </div>
 
+        <!-- Network status -->
         <div class="sidebar-network">
           <span
             id="network-status-indicator"
@@ -67,7 +76,9 @@
           </span>
         </div>
 
-        <nav class="sidebar-nav">
+        <!-- Main navigation -->
+        <nav class="sidebar-nav" aria-label="Administration">
+
           <p class="nav-section-title">MAIN</p>
 
           <a href="#dashboard" data-route="dashboard">
@@ -131,8 +142,10 @@
           <a href="#emergency" data-route="emergency">
             Emergency
           </a>
+
         </nav>
 
+        <!-- Sidebar footer -->
         <div class="sidebar-footer">
           <span class="sidebar-footer-label">
             Network status
@@ -142,14 +155,20 @@
             Unknown
           </strong>
         </div>
+
       </aside>
 
-      <!-- Main application -->
+      <!-- =====================================
+           MAIN SHELL
+      ====================================== -->
+
       <div class="main-shell">
 
-        <!-- Top navigation -->
+        <!-- Topbar -->
         <header class="topbar">
+
           <div class="topbar-left">
+
             <button
               id="sidebar-toggle"
               class="icon-button"
@@ -162,6 +181,7 @@
             </button>
 
             <div class="topbar-heading">
+
               <span class="topbar-label">
                 BX NETWORK
               </span>
@@ -169,10 +189,14 @@
               <span id="page-title">
                 Dashboard | BX Admin
               </span>
+
             </div>
+
           </div>
 
           <div class="topbar-right">
+
+            <!-- Environment -->
             <span
               id="environment-badge"
               class="environment-badge"
@@ -180,6 +204,7 @@
               Development
             </span>
 
+            <!-- Notifications -->
             <button
               id="notifications-button"
               class="icon-button"
@@ -197,7 +222,9 @@
               </span>
             </button>
 
+            <!-- Administrator profile -->
             <div class="profile-menu">
+
               <button
                 id="profile-menu-button"
                 class="profile-button"
@@ -207,6 +234,7 @@
                 <span class="profile-avatar">A</span>
 
                 <span class="profile-details">
+
                   <strong id="admin-name">
                     Administrator
                   </strong>
@@ -214,18 +242,29 @@
                   <small id="admin-role">
                     Admin
                   </small>
+
                 </span>
               </button>
+
             </div>
+
           </div>
+
         </header>
 
-        <!-- Main content -->
+        <!-- =====================================
+             MAIN CONTENT
+        ====================================== -->
+
         <main id="main-content" class="main-content">
+
           <section class="page-container">
 
+            <!-- Page header -->
             <div class="page-header">
+
               <div>
+
                 <h1 id="page-heading">
                   Dashboard
                 </h1>
@@ -233,12 +272,14 @@
                 <p id="page-description">
                   Network overview and system health.
                 </p>
+
               </div>
 
               <div
                 id="page-actions"
                 class="page-actions"
               ></div>
+
             </div>
 
             <!-- Dashboard overview -->
@@ -247,45 +288,75 @@
               class="dashboard-overview"
               aria-label="Network overview"
             >
+
               <div class="status-grid">
 
                 <article class="status-card">
+
                   <span class="status-card-label">
                     Network health
                   </span>
 
-                  <strong id="network-health">--</strong>
-                  <small>Network status</small>
+                  <strong id="network-health">
+                    --
+                  </strong>
+
+                  <small>
+                    Network status
+                  </small>
+
                 </article>
 
                 <article class="status-card">
+
                   <span class="status-card-label">
                     Validator health
                   </span>
 
-                  <strong id="validator-health">--</strong>
-                  <small>Validator status</small>
+                  <strong id="validator-health">
+                    --
+                  </strong>
+
+                  <small>
+                    Validator status
+                  </small>
+
                 </article>
 
                 <article class="status-card">
+
                   <span class="status-card-label">
                     Pending deposits
                   </span>
 
-                  <strong id="pending-deposits">--</strong>
-                  <small>Awaiting processing</small>
+                  <strong id="pending-deposits">
+                    --
+                  </strong>
+
+                  <small>
+                    Awaiting processing
+                  </small>
+
                 </article>
 
                 <article class="status-card">
+
                   <span class="status-card-label">
                     Security health
                   </span>
 
-                  <strong id="security-health">--</strong>
-                  <small>Security status</small>
+                  <strong id="security-health">
+                    --
+                  </strong>
+
+                  <small>
+                    Security status
+                  </small>
+
                 </article>
 
               </div>
+
             </section>
 
             <!-- Loading state -->
@@ -296,11 +367,13 @@
               aria-live="polite"
               hidden
             >
+
               <span class="loading-spinner"></span>
 
               <p>
                 Loading administration panel...
               </p>
+
             </div>
 
             <!-- Error state -->
@@ -311,7 +384,7 @@
               hidden
             ></div>
 
-            <!-- Dynamic module content -->
+            <!-- Dynamic module container -->
             <section
               id="module-content"
               class="module-content"
@@ -320,10 +393,15 @@
             ></section>
 
           </section>
+
         </main>
 
-        <!-- Footer -->
+        <!-- =====================================
+             FOOTER
+        ====================================== -->
+
         <footer class="app-footer">
+
           <span>
             BX Network Administration
           </span>
@@ -336,13 +414,18 @@
           <span>
             Version 3.0.0
           </span>
+
         </footer>
 
       </div>
+
     </div>
   </div>
 
-  <!-- Global notifications -->
+  <!-- =====================================
+       GLOBAL NOTIFICATIONS
+  ====================================== -->
+
   <div
     id="notification-container"
     class="notification-container"
@@ -350,7 +433,10 @@
     aria-atomic="false"
   ></div>
 
-  <!-- Global modal -->
+  <!-- =====================================
+       GLOBAL MODAL
+  ====================================== -->
+
   <div
     id="global-modal"
     class="modal"
@@ -359,11 +445,15 @@
     aria-labelledby="modal-title"
     hidden
   >
+
     <div class="modal-content">
+
       <div class="modal-header">
+
         <h2 id="modal-title">
           Confirmation
         </h2>
+
       </div>
 
       <div
@@ -375,33 +465,33 @@
         id="modal-actions"
         class="modal-actions"
       ></div>
+
     </div>
+
   </div>
 
   <!-- =====================================
-       1. Core configuration and services
+       JAVASCRIPT
+       Scripts are loaded in dependency order.
   ====================================== -->
 
+  <!-- 1. Core configuration -->
   <script src="core/config.js"></script>
+
+  <!-- 2. Core services -->
   <script src="core/api-client.js"></script>
   <script src="core/error-handler.js"></script>
   <script src="core/session.js"></script>
   <script src="core/auth.js"></script>
   <script src="core/permissions.js"></script>
 
-  <!-- =====================================
-       2. Security
-  ====================================== -->
-
+  <!-- 3. Security -->
   <script src="security/input-validator.js"></script>
   <script src="security/csrf.js"></script>
   <script src="security/confirmation.js"></script>
   <script src="security/audit-protection.js"></script>
 
-  <!-- =====================================
-       3. Shared components
-  ====================================== -->
-
+  <!-- 4. Shared components -->
   <script src="components/notifications.js"></script>
   <script src="components/modal.js"></script>
   <script src="components/sidebar.js"></script>
@@ -411,18 +501,12 @@
   <script src="components/charts.js"></script>
   <script src="components/loading.js"></script>
 
-  <!-- =====================================
-       4. Application state and routing
-  ====================================== -->
-
+  <!-- 5. Application infrastructure -->
   <script src="core/state.js"></script>
   <script src="core/events.js"></script>
   <script src="core/router.js"></script>
 
-  <!-- =====================================
-       5. Application modules
-  ====================================== -->
-
+  <!-- 6. Feature modules -->
   <script src="modules/dashboard/dashboard.js"></script>
   <script src="modules/users/users.js"></script>
   <script src="modules/wallets/wallet.js"></script>
@@ -441,10 +525,7 @@
   <script src="modules/audit/audit.js"></script>
   <script src="modules/emergency/emergency.js"></script>
 
-  <!-- =====================================
-       6. Application controller
-  ====================================== -->
-
+  <!-- 7. Main application controller -->
   <script src="admin.js"></script>
 
 </body>
