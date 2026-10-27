@@ -4,27 +4,29 @@
 ====================================================
 BXS NETWORK
 SECURITY CONFIGURATION
-Version: 1.0.0
+Version: 3.0.0
 ====================================================
 */
 
-module.exports = {
+module.exports = Object.freeze({
 
     /*
     ==========================================
-    CORE
+    NETWORK
     ==========================================
     */
 
-    NETWORK: {
+    NETWORK: Object.freeze({
 
         NAME: "BXS Mainnet",
 
-        SECURITY_VERSION: "1.0.0",
+        SECURITY_VERSION: "3.0.0",
 
-        MODE: "PRODUCTION"
+        MODE: "PRODUCTION",
 
-    },
+        ENVIRONMENT: process.env.NODE_ENV || "production"
+
+    }),
 
     /*
     ==========================================
@@ -32,7 +34,7 @@ module.exports = {
     ==========================================
     */
 
-    THREATS: {
+    THREATS: Object.freeze({
 
         MAX_RISK_SCORE: 100,
 
@@ -40,26 +42,39 @@ module.exports = {
 
         CRITICAL_THRESHOLD: 95,
 
-        ENABLE_REALTIME_DETECTION: true
+        ENABLE_REALTIME_DETECTION: true,
 
-    },
+        MAX_HISTORY: 10000,
+
+        MAX_FINDINGS_PER_ANALYSIS: 100,
+
+        SCORE_DECAY_ENABLED: false,
+
+        SCORE_DECAY_INTERVAL_MS: 60000
+
+    }),
 
     /*
     ==========================================
-    FLOOD / DDOS
+    FLOOD / DDOS PROTECTION
     ==========================================
     */
 
-    FLOOD: {
+    FLOOD: Object.freeze({
 
         MAX_REQUESTS_PER_MINUTE: 300,
 
         MAX_REQUESTS_PER_IP: 1000,
 
-        BAN_DURATION_MS:
-            60 * 60 * 1000
+        WINDOW_MS: 60000,
 
-    },
+        BAN_DURATION_MS: 60 * 60 * 1000,
+
+        MAX_TRACKED_IPS: 50000,
+
+        CLEANUP_INTERVAL_MS: 300000
+
+    }),
 
     /*
     ==========================================
@@ -67,7 +82,7 @@ module.exports = {
     ==========================================
     */
 
-    AUTH: {
+    AUTH: Object.freeze({
 
         MAX_FAILED_LOGINS: 5,
 
@@ -75,63 +90,77 @@ module.exports = {
 
         REQUIRE_2FA_ADMIN: true,
 
-        REQUIRE_2FA_TREASURY: true
+        REQUIRE_2FA_TREASURY: true,
 
-    },
+        MAX_TRACKED_ACCOUNTS: 50000,
+
+        RESET_FAILED_ATTEMPTS_ON_SUCCESS: true
+
+    }),
 
     /*
     ==========================================
-    TREASURY
+    TREASURY PROTECTION
     ==========================================
     */
 
-    TREASURY: {
+    TREASURY: Object.freeze({
 
         REQUIRE_MULTISIG: true,
 
         MIN_SIGNERS: 3,
 
-        MAX_DAILY_WITHDRAWAL:
-            "1000000000000",
+        MAX_DAILY_WITHDRAWAL: "1000000000000",
 
-        EMERGENCY_FREEZE: true
+        EMERGENCY_FREEZE: true,
 
-    },
+        REQUIRE_WITHDRAWAL_AUDIT: true,
+
+        REQUIRE_APPROVAL_FOR_LARGE_TRANSFERS: true
+
+    }),
 
     /*
     ==========================================
-    VALIDATORS
+    VALIDATOR PROTECTION
     ==========================================
     */
 
-    VALIDATORS: {
+    VALIDATORS: Object.freeze({
 
         MAX_VALIDATOR_FAILURES: 20,
 
         AUTO_SUSPEND: true,
 
-        MIN_UPTIME_PERCENT: 95
+        MIN_UPTIME_PERCENT: 95,
 
-    },
+        FAILURE_WINDOW_MS: 3600000,
+
+        REQUIRE_VALIDATOR_AUDIT: true
+
+    }),
 
     /*
     ==========================================
-    BRIDGE
+    BRIDGE PROTECTION
     ==========================================
     */
 
-    BRIDGE: {
+    BRIDGE: Object.freeze({
 
         ENABLE_RISK_CHECKS: true,
 
         REQUIRE_CONFIRMATIONS: true,
 
-        MAX_BRIDGE_AMOUNT:
-            "500000000000",
+        MAX_BRIDGE_AMOUNT: "500000000000",
 
-        AUTO_PAUSE_ON_ATTACK: true
+        AUTO_PAUSE_ON_ATTACK: true,
 
-    },
+        REQUIRE_BRIDGE_AUDIT: true,
+
+        MIN_CONFIRMATIONS: 12
+
+    }),
 
     /*
     ==========================================
@@ -139,23 +168,31 @@ module.exports = {
     ==========================================
     */
 
-    ANOMALY: {
+    ANOMALY: Object.freeze({
 
         ENABLED: true,
 
         SCORE_THRESHOLD: 70,
 
-        HISTORY_WINDOW_HOURS: 24
+        HISTORY_WINDOW_HOURS: 24,
 
-    },
+        MAX_HISTORY: 10000,
+
+        BASELINE_MULTIPLIER: 3,
+
+        ENABLE_ADAPTIVE_BASELINE: false,
+
+        MIN_SAMPLES_FOR_ADAPTIVE_BASELINE: 100
+
+    }),
 
     /*
     ==========================================
-    INCIDENTS
+    INCIDENT MANAGEMENT
     ==========================================
     */
 
-    INCIDENTS: {
+    INCIDENTS: Object.freeze({
 
         AUTO_CREATE: true,
 
@@ -163,28 +200,39 @@ module.exports = {
 
         RETENTION_DAYS: 365,
 
-        CRITICAL_ALERTS: true
+        MAX_INCIDENTS: 50000,
 
-    },
+        MAX_TIMELINE_EVENTS: 1000,
+
+        CRITICAL_ALERTS: true,
+
+        REQUIRE_RESOLUTION_DETAILS: true
+
+    }),
 
     /*
     ==========================================
-    KEY MANAGER
+    KEY MANAGEMENT
     ==========================================
     */
 
-    KEYS: {
+    KEYS: Object.freeze({
 
         ROTATION_DAYS: 90,
 
         MIN_KEY_LENGTH: 32,
 
-        ENCRYPTION:
-            "AES-256-GCM",
+        ENCRYPTION: "AES-256-GCM",
 
-        REQUIRE_BACKUP: true
+        REQUIRE_BACKUP: true,
 
-    },
+        MAX_SECRETS: 10000,
+
+        ALLOW_INACTIVE_KEY_ACCESS: false,
+
+        REQUIRE_KEY_AUDIT: true
+
+    }),
 
     /*
     ==========================================
@@ -192,15 +240,21 @@ module.exports = {
     ==========================================
     */
 
-    BLACKLIST: {
+    BLACKLIST: Object.freeze({
 
         ENABLED: true,
 
         AUTO_BLACKLIST: true,
 
-        MAX_VIOLATIONS: 10
+        MAX_VIOLATIONS: 10,
 
-    },
+        MAX_ENTRIES: 100000,
+
+        DEFAULT_BAN_DURATION_MS: 3600000,
+
+        PERMANENT_BAN_ON_CRITICAL: false
+
+    }),
 
     /*
     ==========================================
@@ -208,7 +262,7 @@ module.exports = {
     ==========================================
     */
 
-    AUDIT: {
+    AUDIT: Object.freeze({
 
         ENABLED: true,
 
@@ -218,9 +272,13 @@ module.exports = {
 
         LOG_KEY_ACCESS: true,
 
-        LOG_ADMIN_ACTIONS: true
+        LOG_ADMIN_ACTIONS: true,
 
-    },
+        MAX_MEMORY_ENTRIES: 10000,
+
+        REQUIRE_EVENT_TIMESTAMP: true
+
+    }),
 
     /*
     ==========================================
@@ -228,7 +286,7 @@ module.exports = {
     ==========================================
     */
 
-    EMERGENCY: {
+    EMERGENCY: Object.freeze({
 
         ENABLED: true,
 
@@ -236,9 +294,13 @@ module.exports = {
 
         AUTO_DISABLE_BRIDGE: true,
 
-        AUTO_FREEZE_TREASURY: true
+        AUTO_FREEZE_TREASURY: true,
 
-    },
+        REQUIRE_MANUAL_RESTORE: true,
+
+        RESTORE_REQUIRES_AUTHORIZATION: true
+
+    }),
 
     /*
     ==========================================
@@ -246,12 +308,16 @@ module.exports = {
     ==========================================
     */
 
-    HEALTH: {
+    HEALTH: Object.freeze({
 
         CHECK_INTERVAL_MS: 30000,
 
-        MAX_RESPONSE_TIME_MS: 5000
+        MAX_RESPONSE_TIME_MS: 5000,
 
-    }
+        REQUIRE_ENGINE_STATUS: true,
 
-};
+        REPORT_COMPONENT_FAILURES: true
+
+    })
+
+});
