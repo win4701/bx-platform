@@ -1,466 +1,523 @@
 "use strict";
 
-/*
-====================================================
-BXS NETWORK
-SLASHING ENGINE
-Version: 1.0.0
-====================================================
-*/
+/**
 
+* BXS NETWORK
+* SLASHING ENGINE
+* Version: 3.0.0
+* 
+* Responsibilities:
+* - Validator violation tracking
+* - Stake slashing
+* - Validator jail and unjail
+* - Automatic violation escalation
+* - Violation history and statistics
+    */
+
+const crypto = require("crypto");
 const EventEmitter = require("events");
 
 class SlashingEngine extends EventEmitter {
+constructor(options = {}) {
+super();
 
-    constructor(options = {}) {
-
-        super();
-
-        this.validators =
-            options.validators;
-
-        this.config =
-            options.config;
-
-        this.history =
-            new Map();
-
+    if (!options || typeof options !== "object" || Array.isArray(options)) {
+        throw new TypeError("Slashing options must be an object");
     }
 
-    /*
-    ==========================================
-    RECORD VIOLATION
-    ==========================================
-    */
+    if (!options.validators) {
+        throw new Error("Validator storage is required");
+    }
 
-    recordViolation(
-        address,
-        type,
-        details = {}
+    this.validators = options.validators;
+    this.config = options.config || {};
+
+    this.history = new Map();
+
+    this.settings = {
+        MAX_VIOLATIONS:
+            this.config?.VALIDATORS?.MAX_VIOLATIONS ?? 10,
+
+        MAX_HISTORY_PER_VALIDATOR:
+            this.config?.VALIDATORS?.MAX_SLASHING_HISTORY ?? 1000,
+
+        AUTO_JAIL:
+            this.config?.VALIDATORS?.AUTO_JAIL ?? true
+    };
+
+    this.stats = {
+        violations: 0,
+        slashes: 0,
+        jailed: 0,
+        unjailed: 0,
+        totalSlashed: "0"
+    };
+
+    this.validateConfig();
+    this.validateStorage();
+}
+
+/**
+ * Validate slashing configuration.
+ */
+validateConfig() {
+    if (
+        !Number.isSafeInteger(this.settings.MAX_VIOLATIONS) ||
+        this.settings.MAX_VIOLATIONS < 1
     ) {
-
-        const violation = {
-
-            id:
-
-                `${address}:${Date.now()}`,
-
-            validator:
-                address,
-
-            type,
-
-            details,
-
-            timestamp:
-                Date.now()
-
-        };
-
-        if (
-
-            !this.history.has(
-                address
-            )
-
-        ) {
-
-            this.history.set(
-                address,
-                []
-            );
-
-        }
-
-        this.history.get(
-            address
-        ).push(
-            violation
+        throw new Error(
+            "MAX_VIOLATIONS must be a positive integer"
         );
-
-        return violation;
-
     }
 
-    /*
-    ==========================================
-    SLASH
-    ==========================================
-    */
-
-    slash(
-        address,
-        reason,
-        percentage = 1
+    if (
+        !Number.isSafeInteger(
+            this.settings.MAX_HISTORY_PER_VALIDATOR
+        ) ||
+        this.settings.MAX_HISTORY_PER_VALIDATOR < 1
     ) {
+        throw new Error(
+            "MAX_HISTORY_PER_VALIDATOR must be a positive integer"
+        );
+    }
 
-        const validator =
+    if (typeof this.settings.AUTO_JAIL !== "boolean") {
+        throw new TypeError("AUTO_JAIL must be a boolean");
+    }
+}
 
-            this.validators.get(
-                address
-            );
-
-        if (!validator) {
-
+/**
+ * Validate validator storage.
+ */
+validateStorage() {
+    for (const method of ["get"]) {
+        if (typeof this.validators[method] !== "function") {
             throw new Error(
-                "Validator not found"
+                `Validator storage must implement ${method}()`
             );
-
         }
-
-        const currentStake =
-
-            BigInt(
-                validator.stake
-            );
-
-        const slashAmount =
-
-            (
-                currentStake *
-
-                BigInt(
-                    percentage
-                )
-
-            ) /
-
-            100n;
-
-        validator.stake =
-
-            (
-                currentStake -
-                slashAmount
-            ).toString();
-
-        validator.votingPower =
-            validator.stake;
-
-        validator.updatedAt =
-            Date.now();
-
-        const violation =
-
-            this.recordViolation(
-
-                address,
-
-                reason,
-
-                {
-
-                    percentage,
-
-                    amount:
-
-                        slashAmount
-                            .toString()
-
-                }
-
-            );
-
-        this.emit(
-            "validator.slashed",
-            violation
-        );
-
-        return violation;
-
     }
+}
 
-    /*
-    ==========================================
-    DOUBLE SIGN
-    ==========================================
-    */
-
-    doubleSign(
-        address
+/**
+ * Validate an address.
+ */
+validateAddress(address) {
+    if (
+        typeof address !== "string" ||
+        !address.trim()
     ) {
-
-        return this.slash(
-
-            address,
-
-            "DOUBLE_SIGN",
-
-            5
-
+        throw new TypeError(
+            "Validator address must be a non-empty string"
         );
-
     }
 
-    /*
-    ==========================================
-    INVALID BLOCK
-    ==========================================
-    */
+    if (address.length > 256) {
+        throw new Error("Validator address is too long");
+    }
 
-    invalidBlock(
-        address
+    return address.trim();
+}
+
+/**
+ * Validate a percentage.
+ */
+validatePercentage(percentage) {
+    if (
+        typeof percentage !== "number" ||
+        !Number.isSafeInteger(percentage) ||
+        percentage < 1 ||
+        percentage > 100
     ) {
-
-        return this.slash(
-
-            address,
-
-            "INVALID_BLOCK",
-
-            3
-
+        throw new RangeError(
+            "Slash percentage must be an integer between 1 and 100"
         );
-
     }
 
-    /*
-    ==========================================
-    INVALID VOTE
-    ==========================================
-    */
+    return percentage;
+}
 
-    invalidVote(
-        address
+/**
+ * Get a validator record.
+ */
+getValidator(address) {
+    const validator = this.validators.get(address);
+
+    if (!validator) {
+        throw new Error("Validator not found");
+    }
+
+    return validator;
+}
+
+/**
+ * Validate and normalize a stake amount.
+ */
+normalizeStake(value) {
+    let amount;
+
+    try {
+        amount = BigInt(value ?? "0");
+    } catch {
+        throw new Error("Validator has an invalid stake amount");
+    }
+
+    if (amount < 0n) {
+        throw new Error("Validator stake cannot be negative");
+    }
+
+    return amount;
+}
+
+/**
+ * Persist an updated validator record when supported.
+ *
+ * The original storage implementation uses mutable records.
+ * update() is optional for backward compatibility.
+ */
+async saveValidator(address, validator) {
+    if (typeof this.validators.update === "function") {
+        await this.validators.update(address, validator);
+    }
+
+    return validator;
+}
+
+/**
+ * Record a validator violation.
+ */
+recordViolation(address, type, details = {}) {
+    address = this.validateAddress(address);
+
+    if (typeof type !== "string" || !type.trim()) {
+        throw new TypeError("Violation type is required");
+    }
+
+    if (
+        !details ||
+        typeof details !== "object" ||
+        Array.isArray(details)
     ) {
-
-        return this.slash(
-
-            address,
-
-            "INVALID_VOTE",
-
-            2
-
-        );
-
+        throw new TypeError("Violation details must be an object");
     }
 
-    /*
-    ==========================================
-    DOWNTIME
-    ==========================================
-    */
+    const validator = this.getValidator(address);
 
-    downtime(
-        address
+    const record = {
+        id: crypto.randomUUID(),
+        validator: address,
+        type: type.trim(),
+        details: structuredClone(details),
+        timestamp: Date.now()
+    };
+
+    if (!this.history.has(address)) {
+        this.history.set(address, []);
+    }
+
+    const records = this.history.get(address);
+
+    records.push(record);
+
+    if (
+        records.length >
+        this.settings.MAX_HISTORY_PER_VALIDATOR
     ) {
-
-        return this.slash(
-
-            address,
-
-            "DOWNTIME",
-
-            1
-
+        records.splice(
+            0,
+            records.length -
+                this.settings.MAX_HISTORY_PER_VALIDATOR
         );
-
     }
 
-    /*
-    ==========================================
-    JAIL
-    ==========================================
-    */
+    this.stats.violations++;
 
-    jail(
+    this.emit("validator.violation", {
+        ...record,
+        details: structuredClone(record.details)
+    });
+
+    return {
+        ...record,
+        details: structuredClone(record.details)
+    };
+}
+
+/**
+ * Apply a stake penalty.
+ *
+ * This operation updates validator stake and voting power.
+ */
+async slash(address, reason, percentage = 1) {
+    address = this.validateAddress(address);
+    percentage = this.validatePercentage(percentage);
+
+    if (typeof reason !== "string" || !reason.trim()) {
+        throw new TypeError("Slash reason is required");
+    }
+
+    const validator = this.getValidator(address);
+
+    const currentStake = this.normalizeStake(
+        validator.stake
+    );
+
+    const slashAmount =
+        (currentStake * BigInt(percentage)) / 100n;
+
+    const remainingStake =
+        currentStake - slashAmount;
+
+    const violation = this.recordViolation(
         address,
-        reason
-    ) {
-
-        const validator =
-
-            this.validators.get(
-                address
-            );
-
-        if (!validator) {
-
-            return false;
-
+        reason.trim(),
+        {
+            percentage,
+            amount: slashAmount.toString(),
+            previousStake: currentStake.toString(),
+            remainingStake: remainingStake.toString()
         }
+    );
 
-        validator.jailed =
-            true;
+    validator.stake = remainingStake.toString();
+    validator.votingPower = remainingStake.toString();
+    validator.updatedAt = Date.now();
 
-        validator.status =
-            "JAILED";
+    await this.saveValidator(address, validator);
 
-        validator.jailReason =
-            reason;
+    this.stats.slashes++;
 
-        validator.updatedAt =
-            Date.now();
+    this.stats.totalSlashed = (
+        BigInt(this.stats.totalSlashed) + slashAmount
+    ).toString();
 
-        this.emit(
-            "validator.jailed",
-            validator
+    const result = {
+        ...violation,
+        amount: slashAmount.toString(),
+        remainingStake: remainingStake.toString()
+    };
+
+    this.emit("validator.slashed", result);
+
+    return result;
+}
+
+/**
+ * Handle double signing.
+ */
+doubleSign(address) {
+    return this.slash(
+        address,
+        "DOUBLE_SIGN",
+        5
+    );
+}
+
+/**
+ * Handle invalid block production.
+ */
+invalidBlock(address) {
+    return this.slash(
+        address,
+        "INVALID_BLOCK",
+        3
+    );
+}
+
+/**
+ * Handle invalid voting.
+ */
+invalidVote(address) {
+    return this.slash(
+        address,
+        "INVALID_VOTE",
+        2
+    );
+}
+
+/**
+ * Handle validator downtime.
+ */
+downtime(address) {
+    return this.slash(
+        address,
+        "DOWNTIME",
+        1
+    );
+}
+
+/**
+ * Jail a validator.
+ */
+async jail(address, reason) {
+    address = this.validateAddress(address);
+
+    if (typeof reason !== "string" || !reason.trim()) {
+        throw new TypeError("Jail reason is required");
+    }
+
+    const validator = this.validators.get(address);
+
+    if (!validator) {
+        return false;
+    }
+
+    if (
+        validator.jailed === true ||
+        validator.status === "JAILED"
+    ) {
+        return false;
+    }
+
+    validator.jailed = true;
+    validator.status = "JAILED";
+    validator.jailReason = reason.trim();
+    validator.jailedAt = Date.now();
+    validator.updatedAt = Date.now();
+
+    await this.saveValidator(address, validator);
+
+    this.stats.jailed++;
+
+    const result = {
+        address,
+        reason: validator.jailReason,
+        timestamp: validator.jailedAt
+    };
+
+    this.emit("validator.jailed", result);
+
+    return result;
+}
+
+/**
+ * Unjail a validator.
+ *
+ * This method only changes validator status.
+ * It does not restore previously slashed stake.
+ */
+async unjail(address) {
+    address = this.validateAddress(address);
+
+    const validator = this.validators.get(address);
+
+    if (!validator) {
+        return false;
+    }
+
+    if (
+        validator.jailed !== true &&
+        validator.status !== "JAILED"
+    ) {
+        return false;
+    }
+
+    validator.jailed = false;
+    validator.status = "ACTIVE";
+
+    delete validator.jailReason;
+    delete validator.jailedAt;
+
+    validator.updatedAt = Date.now();
+
+    await this.saveValidator(address, validator);
+
+    this.stats.unjailed++;
+
+    const result = {
+        address,
+        timestamp: Date.now()
+    };
+
+    this.emit("validator.unjailed", result);
+
+    return true;
+}
+
+/**
+ * Get violation history for a validator.
+ */
+historyOf(address) {
+    address = this.validateAddress(address);
+
+    return (this.history.get(address) || [])
+        .map(record => ({
+            ...record,
+            details: structuredClone(record.details)
+        }));
+}
+
+/**
+ * Count violations for a validator.
+ */
+violationsCount(address) {
+    address = this.validateAddress(address);
+
+    return (this.history.get(address) || []).length;
+}
+
+/**
+ * Evaluate validator violations and apply automatic jail.
+ */
+async evaluate(address) {
+    address = this.validateAddress(address);
+
+    const count = this.violationsCount(address);
+
+    if (
+        this.settings.AUTO_JAIL &&
+        count >= this.settings.MAX_VIOLATIONS
+    ) {
+        await this.jail(
+            address,
+            "EXCESSIVE_VIOLATIONS"
         );
-
-        return true;
-
     }
 
-    /*
-    ==========================================
-    UNJAIL
-    ==========================================
-    */
+    return count;
+}
 
-    unjail(
-        address
-    ) {
+/**
+ * Clear violation history for a validator.
+ */
+clearHistory(address) {
+    address = this.validateAddress(address);
 
-        const validator =
+    return this.history.delete(address);
+}
 
-            this.validators.get(
-                address
-            );
+/**
+ * Return global slashing statistics.
+ */
+statistics() {
+    let trackedValidators = 0;
+    let totalViolations = 0;
 
-        if (!validator) {
-
-            return false;
-
-        }
-
-        validator.jailed =
-            false;
-
-        validator.status =
-            "ACTIVE";
-
-        delete validator.jailReason;
-
-        validator.updatedAt =
-            Date.now();
-
-        return true;
-
+    for (const records of this.history.values()) {
+        trackedValidators++;
+        totalViolations += records.length;
     }
 
-    /*
-    ==========================================
-    HISTORY
-    ==========================================
-    */
+    return {
+        trackedValidators,
+        violations: totalViolations,
+        ...this.stats
+    };
+}
 
-    historyOf(
-        address
-    ) {
-
-        return this.history.get(
-            address
-        ) || [];
-
-    }
-
-    /*
-    ==========================================
-    TOTAL VIOLATIONS
-    ==========================================
-    */
-
-    violationsCount(
-        address
-    ) {
-
-        return this.historyOf(
-            address
-        ).length;
-
-    }
-
-    /*
-    ==========================================
-    AUTO ESCALATION
-    ==========================================
-    */
-
-    evaluate(
-        address
-    ) {
-
-        const count =
-
-            this.violationsCount(
-                address
-            );
-
-        if (
-            count >= 10
-        ) {
-
-            this.jail(
-                address,
-                "EXCESSIVE_VIOLATIONS"
-            );
-        }
-
-        return count;
-
-    }
-
-    /*
-    ==========================================
-    STATISTICS
-    ==========================================
-    */
-
-    statistics() {
-
-        let total = 0;
-
-        for (
-
-            const violations
-
-            of
-
-            this.history.values()
-
-        ) {
-
-            total +=
-                violations.length;
-
-        }
-
-        return {
-
-            validators:
-
-                this.history.size,
-
-            violations:
-                total
-
-        };
-
-    }
-
-    /*
-    ==========================================
-    HEALTH
-    ==========================================
-    */
-
-    health() {
-
-        return {
-
-            online: true,
-
-            trackedValidators:
-
-                this.history.size,
-
-            timestamp:
-                Date.now()
-
-        };
-
-    }
+/**
+ * Return engine health.
+ */
+health() {
+    return {
+        online: true,
+        trackedValidators: this.history.size,
+        violations: this.stats.violations,
+        slashes: this.stats.slashes,
+        jailed: this.stats.jailed,
+        timestamp: Date.now()
+    };
+}
 
 }
 
