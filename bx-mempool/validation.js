@@ -4,7 +4,7 @@
 =====================================================
 BXS NETWORK
 TRANSACTION VALIDATION ENGINE
-Version: 2.0.0
+Version: 3.0.0
 =====================================================
 */
 
@@ -15,17 +15,59 @@ class BXTransactionValidator {
     constructor(options = {}) {
 
         this.maxTransactionSize =
-            options.maxTransactionSize || 65536;
+            options.maxTransactionSize ?? 65536;
 
         this.maxFutureTime =
-            options.maxFutureTime || 300000;
+            options.maxFutureTime ?? 300000;
 
         this.minFee =
-            options.minFee || 0.0001;
+            options.minFee ?? 0.0001;
 
         this.maxAmount =
-            options.maxAmount || Number.MAX_SAFE_INTEGER;
+            options.maxAmount ?? Number.MAX_SAFE_INTEGER;
 
+        this.validateConfig();
+    }
+
+    /* =====================================================
+       CONFIGURATION
+    ===================================================== */
+
+    validateConfig() {
+
+        const validPositiveNumber = (value) =>
+            Number.isFinite(value) && value > 0;
+
+        if (!validPositiveNumber(this.maxTransactionSize)) {
+            throw new Error("Invalid maxTransactionSize");
+        }
+
+        if (!validPositiveNumber(this.maxFutureTime)) {
+            throw new Error("Invalid maxFutureTime");
+        }
+
+        if (!Number.isFinite(this.minFee) || this.minFee < 0) {
+            throw new Error("Invalid minFee");
+        }
+
+        if (!validPositiveNumber(this.maxAmount)) {
+            throw new Error("Invalid maxAmount");
+        }
+
+        return true;
+    }
+
+    /* =====================================================
+       ERROR HELPER
+    ===================================================== */
+
+    createError(message, code) {
+
+        const error = new Error(message);
+
+        error.code = code;
+
+        return error;
     }
 
     /* =====================================================
@@ -38,6 +80,8 @@ class BXTransactionValidator {
 
             this.validateStructure(tx);
 
+            this.validateSize(tx);
+
             this.validateHash(tx);
 
             this.validateTimestamp(tx);
@@ -45,6 +89,8 @@ class BXTransactionValidator {
             this.validateAmount(tx);
 
             this.validateFee(tx);
+
+            this.validateNonceFormat(tx);
 
             this.validateAddress(tx);
 
@@ -58,27 +104,22 @@ class BXTransactionValidator {
 
             await this.validateDoubleSpend(tx, context);
 
-            await this.validateSignature(tx);
+            await this.validateSignature(tx, context);
 
             return {
-
                 valid: true,
-                code: "VALID"
-
+                code: "VALID",
+                message: "Transaction is valid"
             };
 
         } catch (error) {
 
             return {
-
                 valid: false,
                 code: error.code || "INVALID",
-                message: error.message
-
+                message: error.message || "Transaction validation failed"
             };
-
         }
-
     }
 
     /* =====================================================
@@ -87,8 +128,18 @@ class BXTransactionValidator {
 
     validateStructure(tx) {
 
-        const required = [
+        if (
+            !tx ||
+            typeof tx !== "object" ||
+            Array.isArray(tx)
+        ) {
+            throw this.createError(
+                "Transaction must be an object",
+                "INVALID_STRUCTURE"
+            );
+        }
 
+        const required = [
             "hash",
             "from",
             "to",
@@ -98,7 +149,6 @@ class BXTransactionValidator {
             "nonce",
             "timestamp",
             "signature"
-
         ];
 
         for (const field of required) {
@@ -107,384 +157,14 @@ class BXTransactionValidator {
                 tx[field] === undefined ||
                 tx[field] === null
             ) {
-
-                const err =
-                    new Error(
-                        `Missing field: ${field}`
-                    );
-
-                err.code = "MISSING_FIELD";
-
-                throw err;
-
+                throw this.createError(
+                    `Missing field: ${field}`,
+                    "MISSING_FIELD"
+                );
             }
-
-        }
-
-    }
-
-    /* =====================================================
-       HASH
-    ===================================================== */
-
-    validateHash(tx) {
-
-        if (
-
-            !/^[a-f0-9]{64}$/i.test(
-                tx.hash
-            )
-
-        ) {
-
-            const err =
-                new Error(
-                    "Invalid transaction hash"
-                );
-
-            err.code = "INVALID_HASH";
-
-            throw err;
-
-        }
-
-    }
-
-    /* =====================================================
-       TIMESTAMP
-    ===================================================== */
-
-    validateTimestamp(tx) {
-
-        const now =
-            Date.now();
-
-        if (
-            tx.timestamp >
-            now + this.maxFutureTime
-        ) {
-
-            const err =
-                new Error(
-                    "Future timestamp detected"
-                );
-
-            err.code =
-                "INVALID_TIMESTAMP";
-
-            throw err;
-
-        }
-
-    }
-
-    /* =====================================================
-       AMOUNT
-    ===================================================== */
-
-    validateAmount(tx) {
-
-        if (
-
-            Number(tx.amount) <= 0
-
-        ) {
-
-            const err =
-                new Error(
-                    "Invalid amount"
-                );
-
-            err.code =
-                "INVALID_AMOUNT";
-
-            throw err;
-
-        }
-
-        if (
-
-            Number(tx.amount) >
-            this.maxAmount
-
-        ) {
-
-            const err =
-                new Error(
-                    "Amount exceeds limit"
-                );
-
-            err.code =
-                "AMOUNT_LIMIT";
-
-            throw err;
-
-        }
-
-    }
-
-    /* =====================================================
-       FEE
-    ===================================================== */
-
-    validateFee(tx) {
-
-        if (
-
-            Number(tx.fee) <
-            this.minFee
-
-        ) {
-
-            const err =
-                new Error(
-                    "Fee too low"
-                );
-
-            err.code =
-                "LOW_FEE";
-
-            throw err;
-
-        }
-
-    }
-
-    /* =====================================================
-       ADDRESS
-    ===================================================== */
-
-    validateAddress(tx) {
-
-        const pattern =
-            /^BXS[a-zA-Z0-9]{30,80}$/;
-
-        if (
-
-            !pattern.test(tx.from)
-
-        ) {
-
-            const err =
-                new Error(
-                    "Invalid sender"
-                );
-
-            err.code =
-                "INVALID_FROM";
-
-            throw err;
-
-        }
-
-        if (
-
-            !pattern.test(tx.to)
-
-        ) {
-
-            const err =
-                new Error(
-                    "Invalid receiver"
-                );
-
-            err.code =
-                "INVALID_TO";
-
-            throw err;
-
-        }
-
-    }
-
-    /* =====================================================
-       ASSET
-    ===================================================== */
-
-    validateAsset(tx, context) {
-
-        const assets =
-            context.assets || [];
-
-        if (
-
-            !assets.includes(
-                tx.asset
-            )
-
-        ) {
-
-            const err =
-                new Error(
-                    "Unknown asset"
-                );
-
-            err.code =
-                "UNKNOWN_ASSET";
-
-            throw err;
-
-        }
-
-    }
-
-    /* =====================================================
-       NONCE
-    ===================================================== */
-
-    async validateNonce(tx, context) {
-
-        const nonce =
-            await context.getNonce?.(
-                tx.from
-            );
-
-        if (
-
-            nonce !== undefined &&
-            tx.nonce <= nonce
-
-        ) {
-
-            const err =
-                new Error(
-                    "Invalid nonce"
-                );
-
-            err.code =
-                "INVALID_NONCE";
-
-            throw err;
-
-        }
-
-    }
-
-    /* =====================================================
-       BALANCE
-    ===================================================== */
-
-    async validateBalance(tx, context) {
-
-        const balance =
-            await context.getBalance?.(
-
-                tx.from,
-                tx.asset
-
-            );
-
-        const total =
-            Number(tx.amount) +
-            Number(tx.fee);
-
-        if (
-
-            balance !== undefined &&
-            balance < total
-
-        ) {
-
-            const err =
-                new Error(
-                    "Insufficient balance"
-                );
-
-            err.code =
-                "INSUFFICIENT_FUNDS";
-
-            throw err;
-
-        }
-
-    }
-
-    /* =====================================================
-       BLACKLIST
-    ===================================================== */
-
-    async validateBlacklist(tx, context) {
-
-        const blocked =
-            await context.isBlacklisted?.(
-
-                tx.from
-
-            );
-
-        if (blocked) {
-
-            const err =
-                new Error(
-                    "Wallet blocked"
-                );
-
-            err.code =
-                "BLACKLISTED";
-
-            throw err;
-
-        }
-
-    }
-
-    /* =====================================================
-       DOUBLE SPEND
-    ===================================================== */
-
-    async validateDoubleSpend(tx, context) {
-
-        const exists =
-            await context.hasPendingNonce?.(
-
-                tx.from,
-                tx.nonce
-
-            );
-
-        if (exists) {
-
-            const err =
-                new Error(
-                    "Double spend attempt"
-                );
-
-            err.code =
-                "DOUBLE_SPEND";
-
-            throw err;
-
-        }
-
-    }
-
-    /* =====================================================
-       SIGNATURE
-    ===================================================== */
-
-    async validateSignature(tx) {
-
-        if (
-
-            !tx.signature ||
-            tx.signature.length < 64
-
-        ) {
-
-            const err =
-                new Error(
-                    "Invalid signature"
-                );
-
-            err.code =
-                "INVALID_SIGNATURE";
-
-            throw err;
-
         }
 
         return true;
-
     }
 
     /* =====================================================
@@ -493,32 +173,377 @@ class BXTransactionValidator {
 
     validateSize(tx) {
 
-        const bytes =
-            Buffer.byteLength(
+        let serialized;
 
-                JSON.stringify(tx)
-
+        try {
+            serialized = JSON.stringify(tx);
+        } catch {
+            throw this.createError(
+                "Transaction cannot be serialized",
+                "INVALID_STRUCTURE"
             );
-
-        if (
-
-            bytes >
-            this.maxTransactionSize
-
-        ) {
-
-            const err =
-                new Error(
-                    "Transaction too large"
-                );
-
-            err.code =
-                "TX_TOO_LARGE";
-
-            throw err;
-
         }
 
+        if (typeof serialized !== "string") {
+            throw this.createError(
+                "Invalid transaction serialization",
+                "INVALID_STRUCTURE"
+            );
+        }
+
+        const bytes = Buffer.byteLength(
+            serialized,
+            "utf8"
+        );
+
+        if (bytes > this.maxTransactionSize) {
+            throw this.createError(
+                "Transaction too large",
+                "TX_TOO_LARGE"
+            );
+        }
+
+        return true;
+    }
+
+    /* =====================================================
+       HASH FORMAT
+    ===================================================== */
+
+    validateHash(tx) {
+
+        if (
+            typeof tx.hash !== "string" ||
+            !/^[a-f0-9]{64}$/i.test(tx.hash)
+        ) {
+            throw this.createError(
+                "Invalid transaction hash",
+                "INVALID_HASH"
+            );
+        }
+
+        return true;
+    }
+
+    /* =====================================================
+       TIMESTAMP
+    ===================================================== */
+
+    validateTimestamp(tx) {
+
+        if (
+            typeof tx.timestamp !== "number" ||
+            !Number.isSafeInteger(tx.timestamp) ||
+            tx.timestamp <= 0
+        ) {
+            throw this.createError(
+                "Invalid transaction timestamp",
+                "INVALID_TIMESTAMP"
+            );
+        }
+
+        const now = Date.now();
+
+        if (tx.timestamp > now + this.maxFutureTime) {
+            throw this.createError(
+                "Future timestamp detected",
+                "INVALID_TIMESTAMP"
+            );
+        }
+
+        return true;
+    }
+
+    /* =====================================================
+       AMOUNT
+    ===================================================== */
+
+    validateAmount(tx) {
+
+        const amount = Number(tx.amount);
+
+        if (
+            !Number.isFinite(amount) ||
+            amount <= 0
+        ) {
+            throw this.createError(
+                "Invalid amount",
+                "INVALID_AMOUNT"
+            );
+        }
+
+        if (amount > this.maxAmount) {
+            throw this.createError(
+                "Amount exceeds limit",
+                "AMOUNT_LIMIT"
+            );
+        }
+
+        return true;
+    }
+
+    /* =====================================================
+       FEE
+    ===================================================== */
+
+    validateFee(tx) {
+
+        const fee = Number(tx.fee);
+
+        if (
+            !Number.isFinite(fee) ||
+            fee < this.minFee
+        ) {
+            throw this.createError(
+                "Fee too low or invalid",
+                "LOW_FEE"
+            );
+        }
+
+        return true;
+    }
+
+    /* =====================================================
+       NONCE FORMAT
+    ===================================================== */
+
+    validateNonceFormat(tx) {
+
+        if (
+            !Number.isSafeInteger(tx.nonce) ||
+            tx.nonce < 0
+        ) {
+            throw this.createError(
+                "Invalid nonce format",
+                "INVALID_NONCE"
+            );
+        }
+
+        return true;
+    }
+
+    /* =====================================================
+       ADDRESS
+    ===================================================== */
+
+    validateAddress(tx) {
+
+        const pattern = /^BXS[a-zA-Z0-9]{30,80}$/;
+
+        if (
+            typeof tx.from !== "string" ||
+            !pattern.test(tx.from)
+        ) {
+            throw this.createError(
+                "Invalid sender",
+                "INVALID_FROM"
+            );
+        }
+
+        if (
+            typeof tx.to !== "string" ||
+            !pattern.test(tx.to)
+        ) {
+            throw this.createError(
+                "Invalid receiver",
+                "INVALID_TO"
+            );
+        }
+
+        return true;
+    }
+
+    /* =====================================================
+       ASSET
+    ===================================================== */
+
+    validateAsset(tx, context) {
+
+        const assets = context.assets ?? [];
+
+        if (
+            !Array.isArray(assets) ||
+            typeof tx.asset !== "string" ||
+            !assets.includes(tx.asset)
+        ) {
+            throw this.createError(
+                "Unknown asset",
+                "UNKNOWN_ASSET"
+            );
+        }
+
+        return true;
+    }
+
+    /* =====================================================
+       NONCE VALIDATION
+    ===================================================== */
+
+    async validateNonce(tx, context) {
+
+        if (typeof context.getNonce !== "function") {
+            return true;
+        }
+
+        const nonce = await context.getNonce(tx.from);
+
+        if (nonce === undefined || nonce === null) {
+            return true;
+        }
+
+        if (
+            !Number.isSafeInteger(nonce) ||
+            nonce < 0
+        ) {
+            throw this.createError(
+                "Invalid confirmed nonce returned by context",
+                "INVALID_NONCE_STATE"
+            );
+        }
+
+        if (tx.nonce <= nonce) {
+            throw this.createError(
+                "Invalid nonce",
+                "INVALID_NONCE"
+            );
+        }
+
+        return true;
+    }
+
+    /* =====================================================
+       BALANCE
+    ===================================================== */
+
+    async validateBalance(tx, context) {
+
+        if (typeof context.getBalance !== "function") {
+            return true;
+        }
+
+        const balance = await context.getBalance(
+            tx.from,
+            tx.asset
+        );
+
+        if (balance === undefined || balance === null) {
+            return true;
+        }
+
+        const numericBalance = Number(balance);
+        const amount = Number(tx.amount);
+        const fee = Number(tx.fee);
+        const total = amount + fee;
+
+        if (
+            !Number.isFinite(numericBalance) ||
+            numericBalance < 0
+        ) {
+            throw this.createError(
+                "Invalid balance returned by context",
+                "INVALID_BALANCE"
+            );
+        }
+
+        if (
+            !Number.isFinite(total) ||
+            numericBalance < total
+        ) {
+            throw this.createError(
+                "Insufficient balance",
+                "INSUFFICIENT_FUNDS"
+            );
+        }
+
+        return true;
+    }
+
+    /* =====================================================
+       BLACKLIST
+    ===================================================== */
+
+    async validateBlacklist(tx, context) {
+
+        if (typeof context.isBlacklisted !== "function") {
+            return true;
+        }
+
+        const blocked = await context.isBlacklisted(
+            tx.from
+        );
+
+        if (blocked) {
+            throw this.createError(
+                "Wallet blocked",
+                "BLACKLISTED"
+            );
+        }
+
+        return true;
+    }
+
+    /* =====================================================
+       DOUBLE SPEND
+    ===================================================== */
+
+    async validateDoubleSpend(tx, context) {
+
+        if (typeof context.hasPendingNonce !== "function") {
+            return true;
+        }
+
+        const exists = await context.hasPendingNonce(
+            tx.from,
+            tx.nonce
+        );
+
+        if (exists) {
+            throw this.createError(
+                "Double spend attempt",
+                "DOUBLE_SPEND"
+            );
+        }
+
+        return true;
+    }
+
+    /* =====================================================
+       SIGNATURE
+    ===================================================== */
+
+    async validateSignature(tx, context = {}) {
+
+        if (
+            typeof tx.signature !== "string" ||
+            tx.signature.length < 64
+        ) {
+            throw this.createError(
+                "Invalid signature",
+                "INVALID_SIGNATURE"
+            );
+        }
+
+        /*
+         * Optional cryptographic verification.
+         *
+         * The application must provide a real verifier.
+         * This validator does not assume a signature
+         * algorithm or public-key format.
+         */
+
+        if (typeof context.verifySignature === "function") {
+
+            const verified = await context.verifySignature(tx);
+
+            if (verified !== true) {
+                throw this.createError(
+                    "Cryptographic signature verification failed",
+                    "INVALID_SIGNATURE"
+                );
+            }
+        }
+
+        return true;
     }
 
     /* =====================================================
@@ -527,13 +552,49 @@ class BXTransactionValidator {
 
     generateHash(payload) {
 
+        if (
+            payload === undefined ||
+            payload === null
+        ) {
+            throw new TypeError(
+                "Hash payload is required"
+            );
+        }
+
+        let serialized;
+
+        try {
+            serialized = JSON.stringify(payload);
+        } catch {
+            throw new Error(
+                "Payload cannot be serialized"
+            );
+        }
+
+        if (typeof serialized !== "string") {
+            throw new Error(
+                "Invalid hash payload"
+            );
+        }
+
         return crypto
             .createHash("sha256")
-            .update(
-                JSON.stringify(payload)
-            )
+            .update(serialized, "utf8")
             .digest("hex");
+    }
 
+    /* =====================================================
+       CONFIGURATION ACCESS
+    ===================================================== */
+
+    getConfig() {
+
+        return {
+            maxTransactionSize: this.maxTransactionSize,
+            maxFutureTime: this.maxFutureTime,
+            minFee: this.minFee,
+            maxAmount: this.maxAmount
+        };
     }
 
 }
@@ -543,5 +604,9 @@ class BXTransactionValidator {
 =====================================================
 */
 
-module.exports =
-    new BXTransactionValidator();
+const validator = new BXTransactionValidator();
+
+module.exports = validator;
+
+// Preserve access to the constructor for custom instances.
+module.exports.BXTransactionValidator = BXTransactionValidator;
