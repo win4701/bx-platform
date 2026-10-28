@@ -1,10 +1,25 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 AUDIT ENGINE
-Version: 3.0.0
+Version: 3.1.0
+====================================================
+
+Features:
+- SHA-256 hash chain
+- Immutable-style log snapshots
+- Chain integrity verification
+- Validated imports
+- Safe event notifications
+- Bounded storage with fail-closed behavior
+
+IMPORTANT:
+- Storage is in-memory only.
+- Logs are lost on process restart unless exported.
+- This is not yet a durable financial audit system.
 ====================================================
 */
 
@@ -14,22 +29,99 @@ const EventEmitter = require("events");
 class AuditEngine extends EventEmitter {
 
     constructor(options = {}) {
-
         super();
 
         this.logs = [];
 
-        this.config =
-            options.config || {};
+        this.config = options.config || {};
 
-        this.maxLogs =
+        const configuredMax =
+            this.config?.AUDIT?.MAX_LOGS ?? 100000;
 
-            this.config
-                ?.AUDIT
-                ?.MAX_LOGS ||
+        if (
+            !Number.isSafeInteger(Number(configuredMax)) ||
+            Number(configuredMax) < 1
+        ) {
+            throw new Error("Invalid AUDIT.MAX_LOGS configuration");
+        }
 
-            100000;
+        this.maxLogs = Number(configuredMax);
 
+        this.storageMode = "IN_MEMORY_ONLY";
+    }
+
+    /*
+    ==========================================
+    INTERNAL HELPERS
+    ==========================================
+    */
+
+    _clone(value) {
+        if (value === null || value === undefined) {
+            return value;
+        }
+
+        if (typeof structuredClone === "function") {
+            return structuredClone(value);
+        }
+
+        return JSON.parse(JSON.stringify(value));
+    }
+
+    _emitSafe(event, payload) {
+        for (const listener of this.rawListeners(event)) {
+            try {
+                listener.call(this, payload);
+            } catch (error) {
+                // Listener errors must not invalidate an audit record.
+            }
+        }
+    }
+
+    _hashable(entry) {
+        return {
+            id: entry.id,
+            type: entry.type,
+            actor: entry.actor,
+            target: entry.target,
+            amount: entry.amount,
+            metadata: entry.metadata,
+            timestamp: entry.timestamp,
+            previousHash: entry.previousHash
+        };
+    }
+
+    _validateEntry(entry, index, previousHash) {
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+            throw new Error(`Invalid audit entry at index ${index}`);
+        }
+
+        if (
+            typeof entry.id !== "string" ||
+            !entry.id ||
+            typeof entry.type !== "string" ||
+            typeof entry.actor !== "string" ||
+            !Number.isSafeInteger(entry.timestamp) ||
+            entry.timestamp < 0 ||
+            typeof entry.previousHash !== "string" ||
+            typeof entry.hash !== "string"
+        ) {
+            throw new Error(`Malformed audit entry at index ${index}`);
+        }
+
+        if (entry.previousHash !== previousHash) {
+            throw new Error(`Broken audit chain at index ${index}`);
+        }
+
+        const expectedHash = this.hash(
+            this._hashable(entry)
+        );
+
+        if (expectedHash !== entry.hash) {
+            throw new Error(`Invalid audit hash at index ${index}`);
+        }
+
+        return true;
     }
 
     /*
@@ -39,17 +131,10 @@ class AuditEngine extends EventEmitter {
     */
 
     hash(payload) {
-
         return crypto
-
             .createHash("sha256")
-
-            .update(
-                JSON.stringify(payload)
-            )
-
+            .update(JSON.stringify(payload))
             .digest("hex");
-
     }
 
     /*
@@ -59,78 +144,69 @@ class AuditEngine extends EventEmitter {
     */
 
     async record(event = {}) {
+        if (
+            !event ||
+            typeof event !== "object" ||
+            Array.isArray(event)
+        ) {
+            throw new Error("Invalid audit event");
+        }
+
+        /*
+         * Never delete old entries from a hash chain.
+         * Doing so would break verification.
+         *
+         * Fail closed when the configured capacity is reached.
+         */
+
+        if (this.logs.length >= this.maxLogs) {
+            throw new Error("Audit log capacity reached");
+        }
 
         const previousHash =
-
             this.logs.length > 0
-
-                ? this.logs[
-                    this.logs.length - 1
-                  ].hash
-
+                ? this.logs[this.logs.length - 1].hash
                 : "GENESIS";
 
         const entry = {
+            id: crypto.randomUUID(),
 
-            id:
-                crypto.randomUUID(),
+            type: String(event.type || "UNKNOWN"),
 
-            type:
-                event.type ||
+            actor: String(event.actor || "SYSTEM"),
 
-                "UNKNOWN",
+            target: event.target ?? null,
 
-            actor:
-                event.actor ||
+            amount: event.amount ?? null,
 
-                "SYSTEM",
+            metadata: this._clone(event.metadata ?? {}),
 
-            target:
-                event.target ||
-
-                null,
-
-            amount:
-                event.amount ||
-
-                null,
-
-            metadata:
-                event.metadata ||
-
-                {},
-
-            timestamp:
-                event.timestamp ||
-
-                Date.now(),
+            timestamp: event.timestamp ?? Date.now(),
 
             previousHash
-
         };
 
-        entry.hash =
-            this.hash(entry);
-
-        this.logs.push(
-            entry
-        );
-
         if (
-            this.logs.length >
-            this.maxLogs
+            !Number.isSafeInteger(entry.timestamp) ||
+            entry.timestamp < 0
         ) {
-
-            this.logs.shift();
+            throw new Error("Invalid audit timestamp");
         }
 
-        this.emit(
-            "audit.recorded",
-            entry
+        entry.hash = this.hash(
+            this._hashable(entry)
         );
 
-        return entry;
+        this.logs.push(entry);
 
+        const snapshot = this._clone(entry);
+
+        this._emitSafe(
+            "audit.recorded",
+            snapshot
+        );
+
+        return snapshot;
     }
 
     /*
@@ -140,14 +216,13 @@ class AuditEngine extends EventEmitter {
     */
 
     get(logId) {
+        const entry = this.logs.find(
+            log => log.id === logId
+        );
 
-        return this.logs.find(
-
-            log =>
-                log.id === logId
-
-        ) || null;
-
+        return entry
+            ? this._clone(entry)
+            : null;
     }
 
     /*
@@ -157,49 +232,40 @@ class AuditEngine extends EventEmitter {
     */
 
     search(filters = {}) {
+        if (
+            !filters ||
+            typeof filters !== "object" ||
+            Array.isArray(filters)
+        ) {
+            throw new Error("Invalid audit search filters");
+        }
 
-        return this.logs.filter(log => {
+        return this.logs
+            .filter(log => {
+                if (
+                    filters.type &&
+                    log.type !== filters.type
+                ) {
+                    return false;
+                }
 
-            if (
+                if (
+                    filters.actor &&
+                    log.actor !== filters.actor
+                ) {
+                    return false;
+                }
 
-                filters.type &&
+                if (
+                    filters.target &&
+                    log.target !== filters.target
+                ) {
+                    return false;
+                }
 
-                log.type !==
-                filters.type
-
-            ) {
-
-                return false;
-            }
-
-            if (
-
-                filters.actor &&
-
-                log.actor !==
-                filters.actor
-
-            ) {
-
-                return false;
-            }
-
-            if (
-
-                filters.target &&
-
-                log.target !==
-                filters.target
-
-            ) {
-
-                return false;
-            }
-
-            return true;
-
-        });
-
+                return true;
+            })
+            .map(log => this._clone(log));
     }
 
     /*
@@ -209,13 +275,19 @@ class AuditEngine extends EventEmitter {
     */
 
     recent(limit = 100) {
+        const safeLimit = Number(limit);
+
+        if (
+            !Number.isSafeInteger(safeLimit) ||
+            safeLimit < 0
+        ) {
+            throw new Error("Invalid audit recent limit");
+        }
 
         return this.logs
-
-            .slice(-limit)
-
-            .reverse();
-
+            .slice(-safeLimit)
+            .reverse()
+            .map(log => this._clone(log));
     }
 
     /*
@@ -225,81 +297,33 @@ class AuditEngine extends EventEmitter {
     */
 
     verify() {
+        let previousHash = "GENESIS";
 
-        for (
+        const seenIds = new Set();
 
-            let i = 0;
+        for (let i = 0; i < this.logs.length; i++) {
+            const current = this.logs[i];
 
-            i < this.logs.length;
-
-            i++
-
-        ) {
-
-            const current =
-                this.logs[i];
-
-            const expectedHash =
-
-                this.hash({
-
-                    id:
-                        current.id,
-
-                    type:
-                        current.type,
-
-                    actor:
-                        current.actor,
-
-                    target:
-                        current.target,
-
-                    amount:
-                        current.amount,
-
-                    metadata:
-                        current.metadata,
-
-                    timestamp:
-                        current.timestamp,
-
-                    previousHash:
-                        current.previousHash
-
-                });
-
-            if (
-
-                expectedHash !==
-                current.hash
-
-            ) {
-
+            try {
+                this._validateEntry(
+                    current,
+                    i,
+                    previousHash
+                );
+            } catch (error) {
                 return false;
             }
 
-            if (i > 0) {
-
-                const previous =
-                    this.logs[i - 1];
-
-                if (
-
-                    current.previousHash !==
-                    previous.hash
-
-                ) {
-
-                    return false;
-                }
-
+            if (seenIds.has(current.id)) {
+                return false;
             }
 
+            seenIds.add(current.id);
+
+            previousHash = current.hash;
         }
 
         return true;
-
     }
 
     /*
@@ -309,17 +333,15 @@ class AuditEngine extends EventEmitter {
     */
 
     export() {
+        if (!this.verify()) {
+            throw new Error("Cannot export an invalid audit chain");
+        }
 
         return JSON.stringify(
-
             this.logs,
-
             null,
-
             2
-
         );
-
     }
 
     /*
@@ -329,26 +351,60 @@ class AuditEngine extends EventEmitter {
     */
 
     import(payload) {
+        let imported;
 
-        const logs =
-            JSON.parse(payload);
-
-        if (
-
-            !Array.isArray(logs)
-
-        ) {
-
-            throw new Error(
-                "Invalid audit file"
-            );
-
+        try {
+            imported = JSON.parse(payload);
+        } catch (error) {
+            throw new Error("Invalid audit JSON payload");
         }
 
-        this.logs = logs;
+        if (!Array.isArray(imported)) {
+            throw new Error("Invalid audit file: expected an array");
+        }
+
+        if (imported.length > this.maxLogs) {
+            throw new Error("Imported audit log exceeds configured capacity");
+        }
+
+        /*
+         * Validate the complete imported chain before replacing
+         * the existing records.
+         */
+
+        let previousHash = "GENESIS";
+
+        const seenIds = new Set();
+
+        for (let i = 0; i < imported.length; i++) {
+            const entry = imported[i];
+
+            this._validateEntry(
+                entry,
+                i,
+                previousHash
+            );
+
+            if (seenIds.has(entry.id)) {
+                throw new Error(`Duplicate audit ID at index ${i}`);
+            }
+
+            seenIds.add(entry.id);
+
+            previousHash = entry.hash;
+        }
+
+        this.logs = this._clone(imported);
+
+        this._emitSafe(
+            "audit.imported",
+            {
+                count: this.logs.length,
+                timestamp: Date.now()
+            }
+        );
 
         return true;
-
     }
 
     /*
@@ -358,45 +414,27 @@ class AuditEngine extends EventEmitter {
     */
 
     report() {
-
         const grouped = {};
 
-        for (
-
-            const log
-
-            of this.logs
-
-        ) {
-
-            grouped[
-                log.type
-            ] =
-
-                (
-                    grouped[
-                        log.type
-                    ] || 0
-                ) + 1;
-
+        for (const log of this.logs) {
+            grouped[log.type] =
+                (grouped[log.type] || 0) + 1;
         }
 
         return {
+            totalLogs: this.logs.length,
 
-            totalLogs:
-                this.logs.length,
+            verified: this.verify(),
 
-            verified:
-                this.verify(),
+            capacity: this.maxLogs,
 
-            events:
-                grouped,
+            remainingCapacity:
+                this.maxLogs - this.logs.length,
 
-            generatedAt:
-                Date.now()
+            events: grouped,
 
+            generatedAt: Date.now()
         };
-
     }
 
     /*
@@ -406,27 +444,20 @@ class AuditEngine extends EventEmitter {
     */
 
     statistics() {
-
         return {
+            logs: this.logs.length,
 
-            logs:
-                this.logs.length,
-
-            verified:
-                this.verify(),
+            verified: this.verify(),
 
             latest:
+                this.logs.length > 0
+                    ? this.logs[this.logs.length - 1].timestamp
+                    : null,
 
-                this.logs.length
+            storageMode: this.storageMode,
 
-                    ? this.logs[
-                        this.logs.length - 1
-                      ].timestamp
-
-                    : null
-
+            durable: false
         };
-
     }
 
     /*
@@ -436,24 +467,24 @@ class AuditEngine extends EventEmitter {
     */
 
     health() {
+        const verified = this.verify();
 
         return {
-
             online: true,
 
-            verified:
-                this.verify(),
+            verified,
 
-            logs:
-                this.logs.length,
+            logs: this.logs.length,
 
-            timestamp:
-                Date.now()
+            capacity: this.maxLogs,
 
+            storageMode: this.storageMode,
+
+            durable: false,
+
+            timestamp: Date.now()
         };
-
     }
-
 }
 
 module.exports = AuditEngine;
