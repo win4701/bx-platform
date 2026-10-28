@@ -4,8 +4,30 @@
 ====================================================
 BXS NETWORK
 TREASURY ENGINE
-Version: 2.0.0
+Version: 3.0.0
 ====================================================
+
+Treasury orchestration engine.
+
+Security principles:
+- Fail-closed operation.
+- Dependency validation.
+- Audit before and after sensitive operations.
+- In-process operation locking.
+- Emergency lock.
+- Withdrawal approval verification.
+- No silent recovery after uncertain settlement.
+
+IMPORTANT:
+This orchestration layer does not itself provide:
+- Durable transactional storage.
+- Distributed locking.
+- Blockchain settlement finality.
+- Private-key custody.
+- Independent audit guarantees.
+
+Production custody requires these capabilities
+in the underlying engines and infrastructure.
 */
 
 const EventEmitter = require("events");
@@ -16,28 +38,236 @@ class TreasuryEngine extends EventEmitter {
 
         super();
 
-        this.state =
-            options.state;
+        const required = [
+            "state",
+            "vault",
+            "reserve",
+            "multisig",
+            "withdrawals",
+            "audit"
+        ];
 
-        this.vault =
-            options.vault;
+        for (const name of required) {
 
-        this.reserve =
-            options.reserve;
+            if (!options[name]) {
 
-        this.multisig =
-            options.multisig;
+                throw new TypeError(
+                    `Treasury dependency required: ${name}`
+                );
 
-        this.withdrawals =
-            options.withdrawals;
+            }
 
-        this.audit =
-            options.audit;
+        }
 
-        this.config =
-            options.config;
+        this.state = options.state;
+        this.vault = options.vault;
+        this.reserve = options.reserve;
+        this.multisig = options.multisig;
+        this.withdrawals = options.withdrawals;
+        this.audit = options.audit;
+
+        this.config = options.config || {};
 
         this.running = false;
+        this.emergencyLocked = false;
+
+        this.storageMode = "UNVERIFIED";
+
+        this.operations = new Set();
+
+        this.createdAt = Date.now();
+
+        this._validateDependencies();
+
+    }
+
+    /*
+    ==========================================
+    DEPENDENCY VALIDATION
+    ==========================================
+    */
+
+    _validateDependencies() {
+
+        const methods = {
+
+            state: [
+                "totalBalance",
+                "allocate",
+                "statistics"
+            ],
+
+            vault: [
+                "balance",
+                "createVault",
+                "freeze",
+                "unfreeze",
+                "list",
+                "statistics"
+            ],
+
+            reserve: [
+                "allocate",
+                "release",
+                "balance",
+                "statistics"
+            ],
+
+            multisig: [
+                "approve",
+                "ready",
+                "statistics"
+            ],
+
+            withdrawals: [
+                "request",
+                "execute",
+                "statistics"
+            ],
+
+            audit: [
+                "record",
+                "search"
+            ]
+
+        };
+
+        for (const [dependency, names] of Object.entries(methods)) {
+
+            for (const name of names) {
+
+                if (
+                    typeof this[dependency][name] !== "function"
+                ) {
+
+                    throw new TypeError(
+                        `Invalid dependency: ${dependency}.${name}()`
+                    );
+
+                }
+
+            }
+
+        }
+
+    }
+
+    /*
+    ==========================================
+    SECURITY GUARDS
+    ==========================================
+    */
+
+    _assertRunning() {
+
+        if (!this.running) {
+
+            throw new Error(
+                "Treasury is not running"
+            );
+
+        }
+
+    }
+
+    _assertOperational() {
+
+        this._assertRunning();
+
+        if (this.emergencyLocked) {
+
+            throw new Error(
+                "Treasury is emergency locked"
+            );
+
+        }
+
+    }
+
+    _assertUnlocked() {
+
+        if (this.emergencyLocked) {
+
+            throw new Error(
+                "Treasury is emergency locked"
+            );
+
+        }
+
+    }
+
+    /*
+    ==========================================
+    OPERATION LOCK
+    ==========================================
+    */
+
+    async _exclusive(key, operation) {
+
+        if (this.operations.has(key)) {
+
+            throw new Error(
+                "Conflicting Treasury operation"
+            );
+
+        }
+
+        this.operations.add(key);
+
+        try {
+
+            return await operation();
+
+        } finally {
+
+            this.operations.delete(key);
+
+        }
+
+    }
+
+    /*
+    ==========================================
+    AUDIT
+    ==========================================
+    */
+
+    async _audit(event) {
+
+        try {
+
+            return await this.audit.record({
+
+                actor: "SYSTEM",
+
+                ...event,
+
+                timestamp: Date.now()
+
+            });
+
+        } catch (error) {
+
+            /*
+            An audit failure during a financial operation
+            makes the operation state uncertain.
+            Lock Treasury rather than continue.
+            */
+
+            this.emergencyLocked = true;
+
+            this.emit(
+                "treasury.audit.failure",
+                {
+                    message: error.message
+                }
+            );
+
+            throw new Error(
+                "Treasury audit failure: operations locked"
+            );
+
+        }
 
     }
 
@@ -55,17 +285,25 @@ class TreasuryEngine extends EventEmitter {
 
         }
 
-        this.running = true;
+        if (this.emergencyLocked) {
 
-        await this.audit.record({
+            throw new Error(
+                "Treasury cannot start while emergency locked"
+            );
 
-            type:
-                "TREASURY_STARTED",
+        }
 
-            timestamp:
-                Date.now()
+        await this._audit({
+
+            type: "TREASURY_STARTED",
+
+            metadata: {
+                version: "3.0.0"
+            }
 
         });
+
+        this.running = true;
 
         this.emit(
             "treasury.started"
@@ -83,17 +321,13 @@ class TreasuryEngine extends EventEmitter {
 
         }
 
-        this.running = false;
+        await this._audit({
 
-        await this.audit.record({
-
-            type:
-                "TREASURY_STOPPED",
-
-            timestamp:
-                Date.now()
+            type: "TREASURY_STOPPED"
 
         });
+
+        this.running = false;
 
         this.emit(
             "treasury.stopped"
@@ -105,25 +339,25 @@ class TreasuryEngine extends EventEmitter {
 
     /*
     ==========================================
-    BALANCE
+    BALANCES
     ==========================================
     */
 
     async totalBalance() {
 
-        return this.state
-            .totalBalance();
+        this._assertRunning();
+
+        return this.state.totalBalance();
 
     }
 
-    async vaultBalance(
-        vaultId
-    ) {
+    async vaultBalance(vaultId) {
 
-        return this.vault
-            .balance(
-                vaultId
-            );
+        this._assertRunning();
+
+        return this.vault.balance(
+            vaultId
+        );
 
     }
 
@@ -139,33 +373,56 @@ class TreasuryEngine extends EventEmitter {
         metadata = {}
     ) {
 
-        await this.state.allocate(
+        this._assertOperational();
 
-            allocation,
+        return this._exclusive(
+            `allocation:${allocation}`,
+            async () => {
 
-            amount,
+                await this._audit({
 
-            metadata
+                    type: "TREASURY_ALLOCATION_REQUESTED",
 
+                    allocation,
+
+                    amount: String(amount),
+
+                    metadata
+
+                });
+
+                const result = await this.state.allocate(
+
+                    allocation,
+
+                    amount,
+
+                    metadata
+
+                );
+
+                await this._audit({
+
+                    type: "TREASURY_ALLOCATION_COMPLETED",
+
+                    allocation,
+
+                    amount: String(amount)
+
+                });
+
+                this.emit(
+                    "treasury.allocation",
+                    {
+                        allocation,
+                        amount: String(amount)
+                    }
+                );
+
+                return result;
+
+            }
         );
-
-        await this.audit.record({
-
-            type:
-                "TREASURY_ALLOCATION",
-
-            allocation,
-
-            amount,
-
-            metadata,
-
-            timestamp:
-                Date.now()
-
-        });
-
-        return true;
 
     }
 
@@ -180,12 +437,43 @@ class TreasuryEngine extends EventEmitter {
         amount
     ) {
 
-        return this.reserve.allocate(
+        this._assertOperational();
 
-            name,
+        return this._exclusive(
+            `reserve:${name}`,
+            async () => {
 
-            amount
+                await this._audit({
 
+                    type: "RESERVE_ALLOCATION_REQUESTED",
+
+                    name,
+
+                    amount: String(amount)
+
+                });
+
+                const result = await this.reserve.allocate(
+
+                    name,
+
+                    amount
+
+                );
+
+                await this._audit({
+
+                    type: "RESERVE_ALLOCATION_COMPLETED",
+
+                    name,
+
+                    amount: String(amount)
+
+                });
+
+                return result;
+
+            }
         );
 
     }
@@ -195,19 +483,50 @@ class TreasuryEngine extends EventEmitter {
         amount
     ) {
 
-        return this.reserve.release(
+        this._assertOperational();
 
-            name,
+        return this._exclusive(
+            `reserve:${name}`,
+            async () => {
 
-            amount
+                await this._audit({
 
+                    type: "RESERVE_RELEASE_REQUESTED",
+
+                    name,
+
+                    amount: String(amount)
+
+                });
+
+                const result = await this.reserve.release(
+
+                    name,
+
+                    amount
+
+                );
+
+                await this._audit({
+
+                    type: "RESERVE_RELEASE_COMPLETED",
+
+                    name,
+
+                    amount: String(amount)
+
+                });
+
+                return result;
+
+            }
         );
 
     }
 
-    async reserveBalance(
-        name
-    ) {
+    async reserveBalance(name) {
+
+        this._assertRunning();
 
         return this.reserve.balance(
             name
@@ -217,95 +536,291 @@ class TreasuryEngine extends EventEmitter {
 
     /*
     ==========================================
-    WITHDRAWALS
+    WITHDRAWAL REQUEST
     ==========================================
     */
 
-    async requestWithdrawal(
-        payload
-    ) {
+    async requestWithdrawal(payload) {
 
-        const request =
+        this._assertOperational();
 
-            await this.withdrawals
-                .request(
+        if (
+            !payload ||
+            typeof payload !== "object" ||
+            Array.isArray(payload)
+        ) {
+
+            throw new TypeError(
+                "Invalid withdrawal payload"
+            );
+
+        }
+
+        const vaultId = payload.vaultId;
+
+        if (
+            typeof vaultId !== "string" ||
+            !vaultId.trim()
+        ) {
+
+            throw new TypeError(
+                "Withdrawal vaultId is required"
+            );
+
+        }
+
+        return this._exclusive(
+            `withdrawal:${vaultId}`,
+            async () => {
+
+                await this._audit({
+
+                    type: "WITHDRAWAL_REQUESTED",
+
+                    vaultId,
+
+                    amount: String(payload.amount)
+
+                });
+
+                const request = await this.withdrawals.request(
                     payload
                 );
 
-        await this.audit.record({
+                if (
+                    !request ||
+                    !request.id
+                ) {
 
-            type:
-                "WITHDRAWAL_REQUEST",
+                    this.emergencyLocked = true;
 
-            requestId:
-                request.id,
+                    throw new Error(
+                        "Withdrawal engine returned an invalid request"
+                    );
 
-            amount:
-                request.amount,
+                }
 
-            timestamp:
-                Date.now()
+                await this._audit({
 
-        });
+                    type: "WITHDRAWAL_CREATED",
 
-        return request;
+                    requestId: request.id,
+
+                    vaultId,
+
+                    amount: String(request.amount)
+
+                });
+
+                this.emit(
+                    "treasury.withdrawal.requested",
+                    request
+                );
+
+                return request;
+
+            }
+        );
 
     }
+
+    /*
+    ==========================================
+    MULTISIG APPROVAL
+    ==========================================
+    */
 
     async approveWithdrawal(
         requestId,
         signer
     ) {
 
-        return this.multisig.approve(
+        this._assertOperational();
 
-            requestId,
+        if (
+            typeof requestId !== "string" ||
+            !requestId.trim()
+        ) {
 
-            signer
-
-        );
-
-    }
-
-    async executeWithdrawal(
-        requestId
-    ) {
-
-        const ready =
-
-            await this.multisig
-                .ready(
-                    requestId
-                );
-
-        if (!ready) {
-
-            throw new Error(
-                "Multisig threshold not reached"
+            throw new TypeError(
+                "Invalid withdrawal request ID"
             );
 
         }
 
-        const result =
+        if (
+            typeof signer !== "string" ||
+            !signer.trim()
+        ) {
 
-            await this.withdrawals
-                .execute(
+            throw new TypeError(
+                "Invalid signer"
+            );
+
+        }
+
+        return this._exclusive(
+            `approval:${requestId}:${signer}`,
+            async () => {
+
+                await this._audit({
+
+                    type: "WITHDRAWAL_APPROVAL_REQUESTED",
+
+                    requestId,
+
+                    actor: signer
+
+                });
+
+                const result = await this.multisig.approve(
+
+                    requestId,
+
+                    signer
+
+                );
+
+                await this._audit({
+
+                    type: "WITHDRAWAL_APPROVED",
+
+                    requestId,
+
+                    actor: signer
+
+                });
+
+                this.emit(
+                    "treasury.withdrawal.approved",
+                    {
+                        requestId,
+                        signer
+                    }
+                );
+
+                return result;
+
+            }
+        );
+
+    }
+
+    /*
+    ==========================================
+    WITHDRAWAL EXECUTION
+    ==========================================
+    */
+
+    async executeWithdrawal(requestId) {
+
+        this._assertOperational();
+
+        if (
+            typeof requestId !== "string" ||
+            !requestId.trim()
+        ) {
+
+            throw new TypeError(
+                "Invalid withdrawal request ID"
+            );
+
+        }
+
+        return this._exclusive(
+            `execution:${requestId}`,
+            async () => {
+
+                const ready = await this.multisig.ready(
                     requestId
                 );
 
-        await this.audit.record({
+                if (!ready) {
 
-            type:
-                "WITHDRAWAL_EXECUTED",
+                    throw new Error(
+                        "Multisig threshold not reached"
+                    );
 
-            requestId,
+                }
 
-            timestamp:
-                Date.now()
+                await this._audit({
 
-        });
+                    type: "WITHDRAWAL_EXECUTION_REQUESTED",
 
-        return result;
+                    requestId
+
+                });
+
+                let result;
+
+                try {
+
+                    result = await this.withdrawals.execute(
+                        requestId
+                    );
+
+                } catch (error) {
+
+                    await this._audit({
+
+                        type: "WITHDRAWAL_EXECUTION_FAILED",
+
+                        requestId,
+
+                        metadata: {
+                            message: error.message
+                        }
+
+                    });
+
+                    throw error;
+
+                }
+
+                try {
+
+                    await this._audit({
+
+                        type: "WITHDRAWAL_EXECUTED",
+
+                        requestId
+
+                    });
+
+                } catch (error) {
+
+                    /*
+                    Settlement may already have happened.
+                    Do not retry automatically.
+                    */
+
+                    this.emergencyLocked = true;
+
+                    this.emit(
+                        "treasury.settlement.uncertain",
+                        {
+                            requestId
+                        }
+                    );
+
+                    throw new Error(
+                        "Withdrawal result is uncertain: settlement may have completed but audit failed"
+                    );
+
+                }
+
+                this.emit(
+                    "treasury.withdrawal.executed",
+                    {
+                        requestId,
+                        result
+                    }
+                );
+
+                return result;
+
+            }
+        );
 
     }
 
@@ -315,78 +830,157 @@ class TreasuryEngine extends EventEmitter {
     ==========================================
     */
 
-    async createVault(
-        vault
-    ) {
+    async createVault(vault) {
 
-        return this.vault
-            .createVault(
-                vault
-            );
+        this._assertOperational();
 
-    }
+        const result = await this.vault.createVault(
+            vault
+        );
 
-    async freezeVault(
-        vaultId
-    ) {
+        await this._audit({
 
-        return this.vault
-            .freeze(
-                vaultId
-            );
+            type: "TREASURY_VAULT_CREATED",
+
+            vaultId: result.id
+
+        });
+
+        return result;
 
     }
 
-    async unfreezeVault(
-        vaultId
-    ) {
+    async freezeVault(vaultId) {
 
-        return this.vault
-            .unfreeze(
-                vaultId
+        this._assertRunning();
+
+        const result = await this.vault.freeze(
+            vaultId
+        );
+
+        if (!result) {
+
+            throw new Error(
+                "Vault not found"
             );
+
+        }
+
+        await this._audit({
+
+            type: "TREASURY_VAULT_FROZEN",
+
+            vaultId
+
+        });
+
+        return result;
+
+    }
+
+    async unfreezeVault(vaultId) {
+
+        this._assertOperational();
+
+        const result = await this.vault.unfreeze(
+            vaultId
+        );
+
+        if (!result) {
+
+            throw new Error(
+                "Vault not found"
+            );
+
+        }
+
+        await this._audit({
+
+            type: "TREASURY_VAULT_UNFROZEN",
+
+            vaultId
+
+        });
+
+        return result;
 
     }
 
     /*
     ==========================================
-    EMERGENCY
+    EMERGENCY LOCK
     ==========================================
     */
 
-    async emergencyLock() {
+    async emergencyLock(reason = "Emergency lock") {
 
-        const vaults =
+        this._assertRunning();
 
-            this.vault.list();
+        /*
+        Lock first, before attempting any other action.
+        */
 
-        for (
+        this.emergencyLocked = true;
 
-            const vault
+        const failures = [];
 
-            of vaults
+        const vaults = this.vault.list();
 
-        ) {
+        for (const vault of vaults) {
 
-            await this.vault.freeze(
-                vault.id
-            );
+            try {
+
+                await this.vault.freeze(
+                    vault.id
+                );
+
+            } catch (error) {
+
+                failures.push({
+
+                    vaultId: vault.id,
+
+                    message: error.message
+
+                });
+
+            }
 
         }
 
         await this.audit.record({
 
-            type:
-                "TREASURY_EMERGENCY_LOCK",
+            type: "TREASURY_EMERGENCY_LOCK",
 
-            timestamp:
-                Date.now()
+            actor: "SYSTEM",
+
+            metadata: {
+
+                reason,
+
+                failures
+
+            },
+
+            timestamp: Date.now()
 
         });
 
         this.emit(
-            "treasury.locked"
+            "treasury.locked",
+            {
+                reason,
+                failures
+            }
         );
+
+        if (failures.length) {
+
+            throw new Error(
+                "Emergency lock partially failed"
+            );
+
+        }
 
         return true;
 
@@ -394,13 +988,13 @@ class TreasuryEngine extends EventEmitter {
 
     /*
     ==========================================
-    AUDIT
+    AUDIT TRAIL
     ==========================================
     */
 
-    async auditTrail(
-        filters = {}
-    ) {
+    async auditTrail(filters = {}) {
+
+        this._assertRunning();
 
         return this.audit.search(
             filters
@@ -410,7 +1004,7 @@ class TreasuryEngine extends EventEmitter {
 
     /*
     ==========================================
-    TREASURY HEALTH
+    HEALTH
     ==========================================
     */
 
@@ -418,31 +1012,23 @@ class TreasuryEngine extends EventEmitter {
 
         return {
 
-            online:
-                this.running,
+            online: this.running,
 
-            balance:
+            emergencyLocked: this.emergencyLocked,
 
-                await this
-                    .totalBalance(),
+            storageMode: this.storageMode,
 
-            reserves:
+            custodyReady: false,
 
-                this.reserve
-                    .statistics(),
+            balance: await this.state.totalBalance(),
 
-            vaults:
+            reserves: this.reserve.statistics(),
 
-                this.vault
-                    .statistics(),
+            vaults: this.vault.statistics(),
 
-            withdrawals:
+            withdrawals: this.withdrawals.statistics(),
 
-                this.withdrawals
-                    .statistics(),
-
-            timestamp:
-                Date.now()
+            timestamp: Date.now()
 
         };
 
@@ -450,7 +1036,7 @@ class TreasuryEngine extends EventEmitter {
 
     /*
     ==========================================
-    TREASURY STATISTICS
+    STATISTICS
     ==========================================
     */
 
@@ -458,30 +1044,29 @@ class TreasuryEngine extends EventEmitter {
 
         return {
 
-            treasury:
+            treasury: this.state.statistics(),
 
-                this.state
-                    .statistics(),
+            reserves: this.reserve.statistics(),
 
-            reserves:
+            vaults: this.vault.statistics(),
 
-                this.reserve
-                    .statistics(),
+            withdrawals: this.withdrawals.statistics(),
 
-            vaults:
+            multisig: this.multisig.statistics(),
 
-                this.vault
-                    .statistics(),
+            audit: typeof this.audit.statistics === "function"
+                ? this.audit.statistics()
+                : null,
 
-            withdrawals:
+            status: {
 
-                this.withdrawals
-                    .statistics(),
+                running: this.running,
 
-            multisig:
+                emergencyLocked: this.emergencyLocked,
 
-                this.multisig
-                    .statistics()
+                custodyReady: false
+
+            }
 
         };
 
