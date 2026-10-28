@@ -1,283 +1,245 @@
+
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 
 <head>
+    <meta charset="UTF-8">
 
-<meta charset="UTF-8">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    >
 
-<meta
-name="viewport"
-content="width=device-width, initial-scale=1.0">
+    <meta
+        name="description"
+        content="BXS Network - Blockchain Platform"
+    >
 
-<title>
-BXS NETWORK
-</title>
+    <meta
+        name="theme-color"
+        content="#111827"
+    >
 
-<meta
-name="description"
-content="BXS Network Blockchain Platform">
+    <meta name="application-name" content="BXS Network">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
 
-<meta
-name="theme-color"
-content="#111827">
+    <title>BXS NETWORK</title>
 
-<!-- ===================================== -->
-<!-- FAVICON -->
-<!-- ===================================== -->
+    <!-- Favicon -->
+    <link
+        rel="icon"
+        type="image/png"
+        href="./assets/logos/favicon.png"
+    >
 
-<link
-rel="icon"
-href="./assets/logos/favicon.png">
-
-<!-- ===================================== -->
-<!-- GLOBAL CSS -->
-<!-- ===================================== -->
-
-<link
-rel="stylesheet"
-href="./assets/css/app.css">
+    <!-- Global stylesheet -->
+    <link
+        rel="stylesheet"
+        href="./assets/css/app.css"
+    >
 
 </head>
 
 <body>
 
-<!-- ===================================== -->
-<!-- APP -->
-<!-- ===================================== -->
-
-<div id="app">
-
-<header id="bx-header">
-
-<div class="logo">
-
-<img
-src="./assets/logos/bxs-logo.png"
-alt="BXS">
-
-<span>
-BXS NETWORK
-</span>
-
-</div>
-
-<nav id="main-nav">
-
-<a href="#/chain">
-Chain
-</a>
-
-<a href="#/node">
-Node
-</a>
-
-<a href="#/validator">
-Validator
-</a>
-
-<a href="#/explorer">
-Explorer
-</a>
-
-<a href="#/wallet">
-Wallet
-</a>
-
-<a href="#/deploy">
-Deploy
-</a>
-
-<a href="#/launchpad">
-Launchpad
-</a>
-
-<a href="#/studio">
-Studio
-</a>
-
-<a href="#/governance">
-Governance
-</a>
-
-<a href="#/bridge">
-Bridge
-</a>
-
-<a href="#/identity">
-Identity
-</a>
-
-<a href="#/monitoring">
-Monitoring
-</a>
-
-<a href="#/docs">
-Docs
-</a>
-
-</nav>
-
-<div id="language-switcher">
-
-<select id="language">
-
-<option value="en">
-English
-</option>
-
-<option value="ar">
-العربية
-</option>
-
-<option value="fr">
-Français
-</option>
-
-<option value="es">
-Español
-</option>
-
-<option value="de">
-Deutsch
-</option>
-
-<option value="ru">
-Русский
-</option>
-
-<option value="tr">
-Türkçe
-</option>
-
-<option value="zh">
-中文
-</option>
-
-<option value="ja">
-日本語
-</option>
-
-</select>
-
-</div>
-
-</header>
-
-<!-- ===================================== -->
-<!-- MAIN VIEW -->
-<!-- ===================================== -->
-
-<main id="router-view">
-
-<div class="loading">
-
-Loading BXS Network...
-
-</div>
-
-</main>
-
-<!-- ===================================== -->
-<!-- FOOTER -->
-<!-- ===================================== -->
-
-<footer id="bx-footer">
-
-<div>
-BXS NETWORK © 2026
-</div>
-
-<div id="network-status">
-
-ONLINE
-
-</div>
-
-</footer>
-
-</div>
-
-<!-- ===================================== -->
-<!-- VENDOR -->
-<!-- ===================================== -->
-
-<script src="./vendor/socket.io.min.js"></script>
-
-<script src="./vendor/chart.umd.min.js"></script>
-
-<script src="./vendor/qrcode.min.js"></script>
-
-<script src="./vendor/crypto-js.min.js"></script>
-
-<script src="./vendor/dayjs.min.js"></script>
-
-<script src="./vendor/lodash.min.js"></script>
-
-<script src="./vendor/axios.min.js"></script>
-
-<script src="./vendor/gsap.min.js"></script>
-
-<script src="./vendor/pixi.min.js"></script>
-
-<script src="./vendor/howler.min.js"></script>
-
-<!-- ===================================== -->
-<!-- CORE -->
-<!-- ===================================== -->
-
-<script src="./core/constants.js"></script>
-
-<script src="./core/helpers.js"></script>
-
-<script src="./core/storage.js"></script>
-
-<script src="./core/security.js"></script>
-
-<script src="./core/state.js"></script>
-
-<script src="./core/language.js"></script>
-
-<script src="./core/translator.js"></script>
-
-<script src="./core/rtl.js"></script>
-
-<script src="./core/websocket.js"></script>
-
-<script src="./core/router.js"></script>
-
-<script src="./core/app.js"></script>
-
-<!-- ===================================== -->
-<!-- API -->
-<!-- ===================================== -->
-
-<script src="./bx-api/chain.js"></script>
-
-<script src="./bx-api/wallet.js"></script>
-
-<script src="./bx-api/explorer.js"></script>
-
-<script src="./bx-api/deploy.js"></script>
-
-<script src="./bx-api/governance.js"></script>
-
-<script src="./bx-api/monitoring.js"></script>
-
-<!-- ===================================== -->
-<!-- SDK -->
-<!-- ===================================== -->
-
-<script src="./bx-sdk/wallet.js"></script>
-
-<script src="./bx-sdk/chain.js"></script>
-
-<script src="./bx-sdk/validator.js"></script>
-
-<script src="./bx-sdk/bridge.js"></script>
-
-<script src="./bx-sdk/governance.js"></script>
-
-<script src="./bx-sdk/deploy.js"></script>
+    <div id="app">
+
+        <!-- ================================= -->
+        <!-- HEADER -->
+        <!-- ================================= -->
+
+        <header id="bx-header" role="banner">
+
+            <a
+                class="logo"
+                href="#/chain"
+                aria-label="BXS Network home"
+            >
+
+                <img
+                    src="./assets/logos/bxs-logo.png"
+                    alt="BXS Network logo"
+                    width="40"
+                    height="40"
+                    decoding="async"
+                >
+
+                <span>BXS NETWORK</span>
+
+            </a>
+
+            <!-- Main navigation -->
+
+            <nav
+                id="main-nav"
+                aria-label="Main navigation"
+            >
+
+                <a href="#/chain">Chain</a>
+                <a href="#/node">Node</a>
+                <a href="#/validator">Validator</a>
+                <a href="#/explorer">Explorer</a>
+                <a href="#/wallet">Wallet</a>
+                <a href="#/deploy">Deploy</a>
+                <a href="#/launchpad">Launchpad</a>
+                <a href="#/studio">Studio</a>
+                <a href="#/governance">Governance</a>
+                <a href="#/bridge">Bridge</a>
+                <a href="#/identity">Identity</a>
+                <a href="#/monitoring">Monitoring</a>
+                <a href="#/docs">Docs</a>
+
+            </nav>
+
+            <!-- Language selector -->
+
+            <div id="language-switcher">
+
+                <label
+                    for="language"
+                    class="visually-hidden"
+                >
+                    Select language
+                </label>
+
+                <select
+                    id="language"
+                    name="language"
+                    aria-label="Select language"
+                >
+
+                    <option value="en">English</option>
+                    <option value="ar">العربية</option>
+                    <option value="fr">Français</option>
+                    <option value="es">Español</option>
+                    <option value="de">Deutsch</option>
+                    <option value="ru">Русский</option>
+                    <option value="tr">Türkçe</option>
+                    <option value="zh">中文</option>
+                    <option value="ja">日本語</option>
+
+                </select>
+
+            </div>
+
+        </header>
+
+        <!-- ================================= -->
+        <!-- MAIN APPLICATION VIEW -->
+        <!-- ================================= -->
+
+        <main
+            id="router-view"
+            role="main"
+            tabindex="-1"
+            aria-live="polite"
+            aria-busy="true"
+        >
+
+            <div
+                class="loading"
+                role="status"
+                aria-live="polite"
+            >
+                Loading BXS Network...
+            </div>
+
+        </main>
+
+        <!-- ================================= -->
+        <!-- FOOTER -->
+        <!-- ================================= -->
+
+        <footer
+            id="bx-footer"
+            role="contentinfo"
+        >
+
+            <div>
+                BXS NETWORK © 2026
+            </div>
+
+            <div
+                id="network-status"
+                role="status"
+                aria-live="polite"
+                aria-label="Network status"
+            >
+                CONNECTING
+            </div>
+
+        </footer>
+
+    </div>
+
+    <!-- ================================= -->
+    <!-- VENDOR LIBRARIES -->
+    <!-- ================================= -->
+
+    <!--
+        defer preserves execution order for classic scripts.
+        Keep dependencies before application scripts.
+    -->
+
+    <script defer src="./vendor/socket.io.min.js"></script>
+    <script defer src="./vendor/chart.umd.min.js"></script>
+    <script defer src="./vendor/qrcode.min.js"></script>
+    <script defer src="./vendor/crypto-js.min.js"></script>
+    <script defer src="./vendor/dayjs.min.js"></script>
+    <script defer src="./vendor/lodash.min.js"></script>
+    <script defer src="./vendor/axios.min.js"></script>
+    <script defer src="./vendor/gsap.min.js"></script>
+    <script defer src="./vendor/pixi.min.js"></script>
+    <script defer src="./vendor/howler.min.js"></script>
+
+    <!-- ================================= -->
+    <!-- CORE APPLICATION -->
+    <!-- ================================= -->
+
+    <script defer src="./core/constants.js"></script>
+    <script defer src="./core/helpers.js"></script>
+    <script defer src="./core/storage.js"></script>
+    <script defer src="./core/security.js"></script>
+    <script defer src="./core/state.js"></script>
+    <script defer src="./core/language.js"></script>
+    <script defer src="./core/translator.js"></script>
+    <script defer src="./core/rtl.js"></script>
+    <script defer src="./core/websocket.js"></script>
+    <script defer src="./core/router.js"></script>
+    <script defer src="./core/app.js"></script>
+
+    <!-- ================================= -->
+    <!-- API CLIENTS -->
+    <!-- ================================= -->
+
+    <script defer src="./bx-api/chain.js"></script>
+    <script defer src="./bx-api/wallet.js"></script>
+    <script defer src="./bx-api/explorer.js"></script>
+    <script defer src="./bx-api/deploy.js"></script>
+    <script defer src="./bx-api/governance.js"></script>
+    <script defer src="./bx-api/monitoring.js"></script>
+
+    <!-- ================================= -->
+    <!-- SDK -->
+    <!-- ================================= -->
+
+    <script defer src="./bx-sdk/wallet.js"></script>
+    <script defer src="./bx-sdk/chain.js"></script>
+    <script defer src="./bx-sdk/validator.js"></script>
+    <script defer src="./bx-sdk/bridge.js"></script>
+    <script defer src="./bx-sdk/governance.js"></script>
+    <script defer src="./bx-sdk/deploy.js"></script>
+
+    <!-- ================================= -->
+    <!-- NO JAVASCRIPT FALLBACK -->
+    <!-- ================================= -->
+
+    <noscript>
+        <div role="alert">
+            BXS Network requires JavaScript to run.
+            Please enable JavaScript in your browser.
+        </div>
+    </noscript>
 
 </body>
 
