@@ -5,7 +5,8 @@
 ====================================================
 BXS NETWORK
 LOGGING CONFIGURATION
-Version: 3.0.0
+Version: 3.1.0
+Format: JSON Lines (JSONL)
 ====================================================
 */
 
@@ -14,8 +15,8 @@ const path = require("path");
 const ROOT = __dirname;
 
 module.exports = Object.freeze({
-    version: "3.0.0",
-
+    version: "3.1.0",
+    format: "jsonl",
     root: ROOT,
 
     app: {
@@ -29,12 +30,14 @@ module.exports = Object.freeze({
         directory: path.join(ROOT, "api"),
         errors: path.join(ROOT, "api", "errors.log"),
         requests: path.join(ROOT, "api", "requests.log"),
-        responses: path.join(ROOT, "api", "responses.log")
+        responses: path.join(ROOT, "api", "responses.log"),
+        archive: path.join(ROOT, "api", "archive")
     },
 
     levels: [
         "DEBUG",
         "INFO",
+        "SUCCESS",
         "WARN",
         "ERROR",
         "FATAL"
@@ -42,9 +45,13 @@ module.exports = Object.freeze({
 
     maxFileSize: 10 * 1024 * 1024,
 
+    // Operational logs only. Audit/security logs
+    // must use a separate retention policy.
     maxArchiveFiles: 30,
 
     console: process.env.NODE_ENV !== "production",
 
-    json: true
+    service: process.env.SERVICE || "bxs-network",
+
+    environment: process.env.NODE_ENV || "development"
 });
