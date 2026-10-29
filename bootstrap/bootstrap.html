@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -11,15 +12,17 @@
 
     <meta
         name="description"
-        content="BXS Network Bootstrap">
+        content="BXS Network Bootstrap Dashboard">
 
     <meta
         name="theme-color"
         content="#0b0f1a">
 
-    <title>
-        BXS Network • Bootstrap
-    </title>
+    <meta
+        name="robots"
+        content="noindex, nofollow">
+
+    <title>BXS Network • Bootstrap</title>
 
     <link
         rel="icon"
@@ -37,54 +40,42 @@
 
 <body>
 
-    <!-- ===================================================== -->
-    <!-- BOOTSTRAP -->
-    <!-- ===================================================== -->
-
-    <div
-        id="bootstrap">
+    <div id="bootstrap">
 
         <!-- HEADER -->
 
-        <header
-            id="bootstrap-header">
+        <header id="bootstrap-header">
 
-            <div
-                id="logo">
-
+            <div id="logo">
                 BXS NETWORK
-
             </div>
 
-            <div
-                id="version">
-
-                Version 3.0.0
-
+            <div id="version">
+                Version 4.2.0
             </div>
 
         </header>
 
         <!-- MAIN -->
 
-        <main
-            id="bootstrap-main">
+        <main id="bootstrap-main">
 
             <!-- STATUS -->
 
             <section
-                id="status">
+                id="status"
+                aria-labelledby="status-heading">
 
-                <h2>
-
+                <h2 id="status-heading">
                     System Status
-
                 </h2>
 
                 <p
-                    id="status-text">
+                    id="status-text"
+                    role="status"
+                    aria-live="polite">
 
-                    Initializing...
+                    Waiting for bootstrap runtime connection...
 
                 </p>
 
@@ -93,23 +84,24 @@
             <!-- PROGRESS -->
 
             <section
-                id="progress">
+                id="progress"
+                aria-labelledby="progress-heading">
 
-                <h2>
-
+                <h2 id="progress-heading">
                     Bootstrap Progress
-
                 </h2>
 
                 <progress
                     id="progress-bar"
                     value="0"
-                    max="100">
+                    max="100"
+                    aria-label="Bootstrap progress">
 
                 </progress>
 
                 <span
-                    id="progress-value">
+                    id="progress-value"
+                    aria-live="polite">
 
                     0%
 
@@ -120,69 +112,56 @@
             <!-- LOGS -->
 
             <section
-                id="logs">
+                id="logs"
+                aria-labelledby="logs-heading">
 
-                <h2>
-
+                <h2 id="logs-heading">
                     Bootstrap Logs
-
                 </h2>
 
                 <ul
-                    id="log-list">
+                    id="log-list"
+                    aria-live="polite"
+                    aria-relevant="additions">
 
                 </ul>
+
+                <p id="logs-empty">
+                    No bootstrap events received.
+                </p>
 
             </section>
 
             <!-- MODULES -->
 
             <section
-                id="modules">
+                id="modules"
+                aria-labelledby="modules-heading">
 
-                <h2>
-
+                <h2 id="modules-heading">
                     Registered Modules
-
                 </h2>
 
-                <ul>
-
-                    <li>Core</li>
-
-                    <li>API</li>
-
-                    <li>Security</li>
-
-                    <li>Explorer</li>
-
-                    <li>Wallet</li>
-
-                    <li>Bridge</li>
-
-                    <li>Governance</li>
-
-                    <li>Launchpad</li>
-
-                    <li>Node</li>
-
-                    <li>Validator</li>
-
-                    <li>Docs</li>
+                <ul
+                    id="module-list"
+                    aria-live="polite">
 
                 </ul>
+
+                <p id="modules-empty">
+                    Module registry data is not available yet.
+                </p>
 
             </section>
 
             <!-- SYSTEM -->
 
             <section
-                id="system">
+                id="system"
+                aria-labelledby="system-heading">
 
-                <h2>
-
+                <h2 id="system-heading">
                     Environment
-
                 </h2>
 
                 <table>
@@ -190,71 +169,47 @@
                     <tbody>
 
                         <tr>
-
-                            <td>
-
+                            <th scope="row">
                                 Version
+                            </th>
 
+                            <td id="system-version">
+                                4.2.0
                             </td>
-
-                            <td
-                                id="system-version">
-
-                                3.0.0
-
-                            </td>
-
                         </tr>
 
                         <tr>
-
-                            <td>
-
+                            <th scope="row">
                                 Network
+                            </th>
 
+                            <td id="system-network">
+                                Not connected
                             </td>
-
-                            <td
-                                id="system-network">
-
-                                BX Mainnet
-
-                            </td>
-
                         </tr>
 
                         <tr>
-
-                            <td>
-
+                            <th scope="row">
                                 Environment
+                            </th>
 
+                            <td id="system-environment">
+                                Not detected
                             </td>
-
-                            <td
-                                id="system-environment">
-
-                                Production
-
-                            </td>
-
                         </tr>
 
                         <tr>
-
-                            <td>
-
+                            <th scope="row">
                                 Status
-
-                            </td>
+                            </th>
 
                             <td
-                                id="system-status">
+                                id="system-status"
+                                aria-live="polite">
 
-                                Booting
+                                Waiting
 
                             </td>
-
                         </tr>
 
                     </tbody>
@@ -267,48 +222,28 @@
 
         <!-- FOOTER -->
 
-        <footer
-            id="bootstrap-footer">
+        <footer id="bootstrap-footer">
 
             <small>
-
-                © BXS Network
-                Version 3.0
-
+                © BXS Network — Bootstrap Runtime
+                <span id="footer-version">4.2.0</span>
             </small>
 
         </footer>
 
     </div>
 
-    <!-- ===================================================== -->
-    <!-- JAVASCRIPT -->
-    <!-- ===================================================== -->
+    <!--
+    ==================================================
+    IMPORTANT
 
-    <script
-        src="./loader.js">
+    Node.js CommonJS files must not be loaded directly
+    through browser script tags.
 
-    </script>
-
-    <script
-        src="./registry.js">
-
-    </script>
-
-    <script
-        src="./startup.js">
-
-    </script>
-
-    <script
-        src="./shutdown.js">
-
-    </script>
-
-    <script
-        src="./bootstrap.js">
-
-    </script>
+    Runtime communication will be connected through
+    the BXS Network backend/API integration.
+    ==================================================
+    -->
 
 </body>
 
