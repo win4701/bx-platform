@@ -2,14 +2,32 @@
 "use strict";
 
 /**
- * BXS Network — BX API
- * Version 3.0.0
+ * =========================================================
+ * BXS NETWORK
+ * CENTRAL API CLIENT
+ * Version: 4.2.0
+ * =========================================================
  *
- * Central HTTP client for BXS Network modules.
- * Browser + CommonJS compatible.
+ * Responsibilities:
+ * - Central HTTP API client
+ * - Authentication and token management
+ * - Request lifecycle and cancellation
+ * - Timeout and concurrency management
+ * - Response parsing and normalized errors
+ * - Service endpoint helpers
+ * - Event handling
+ * - Browser and CommonJS compatibility
  *
- * Existing API method names are preserved where possible.
+ * Usage:
+ * const BXApi = require("./api");
+ * const api = new BXApi({ baseURL: "http://localhost:3000/api" });
+ *
+ * =========================================================
  */
+
+/* =========================================================
+   ERROR CLASS
+========================================================= */
 
 class BXApiError extends Error {
   constructor(message, options = {}) {
@@ -21,193 +39,473 @@ class BXApiError extends Error {
     this.endpoint = options.endpoint ?? null;
     this.method = options.method ?? null;
     this.details = options.details ?? null;
-    this.cause = options.cause;
+
+    if (options.cause !== undefined) {
+      this.cause = options.cause;
+    }
+  }
+
+  toJSON() {
+    return {
+      name: this.name,
+      message: this.message,
+      code: this.code,
+      status: this.status,
+      endpoint: this.endpoint,
+      method: this.method,
+      details: this.details
+    };
   }
 }
 
+/* =========================================================
+   VALIDATION HELPERS
+========================================================= */
+
+function requireObject(value, name = "Options") {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value)
+  ) {
+    throw new TypeError(`${name} must be an object`);
+  }
+
+  return value;
+}
+
+function normalizeBaseURL(value) {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new TypeError("baseURL must be a non-empty string");
+  }
+
+  const normalized = value.trim().replace(/\/+$/, "");
+
+  if (
+    normalized.includes("\\") ||
+    /[\u0000-\u001F\u007F]/.test(normalized)
+  ) {
+    throw new TypeError("Invalid baseURL");
+  }
+
+  if (/^https?:\/\//i.test(normalized)) {
+    const parsed = new URL(normalized);
+
+    if (!["http:", "https:"].includes(parsed.protocol)) {
+      throw new TypeError("Unsupported API URL protocol");
+    }
+
+    if (parsed.username || parsed.password) {
+      throw new TypeError(
+        "Credentials must not be embedded in baseURL"
+      );
+    }
+
+    return parsed.toString().replace(/\/+$/, "");
+  }
+
+  if (
+    normalized.startsWith("//") ||
+    /^[a-z][a-z0-9+.-]*:/i.test(normalized)
+  ) {
+    throw new TypeError("Invalid API baseURL");
+  }
+
+  return normalized.startsWith("/")
+    ? normalized
+    : `/${normalized}`;
+}
+
+function validateEndpoint(endpoint) {
+  if (
+    typeof endpoint !== "string" ||
+    !endpoint.trim()
+  ) {
+    throw new TypeError(
+      "Endpoint must be a non-empty string"
+    );
+  }
+
+  const value = endpoint.trim();
+
+  if (
+    value.startsWith("//") ||
+    /^[a-z][a-z0-9+.-]*:/i.test(value) ||
+    value.includes("\\") ||
+    /[\u0000-\u001F\u007F]/.test(value)
+  ) {
+    throw new TypeError("Invalid API endpoint");
+  }
+
+  const path = value.split(/[?#]/, 1)[0];
+
+  for (const segment of path.split("/")) {
+    let decoded;
+
+    try {
+      decoded = decodeURIComponent(segment);
+    } catch {
+      throw new TypeError("Invalid endpoint encoding");
+    }
+
+    if (
+      decoded === "." ||
+      decoded === ".." ||
+      decoded.includes("/") ||
+      decoded.includes("\\")
+    ) {
+      throw new TypeError(
+        "API endpoint traversal is not allowed"
+      );
+    }
+  }
+
+  return value;
+}
+
+function normalizeHeaders(headers) {
+  if (
+    typeof Headers !== "undefined" &&
+    headers instanceof Headers
+  ) {
+    const result = {};
+
+    headers.forEach((value, key) => {
+      result[key] = value;
+    });
+
+    return result;
+  }
+
+  if (
+    !headers ||
+    typeof headers !== "object" ||
+    Array.isArray(headers)
+  ) {
+    throw new TypeError("headers must be an object");
+  }
+
+  return { ...headers };
+}
+
+function isFormData(value) {
+  return (
+    typeof FormData !== "undefined" &&
+    value instanceof FormData
+  );
+}
+
+function isBlob(value) {
+  return (
+    typeof Blob !== "undefined" &&
+    value instanceof Blob
+  );
+}
+
+/* =========================================================
+   BX API CLASS
+========================================================= */
+
 class BXApi {
-  constructor(config = {}) {
-    const browserURL =
-      typeof window !== "undefined"
-        ? window.BX_API_URL
-        : null;
+  static version = "4.2.0";
 
-    this.baseURL = (
-      config.baseURL ||
-      browserURL ||
-      "http://localhost:3000/api"
-    ).replace(/\/+$/, "");
-
-    this.version = String(config.version || "v1")
-      .replace(/^\/+|\/+$/g, "");
-
-    this.timeout = config.timeout ?? 15000;
-    this.maxConcurrent = config.maxConcurrent ?? 10;
-    this.credentials = config.credentials || "same-origin";
-
-    this.headers = {
+  static defaults = {
+    baseURL: "/api",
+    version: "v1",
+    timeout: 15000,
+    maxConcurrent: 100,
+    credentials: "same-origin",
+    headers: {
       Accept: "application/json",
-      "Content-Type": "application/json",
-      ...(config.headers || {})
+      "Content-Type": "application/json"
+    },
+    retry: {
+      enabled: false,
+      attempts: 0,
+      delay: 500,
+      maxDelay: 5000,
+      methods: ["GET", "HEAD", "OPTIONS"],
+      statuses: [408, 429, 500, 502, 503, 504]
+    }
+  };
+
+  constructor(options = {}) {
+    requireObject(options);
+
+    this.config = {
+      ...BXApi.defaults,
+      ...options,
+      headers: {
+        ...BXApi.defaults.headers,
+        ...(options.headers || {})
+      },
+      retry: {
+        ...BXApi.defaults.retry,
+        ...(options.retry || {})
+      }
     };
+
+    this.baseURL = normalizeBaseURL(
+      this.config.baseURL
+    );
+
+    this.version = String(
+      this.config.version || "v1"
+    ).replace(/^\/+|\/+$/g, "");
+
+    if (
+      !this.version ||
+      this.version.includes("/") ||
+      this.version === "." ||
+      this.version === ".."
+    ) {
+      throw new TypeError("Invalid API version");
+    }
+
+    this.timeout = Number(this.config.timeout);
+    this.maxConcurrent = Number(
+      this.config.maxConcurrent
+    );
+
+    if (
+      !Number.isFinite(this.timeout) ||
+      this.timeout < 0
+    ) {
+      throw new TypeError("Invalid API timeout");
+    }
+
+    if (
+      !Number.isInteger(this.maxConcurrent) ||
+      this.maxConcurrent < 1
+    ) {
+      throw new TypeError("Invalid maxConcurrent");
+    }
+
+    this.headers = normalizeHeaders(
+      this.config.headers
+    );
 
     this.token = null;
     this.destroyed = false;
+
     this.requestId = 0;
     this.activeRequests = new Map();
     this.listeners = new Map();
 
-    if (config.token) {
-      this.setToken(config.token);
-    }
+    this.createdAt = Date.now();
   }
 
-  /* ==========================================
+  /* =======================================================
      CONFIGURATION
-  ========================================== */
+  ======================================================= */
 
-  configure(config = {}) {
-    if (config.baseURL !== undefined) {
-      if (
-        typeof config.baseURL !== "string" ||
-        !config.baseURL.trim()
-      ) {
-        throw new TypeError("Invalid API baseURL");
-      }
+  configure(options = {}) {
+    this.assertActive();
+    requireObject(options);
 
-      this.baseURL = config.baseURL.replace(/\/+$/, "");
+    if (options.baseURL !== undefined) {
+      this.baseURL = normalizeBaseURL(
+        options.baseURL
+      );
     }
 
-    if (config.version !== undefined) {
-      this.version = String(config.version)
+    if (options.version !== undefined) {
+      const version = String(options.version)
         .replace(/^\/+|\/+$/g, "");
-    }
 
-    if (config.timeout !== undefined) {
       if (
-        !Number.isFinite(config.timeout) ||
-        config.timeout <= 0
+        !version ||
+        version.includes("/") ||
+        version === "." ||
+        version === ".."
       ) {
-        throw new TypeError("timeout must be positive");
+        throw new TypeError("Invalid API version");
       }
 
-      this.timeout = config.timeout;
+      this.version = version;
     }
 
-    if (config.maxConcurrent !== undefined) {
-      if (
-        !Number.isInteger(config.maxConcurrent) ||
-        config.maxConcurrent < 1
-      ) {
-        throw new TypeError("maxConcurrent must be positive");
+    if (options.timeout !== undefined) {
+      const timeout = Number(options.timeout);
+
+      if (!Number.isFinite(timeout) || timeout < 0) {
+        throw new TypeError("Invalid API timeout");
       }
 
-      this.maxConcurrent = config.maxConcurrent;
+      this.timeout = timeout;
     }
 
-    if (config.credentials !== undefined) {
-      this.credentials = config.credentials;
+    if (options.maxConcurrent !== undefined) {
+      const max = Number(options.maxConcurrent);
+
+      if (!Number.isInteger(max) || max < 1) {
+        throw new TypeError("Invalid maxConcurrent");
+      }
+
+      this.maxConcurrent = max;
     }
 
-    if (config.headers) {
+    if (options.headers !== undefined) {
       this.headers = {
         ...this.headers,
-        ...config.headers
+        ...normalizeHeaders(options.headers)
       };
     }
+
+    this.config = {
+      ...this.config,
+      ...options
+    };
+
+    this.emit("configured", this.getStatus());
 
     return this;
   }
 
+  assertActive() {
+    if (this.destroyed) {
+      throw new BXApiError(
+        "API client has been destroyed",
+        { code: "CLIENT_DESTROYED" }
+      );
+    }
+  }
+
+  /* =======================================================
+     AUTHENTICATION
+  ======================================================= */
+
   setToken(token) {
-    this.token = token ? String(token) : null;
+    this.assertActive();
+
+    if (
+      token !== null &&
+      token !== undefined &&
+      (
+        typeof token !== "string" ||
+        !token.trim()
+      )
+    ) {
+      throw new TypeError(
+        "Authentication token must be a non-empty string"
+      );
+    }
+
+    this.token = token
+      ? token.trim()
+      : null;
+
+    this.emit("auth:changed", {
+      authenticated: Boolean(this.token)
+    });
+
     return this;
   }
 
   clearToken() {
     this.token = null;
-    return this;
-  }
 
-  setHeader(name, value) {
-    if (!name || typeof name !== "string") {
-      throw new TypeError("Header name is required");
-    }
-
-    const existing = Object.keys(this.headers).find(
-      key => key.toLowerCase() === name.toLowerCase()
-    );
-
-    if (existing) {
-      delete this.headers[existing];
-    }
-
-    if (value !== null && value !== undefined) {
-      this.headers[name] = String(value);
-    }
+    this.emit("auth:changed", {
+      authenticated: false
+    });
 
     return this;
   }
 
-  /* ==========================================
-     URL HELPERS
-  ========================================== */
+  isAuthenticated() {
+    return Boolean(this.token);
+  }
+
+  /* =======================================================
+     URL BUILDER
+  ======================================================= */
 
   buildURL(endpoint, query = null) {
-    if (typeof endpoint !== "string" || !endpoint.trim()) {
-      throw new TypeError("Endpoint must be a non-empty string");
+    this.assertActive();
+
+    const safeEndpoint = validateEndpoint(endpoint);
+
+    const path = safeEndpoint.replace(/^\/+/, "");
+
+    const base = new URL(
+      `${this.baseURL}/${this.version}/`,
+      typeof location !== "undefined"
+        ? location.href
+        : "http://localhost/"
+    );
+
+    const url = new URL(path, base);
+
+    if (url.origin !== base.origin) {
+      throw new BXApiError(
+        "API endpoint origin mismatch",
+        { code: "INVALID_ENDPOINT" }
+      );
     }
 
-    const path = endpoint.replace(/^\/+/, "");
-
-    const url =
-      `${this.baseURL}/${this.version}/${path}`;
-
-    if (!query) {
-      return url;
+    if (
+      !url.pathname.startsWith(base.pathname)
+    ) {
+      throw new BXApiError(
+        "API endpoint escaped its base path",
+        { code: "INVALID_ENDPOINT" }
+      );
     }
 
-    const params = new URLSearchParams();
+    if (query) {
+      const params = new URLSearchParams();
 
-    if (query instanceof URLSearchParams) {
-      query.forEach((value, key) => {
-        params.append(key, value);
-      });
-    } else {
-      for (const [key, value] of Object.entries(query)) {
-        if (value === null || value === undefined) {
-          continue;
-        }
+      if (
+        typeof URLSearchParams !== "undefined" &&
+        query instanceof URLSearchParams
+      ) {
+        query.forEach((value, key) => {
+          params.append(key, value);
+        });
+      } else {
+        requireObject(query, "Query");
 
-        if (Array.isArray(value)) {
-          value.forEach(item => {
-            if (item !== null && item !== undefined) {
-              params.append(key, String(item));
+        for (const [key, value] of Object.entries(query)) {
+          if (value === undefined || value === null) {
+            continue;
+          }
+
+          if (Array.isArray(value)) {
+            for (const item of value) {
+              if (item !== undefined && item !== null) {
+                params.append(key, String(item));
+              }
             }
-          });
-        } else if (typeof value === "object") {
-          params.set(key, JSON.stringify(value));
-        } else {
-          params.set(key, String(value));
+          } else if (typeof value === "object") {
+            params.set(key, JSON.stringify(value));
+          } else {
+            params.set(key, String(value));
+          }
         }
       }
+
+      params.forEach((value, key) => {
+        url.searchParams.append(key, value);
+      });
     }
 
-    const search = params.toString();
-
-    return search ? `${url}?${search}` : url;
+    return url.toString();
   }
 
-  buildHeaders(customHeaders = {}) {
-    const headers = {
-      ...this.headers
-    };
+  /* =======================================================
+     HEADERS
+  ======================================================= */
+
+  buildHeaders(customHeaders = {}, body = null) {
+    const headers = normalizeHeaders(this.headers);
 
     if (this.token) {
       headers.Authorization = `Bearer ${this.token}`;
     }
 
-    for (const [name, value] of Object.entries(customHeaders)) {
+    const custom = normalizeHeaders(customHeaders);
+
+    for (const [name, value] of Object.entries(custom)) {
       const existing = Object.keys(headers).find(
         key => key.toLowerCase() === name.toLowerCase()
       );
@@ -221,41 +519,59 @@ class BXApi {
       }
     }
 
+    if (isFormData(body)) {
+      for (const key of Object.keys(headers)) {
+        if (key.toLowerCase() === "content-type") {
+          delete headers[key];
+        }
+      }
+    }
+
     return headers;
   }
 
-  /* ==========================================
+  /* =======================================================
      RESPONSE PARSING
-  ========================================== */
+  ======================================================= */
 
   async parseResponse(response) {
-    if (response.status === 204 || response.status === 205) {
+    if (
+      response.status === 204 ||
+      response.status === 205 ||
+      response.status === 304
+    ) {
       return null;
     }
 
     const contentType =
       response.headers.get("content-type") || "";
 
-    if (contentType.includes("application/json")) {
+    if (
+      contentType.toLowerCase().includes("application/json") ||
+      contentType.toLowerCase().includes("+json")
+    ) {
       try {
         return await response.json();
       } catch (cause) {
-        throw new BXApiError("Invalid JSON response", {
-          code: "INVALID_JSON",
-          status: response.status,
-          cause
-        });
+        throw new BXApiError(
+          "Invalid JSON response",
+          {
+            code: "INVALID_JSON",
+            status: response.status,
+            cause
+          }
+        );
       }
     }
 
     const text = await response.text();
 
-    if (!text) {
-      return null;
-    }
-
-    return text;
+    return text || null;
   }
+
+  /* =======================================================
+     ERROR NORMALIZATION
+  ======================================================= */
 
   createError(data, options = {}) {
     const status = options.status ?? null;
@@ -263,11 +579,17 @@ class BXApi {
     const rawMessage =
       data?.message ||
       data?.error?.message ||
-      (typeof data?.error === "string" ? data.error : null) ||
+      (
+        typeof data?.error === "string"
+          ? data.error
+          : null
+      ) ||
       options.message ||
-      (status
-        ? `API request failed: HTTP ${status}`
-        : "API request failed");
+      (
+        status
+          ? `API request failed: HTTP ${status}`
+          : "API request failed"
+      );
 
     return new BXApiError(String(rawMessage), {
       code:
@@ -275,36 +597,75 @@ class BXApi {
         data?.error?.code ||
         options.code ||
         (status ? "HTTP_ERROR" : "NETWORK_ERROR"),
+
       status,
       endpoint: options.endpoint,
       method: options.method,
-      details: data?.details ?? data?.errors ?? null,
+
+      details:
+        data?.details ??
+        data?.errors ??
+        null,
+
       cause: options.cause
     });
   }
 
-  /* ==========================================
+  /* =======================================================
+     REQUEST BODY
+  ======================================================= */
+
+  buildRequestBody(data, method) {
+    if (
+      data === null ||
+      data === undefined ||
+      method === "GET" ||
+      method === "HEAD"
+    ) {
+      return undefined;
+    }
+
+    if (
+      isFormData(data) ||
+      isBlob(data) ||
+      typeof data === "string" ||
+      (
+        typeof ArrayBuffer !== "undefined" &&
+        (
+          data instanceof ArrayBuffer ||
+          ArrayBuffer.isView(data)
+        )
+      )
+    ) {
+      return data;
+    }
+
+    if (
+      typeof ReadableStream !== "undefined" &&
+      data instanceof ReadableStream
+    ) {
+      return data;
+    }
+
+    return JSON.stringify(data);
+  }
+
+  /* =======================================================
      CORE REQUEST
-  ========================================== */
+  ======================================================= */
 
   async request(method, endpoint, data = null, options = {}) {
-    if (this.destroyed) {
-      throw new BXApiError("API client has been destroyed", {
-        code: "CLIENT_DESTROYED",
-        endpoint,
-        method
-      });
-    }
+    this.assertActive();
+    requireObject(options, "Request options");
 
     if (typeof fetch !== "function") {
-      throw new BXApiError("Fetch is unavailable", {
-        code: "FETCH_UNAVAILABLE",
-        endpoint,
-        method
-      });
+      throw new BXApiError(
+        "Fetch is unavailable in this environment",
+        { code: "FETCH_UNAVAILABLE" }
+      );
     }
 
-    const verb = String(method).toUpperCase();
+    const verb = String(method || "GET").toUpperCase();
 
     const allowedMethods = [
       "GET",
@@ -317,42 +678,72 @@ class BXApi {
     ];
 
     if (!allowedMethods.includes(verb)) {
-      throw new TypeError(`Unsupported method: ${verb}`);
+      throw new TypeError(
+        `Unsupported HTTP method: ${verb}`
+      );
     }
 
-    if (this.activeRequests.size >= this.maxConcurrent) {
-      throw new BXApiError("Concurrent request limit reached", {
-        code: "CONCURRENCY_LIMIT",
-        endpoint,
-        method: verb
-      });
+    if (
+      this.activeRequests.size >= this.maxConcurrent
+    ) {
+      throw new BXApiError(
+        "Concurrent request limit reached",
+        {
+          code: "CONCURRENCY_LIMIT",
+          endpoint,
+          method: verb
+        }
+      );
     }
 
-    const id = ++this.requestId;
-    const controller = new AbortController();
+    const url = this.buildURL(
+      endpoint,
+      options.query
+    );
 
-    const timeout = options.timeout ?? this.timeout;
+    const timeout = Number(
+      options.timeout ?? this.timeout
+    );
 
     if (!Number.isFinite(timeout) || timeout < 0) {
-      throw new TypeError("timeout must be zero or greater");
+      throw new TypeError(
+        "timeout must be zero or greater"
+      );
+    }
+
+    if (typeof AbortController === "undefined") {
+      throw new BXApiError(
+        "AbortController is unavailable",
+        { code: "ABORT_CONTROLLER_UNAVAILABLE" }
+      );
     }
 
     const externalSignal = options.signal;
 
     if (externalSignal?.aborted) {
-      throw new BXApiError("Request was cancelled", {
-        code: "REQUEST_ABORTED",
-        endpoint,
-        method: verb
-      });
+      throw new BXApiError(
+        "Request was cancelled",
+        {
+          code: "REQUEST_ABORTED",
+          endpoint,
+          method: verb
+        }
+      );
     }
+
+    const controller = new AbortController();
+
+    const id = ++this.requestId;
+    const startedAt = Date.now();
 
     let timer = null;
     let timedOut = false;
     let externalAbortHandler = null;
 
     if (externalSignal) {
-      externalAbortHandler = () => controller.abort();
+      externalAbortHandler = () => {
+        controller.abort();
+      };
 
       externalSignal.addEventListener(
         "abort",
@@ -368,7 +759,26 @@ class BXApi {
       }, timeout);
     }
 
-    const startedAt = Date.now();
+    const requestOptions = {
+      method: verb,
+      headers: this.buildHeaders(
+        options.headers || {},
+        data
+      ),
+      credentials:
+        options.credentials ||
+        this.config.credentials,
+
+      signal: controller.signal,
+
+      redirect: "error"
+    };
+
+    const body = this.buildRequestBody(data, verb);
+
+    if (body !== undefined) {
+      requestOptions.body = body;
+    }
 
     this.activeRequests.set(id, {
       controller,
@@ -377,54 +787,18 @@ class BXApi {
       startedAt
     });
 
+    this.emit("request:start", {
+      id,
+      method: verb,
+      endpoint
+    });
+
     try {
-      const url = this.buildURL(endpoint, options.query);
+      const response = await fetch(
+        url,
+        requestOptions
+      );
 
-      const requestOptions = {
-        method: verb,
-        headers: this.buildHeaders(options.headers),
-        credentials: options.credentials ?? this.credentials,
-        signal: controller.signal
-      };
-
-      if (
-        data !== null &&
-        data !== undefined &&
-        verb !== "GET" &&
-        verb !== "HEAD"
-      ) {
-        if (
-          typeof FormData !== "undefined" &&
-          data instanceof FormData
-        ) {
-          const contentType = Object.keys(
-            requestOptions.headers
-          ).find(key => key.toLowerCase() === "content-type");
-
-          if (contentType) {
-            delete requestOptions.headers[contentType];
-          }
-
-          requestOptions.body = data;
-        } else if (
-          typeof Blob !== "undefined" &&
-          data instanceof Blob
-        ) {
-          requestOptions.body = data;
-        } else if (typeof data === "string") {
-          requestOptions.body = data;
-        } else {
-          requestOptions.body = JSON.stringify(data);
-        }
-      }
-
-      this.emit("request:start", {
-        id,
-        method: verb,
-        endpoint
-      });
-
-      const response = await fetch(url, requestOptions);
       const result = await this.parseResponse(response);
 
       if (!response.ok) {
@@ -515,6 +889,10 @@ class BXApi {
     }
   }
 
+  /* =======================================================
+     HTTP METHODS
+  ======================================================= */
+
   get(endpoint, query = null, options = {}) {
     return this.request("GET", endpoint, null, {
       ...options,
@@ -538,385 +916,581 @@ class BXApi {
     return this.request("DELETE", endpoint, null, options);
   }
 
-  /* ==========================================
+  head(endpoint, options = {}) {
+    return this.request("HEAD", endpoint, null, options);
+  }
+
+  options(endpoint, options = {}) {
+    return this.request("OPTIONS", endpoint, null, options);
+  }
+
+  /* =======================================================
      AUTH
-  ========================================== */
+  ======================================================= */
 
-  login(data) {
-    return this.post("/auth/login", data);
+  login(data, options = {}) {
+    return this.post("/auth/login", data, options);
   }
 
-  register(data) {
-    return this.post("/auth/register", data);
+  register(data, options = {}) {
+    return this.post("/auth/register", data, options);
   }
 
-  logout() {
-    return this.post("/auth/logout");
+  logout(options = {}) {
+    return this.post("/auth/logout", null, options);
   }
 
-  profile() {
-    return this.get("/auth/profile");
+  profile(options = {}) {
+    return this.get("/auth/profile", null, options);
   }
 
-  /* ==========================================
+  /* =======================================================
      WALLET
-  ========================================== */
+  ======================================================= */
 
-  wallet(address) {
-    return this.get(`/wallet/${encodeURIComponent(address)}`);
-  }
-
-  walletBalance(address) {
+  wallet(address, options = {}) {
     return this.get(
-      `/wallet/${encodeURIComponent(address)}/balance`
+      `/wallet/${encodeURIComponent(address)}`,
+      null,
+      options
     );
   }
 
-  walletHistory(address, query = {}) {
+  walletBalance(address, options = {}) {
+    return this.get(
+      `/wallet/${encodeURIComponent(address)}/balance`,
+      null,
+      options
+    );
+  }
+
+  walletHistory(address, query = {}, options = {}) {
     return this.get(
       `/wallet/${encodeURIComponent(address)}/history`,
-      query
+      query,
+      options
     );
   }
 
-  sendTransaction(data) {
-    return this.post("/wallet/send", data);
+  sendTransaction(data, options = {}) {
+    return this.post(
+      "/wallet/send",
+      data,
+      options
+    );
   }
 
-  /* ==========================================
-     CHAIN — LEGACY API
-  ========================================== */
+  /* =======================================================
+     CHAIN — LEGACY COMPATIBILITY
+  ======================================================= */
 
-  chainStatus() {
-    return this.get("/chain/status");
+  chainStatus(options = {}) {
+    return this.get("/chain/status", null, options);
   }
 
-  latestBlock() {
-    return this.get("/chain/latest-block");
+  latestBlock(options = {}) {
+    return this.get("/chain/latest-block", null, options);
   }
 
-  blocks(limit = 20, query = {}) {
-    return this.get("/chain/blocks", {
-      ...query,
-      limit
-    });
-  }
-
-  transactions(limit = 20, query = {}) {
-    return this.get("/chain/transactions", {
-      ...query,
-      limit
-    });
-  }
-
-  /* ==========================================
-     BX-CHAIN V3
-  ========================================== */
-
-  blockchain() {
-    return this.get("/chain/blockchain");
-  }
-
-  chainInfo() {
-    return this.get("/chain/info");
-  }
-
-  chainHealth() {
-    return this.get("/chain/health");
-  }
-
-  blockByHeight(height) {
+  blocks(limit = 20, query = {}, options = {}) {
     return this.get(
-      `/chain/blocks/${encodeURIComponent(height)}`
+      "/chain/blocks",
+      { ...query, limit },
+      options
     );
   }
 
-  blockByHash(hash) {
+  transactions(limit = 20, query = {}, options = {}) {
     return this.get(
-      `/chain/blocks/hash/${encodeURIComponent(hash)}`
+      "/chain/transactions",
+      { ...query, limit },
+      options
     );
   }
 
-  transactionByHash(hash) {
+  /* =======================================================
+     BX CHAIN
+  ======================================================= */
+
+  blockchain(options = {}) {
+    return this.get("/chain/blockchain", null, options);
+  }
+
+  chainInfo(options = {}) {
+    return this.get("/chain/info", null, options);
+  }
+
+  chainHealth(options = {}) {
+    return this.get("/chain/health", null, options);
+  }
+
+  blockByHeight(height, options = {}) {
     return this.get(
-      `/chain/transactions/${encodeURIComponent(hash)}`
+      `/chain/blocks/${encodeURIComponent(height)}`,
+      null,
+      options
     );
   }
 
-  submitChainTransaction(data) {
-    return this.post("/chain/transactions", data);
-  }
-
-  mempool(query = {}) {
-    return this.get("/chain/mempool", query);
-  }
-
-  validators(query = {}) {
-    return this.get("/validators", query);
-  }
-
-  validator(address) {
+  blockByHash(hash, options = {}) {
     return this.get(
-      `/validators/${encodeURIComponent(address)}`
+      `/chain/blocks/hash/${encodeURIComponent(hash)}`,
+      null,
+      options
     );
   }
 
-  consensus() {
-    return this.get("/chain/consensus");
-  }
-
-  genesis() {
-    return this.get("/chain/genesis");
-  }
-
-  network() {
-    return this.get("/chain/network");
-  }
-
-  peers(query = {}) {
-    return this.get("/chain/peers", query);
-  }
-
-  synchronization() {
-    return this.get("/chain/synchronization");
-  }
-
-  forks(query = {}) {
-    return this.get("/chain/forks", query);
-  }
-
-  fork(id) {
-    return this.get(`/chain/forks/${encodeURIComponent(id)}`);
-  }
-
-  checkpoints(query = {}) {
-    return this.get("/chain/checkpoints", query);
-  }
-
-  checkpoint(id) {
+  transactionByHash(hash, options = {}) {
     return this.get(
-      `/chain/checkpoints/${encodeURIComponent(id)}`
+      `/chain/transactions/${encodeURIComponent(hash)}`,
+      null,
+      options
     );
   }
 
-  chainStatistics() {
-    return this.get("/chain/statistics");
+  submitChainTransaction(data, options = {}) {
+    return this.post(
+      "/chain/transactions",
+      data,
+      options
+    );
   }
 
-  chainAnalytics(query = {}) {
-    return this.get("/chain/analytics", query);
+  mempool(query = {}, options = {}) {
+    return this.get("/chain/mempool", query, options);
   }
 
-  chainNotifications(query = {}) {
-    return this.get("/chain/notifications", query);
+  validators(query = {}, options = {}) {
+    return this.get("/validators", query, options);
   }
 
-  markChainNotificationRead(id) {
+  validator(address, options = {}) {
+    return this.get(
+      `/validators/${encodeURIComponent(address)}`,
+      null,
+      options
+    );
+  }
+
+  consensus(options = {}) {
+    return this.get("/chain/consensus", null, options);
+  }
+
+  genesis(options = {}) {
+    return this.get("/chain/genesis", null, options);
+  }
+
+  network(options = {}) {
+    return this.get("/chain/network", null, options);
+  }
+
+  peers(query = {}, options = {}) {
+    return this.get("/chain/peers", query, options);
+  }
+
+  synchronization(options = {}) {
+    return this.get(
+      "/chain/synchronization",
+      null,
+      options
+    );
+  }
+
+  forks(query = {}, options = {}) {
+    return this.get("/chain/forks", query, options);
+  }
+
+  fork(id, options = {}) {
+    return this.get(
+      `/chain/forks/${encodeURIComponent(id)}`,
+      null,
+      options
+    );
+  }
+
+  checkpoints(query = {}, options = {}) {
+    return this.get("/chain/checkpoints", query, options);
+  }
+
+  checkpoint(id, options = {}) {
+    return this.get(
+      `/chain/checkpoints/${encodeURIComponent(id)}`,
+      null,
+      options
+    );
+  }
+
+  chainStatistics(options = {}) {
+    return this.get(
+      "/chain/statistics",
+      null,
+      options
+    );
+  }
+
+  chainAnalytics(query = {}, options = {}) {
+    return this.get(
+      "/chain/analytics",
+      query,
+      options
+    );
+  }
+
+  chainNotifications(query = {}, options = {}) {
+    return this.get(
+      "/chain/notifications",
+      query,
+      options
+    );
+  }
+
+  markChainNotificationRead(id, options = {}) {
     return this.patch(
       `/chain/notifications/${encodeURIComponent(id)}`,
-      { read: true }
+      { read: true },
+      options
     );
   }
 
-  /* ==========================================
+  /* =======================================================
      EXPLORER
-  ========================================== */
+  ======================================================= */
 
-  search(query) {
+  explorerSearch(query = {}, options = {}) {
     return this.get(
-      `/explorer/search/${encodeURIComponent(query)}`
+      "/explorer/search",
+      query,
+      options
     );
   }
 
-  block(height) {
+  explorerBlock(id, options = {}) {
     return this.get(
-      `/explorer/block/${encodeURIComponent(height)}`
+      `/explorer/blocks/${encodeURIComponent(id)}`,
+      null,
+      options
     );
   }
 
-  transaction(hash) {
+  explorerTransaction(hash, options = {}) {
     return this.get(
-      `/explorer/tx/${encodeURIComponent(hash)}`
+      `/explorer/transactions/${encodeURIComponent(hash)}`,
+      null,
+      options
     );
   }
 
-  contract(address) {
+  explorerAddress(address, options = {}) {
     return this.get(
-      `/explorer/contract/${encodeURIComponent(address)}`
+      `/explorer/addresses/${encodeURIComponent(address)}`,
+      null,
+      options
     );
   }
 
-  /* ==========================================
-     TOKEN
-  ========================================== */
-
-  deployToken(data) {
-    return this.post("/deploy/token", data);
+  explorerStats(options = {}) {
+    return this.get(
+      "/explorer/statistics",
+      null,
+      options
+    );
   }
 
-  token(address) {
-    return this.get(`/token/${encodeURIComponent(address)}`);
+  /* =======================================================
+     DEPLOYMENT
+  ======================================================= */
+
+  deployContract(data, options = {}) {
+    return this.post(
+      "/deploy/contract",
+      data,
+      options
+    );
   }
 
-  tokens(query = {}) {
-    return this.get("/token/list", query);
+  compileContract(data, options = {}) {
+    return this.post(
+      "/deploy/compile",
+      data,
+      options
+    );
   }
 
-  /* ==========================================
-     PROJECTS
-  ========================================== */
-
-  projects(query = {}) {
-    return this.get("/projects", query);
+  estimateDeployment(data, options = {}) {
+    return this.post(
+      "/deploy/estimate",
+      data,
+      options
+    );
   }
 
-  project(id) {
-    return this.get(`/projects/${encodeURIComponent(id)}`);
+  deployToken(data, options = {}) {
+    return this.post(
+      "/deploy/token",
+      data,
+      options
+    );
   }
 
-  createProject(data) {
-    return this.post("/projects", data);
+  deployProject(data, options = {}) {
+    return this.post(
+      "/deploy/project",
+      data,
+      options
+    );
   }
 
-  /* ==========================================
-     DAO
-  ========================================== */
-
-  daos(query = {}) {
-    return this.get("/dao", query);
+  deployment(id, options = {}) {
+    return this.get(
+      `/deploy/${encodeURIComponent(id)}`,
+      null,
+      options
+    );
   }
 
-  createDAO(data) {
-    return this.post("/dao", data);
+  deploymentStatus(id, options = {}) {
+    return this.get(
+      `/deploy/${encodeURIComponent(id)}/status`,
+      null,
+      options
+    );
   }
 
-  vote(data) {
-    return this.post("/dao/vote", data);
+  deployments(query = {}, options = {}) {
+    return this.get(
+      "/deployments",
+      query,
+      options
+    );
   }
 
-  proposals(query = {}) {
-    return this.get("/dao/proposals", query);
+  /* =======================================================
+     GOVERNANCE
+  ======================================================= */
+
+  proposals(query = {}, options = {}) {
+    return this.get(
+      "/governance/proposals",
+      query,
+      options
+    );
   }
 
-  /* ==========================================
-     VALIDATORS / STAKING
-  ========================================== */
-
-  stake(data) {
-    return this.post("/validators/stake", data);
+  proposal(id, options = {}) {
+    return this.get(
+      `/governance/proposals/${encodeURIComponent(id)}`,
+      null,
+      options
+    );
   }
 
-  /* ==========================================
+  createProposal(data, options = {}) {
+    return this.post(
+      "/governance/proposals",
+      data,
+      options
+    );
+  }
+
+  voteProposal(id, data, options = {}) {
+    return this.post(
+      `/governance/proposals/${encodeURIComponent(id)}/vote`,
+      data,
+      options
+    );
+  }
+
+  /* =======================================================
      BRIDGE
-  ========================================== */
+  ======================================================= */
 
-  bridgeAssets() {
-    return this.get("/bridge/assets");
+  bridgeStatus(options = {}) {
+    return this.get(
+      "/bridge/status",
+      null,
+      options
+    );
   }
 
-  bridgeRoutes() {
-    return this.get("/bridge/routes");
+  bridgeNetworks(query = {}, options = {}) {
+    return this.get(
+      "/bridge/networks",
+      query,
+      options
+    );
   }
 
-  bridgeTransfer(data) {
-    return this.post("/bridge/transfer", data);
+  bridgeTransfers(query = {}, options = {}) {
+    return this.get(
+      "/bridge/transfers",
+      query,
+      options
+    );
   }
 
-  /* ==========================================
+  bridgeTransfer(id, options = {}) {
+    return this.get(
+      `/bridge/transfers/${encodeURIComponent(id)}`,
+      null,
+      options
+    );
+  }
+
+  createBridgeTransfer(data, options = {}) {
+    return this.post(
+      "/bridge/transfers",
+      data,
+      options
+    );
+  }
+
+  /* =======================================================
      IDENTITY
-  ========================================== */
+  ======================================================= */
 
-  identities(query = {}) {
-    return this.get("/identity", query);
+  identities(query = {}, options = {}) {
+    return this.get("/identity", query, options);
   }
 
-  createIdentity(data) {
-    return this.post("/identity", data);
+  createIdentity(data, options = {}) {
+    return this.post("/identity", data, options);
   }
 
-  domains(query = {}) {
-    return this.get("/identity/domains", query);
+  domains(query = {}, options = {}) {
+    return this.get(
+      "/identity/domains",
+      query,
+      options
+    );
   }
 
-  registerDomain(data) {
-    return this.post("/identity/domain", data);
+  registerDomain(data, options = {}) {
+    return this.post(
+      "/identity/domain",
+      data,
+      options
+    );
   }
 
-  /* ==========================================
+  /* =======================================================
      LAUNCHPAD
-  ========================================== */
+  ======================================================= */
 
-  launchpads(query = {}) {
-    return this.get("/launchpad", query);
+  launchpads(query = {}, options = {}) {
+    return this.get(
+      "/launchpad",
+      query,
+      options
+    );
   }
 
-  launchpad(id) {
-    return this.get(`/launchpad/${encodeURIComponent(id)}`);
+  launchpad(id, options = {}) {
+    return this.get(
+      `/launchpad/${encodeURIComponent(id)}`,
+      null,
+      options
+    );
   }
 
-  createLaunchpad(data) {
-    return this.post("/launchpad", data);
+  createLaunchpad(data, options = {}) {
+    return this.post(
+      "/launchpad",
+      data,
+      options
+    );
   }
 
-  /* ==========================================
+  /* =======================================================
      MONITORING
-  ========================================== */
+  ======================================================= */
 
-  networkStats() {
-    return this.get("/monitoring/network");
+  networkStats(options = {}) {
+    return this.get(
+      "/monitoring/network",
+      null,
+      options
+    );
   }
 
-  nodes(query = {}) {
-    return this.get("/monitoring/nodes", query);
+  nodes(query = {}, options = {}) {
+    return this.get(
+      "/monitoring/nodes",
+      query,
+      options
+    );
   }
 
-  services(query = {}) {
-    return this.get("/monitoring/services", query);
+  services(query = {}, options = {}) {
+    return this.get(
+      "/monitoring/services",
+      query,
+      options
+    );
   }
 
-  /* ==========================================
+  /* =======================================================
      TREASURY
-  ========================================== */
+  ======================================================= */
 
-  treasury() {
-    return this.get("/treasury");
+  treasury(options = {}) {
+    return this.get(
+      "/treasury",
+      null,
+      options
+    );
   }
 
-  treasuryHistory(query = {}) {
-    return this.get("/treasury/history", query);
+  treasuryHistory(query = {}, options = {}) {
+    return this.get(
+      "/treasury/history",
+      query,
+      options
+    );
   }
 
-  /* ==========================================
+  /* =======================================================
      MARKET
-  ========================================== */
+  ======================================================= */
 
-  market() {
-    return this.get("/market");
+  market(options = {}) {
+    return this.get(
+      "/market",
+      null,
+      options
+    );
   }
 
-  pairs(query = {}) {
-    return this.get("/market/pairs", query);
+  pairs(query = {}, options = {}) {
+    return this.get(
+      "/market/pairs",
+      query,
+      options
+    );
   }
 
-  /* ==========================================
+  /* =======================================================
      HEALTH
-  ========================================== */
+  ======================================================= */
 
-  health() {
-    return this.get("/health");
+  health(options = {}) {
+    return this.get("/health", null, options);
   }
 
-  ping() {
-    return this.get("/ping");
+  ping(options = {}) {
+    return this.get("/ping", null, options);
   }
 
-  /* ==========================================
+  /* =======================================================
      EVENTS
-  ========================================== */
+  ======================================================= */
 
   on(eventName, callback) {
+    this.assertActive();
+
     if (typeof callback !== "function") {
-      throw new TypeError("Callback must be a function");
+      throw new TypeError(
+        "Event callback must be a function"
+      );
     }
 
     if (!this.listeners.has(eventName)) {
@@ -942,7 +1516,9 @@ class BXApi {
   off(eventName, callback) {
     const callbacks = this.listeners.get(eventName);
 
-    if (!callbacks) return false;
+    if (!callbacks) {
+      return false;
+    }
 
     const removed = callbacks.delete(callback);
 
@@ -956,22 +1532,28 @@ class BXApi {
   emit(eventName, payload) {
     const callbacks = this.listeners.get(eventName);
 
-    if (!callbacks) return;
+    if (!callbacks) {
+      return;
+    }
 
-    for (const callback of callbacks) {
+    for (const callback of [...callbacks]) {
       try {
         callback(payload);
       } catch (error) {
-        if (typeof console !== "undefined") {
-          console.error("[BXAPI] Event listener error:", error);
+        if (typeof console !== "undefined" &&
+            typeof console.error === "function") {
+          console.error(
+            "[BXAPI] Event listener error:",
+            error
+          );
         }
       }
     }
   }
 
-  /* ==========================================
+  /* =======================================================
      REQUEST MANAGEMENT
-  ========================================== */
+  ======================================================= */
 
   abortAll() {
     const count = this.activeRequests.size;
@@ -986,55 +1568,108 @@ class BXApi {
   abortRequest(id) {
     const request = this.activeRequests.get(id);
 
-    if (!request) return false;
+    if (!request) {
+      return false;
+    }
 
     request.controller.abort();
 
     return true;
   }
 
+  getActiveRequests() {
+    return Array.from(
+      this.activeRequests.entries()
+    ).map(([id, request]) => ({
+      id,
+      method: request.method,
+      endpoint: request.endpoint,
+      startedAt: request.startedAt,
+      duration: Date.now() - request.startedAt
+    }));
+  }
+
+  /* =======================================================
+     STATUS
+  ======================================================= */
+
   getStatus() {
     return {
       name: "BX API",
-      version: "3.0.0",
+      version: "4.2.0",
       baseURL: this.baseURL,
       apiVersion: this.version,
       timeout: this.timeout,
       maxConcurrent: this.maxConcurrent,
       activeRequests: this.activeRequests.size,
       authenticated: Boolean(this.token),
-      destroyed: this.destroyed
+      destroyed: this.destroyed,
+      createdAt: this.createdAt
     };
   }
 
+  /* =======================================================
+     DESTROY
+  ======================================================= */
+
   destroy() {
+    if (this.destroyed) {
+      return false;
+    }
+
     this.abortAll();
-    this.listeners.clear();
     this.clearToken();
+
     this.destroyed = true;
+
+    this.emit("destroy", {
+      destroyed: true
+    });
+
+    this.listeners.clear();
+
+    return true;
   }
 }
 
-/* ==========================================
-   GLOBAL INSTANCE
-========================================== */
+/* =========================================================
+   GLOBAL BROWSER INSTANCE
+========================================================= */
 
 let BXAPIInstance = null;
 
 if (typeof window !== "undefined") {
   const existing = window.BXAPI;
 
-  BXAPIInstance = new BXApi({
-    baseURL:
-      existing?.baseURL ||
-      window.BX_API_URL ||
-      "/api",
-    version: existing?.version || "v1",
-    timeout: existing?.timeout || 15000
-  });
+  if (existing instanceof BXApi) {
+    BXAPIInstance = existing;
+  } else {
+    const existingConfig = (
+      existing &&
+      typeof existing === "object"
+    ) ? existing : {};
 
-  if (existing?.token) {
-    BXAPIInstance.setToken(existing.token);
+    BXAPIInstance = new BXApi({
+      baseURL:
+        existingConfig.baseURL ||
+        window.BX_API_URL ||
+        "/api",
+
+      version:
+        existingConfig.version ||
+        "v1",
+
+      timeout:
+        existingConfig.timeout ||
+        15000
+    });
+
+    if (
+      typeof existingConfig.token === "string" &&
+      existingConfig.token
+    ) {
+      BXAPIInstance.setToken(existingConfig.token);
+    }
   }
 
   window.BXAPI = BXAPIInstance;
@@ -1043,12 +1678,17 @@ if (typeof window !== "undefined") {
   window.BXApiError = BXApiError;
 }
 
-/* ==========================================
-   COMMONJS
-========================================== */
+/* =========================================================
+   COMMONJS EXPORTS
+========================================================= */
 
-if (typeof module !== "undefined" && module.exports) {
+if (
+  typeof module !== "undefined" &&
+  module.exports
+) {
   module.exports = BXApi;
+
   module.exports.BXApi = BXApi;
   module.exports.BXApiError = BXApiError;
+  module.exports.version = "4.2.0";
 }
