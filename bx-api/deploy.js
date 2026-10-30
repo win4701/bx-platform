@@ -3,12 +3,14 @@
 
 /**
  * BXS Network — Deployment API
- * Version 3.0.0
+ * Version 4.2.0
  *
- * Handles deployment requests for contracts, tokens and projects.
+ * Contract, token and project deployment client.
  * Uses the shared BXAPI client.
  *
- * Note: Endpoint paths must match the server implementation.
+ * IMPORTANT:
+ * Deployment endpoints must be implemented by the server.
+ * This module does not perform blockchain deployment by itself.
  */
 
 class BXDeployError extends Error {
@@ -19,14 +21,18 @@ class BXDeployError extends Error {
     this.code = options.code || "DEPLOY_ERROR";
     this.status = options.status ?? null;
     this.details = options.details ?? null;
-    this.cause = options.cause;
+
+    if (options.cause !== undefined) {
+      this.cause = options.cause;
+    }
   }
 }
 
 class BXDeploy {
-  static version = "3.0.0";
+  static version = "4.2.0";
   static client = null;
   static initialized = false;
+
   static deployments = new Map();
   static listeners = new Map();
 
@@ -34,24 +40,63 @@ class BXDeploy {
     timeout: 60000,
     pollInterval: 3000,
     maxPollAttempts: 40,
-    maxSourceSize: 1024 * 1024
+    maxSourceSize: 1024 * 1024,
+    maxTrackedDeployments: 1000
   };
+
+  static terminalSuccessStatuses = new Set([
+    "confirmed",
+    "deployed",
+    "success",
+    "completed",
+    "finalized"
+  ]);
+
+  static terminalFailureStatuses = new Set([
+    "failed",
+    "rejected",
+    "error",
+    "cancelled",
+    "canceled"
+  ]);
 
   /* ==========================================
      INITIALIZATION
   ========================================== */
 
   static initialize(options = {}) {
-    this.config = {
-      ...this.config,
-      ...options
+    this.requireObject(options, "Initialization options");
+
+    const nextConfig = {
+      ...this.config
     };
 
-    this.client =
-      options.client ||
-      this.getGlobal("BXAPI") ||
-      this.getGlobal("$api") ||
-      null;
+    const configurableKeys = [
+      "timeout",
+      "pollInterval",
+      "maxPollAttempts",
+      "maxSourceSize",
+      "maxTrackedDeployments"
+    ];
+
+    for (const key of configurableKeys) {
+      if (options[key] !== undefined) {
+        nextConfig[key] = options[key];
+      }
+    }
+
+    this.validateConfig(nextConfig);
+
+    this.config = nextConfig;
+
+    if (options.client !== undefined) {
+      this.setClient(options.client);
+    } else if (!this.client) {
+      this.client =
+        this.getGlobal("BXAPI") ||
+        this.getGlobal("$api") ||
+        null;
+    }
 
     this.initialized = true;
 
@@ -60,12 +105,49 @@ class BXDeploy {
     return this;
   }
 
+  static validateConfig(config) {
+    const positiveNumbers = [
+      "timeout",
+      "pollInterval",
+      "maxSourceSize",
+      "maxTrackedDeployments"
+    ];
+
+    for (const key of positiveNumbers) {
+      if (
+        !Number.isSafeInteger(config[key]) ||
+        config[key] < 1
+      ) {
+        throw new BXDeployError(
+          `Invalid configuration value: ${key}`,
+          { code: "INVALID_CONFIG" }
+        );
+      }
+    }
+
+    if (
+      !Number.isSafeInteger(config.maxPollAttempts) ||
+      config.maxPollAttempts < 1
+    ) {
+      throw new BXDeployError(
+        "maxPollAttempts must be a positive integer",
+        { code: "INVALID_CONFIG" }
+      );
+    }
+  }
+
   static getGlobal(name) {
-    if (typeof window !== "undefined" && window[name]) {
+    if (
+      typeof window !== "undefined" &&
+      window[name]
+    ) {
       return window[name];
     }
 
-    if (typeof globalThis !== "undefined" && globalThis[name]) {
+    if (
+      typeof globalThis !== "undefined" &&
+      globalThis[name]
+    ) {
       return globalThis[name];
     }
 
@@ -84,7 +166,10 @@ class BXDeploy {
       this.getGlobal("BXAPI") ||
       this.getGlobal("$api");
 
-    if (client && typeof client.request === "function") {
+    if (
+      client &&
+      typeof client.request === "function"
+    ) {
       this.client = client;
       return client;
     }
@@ -96,7 +181,10 @@ class BXDeploy {
   }
 
   static setClient(client) {
-    if (!client || typeof client.request !== "function") {
+    if (
+      !client ||
+      typeof client.request !== "function"
+    ) {
       throw new TypeError(
         "Client must expose request(method, endpoint, data, options)"
       );
@@ -117,13 +205,18 @@ class BXDeploy {
       typeof value !== "object" ||
       Array.isArray(value)
     ) {
-      throw new BXDeployError(`${name} must be an object`, {
-        code: "INVALID_INPUT"
-      });
+      throw new BXDeployError(
+        `${name} must be an object`,
+        { code: "INVALID_INPUT" }
+      );
     }
   }
 
-  static requireString(value, name, maxLength = 256) {
+  static requireString(
+    value,
+    name,
+    maxLength = 256
+  ) {
     if (
       typeof value !== "string" ||
       !value.trim() ||
@@ -139,7 +232,10 @@ class BXDeploy {
   }
 
   static validateSource(source) {
-    if (typeof source !== "string" || !source.trim()) {
+    if (
+      typeof source !== "string" ||
+      !source.trim()
+    ) {
       throw new BXDeployError(
         "Contract source is required",
         { code: "INVALID_SOURCE" }
@@ -157,13 +253,14 @@ class BXDeploy {
   }
 
   static validateNetwork(network) {
+    if (network === undefined || network === null) {
+      return network;
+    }
+
     if (
-      network !== undefined &&
-      (
-        typeof network !== "string" ||
-        !network.trim() ||
-        network.length > 100
-      )
+      typeof network !== "string" ||
+      !network.trim() ||
+      network.length > 100
     ) {
       throw new BXDeployError(
         "Invalid network identifier",
@@ -171,23 +268,72 @@ class BXDeploy {
       );
     }
 
-    return network;
+    return network.trim();
+  }
+
+  static validateSignal(signal) {
+    if (signal === undefined || signal === null) {
+      return;
+    }
+
+    if (
+      typeof signal.aborted !== "boolean" ||
+      typeof signal.addEventListener !== "function"
+    ) {
+      throw new BXDeployError(
+        "Invalid AbortSignal",
+        { code: "INVALID_SIGNAL" }
+      );
+    }
+  }
+
+  static assertNotAborted(signal) {
+    if (signal?.aborted) {
+      throw new BXDeployError(
+        "Operation was cancelled",
+        { code: "REQUEST_ABORTED" }
+      );
+    }
   }
 
   /* ==========================================
      REQUEST HELPERS
   ========================================== */
 
-  static async request(method, endpoint, data = null, options = {}) {
+  static async request(
+    method,
+    endpoint,
+    data = null,
+    options = {}
+  ) {
+    this.requireString(method, "HTTP method", 16);
+    this.requireString(endpoint, "Endpoint", 2048);
+    this.requireObject(options, "Request options");
+
+    this.validateSignal(options.signal);
+    this.assertNotAborted(options.signal);
+
     const client = this.getClient();
+
+    const timeout = options.timeout ?? this.config.timeout;
+
+    if (
+      !Number.isSafeInteger(timeout) ||
+      timeout < 1
+    ) {
+      throw new BXDeployError(
+        "Request timeout must be a positive integer",
+        { code: "INVALID_TIMEOUT" }
+      );
+    }
 
     try {
       return await client.request(
-        method,
+        method.toUpperCase(),
         endpoint,
         data,
         {
-          timeout: options.timeout ?? this.config.timeout,
+          timeout,
           signal: options.signal,
           headers: options.headers,
           query: options.query
@@ -211,14 +357,68 @@ class BXDeploy {
   }
 
   static get(endpoint, query = null, options = {}) {
-    return this.request("GET", endpoint, null, {
-      ...options,
-      query
-    });
+    return this.request(
+      "GET",
+      endpoint,
+      null,
+      {
+        ...options,
+        query
+      }
+    );
   }
 
   static post(endpoint, data, options = {}) {
-    return this.request("POST", endpoint, data, options);
+    return this.request(
+      "POST",
+      endpoint,
+      data,
+      options
+    );
+  }
+
+  /* ==========================================
+     DEPLOYMENT RESPONSE HELPERS
+  ========================================== */
+
+  static extractDeploymentId(result) {
+    return (
+      result?.id ??
+      result?.deploymentId ??
+      result?.deployment?.id ??
+      result?.hash ??
+      result?.transactionHash ??
+      null
+    );
+  }
+
+  static requireDeploymentId(result) {
+    const id = this.extractDeploymentId(result);
+
+    if (
+      id === null ||
+      id === undefined ||
+      String(id).trim() === ""
+    ) {
+      throw new BXDeployError(
+        "Deployment response does not contain a deployment identifier",
+        {
+          code: "MISSING_DEPLOYMENT_ID",
+          details: result
+        }
+      );
+    }
+
+    return String(id);
+  }
+
+  static getResponseStatus(result) {
+    return String(
+      result?.status ??
+      result?.deployment?.status ??
+      result?.data?.status ??
+      ""
+    ).trim().toLowerCase();
   }
 
   /* ==========================================
@@ -255,13 +455,17 @@ class BXDeploy {
       options
     );
 
+    const id = this.requireDeploymentId(result);
+
     this.trackDeployment(result, {
       type: "contract",
-      network: payload.network
+      network: payload.network,
+      id
     });
 
     this.emit("deployment:submitted", {
       type: "contract",
+      id,
       result
     });
 
@@ -276,7 +480,11 @@ class BXDeploy {
       source: this.validateSource(data.source)
     };
 
-    return this.post("/deploy/compile", payload, options);
+    return this.post(
+      "/deploy/compile",
+      payload,
+      options
+    );
   }
 
   static estimateDeployment(data, options = {}) {
@@ -301,7 +509,11 @@ class BXDeploy {
   static async deployToken(data, options = {}) {
     this.requireObject(data, "Token data");
 
-    const name = this.requireString(data.name, "Token name");
+    const name = this.requireString(
+      data.name,
+      "Token name"
+    );
+
     const symbol = this.requireString(
       data.symbol,
       "Token symbol",
@@ -336,13 +548,17 @@ class BXDeploy {
       options
     );
 
+    const id = this.requireDeploymentId(result);
+
     this.trackDeployment(result, {
       type: "token",
-      network: payload.network
+      network: payload.network,
+      id
     });
 
     this.emit("deployment:submitted", {
       type: "token",
+      id,
       result
     });
 
@@ -358,7 +574,10 @@ class BXDeploy {
 
     const payload = {
       ...data,
-      name: this.requireString(data.name, "Project name")
+      name: this.requireString(
+        data.name,
+        "Project name"
+      )
     };
 
     this.validateNetwork(payload.network);
@@ -369,13 +588,17 @@ class BXDeploy {
       options
     );
 
+    const id = this.requireDeploymentId(result);
+
     this.trackDeployment(result, {
       type: "project",
-      network: payload.network
+      network: payload.network,
+      id
     });
 
     this.emit("deployment:submitted", {
       type: "project",
+      id,
       result
     });
 
@@ -409,49 +632,89 @@ class BXDeploy {
   static listDeployments(query = {}, options = {}) {
     this.requireObject(query, "Deployment query");
 
-    return this.get("/deployments", query, options);
+    return this.get(
+      "/deployments",
+      query,
+      options
+    );
   }
+
+  /* ==========================================
+     WAIT FOR DEPLOYMENT
+  ========================================== */
 
   static async waitForDeployment(id, options = {}) {
     id = this.requireString(id, "Deployment ID");
 
-    const interval = options.pollInterval ??
-      this.config.pollInterval;
+    const interval =
+      options.pollInterval ?? this.config.pollInterval;
 
-    const maxAttempts = options.maxAttempts ??
-      this.config.maxPollAttempts;
+    const maxAttempts =
+      options.maxAttempts ?? this.config.maxPollAttempts;
 
-    if (!Number.isFinite(interval) || interval < 250) {
+    if (
+      !Number.isSafeInteger(interval) ||
+      interval < 250
+    ) {
       throw new BXDeployError(
         "pollInterval must be at least 250ms",
         { code: "INVALID_POLL_INTERVAL" }
       );
     }
 
-    if (!Number.isInteger(maxAttempts) || maxAttempts < 1) {
+    if (
+      !Number.isSafeInteger(maxAttempts) ||
+      maxAttempts < 1
+    ) {
       throw new BXDeployError(
         "maxAttempts must be a positive integer",
         { code: "INVALID_MAX_ATTEMPTS" }
       );
     }
 
-    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-      if (options.signal?.aborted) {
-        throw new BXDeployError(
-          "Deployment polling was cancelled",
-          { code: "REQUEST_ABORTED" }
-        );
+    this.validateSignal(options.signal);
+
+    const startedAt = Date.now();
+    const timeout =
+      options.timeout ?? this.config.timeout;
+
+    if (
+      !Number.isSafeInteger(timeout) ||
+      timeout < 1
+    ) {
+      throw new BXDeployError(
+        "Polling timeout must be a positive integer",
+        { code: "INVALID_TIMEOUT" }
+      );
+    }
+
+    const deadline = startedAt + timeout;
+
+    for (
+      let attempt = 1;
+      attempt <= maxAttempts;
+      attempt += 1
+    ) {
+      this.assertNotAborted(options.signal);
+
+      const remaining = deadline - Date.now();
+
+      if (remaining <= 0) {
+        break;
       }
 
-      const result = await this.getDeploymentStatus(id, {
-        signal: options.signal
-      });
+      const result = await this.getDeploymentStatus(
+        id,
+        {
+          signal: options.signal,
+          timeout: Math.min(
+            remaining,
+            options.requestTimeout ?? this.config.timeout
+          )
+        }
+      );
 
-      const status = String(
-        result?.status ??
-        result?.deployment?.status ??
-        ""
-      ).toLowerCase();
+      const status = this.getResponseStatus(result);
 
       this.emit("deployment:status", {
         id,
@@ -460,11 +723,15 @@ class BXDeploy {
         result
       });
 
-      if (
-        ["confirmed", "deployed", "success", "completed", "finalized"]
-          .includes(status)
-      ) {
+      if (this.terminalSuccessStatuses.has(status)) {
         this.updateDeployment(id, {
+          status,
+          result,
+          completedAt: Date.now()
+        });
+
+        this.emit("deployment:completed", {
+          id,
           status,
           result
         });
@@ -472,17 +739,22 @@ class BXDeploy {
         return result;
       }
 
-      if (
-        ["failed", "rejected", "error", "cancelled", "canceled"]
-          .includes(status)
-      ) {
+      if (this.terminalFailureStatuses.has(status)) {
         this.updateDeployment(id, {
+          status,
+          result,
+          completedAt: Date.now()
+        });
+
+        this.emit("deployment:failed", {
+          id,
           status,
           result
         });
 
         throw new BXDeployError(
-          result?.message || `Deployment ended with status: ${status}`,
+          result?.message ||
+            `Deployment ended with status: ${status}`,
           {
             code: "DEPLOYMENT_FAILED",
             details: result
@@ -491,50 +763,87 @@ class BXDeploy {
       }
 
       if (attempt < maxAttempts) {
-        await this.delay(interval, options.signal);
+        const delay = Math.min(
+          interval,
+          Math.max(0, deadline - Date.now())
+        );
+
+        if (delay > 0) {
+          await this.delay(delay, options.signal);
+        }
       }
     }
 
     throw new BXDeployError(
       "Timed out while waiting for deployment confirmation",
-      { code: "DEPLOYMENT_TIMEOUT" }
+      {
+        code: "DEPLOYMENT_TIMEOUT",
+        details: {
+          id,
+          maxAttempts,
+          timeout
+        }
+      }
     );
   }
 
   static delay(ms, signal) {
     return new Promise((resolve, reject) => {
-      if (signal?.aborted) {
-        reject(new BXDeployError(
-          "Operation cancelled",
-          { code: "REQUEST_ABORTED" }
-        ));
+      try {
+        this.assertNotAborted(signal);
+      } catch (error) {
+        reject(error);
         return;
       }
 
-      let timer;
+      let timer = null;
+      let settled = false;
 
       const cleanup = () => {
-        clearTimeout(timer);
-        signal?.removeEventListener("abort", onAbort);
+        if (timer !== null) {
+          clearTimeout(timer);
+          timer = null;
+        }
+
+        signal?.removeEventListener(
+          "abort",
+          onAbort
+        );
+      };
+
+      const finish = (callback, value) => {
+        if (settled) return;
+
+        settled = true;
+        cleanup();
+        callback(value);
       };
 
       const onAbort = () => {
-        cleanup();
-
-        reject(new BXDeployError(
-          "Operation cancelled",
-          { code: "REQUEST_ABORTED" }
-        ));
+        finish(
+          reject,
+          new BXDeployError(
+            "Operation cancelled",
+            { code: "REQUEST_ABORTED" }
+          )
+        );
       };
 
       timer = setTimeout(() => {
-        cleanup();
-        resolve();
+        finish(resolve);
       }, ms);
 
-      signal?.addEventListener("abort", onAbort, {
-        once: true
-      });
+      signal?.addEventListener(
+        "abort",
+        onAbort,
+        { once: true }
+      );
+
+      // Close the race between the initial check
+      // and registering the abort listener.
+      if (signal?.aborted) {
+        onAbort();
+      }
     });
   }
 
@@ -543,35 +852,51 @@ class BXDeploy {
   ========================================== */
 
   static trackDeployment(result, metadata = {}) {
-    const id =
-      result?.id ??
-      result?.deploymentId ??
-      result?.deployment?.id ??
-      result?.hash ??
-      result?.transactionHash;
+    this.requireObject(metadata, "Deployment metadata");
+
+    const id = metadata.id ||
+      this.extractDeploymentId(result);
 
     if (!id) {
       return null;
     }
 
+    const key = String(id);
+
+    const existing = this.deployments.get(key);
+
     const record = {
-      id: String(id),
-      type: metadata.type || "unknown",
-      network: metadata.network ?? null,
-      status: result?.status || "submitted",
+      id: key,
+      type: metadata.type || existing?.type || "unknown",
+      network:
+        metadata.network ??
+        existing?.network ??
+        null,
+
+      status:
+        this.getResponseStatus(result) ||
+        existing?.status ||
+        "submitted",
+
       transactionHash:
         result?.transactionHash ||
         result?.hash ||
+        existing?.transactionHash ||
         null,
+
       contractAddress:
         result?.contractAddress ||
         result?.address ||
+        existing?.contractAddress ||
         null,
-      createdAt: Date.now(),
+
+      createdAt: existing?.createdAt || Date.now(),
+      updatedAt: Date.now(),
       result
     };
 
-    this.deployments.set(record.id, record);
+    this.deployments.set(key, record);
+    this.enforceHistoryLimit();
 
     return record;
   }
@@ -587,6 +912,7 @@ class BXDeploy {
     const updated = {
       ...existing,
       ...updates,
+      id: key,
       updatedAt: Date.now()
     };
 
@@ -602,7 +928,11 @@ class BXDeploy {
   }
 
   static getTrackedDeployments(filters = {}) {
-    let results = Array.from(this.deployments.values());
+    this.requireObject(filters, "Deployment filters");
+
+    let results = Array.from(
+      this.deployments.values()
+    );
 
     if (filters.type) {
       results = results.filter(
@@ -627,8 +957,32 @@ class BXDeploy {
     );
   }
 
+  static enforceHistoryLimit() {
+    const limit = this.config.maxTrackedDeployments;
+
+    if (this.deployments.size <= limit) {
+      return;
+    }
+
+    const ordered = Array.from(
+      this.deployments.entries()
+    ).sort(
+      (a, b) => a[1].createdAt - b[1].createdAt
+    );
+
+    const excess = ordered.length - limit;
+
+    for (let i = 0; i < excess; i += 1) {
+      this.deployments.delete(ordered[i][0]);
+    }
+  }
+
   static clearHistory() {
     this.deployments.clear();
+
+    this.emit("history:cleared", {
+      timestamp: Date.now()
+    });
   }
 
   /* ==========================================
@@ -636,12 +990,19 @@ class BXDeploy {
   ========================================== */
 
   static on(eventName, callback) {
+    this.requireString(eventName, "Event name");
+
     if (typeof callback !== "function") {
-      throw new TypeError("Callback must be a function");
+      throw new TypeError(
+        "Callback must be a function"
+      );
     }
 
     if (!this.listeners.has(eventName)) {
-      this.listeners.set(eventName, new Set());
+      this.listeners.set(
+        eventName,
+        new Set()
+      );
     }
 
     this.listeners.get(eventName).add(callback);
@@ -663,7 +1024,9 @@ class BXDeploy {
   static off(eventName, callback) {
     const callbacks = this.listeners.get(eventName);
 
-    if (!callbacks) return false;
+    if (!callbacks) {
+      return false;
+    }
 
     const removed = callbacks.delete(callback);
 
@@ -677,14 +1040,19 @@ class BXDeploy {
   static emit(eventName, payload) {
     const callbacks = this.listeners.get(eventName);
 
-    if (!callbacks) return;
+    if (!callbacks) {
+      return;
+    }
 
-    for (const callback of callbacks) {
+    for (const callback of Array.from(callbacks)) {
       try {
         callback(payload);
       } catch (error) {
         if (typeof console !== "undefined") {
-          console.error("[BXDeploy] Event listener error:", error);
+          console.error(
+            "[BXDeploy] Event listener error:",
+            error
+          );
         }
       }
     }
@@ -704,11 +1072,21 @@ class BXDeploy {
         this.getGlobal("BXAPI") ||
         this.getGlobal("$api")
       ),
-      trackedDeployments: this.deployments.size
+      trackedDeployments: this.deployments.size,
+      configuration: {
+        timeout: this.config.timeout,
+        pollInterval: this.config.pollInterval,
+        maxPollAttempts: this.config.maxPollAttempts,
+        maxSourceSize: this.config.maxSourceSize,
+        maxTrackedDeployments:
+          this.config.maxTrackedDeployments
+      }
     };
   }
 
   static reset(options = {}) {
+    this.requireObject(options, "Reset options");
+
     this.deployments.clear();
     this.listeners.clear();
 
@@ -717,6 +1095,8 @@ class BXDeploy {
     }
 
     this.initialized = false;
+
+    return this;
   }
 }
 
@@ -729,7 +1109,18 @@ if (typeof window !== "undefined") {
   window.BXDeployError = BXDeployError;
 }
 
-if (typeof module !== "undefined" && module.exports) {
+if (
+  typeof globalThis !== "undefined" &&
+  typeof window === "undefined"
+) {
+  globalThis.BXDeploy = BXDeploy;
+  globalThis.BXDeployError = BXDeployError;
+}
+
+if (
+  typeof module !== "undefined" &&
+  module.exports
+) {
   module.exports = BXDeploy;
   module.exports.BXDeploy = BXDeploy;
   module.exports.BXDeployError = BXDeployError;
