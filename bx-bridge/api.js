@@ -1,44 +1,92 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 BRIDGE API ENGINE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
 class BridgeAPI {
 
     constructor(options = {}) {
+        this.bridge = options.bridge;
+        this.transfers = options.transfers;
+        this.relayer = options.relayer;
+        this.validators = options.validators;
+        this.proof = options.proof;
+        this.messages = options.messages;
+        this.networks = options.networks;
+        this.assets = options.assets;
 
-        this.bridge =
-            options.bridge;
+        this.config = options.config || {};
 
-        this.transfers =
-            options.transfers;
+        this.initialized = true;
+        this.createdAt = Date.now();
+    }
 
-        this.relayer =
-            options.relayer;
+    /*
+    ==========================================
+    INTERNAL HELPERS
+    ==========================================
+    */
 
-        this.validators =
-            options.validators;
+    requireMethod(component, method, code) {
+        if (typeof component?.[method] !== "function") {
+            const error = new Error(code);
+            error.code = code;
+            throw error;
+        }
+    }
 
-        this.proof =
-            options.proof;
+    async invoke(component, method, ...args) {
+        this.requireMethod(
+            component,
+            method,
+            `BRIDGE_API_METHOD_UNAVAILABLE:${method}`
+        );
 
-        this.messages =
-            options.messages;
+        return component[method](...args);
+    }
 
-        this.networks =
-            options.networks;
+    list(component, method = "list") {
+        if (typeof component?.[method] !== "function") {
+            return [];
+        }
 
-        this.assets =
-            options.assets;
+        return component[method]() || [];
+    }
 
-        this.config =
-            options.config || {};
+    statistics(component) {
+        if (typeof component?.statistics !== "function") {
+            return null;
+        }
 
+        return component.statistics();
+    }
+
+    /*
+    ==========================================
+    BRIDGE LIFECYCLE
+    ==========================================
+    */
+
+    async start() {
+        return this.invoke(this.bridge, "start");
+    }
+
+    async stop() {
+        return this.invoke(this.bridge, "stop");
+    }
+
+    async bridgeStatus() {
+        return this.invoke(this.bridge, "status");
+    }
+
+    async bridgeHealth() {
+        return this.invoke(this.bridge, "health");
     }
 
     /*
@@ -48,31 +96,63 @@ class BridgeAPI {
     */
 
     async transfer(request) {
-
-        return this.transfers
-            ?.transfer(request);
-
+        return this.invoke(
+            this.transfers,
+            "transfer",
+            request
+        );
     }
 
     async deposit(request) {
-
-        return this.transfers
-            ?.deposit(request);
-
+        return this.invoke(
+            this.transfers,
+            "deposit",
+            request
+        );
     }
 
     async withdraw(request) {
-
-        return this.transfers
-            ?.withdraw(request);
-
+        return this.invoke(
+            this.transfers,
+            "withdraw",
+            request
+        );
     }
 
     async transferStatus(id) {
+        return this.invoke(
+            this.transfers,
+            "get",
+            id
+        );
+    }
 
-        return this.transfers
-            ?.get(id);
+    async transferExists(id) {
+        return this.invoke(
+            this.transfers,
+            "exists",
+            id
+        );
+    }
 
+    async transferList() {
+        return this.list(this.transfers);
+    }
+
+    async pendingTransfers() {
+        return this.list(this.transfers, "pending");
+    }
+
+    async completedTransfers() {
+        return this.list(this.transfers, "completed");
+    }
+
+    async failedTransfers() {
+        return this.list(this.transfers, "failed");
+    }
+
+    async transferStatistics() {
+        return this.statistics(this.transfers);
     }
 
     /*
@@ -82,19 +162,39 @@ class BridgeAPI {
     */
 
     async relay(message) {
-
-        return this.relayer
-            ?.relay(message);
-
+        return this.invoke(
+            this.relayer,
+            "relay",
+            message
+        );
     }
 
     async relayQueue() {
+        return this.list(this.relayer, "pending");
+    }
 
-        return this.relayer
-            ?.pending()
+    async relayStatus(id) {
+        return this.invoke(
+            this.relayer,
+            "get",
+            id
+        );
+    }
 
-            || [];
+    async relayHistory() {
+        return this.list(this.relayer);
+    }
 
+    async retryRelay(id) {
+        return this.invoke(
+            this.relayer,
+            "retry",
+            id
+        );
+    }
+
+    async relayerStatistics() {
+        return this.statistics(this.relayer);
     }
 
     /*
@@ -104,19 +204,31 @@ class BridgeAPI {
     */
 
     async validator(address) {
-
-        return this.validators
-            ?.get(address);
-
+        return this.invoke(
+            this.validators,
+            "get",
+            address
+        );
     }
 
     async validatorList() {
+        return this.list(this.validators);
+    }
 
-        return this.validators
-            ?.list()
+    async activeValidators() {
+        return this.list(this.validators, "active");
+    }
 
-            || [];
+    async suspendedValidators() {
+        return this.list(this.validators, "suspended");
+    }
 
+    async slashedValidators() {
+        return this.list(this.validators, "slashed");
+    }
+
+    async validatorStatistics() {
+        return this.statistics(this.validators);
     }
 
     /*
@@ -126,17 +238,35 @@ class BridgeAPI {
     */
 
     async createProof(data) {
-
-        return this.proof
-            ?.create(data);
-
+        return this.invoke(
+            this.proof,
+            "create",
+            data
+        );
     }
 
     async verifyProof(id) {
+        return this.invoke(
+            this.proof,
+            "verify",
+            id
+        );
+    }
 
-        return this.proof
-            ?.verify(id);
+    async proofStatus(id) {
+        return this.invoke(
+            this.proof,
+            "get",
+            id
+        );
+    }
 
+    async proofList() {
+        return this.list(this.proof);
+    }
+
+    async proofStatistics() {
+        return this.statistics(this.proof);
     }
 
     /*
@@ -146,17 +276,47 @@ class BridgeAPI {
     */
 
     async send(message) {
-
-        return this.messages
-            ?.send(message);
-
+        return this.invoke(
+            this.messages,
+            "send",
+            message
+        );
     }
 
     async receive(message) {
+        return this.invoke(
+            this.messages,
+            "receive",
+            message
+        );
+    }
 
-        return this.messages
-            ?.receive(message);
+    async deliverMessage(id) {
+        return this.invoke(
+            this.messages,
+            "deliver",
+            id
+        );
+    }
 
+    async messageStatus(id) {
+        return this.invoke(
+            this.messages,
+            "get",
+            id
+        );
+    }
+
+    async messageList() {
+        return this.list(this.messages);
+    }
+
+    async pendingMessages() {
+        return this.list(this.messages, "pending");
+    }
+
+    async messageStatistics() {
+        return this.statistics(this.messages);
     }
 
     /*
@@ -166,19 +326,27 @@ class BridgeAPI {
     */
 
     async networksList() {
-
-        return this.networks
-            ?.list()
-
-            || [];
-
+        return this.list(this.networks);
     }
 
     async network(id) {
+        return this.invoke(
+            this.networks,
+            "get",
+            id
+        );
+    }
 
-        return this.networks
-            ?.get(id);
+    async enabledNetworks() {
+        return this.list(this.networks, "enabled");
+    }
 
+    async connectedNetworks() {
+        return this.list(this.networks, "connected");
+    }
+
+    async networkStatistics() {
+        return this.statistics(this.networks);
     }
 
     /*
@@ -188,19 +356,19 @@ class BridgeAPI {
     */
 
     async assetsList() {
-
-        return this.assets
-            ?.list()
-
-            || [];
-
+        return this.list(this.assets);
     }
 
     async asset(symbol) {
+        return this.invoke(
+            this.assets,
+            "get",
+            symbol
+        );
+    }
 
-        return this.assets
-            ?.get(symbol);
-
+    async assetStatistics() {
+        return this.statistics(this.assets);
     }
 
     /*
@@ -210,51 +378,20 @@ class BridgeAPI {
     */
 
     async dashboard() {
-
         return {
+            bridge: this.bridge?.health?.() || null,
 
-            bridge:
+            transfers: this.statistics(this.transfers),
+            relayer: this.statistics(this.relayer),
+            validators: this.statistics(this.validators),
+            proofs: this.statistics(this.proof),
+            messages: this.statistics(this.messages),
+            networks: this.statistics(this.networks),
+            assets: this.statistics(this.assets),
 
-                this.bridge
-                    ?.health?.(),
-
-            transfers:
-
-                this.transfers
-                    ?.statistics?.(),
-
-            relayer:
-
-                this.relayer
-                    ?.statistics?.(),
-
-            validators:
-
-                this.validators
-                    ?.statistics?.(),
-
-            proofs:
-
-                this.proof
-                    ?.statistics?.(),
-
-            messages:
-
-                this.messages
-                    ?.statistics?.(),
-
-            networks:
-
-                this.networks
-                    ?.statistics?.(),
-
-            assets:
-
-                this.assets
-                    ?.statistics?.()
-
+            timestamp: Date.now(),
+            version: "4.2.0"
         };
-
     }
 
     /*
@@ -264,21 +401,14 @@ class BridgeAPI {
     */
 
     routes() {
-
         return [
-
             "/api/bridge",
-
             "/api/bridge/dashboard",
-
             "/api/bridge/health",
 
             "/api/transfers",
-
             "/api/transfers/:id",
-
             "/api/deposit",
-
             "/api/withdraw",
 
             "/api/relayer",
@@ -286,7 +416,6 @@ class BridgeAPI {
             "/api/validators",
 
             "/api/proofs",
-
             "/api/proofs/verify",
 
             "/api/messages",
@@ -294,9 +423,7 @@ class BridgeAPI {
             "/api/networks",
 
             "/api/assets"
-
         ];
-
     }
 
     /*
@@ -306,17 +433,11 @@ class BridgeAPI {
     */
 
     version() {
-
         return {
-
-            name:
-                "BXS Bridge API",
-
-            version:
-                "3.0.0"
-
+            name: "BXS Bridge API",
+            version: "4.2.0",
+            createdAt: this.createdAt
         };
-
     }
 
     /*
@@ -326,25 +447,36 @@ class BridgeAPI {
     */
 
     health() {
-
-        return {
-
-            online: true,
-
-            service:
-                "bridge-api",
-
-            version:
-                "3.0.0",
-
-            endpoints:
-                this.routes().length,
-
-            timestamp:
-                Date.now()
-
+        const components = {
+            bridge: Boolean(this.bridge),
+            transfers: Boolean(this.transfers),
+            relayer: Boolean(this.relayer),
+            validators: Boolean(this.validators),
+            proof: Boolean(this.proof),
+            messages: Boolean(this.messages),
+            networks: Boolean(this.networks),
+            assets: Boolean(this.assets)
         };
 
+        const available = Object.values(components)
+            .filter(Boolean).length;
+
+        return {
+            online: available > 0,
+            service: "bridge-api",
+            version: "4.2.0",
+
+            initialized: this.initialized,
+
+            components: {
+                available,
+                total: Object.keys(components).length,
+                details: components
+            },
+
+            endpoints: this.routes().length,
+            timestamp: Date.now()
+        };
     }
 
 }
