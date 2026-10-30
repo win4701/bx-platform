@@ -1,15 +1,15 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 SERVER CONFIGURATION
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
-module.exports = {
-
+const server = {
     /*
     ==========================================
     SERVER
@@ -17,53 +17,35 @@ module.exports = {
     */
 
     host:
+        process.env.BXS_HOST || "0.0.0.0",
 
-        process.env.BXS_HOST ||
-
-        "0.0.0.0",
-
-    port:
-
-        Number(
-
-            process.env.BXS_PORT ||
-
-            3000
-
-        ),
+    port: Number(
+        process.env.BXS_PORT || 3000
+    ),
 
     protocol:
+        process.env.BXS_PROTOCOL || "http",
 
-        process.env.BXS_PROTOCOL ||
-
-        "http",
+    trustProxy:
+        process.env.BXS_TRUST_PROXY === "true",
 
     /*
     ==========================================
-    HTTPS
+    HTTPS / TLS
     ==========================================
     */
 
     https: {
-
         enabled:
-
-            process.env.BXS_HTTPS ===
-
-            "true",
+            process.env.BXS_HTTPS === "true",
 
         key:
-
-            process.env.BXS_SSL_KEY ||
-
-            "./certs/server.key",
+            process.env.BXS_SSL_KEY || "./certs/server.key",
 
         cert:
+            process.env.BXS_SSL_CERT || "./certs/server.crt",
 
-            process.env.BXS_SSL_CERT ||
-
-            "./certs/server.crt"
-
+        minVersion: "TLSv1.2"
     },
 
     /*
@@ -73,23 +55,20 @@ module.exports = {
     */
 
     request: {
+        timeout: Number(
+            process.env.BXS_REQUEST_TIMEOUT || 30000
+        ),
 
-        timeout:
+        headersTimeout: Number(
+            process.env.BXS_HEADERS_TIMEOUT || 35000
+        ),
 
-            Number(
-
-                process.env.BXS_REQUEST_TIMEOUT ||
-
-                30000
-
-            ),
+        keepAliveTimeout: Number(
+            process.env.BXS_KEEP_ALIVE_TIMEOUT || 5000
+        ),
 
         limit:
-
-            process.env.BXS_REQUEST_LIMIT ||
-
-            "20mb"
-
+            process.env.BXS_REQUEST_LIMIT || "20mb"
     },
 
     /*
@@ -99,15 +78,27 @@ module.exports = {
     */
 
     websocket: {
-
-        enabled: true,
+        enabled:
+            process.env.BXS_WS_ENABLED !== "false",
 
         path:
+            process.env.BXS_WS_PATH || "/ws",
 
-            process.env.BXS_WS_PATH ||
+        port: Number(
+            process.env.BXS_WS_PORT || 8546
+        ),
 
-            "/ws"
+        heartbeat: {
+            enabled: true,
 
+            interval: Number(
+                process.env.BXS_WS_HEARTBEAT || 30000
+            )
+        },
+
+        maxPayload: Number(
+            process.env.BXS_WS_MAX_PAYLOAD || 1048576
+        )
     },
 
     /*
@@ -117,15 +108,28 @@ module.exports = {
     */
 
     cors: {
-
         enabled: true,
 
         origin:
+            process.env.BXS_CORS || "*",
 
-            process.env.BXS_CORS ||
+        methods: [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+        ],
 
-            "*"
+        allowedHeaders: [
+            "Content-Type",
+            "Authorization",
+            "X-API-Key"
+        ],
 
+        credentials:
+            process.env.BXS_CORS_CREDENTIALS === "true"
     },
 
     /*
@@ -135,29 +139,20 @@ module.exports = {
     */
 
     rateLimit: {
+        enabled:
+            process.env.BXS_RATE_ENABLED !== "false",
 
-        enabled: true,
+        window: Number(
+            process.env.BXS_RATE_WINDOW || 60000
+        ),
 
-        window:
+        max: Number(
+            process.env.BXS_RATE_MAX || 1000
+        ),
 
-            Number(
+        standardHeaders: true,
 
-                process.env.BXS_RATE_WINDOW ||
-
-                60000
-
-            ),
-
-        max:
-
-            Number(
-
-                process.env.BXS_RATE_MAX ||
-
-                1000
-
-            )
-
+        legacyHeaders: false
     },
 
     /*
@@ -167,9 +162,12 @@ module.exports = {
     */
 
     compression: {
+        enabled:
+            process.env.BXS_COMPRESSION !== "false",
 
-        enabled: true
-
+        threshold: Number(
+            process.env.BXS_COMPRESSION_THRESHOLD || 1024
+        )
     },
 
     /*
@@ -179,15 +177,135 @@ module.exports = {
     */
 
     logging: {
-
-        enabled: true,
+        enabled:
+            process.env.BXS_LOGGING !== "false",
 
         level:
+            process.env.BXS_LOG_LEVEL || "info",
 
-            process.env.BXS_LOG_LEVEL ||
+        requestLogging:
+            process.env.BXS_REQUEST_LOGGING !== "false",
 
-            "info"
+        errorLogging: true
+    },
 
+    /*
+    ==========================================
+    GRACEFUL SHUTDOWN
+    ==========================================
+    */
+
+    shutdown: {
+        enabled: true,
+
+        timeout: Number(
+            process.env.BXS_SHUTDOWN_TIMEOUT || 15000
+        )
+    },
+
+    /*
+    ==========================================
+    HEALTH CHECK
+    ==========================================
+    */
+
+    health: {
+        enabled: true,
+
+        path:
+            process.env.BXS_HEALTH_PATH || "/health"
+    }
+};
+
+/*
+==========================================
+CONFIGURATION VALIDATION
+==========================================
+*/
+
+function validateServerConfig(config) {
+    const validProtocols = ["http", "https"];
+
+    if (!config.host || typeof config.host !== "string") {
+        throw new Error("Invalid BXS server host");
     }
 
-};
+    if (
+        !Number.isInteger(config.port) ||
+        config.port < 1 ||
+        config.port > 65535
+    ) {
+        throw new Error("Invalid BXS server port");
+    }
+
+    if (!validProtocols.includes(config.protocol)) {
+        throw new Error("Invalid BXS server protocol");
+    }
+
+    if (
+        config.https.enabled &&
+        (!config.https.key || !config.https.cert)
+    ) {
+        throw new Error("HTTPS requires a key and certificate");
+    }
+
+    if (
+        !Number.isInteger(config.request.timeout) ||
+        config.request.timeout < 1
+    ) {
+        throw new Error("Invalid request timeout");
+    }
+
+    if (
+        !Number.isInteger(config.request.headersTimeout) ||
+        config.request.headersTimeout < 1
+    ) {
+        throw new Error("Invalid headers timeout");
+    }
+
+    if (
+        !Number.isInteger(config.websocket.port) ||
+        config.websocket.port < 1 ||
+        config.websocket.port > 65535
+    ) {
+        throw new Error("Invalid WebSocket port");
+    }
+
+    if (
+        !Number.isInteger(config.websocket.heartbeat.interval) ||
+        config.websocket.heartbeat.interval < 1
+    ) {
+        throw new Error("Invalid WebSocket heartbeat interval");
+    }
+
+    if (
+        !Number.isInteger(config.rateLimit.window) ||
+        config.rateLimit.window < 1 ||
+        !Number.isInteger(config.rateLimit.max) ||
+        config.rateLimit.max < 1
+    ) {
+        throw new Error("Invalid server rate limit configuration");
+    }
+
+    if (
+        config.cors.credentials &&
+        config.cors.origin === "*"
+    ) {
+        throw new Error(
+            "CORS credentials cannot be used with wildcard origin"
+        );
+    }
+
+    if (
+        !Number.isInteger(config.shutdown.timeout) ||
+        config.shutdown.timeout < 1
+    ) {
+        throw new Error("Invalid shutdown timeout");
+    }
+
+    return true;
+}
+
+validateServerConfig(server);
+
+module.exports = server;
