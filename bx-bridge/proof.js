@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 BRIDGE PROOF ENGINE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -13,31 +14,260 @@ const crypto = require("crypto");
 class BridgeProof {
 
     constructor(options = {}) {
+        this.storage = options.storage;
+        this.cache = options.cache;
+        this.config = options.config || {};
 
-        this.storage =
-            options.storage;
+        this.proofs = new Map();
 
-        this.cache =
-            options.cache;
+        this.initialized = false;
+        this.initializing = null;
 
-        this.config =
-            options.config || {};
-
-        this.proofs =
-            new Map();
+        this.storageKey = "bridge.proofs";
+        this.cacheKey = "bridge.proofs";
 
         this.metrics = {
-
             created: 0,
-
             verified: 0,
-
             failed: 0,
-
             revoked: 0
-
         };
+    }
 
+    /*
+    ==========================================
+    HELPERS
+    ==========================================
+    */
+
+    clone(value) {
+        if (value === undefined || value === null) {
+            return value;
+        }
+
+        if (typeof structuredClone === "function") {
+            return structuredClone(value);
+        }
+
+        return JSON.parse(JSON.stringify(value));
+    }
+
+    createError(code, message = code) {
+        const error = new Error(message);
+        error.code = code;
+        return error;
+    }
+
+    /*
+     * Canonical JSON serialization.
+     * Object keys are sorted recursively so that
+     * equivalent objects produce the same hash.
+     */
+    canonicalize(value) {
+        if (value === null || typeof value !== "object") {
+            if (typeof value === "number" && !Number.isFinite(value)) {
+                throw this.createError("INVALID_PROOF_DATA");
+            }
+
+            if (typeof value === "bigint" ||
+                typeof value === "function" ||
+                typeof value === "symbol" ||
+                typeof value === "undefined") {
+                throw this.createError("UNSUPPORTED_PROOF_DATA_TYPE");
+            }
+
+            return JSON.stringify(value);
+        }
+
+        if (Array.isArray(value)) {
+            return "[" + value.map(item => this.canonicalize(item)).join(",") + "]";
+        }
+
+        const keys = Object.keys(value).sort();
+
+        const entries = keys.map(key => {
+            const item = value[key];
+
+            if (
+                typeof item === "undefined" ||
+                typeof item === "function" ||
+                typeof item === "symbol"
+            ) {
+                throw this.createError("UNSUPPORTED_PROOF_DATA_TYPE");
+            }
+
+            return JSON.stringify(key) + ":" + this.canonicalize(item);
+        });
+
+        return "{" + entries.join(",") + "}";
+    }
+
+    /*
+     * Only immutable proof statement fields are hashed.
+     * Mutable lifecycle metadata is deliberately excluded.
+     */
+    getProofPayload(proof) {
+        return {
+            id: proof.id,
+            sourceNetwork: proof.sourceNetwork,
+            destinationNetwork: proof.destinationNetwork,
+            transactionHash: proof.transactionHash,
+            blockHash: proof.blockHash,
+            blockHeight: proof.blockHeight,
+            merkleRoot: proof.merkleRoot,
+            receiptHash: proof.receiptHash,
+            validatorSignatures: proof.validatorSignatures || [],
+            createdAt: proof.createdAt
+        };
+    }
+
+    validateInput(data) {
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+            throw this.createError("INVALID_PROOF_INPUT");
+        }
+
+        const fields = [
+            "sourceNetwork",
+            "destinationNetwork",
+            "transactionHash",
+            "blockHash",
+            "merkleRoot",
+            "receiptHash"
+        ];
+
+        for (const field of fields) {
+            const value = data[field];
+
+            if (
+                value !== undefined &&
+                value !== null &&
+                typeof value !== "string"
+            ) {
+                throw this.createError("INVALID_PROOF_FIELD_" + field.toUpperCase());
+            }
+        }
+
+        if (
+            data.blockHeight !== undefined &&
+            data.blockHeight !== null &&
+            (
+                !Number.isSafeInteger(data.blockHeight) ||
+                data.blockHeight < 0
+            )
+        ) {
+            throw this.createError("INVALID_PROOF_BLOCK_HEIGHT");
+        }
+
+        if (
+            data.validatorSignatures !== undefined &&
+            !Array.isArray(data.validatorSignatures)
+        ) {
+            throw this.createError("INVALID_VALIDATOR_SIGNATURES");
+        }
+
+        return this.clone(data);
+    }
+
+    /*
+    ==========================================
+    INITIALIZATION
+    ==========================================
+    */
+
+    async initialize() {
+        if (this.initialized) {
+            return this.statistics();
+        }
+
+        if (this.initializing) {
+            return this.initializing;
+        }
+
+        this.initializing = this._initialize();
+
+        try {
+            return await this.initializing;
+        } finally {
+            this.initializing = null;
+        }
+    }
+
+    async _initialize() {
+        let stored = [];
+
+        if (this.storage) {
+            if (typeof this.storage.get !== "function") {
+                throw this.createError("INVALID_PROOF_STORAGE");
+            }
+
+            stored = await this.storage.get(this.storageKey);
+        }
+
+        if (
+            stored !== null &&
+            stored !== undefined &&
+            !Array.isArray(stored)
+        ) {
+            throw this.createError("INVALID_STORED_PROOFS");
+        }
+
+        const restored = new Map();
+
+        for (const item of stored || []) {
+            if (
+                !item ||
+                typeof item.id !== "string" ||
+                !item.id ||
+                typeof item.hash !== "string"
+            ) {
+                throw this.createError("INVALID_STORED_PROOF");
+            }
+
+            if (restored.has(item.id)) {
+                throw this.createError("DUPLICATE_STORED_PROOF");
+            }
+
+            if (!["VALID", "REVOKED"].includes(item.status)) {
+                throw this.createError("INVALID_STORED_PROOF_STATUS");
+            }
+
+            const proof = this.clone(item);
+
+            // Verify integrity without changing lifecycle state.
+            const expectedHash = this.hash(
+                this.getProofPayload(proof)
+            );
+
+            if (expectedHash !== proof.hash) {
+                throw this.createError("STORED_PROOF_INTEGRITY_FAILURE");
+            }
+
+            restored.set(proof.id, proof);
+        }
+
+        this.proofs = restored;
+
+        this.recalculateMetrics();
+
+        this.initialized = true;
+
+        await this.warmCache();
+
+        return this.statistics();
+    }
+
+    recalculateMetrics() {
+        const list = Array.from(this.proofs.values());
+
+        this.metrics.created = list.length;
+
+        this.metrics.revoked = list.filter(
+            proof => proof.status === "REVOKED"
+        ).length;
     }
 
     /*
@@ -47,64 +277,47 @@ class BridgeProof {
     */
 
     async create(data = {}) {
+        const input = this.validateInput(data);
 
         const proof = {
+            id: crypto.randomUUID(),
 
-            id:
-                crypto.randomUUID(),
+            sourceNetwork: input.sourceNetwork,
+            destinationNetwork: input.destinationNetwork,
 
-            sourceNetwork:
-                data.sourceNetwork,
+            transactionHash: input.transactionHash,
+            blockHash: input.blockHash,
+            blockHeight: input.blockHeight,
 
-            destinationNetwork:
-                data.destinationNetwork,
+            merkleRoot: input.merkleRoot,
+            receiptHash: input.receiptHash,
 
-            transactionHash:
-                data.transactionHash,
+            validatorSignatures: input.validatorSignatures || [],
 
-            blockHash:
-                data.blockHash,
+            status: "VALID",
 
-            blockHeight:
-                data.blockHeight,
+            createdAt: Date.now(),
 
-            merkleRoot:
-                data.merkleRoot,
-
-            receiptHash:
-                data.receiptHash,
-
-            validatorSignatures:
-                data.validatorSignatures ||
-
-                [],
-
-            status:
-                "VALID",
-
-            createdAt:
-                Date.now()
-
+            verifiedAt: null,
+            revokedAt: null
         };
 
-        proof.hash =
-
-            this.hash(proof);
-
-        this.proofs.set(
-
-            proof.id,
-
-            proof
-
+        proof.hash = this.hash(
+            this.getProofPayload(proof)
         );
+
+        this.proofs.set(proof.id, proof);
+
+        try {
+            await this.persist();
+        } catch (error) {
+            this.proofs.delete(proof.id);
+            throw error;
+        }
 
         this.metrics.created++;
 
-        await this.persist();
-
-        return proof;
-
+        return this.clone(proof);
     }
 
     /*
@@ -114,52 +327,71 @@ class BridgeProof {
     */
 
     async verify(input) {
+        let proof;
 
-        const proof =
-
-            typeof input === "string"
-
-                ? this.get(input)
-
-                : input;
+        if (typeof input === "string") {
+            proof = this.proofs.get(input);
+        } else if (input && typeof input === "object") {
+            proof = input;
+        }
 
         if (!proof) {
-
             this.metrics.failed++;
-
             return false;
-
         }
 
-        const valid =
-
-            proof.hash ===
-
-            this.hash({
-
-                ...proof,
-
-                hash: undefined
-
-            });
-
-        if (valid) {
-
-            proof.verifiedAt =
-                Date.now();
-
-            this.metrics.verified++;
-
-        }
-
-        else {
-
+        if (proof.status === "REVOKED") {
             this.metrics.failed++;
-
+            return false;
         }
 
-        return valid;
+        if (
+            typeof proof.id !== "string" ||
+            typeof proof.hash !== "string"
+        ) {
+            this.metrics.failed++;
+            return false;
+        }
 
+        let valid = false;
+
+        try {
+            const expectedHash = this.hash(
+                this.getProofPayload(proof)
+            );
+
+            valid = expectedHash === proof.hash;
+        } catch {
+            valid = false;
+        }
+
+        if (!valid) {
+            this.metrics.failed++;
+            return false;
+        }
+
+        if (this.proofs.has(proof.id)) {
+            const stored = this.proofs.get(proof.id);
+
+            if (stored.status === "REVOKED") {
+                this.metrics.failed++;
+                return false;
+            }
+
+            // Ensure supplied data matches the stored proof.
+            if (stored.hash !== proof.hash) {
+                this.metrics.failed++;
+                return false;
+            }
+
+            stored.verifiedAt = Date.now();
+
+            await this.persist();
+        }
+
+        this.metrics.verified++;
+
+        return true;
     }
 
     /*
@@ -169,28 +401,31 @@ class BridgeProof {
     */
 
     async revoke(id) {
-
-        const proof =
-            this.get(id);
+        const proof = this.proofs.get(id);
 
         if (!proof) {
-
             return false;
-
         }
 
-        proof.status =
-            "REVOKED";
+        if (proof.status === "REVOKED") {
+            return true;
+        }
 
-        proof.revokedAt =
-            Date.now();
+        const previous = this.clone(proof);
+
+        proof.status = "REVOKED";
+        proof.revokedAt = Date.now();
+
+        try {
+            await this.persist();
+        } catch (error) {
+            this.proofs.set(id, previous);
+            throw error;
+        }
 
         this.metrics.revoked++;
 
-        await this.persist();
-
         return true;
-
     }
 
     /*
@@ -200,27 +435,12 @@ class BridgeProof {
     */
 
     hash(data) {
-
-        const copy = {
-
-            ...data
-
-        };
-
-        delete copy.hash;
+        const payload = this.canonicalize(data);
 
         return crypto
-
             .createHash("sha256")
-
-            .update(
-
-                JSON.stringify(copy)
-
-            )
-
+            .update(payload, "utf8")
             .digest("hex");
-
     }
 
     /*
@@ -230,9 +450,7 @@ class BridgeProof {
     */
 
     exists(id) {
-
         return this.proofs.has(id);
-
     }
 
     /*
@@ -242,11 +460,7 @@ class BridgeProof {
     */
 
     get(id) {
-
-        return this.proofs.get(id)
-
-            || null;
-
+        return this.clone(this.proofs.get(id) || null);
     }
 
     /*
@@ -256,13 +470,8 @@ class BridgeProof {
     */
 
     list() {
-
-        return Array.from(
-
-            this.proofs.values()
-
-        );
-
+        return Array.from(this.proofs.values())
+            .map(proof => this.clone(proof));
     }
 
     /*
@@ -272,18 +481,9 @@ class BridgeProof {
     */
 
     valid() {
-
-        return this.list()
-
-            .filter(
-
-                proof =>
-
-                    proof.status ===
-                    "VALID"
-
-            );
-
+        return this.list().filter(
+            proof => proof.status === "VALID"
+        );
     }
 
     /*
@@ -293,18 +493,9 @@ class BridgeProof {
     */
 
     revoked() {
-
-        return this.list()
-
-            .filter(
-
-                proof =>
-
-                    proof.status ===
-                    "REVOKED"
-
-            );
-
+        return this.list().filter(
+            proof => proof.status === "REVOKED"
+        );
     }
 
     /*
@@ -314,43 +505,19 @@ class BridgeProof {
     */
 
     search(keyword) {
+        const query = String(keyword ?? "").toLowerCase().trim();
 
-        keyword =
+        if (!query) {
+            return [];
+        }
 
-            String(keyword)
-
-                .toLowerCase();
-
-        return this.list()
-
-            .filter(
-
-                proof =>
-
-                    proof.id
-
-                        .toLowerCase()
-
-                        .includes(keyword)
-
-                    ||
-
-                    proof.transactionHash
-
-                        ?.toLowerCase()
-
-                        .includes(keyword)
-
-                    ||
-
-                    proof.blockHash
-
-                        ?.toLowerCase()
-
-                        .includes(keyword)
-
-            );
-
+        return this.list().filter(proof =>
+            proof.id.toLowerCase().includes(query) ||
+            String(proof.transactionHash || "").toLowerCase().includes(query) ||
+            String(proof.blockHash || "").toLowerCase().includes(query) ||
+            String(proof.sourceNetwork || "").toLowerCase().includes(query) ||
+            String(proof.destinationNetwork || "").toLowerCase().includes(query)
+        );
     }
 
     /*
@@ -360,21 +527,21 @@ class BridgeProof {
     */
 
     async persist() {
+        const data = this.list();
 
-        if (!this.storage) {
+        if (this.storage) {
+            if (typeof this.storage.set !== "function") {
+                throw this.createError("INVALID_PROOF_STORAGE");
+            }
 
-            return;
-
+            await this.storage.set(this.storageKey, data);
         }
 
-        await this.storage.set(
+        if (this.cache && typeof this.cache.set === "function") {
+            await this.cache.set(this.cacheKey, data);
+        }
 
-            "bridge.proofs",
-
-            this.list()
-
-        );
-
+        return true;
     }
 
     /*
@@ -384,21 +551,17 @@ class BridgeProof {
     */
 
     async warmCache() {
-
         if (!this.cache) {
-
-            return;
-
+            return false;
         }
 
-        await this.cache.set(
+        if (typeof this.cache.set !== "function") {
+            throw this.createError("INVALID_PROOF_CACHE");
+        }
 
-            "bridge.proofs",
+        await this.cache.set(this.cacheKey, this.list());
 
-            this.list()
-
-        );
-
+        return true;
     }
 
     /*
@@ -408,29 +571,23 @@ class BridgeProof {
     */
 
     statistics() {
+        const list = this.list();
 
         return {
+            total: list.length,
 
-            total:
-                this.proofs.size,
+            valid: list.filter(
+                proof => proof.status === "VALID"
+            ).length,
 
-            valid:
-                this.valid().length,
+            revoked: list.filter(
+                proof => proof.status === "REVOKED"
+            ).length,
 
-            revoked:
-                this.revoked().length,
-
-            created:
-                this.metrics.created,
-
-            verified:
-                this.metrics.verified,
-
-            failed:
-                this.metrics.failed
-
+            created: this.metrics.created,
+            verified: this.metrics.verified,
+            failed: this.metrics.failed
         };
-
     }
 
     /*
@@ -440,25 +597,22 @@ class BridgeProof {
     */
 
     health() {
-
         return {
+            online: this.initialized,
 
-            online: true,
+            service: "bridge-proof",
 
-            service:
-                "bridge-proof",
+            version: "4.2.0",
 
-            proofs:
-                this.proofs.size,
+            proofs: this.proofs.size,
 
-            statistics:
-                this.statistics(),
+            storage: Boolean(this.storage),
+            cache: Boolean(this.cache),
 
-            timestamp:
-                Date.now()
+            statistics: this.statistics(),
 
+            timestamp: Date.now()
         };
-
     }
 
 }
