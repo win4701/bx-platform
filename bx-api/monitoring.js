@@ -1,7 +1,8 @@
+
 /* =========================================================
  * BXS Network — bx-api/monitoring.js
- * Version 3
- * Monitoring API client
+ * Version: 4.2.0
+ * Monitoring API Client
  * Browser + CommonJS compatible
  * ========================================================= */
 
@@ -15,46 +16,168 @@
       this.code = options.code || "MONITORING_ERROR";
       this.status = options.status ?? null;
       this.details = options.details ?? null;
+
+      if (options.cause !== undefined) {
+        this.cause = options.cause;
+      }
     }
   }
 
-  const BXMonitoring = {
-    config: {
-      prefix: "/monitoring",
-      timeout: 15000,
-      cacheTTL: 2000,
-      maxCacheEntries: 200,
-      defaultLimit: 20,
-      maxLimit: 100,
-    },
+  const DEFAULT_CONFIG = Object.freeze({
+    prefix: "/monitoring",
+    timeout: 15000,
+    cacheTTL: 2000,
+    maxCacheEntries: 200,
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
 
+  const REQUEST_OPTION_KEYS = new Set([
+    "client",
+    "timeout",
+    "signal",
+    "headers",
+    "credentials",
+    "cache",
+    "query",
+    "filters",
+    "page",
+    "limit",
+    "sort",
+    "order",
+    "from",
+    "to",
+    "silent",
+  ]);
+
+  const BXMonitoring = {
+    version: "4.2.0",
+
+    config: { ...DEFAULT_CONFIG },
     client: null,
     initialized: false,
+
     cache: new Map(),
     inflight: new Map(),
+    controllers: new Map(),
     events: new Map(),
 
+    requestSequence: 0,
+
+    // =======================================================
+    // Initialization
+    // =======================================================
+
     initialize(options = {}) {
-      this.config = { ...this.config, ...options };
-      this.client =
-        options.client ||
+      this.requireObject(options, "Initialization options");
+
+      const { client, ...config } = options;
+
+      this.config = {
+        ...DEFAULT_CONFIG,
+        ...this.config,
+        ...config,
+      };
+
+      this.validateConfig();
+
+      const resolvedClient =
+        client ||
         root.BXAPI ||
         root.$api ||
         this.client;
 
+      if (resolvedClient) {
+        this.setClient(resolvedClient);
+      }
+
       this.initialized = true;
+
+      this.emit("initialized", this.getStatus());
+
       return this;
     },
 
     configure(options = {}) {
-      this.config = { ...this.config, ...options };
+      this.requireObject(options, "Configuration options");
 
-      if (options.client) {
-        this.setClient(options.client);
+      const { client, ...config } = options;
+
+      const previousConfig = this.config;
+
+      this.config = {
+        ...this.config,
+        ...config,
+      };
+
+      try {
+        this.validateConfig();
+      } catch (error) {
+        this.config = previousConfig;
+        throw error;
       }
 
-      this.emit("configured", { ...this.config });
+      if (client) {
+        this.setClient(client);
+      }
+
+      this.clearCache();
+
+      this.emit("configured", {
+        ...this.config,
+      });
+
       return this;
+    },
+
+    validateConfig() {
+      const config = this.config;
+
+      if (
+        typeof config.prefix !== "string" ||
+        !config.prefix.trim()
+      ) {
+        throw new BXMonitoringError("Invalid API prefix.", {
+          code: "INVALID_CONFIG",
+        });
+      }
+
+      const positiveValues = [
+        "timeout",
+        "maxCacheEntries",
+        "defaultLimit",
+        "maxLimit",
+      ];
+
+      for (const key of positiveValues) {
+        if (
+          !Number.isFinite(config[key]) ||
+          config[key] <= 0
+        ) {
+          throw new BXMonitoringError(
+            `Invalid configuration value: ${key}.`,
+            { code: "INVALID_CONFIG" }
+          );
+        }
+      }
+
+      if (
+        !Number.isFinite(config.cacheTTL) ||
+        config.cacheTTL < 0
+      ) {
+        throw new BXMonitoringError(
+          "cacheTTL must be zero or a positive number.",
+          { code: "INVALID_CONFIG" }
+        );
+      }
+
+      config.maxCacheEntries = Math.floor(config.maxCacheEntries);
+      config.defaultLimit = Math.floor(config.defaultLimit);
+      config.maxLimit = Math.floor(config.maxLimit);
+
+      if (config.defaultLimit > config.maxLimit) {
+        config.defaultLimit = config.maxLimit;
+      }
     },
 
     setClient(client) {
@@ -67,7 +190,13 @@
 
       this.client = client;
       this.initialized = true;
+
       this.clearCache();
+
+      this.emit("client:changed", {
+        clientAvailable: true,
+      });
+
       return this;
     },
 
@@ -76,7 +205,10 @@
         this.client = root.BXAPI || root.$api || null;
       }
 
-      if (!this.client || typeof this.client.request !== "function") {
+      if (
+        !this.client ||
+        typeof this.client.request !== "function"
+      ) {
         throw new BXMonitoringError(
           "BXAPI client is unavailable. Load api.js before monitoring.js.",
           { code: "CLIENT_UNAVAILABLE" }
@@ -86,12 +218,31 @@
       return this.client;
     },
 
+    // =======================================================
+    // Endpoint and validation helpers
+    // =======================================================
+
     endpoint(path = "") {
-      const prefix = `/${String(this.config.prefix || "/monitoring")
+      const prefix = `/${String(this.config.prefix)
         .replace(/^\/+|\/+$/g, "")}`;
 
-      const suffix = String(path).replace(/^\/+/g, "");
-      return suffix ? `${prefix}/${suffix}` : prefix;
+      const suffix = String(path).replace(/^\/+/, "");
+
+      if (
+        suffix.includes("?") ||
+        suffix.includes("#") ||
+        suffix.split("/").some(
+          (part) => part === "." || part === ".."
+        )
+      ) {
+        throw new BXMonitoringError("Invalid endpoint path.", {
+          code: "INVALID_ENDPOINT",
+        });
+      }
+
+      return suffix
+        ? `${prefix}/${suffix}`
+        : prefix;
     },
 
     encode(value, name = "id") {
@@ -108,27 +259,104 @@
       return encodeURIComponent(String(value).trim());
     },
 
+    requireObject(value, label = "Payload") {
+      if (
+        !value ||
+        typeof value !== "object" ||
+        Array.isArray(value)
+      ) {
+        throw new BXMonitoringError(
+          `${label} must be an object.`,
+          { code: "INVALID_ARGUMENT" }
+        );
+      }
+
+      return value;
+    },
+
+    // =======================================================
+    // Query and pagination
+    // =======================================================
+
     pagination(options = {}) {
+      const page = Number(options.page);
+      const limit = Number(options.limit);
+
       return {
-        page: Math.max(1, Number(options.page) || 1),
+        page:
+          Number.isFinite(page) && page > 0
+            ? Math.floor(page)
+            : 1,
+
         limit: Math.min(
           this.config.maxLimit,
-          Math.max(1, Number(options.limit) || this.config.defaultLimit)
+          Math.max(
+            1,
+            Number.isFinite(limit) && limit > 0
+              ? Math.floor(limit)
+              : this.config.defaultLimit
+          )
         ),
-        ...(options.sort ? { sort: options.sort } : {}),
-        ...(options.order ? { order: options.order } : {}),
-        ...(options.from ? { from: options.from } : {}),
-        ...(options.to ? { to: options.to } : {}),
+
+        ...(options.sort !== undefined
+          ? { sort: options.sort }
+          : {}),
+
+        ...(options.order !== undefined
+          ? { order: options.order }
+          : {}),
+
+        ...(options.from !== undefined
+          ? { from: options.from }
+          : {}),
+
+        ...(options.to !== undefined
+          ? { to: options.to }
+          : {}),
       };
     },
 
+    buildQuery(options = {}) {
+      const query = {
+        ...this.pagination(options),
+      };
+
+      if (
+        options.filters &&
+        typeof options.filters === "object" &&
+        !Array.isArray(options.filters)
+      ) {
+        Object.assign(query, options.filters);
+      }
+
+      if (
+        options.query &&
+        typeof options.query === "object" &&
+        !Array.isArray(options.query)
+      ) {
+        Object.assign(query, options.query);
+      }
+
+      return query;
+    },
+
+    // =======================================================
+    // Cache
+    // =======================================================
+
     cacheKey(method, endpoint, query) {
-      let serialized = "";
+      let serialized;
 
       try {
         serialized = JSON.stringify(query || {});
-      } catch {
-        serialized = "";
+      } catch (error) {
+        throw new BXMonitoringError(
+          "Query cannot be serialized.",
+          {
+            code: "INVALID_QUERY",
+            cause: error,
+          }
+        );
       }
 
       return `${method}:${endpoint}:${serialized}`;
@@ -136,73 +364,140 @@
 
     getCached(key) {
       const entry = this.cache.get(key);
-      if (!entry) return undefined;
+
+      if (!entry) {
+        return {
+          hit: false,
+          value: undefined,
+        };
+      }
 
       if (Date.now() >= entry.expiresAt) {
         this.cache.delete(key);
-        return undefined;
+
+        return {
+          hit: false,
+          value: undefined,
+        };
       }
 
+      // Refresh LRU position.
       this.cache.delete(key);
       this.cache.set(key, entry);
-      return entry.value;
+
+      return {
+        hit: true,
+        value: entry.value,
+      };
     },
 
     setCached(key, value) {
-      if (this.config.cacheTTL <= 0) return;
+      if (this.config.cacheTTL <= 0) {
+        return this;
+      }
 
       this.cache.delete(key);
+
       this.cache.set(key, {
         value,
         expiresAt: Date.now() + this.config.cacheTTL,
       });
 
-      while (this.cache.size > this.config.maxCacheEntries) {
-        this.cache.delete(this.cache.keys().next().value);
+      while (
+        this.cache.size > this.config.maxCacheEntries
+      ) {
+        const oldestKey = this.cache.keys().next().value;
+        this.cache.delete(oldestKey);
       }
+
+      return this;
     },
 
     clearCache(pattern) {
-      if (!pattern) {
+      if (pattern === undefined || pattern === null) {
         this.cache.clear();
-        return;
+        return this;
       }
 
       for (const key of this.cache.keys()) {
-        if (key.includes(pattern)) this.cache.delete(key);
-      }
-    },
-
-    async request(method, path, data, options = {}) {
-      const client = this.getClient();
-      const verb = String(method || "GET").toUpperCase();
-      const endpoint = this.endpoint(path);
-      const useCache = verb === "GET" && options.cache !== false;
-      const key = this.cacheKey(verb, endpoint, options.query);
-
-      if (useCache) {
-        const cached = this.getCached(key);
-        if (cached !== undefined) return cached;
-
-        if (!options.signal && this.inflight.has(key)) {
-          return this.inflight.get(key);
+        if (key.includes(String(pattern))) {
+          this.cache.delete(key);
         }
       }
 
+      return this;
+    },
+
+    // =======================================================
+    // Request management
+    // =======================================================
+
+    async request(method, path, data = null, options = {}) {
+      this.requireObject(options, "Request options");
+
+      const client = this.getClient();
+      const verb = String(method || "GET").toUpperCase();
+      const endpoint = this.endpoint(path);
+
+      const query = options.query;
+
+      const useCache =
+        verb === "GET" &&
+        options.cache !== false &&
+        !options.signal;
+
+      const key = this.cacheKey(
+        verb,
+        endpoint,
+        query
+      );
+
+      if (useCache) {
+        const cached = this.getCached(key);
+
+        if (cached.hit) {
+          return cached.value;
+        }
+
+        const existing = this.inflight.get(key);
+
+        if (existing) {
+          return existing.promise;
+        }
+      }
+
+      const requestId = ++this.requestSequence;
+
+      const controller = options.signal
+        ? null
+        : new AbortController();
+
+      if (controller) {
+        this.controllers.set(requestId, controller);
+      }
+
+      const requestOptions = {
+        timeout: options.timeout ?? this.config.timeout,
+        query,
+        headers: options.headers,
+        signal: options.signal || controller?.signal,
+        credentials: options.credentials,
+        silent: options.silent ?? false,
+      };
+
       const execute = async () => {
+        this.emit("request", {
+          id: requestId,
+          method: verb,
+          endpoint,
+        });
+
         try {
           const result = await client.request(
             verb,
             endpoint,
             data,
-            {
-              timeout: options.timeout ?? this.config.timeout,
-              query: options.query,
-              headers: options.headers,
-              signal: options.signal,
-              credentials: options.credentials,
-              silent: false,
-            }
+            requestOptions
           );
 
           if (useCache) {
@@ -211,48 +506,119 @@
             this.clearCache();
           }
 
-          this.emit("response", { method: verb, endpoint, result });
+          this.emit("response", {
+            id: requestId,
+            method: verb,
+            endpoint,
+            result,
+          });
+
           return result;
         } catch (error) {
           const normalized =
             error instanceof BXMonitoringError
               ? error
               : new BXMonitoringError(
-                  error?.message || "Monitoring request failed.",
+                  error?.message ||
+                    "Monitoring request failed.",
                   {
                     code: error?.code || "REQUEST_FAILED",
-                    status: error?.status ?? error?.statusCode ?? null,
+                    status:
+                      error?.status ??
+                      error?.statusCode ??
+                      null,
                     details: error?.details ?? null,
+                    cause: error,
                   }
                 );
 
           this.emit("error", {
+            id: requestId,
             method: verb,
             endpoint,
             error: normalized,
           });
 
           throw normalized;
+        } finally {
+          if (controller) {
+            this.controllers.delete(requestId);
+          }
+
+          if (
+            useCache &&
+            this.inflight.get(key)?.requestId === requestId
+          ) {
+            this.inflight.delete(key);
+          }
+
+          this.emit("request:complete", {
+            id: requestId,
+            method: verb,
+            endpoint,
+          });
         }
       };
 
-      if (useCache && !options.signal) {
-        const promise = execute();
-        this.inflight.set(key, promise);
+      // Start on the next microtask so the inflight entry
+      // is registered before execute() reaches its finally.
+      const promise = Promise.resolve().then(execute);
 
-        try {
-          return await promise;
-        } finally {
-          this.inflight.delete(key);
-        }
+      if (useCache) {
+        this.inflight.set(key, {
+          requestId,
+          promise,
+        });
       }
 
-      return execute();
+      return promise;
     },
 
-    // -------------------------------------------------------
+    abortRequest(requestId, reason = "Request cancelled") {
+      const controller = this.controllers.get(requestId);
+
+      if (!controller) {
+        return false;
+      }
+
+      controller.abort(reason);
+      this.controllers.delete(requestId);
+
+      this.emit("request:aborted", {
+        id: requestId,
+        reason,
+      });
+
+      return true;
+    },
+
+    abortAll(reason = "Monitoring requests cancelled") {
+      let count = 0;
+
+      for (const [id, controller] of this.controllers) {
+        controller.abort(reason);
+        count += 1;
+
+        this.emit("request:aborted", {
+          id,
+          reason,
+        });
+      }
+
+      this.controllers.clear();
+      this.inflight.clear();
+
+      this.emit("requests:aborted", {
+        count,
+        reason,
+      });
+
+      return count;
+    },
+
+    // =======================================================
     // System health and status
-    // -------------------------------------------------------
+    // =======================================================
 
     getHealth(options = {}) {
       return this.request("GET", "health", null, {
@@ -289,29 +655,36 @@
       });
     },
 
-    // -------------------------------------------------------
+    // =======================================================
     // Nodes and network
-    // -------------------------------------------------------
+    // =======================================================
 
     getNodes(options = {}) {
       return this.request("GET", "nodes", null, {
         ...options,
-        query: this.pagination(options),
+        query: this.buildQuery(options),
       });
     },
 
     getNode(nodeId, options = {}) {
-      const id = this.encode(nodeId, "nodeId");
-      return this.request("GET", `nodes/${id}`, null, options);
+      return this.request(
+        "GET",
+        `nodes/${this.encode(nodeId, "nodeId")}`,
+        null,
+        options
+      );
     },
 
     getNodeHealth(nodeId, options = {}) {
-      const id = this.encode(nodeId, "nodeId");
-
-      return this.request("GET", `nodes/${id}/health`, null, {
-        ...options,
-        cache: false,
-      });
+      return this.request(
+        "GET",
+        `nodes/${this.encode(nodeId, "nodeId")}/health`,
+        null,
+        {
+          ...options,
+          cache: false,
+        }
+      );
     },
 
     getNetworkMetrics(options = {}) {
@@ -321,13 +694,13 @@
     getPeers(options = {}) {
       return this.request("GET", "peers", null, {
         ...options,
-        query: this.pagination(options),
+        query: this.buildQuery(options),
       });
     },
 
-    // -------------------------------------------------------
+    // =======================================================
     // Blockchain metrics
-    // -------------------------------------------------------
+    // =======================================================
 
     getChainMetrics(options = {}) {
       return this.request("GET", "chain", null, options);
@@ -353,9 +726,9 @@
       return this.request("GET", "validators", null, options);
     },
 
-    // -------------------------------------------------------
+    // =======================================================
     // Resource usage
-    // -------------------------------------------------------
+    // =======================================================
 
     getResourceUsage(options = {}) {
       return this.request("GET", "resources", null, options);
@@ -377,178 +750,219 @@
       return this.request("GET", "resources/process", null, options);
     },
 
-    // -------------------------------------------------------
+    // =======================================================
     // Logs
-    // -------------------------------------------------------
+    // =======================================================
 
     getLogs(options = {}) {
       return this.request("GET", "logs", null, {
         ...options,
-        query: this.pagination(options),
+        query: this.buildQuery(options),
         cache: options.cache ?? false,
       });
     },
 
     getLog(logId, options = {}) {
-      const id = this.encode(logId, "logId");
-      return this.request("GET", `logs/${id}`, null, options);
+      return this.request(
+        "GET",
+        `logs/${this.encode(logId, "logId")}`,
+        null,
+        options
+      );
     },
 
-    searchLogs(query, options = {}) {
-      if (!query || typeof query !== "object") {
-        throw new BXMonitoringError("Log search filters are required.", {
-          code: "INVALID_ARGUMENT",
-        });
-      }
+    searchLogs(filters, options = {}) {
+      this.requireObject(filters, "Log search filters");
 
       return this.request("GET", "logs/search", null, {
         ...options,
-        query: { ...this.pagination(options), ...query },
+        query: {
+          ...this.buildQuery(options),
+          ...filters,
+        },
         cache: false,
       });
     },
 
-    // -------------------------------------------------------
+    // =======================================================
     // Alerts
-    // -------------------------------------------------------
+    // =======================================================
 
     getAlerts(options = {}) {
       return this.request("GET", "alerts", null, {
         ...options,
-        query: this.pagination(options),
+        query: this.buildQuery(options),
       });
     },
 
     getAlert(alertId, options = {}) {
-      const id = this.encode(alertId, "alertId");
-      return this.request("GET", `alerts/${id}`, null, options);
+      return this.request(
+        "GET",
+        `alerts/${this.encode(alertId, "alertId")}`,
+        null,
+        options
+      );
     },
 
     createAlert(payload, options = {}) {
       this.requireObject(payload, "Alert payload");
-      return this.request("POST", "alerts", payload, options);
-    },
-
-    updateAlert(alertId, payload, options = {}) {
-      const id = this.encode(alertId, "alertId");
-      this.requireObject(payload, "Alert payload");
-
-      return this.request("PATCH", `alerts/${id}`, payload, options);
-    },
-
-    acknowledgeAlert(alertId, payload = {}, options = {}) {
-      const id = this.encode(alertId, "alertId");
 
       return this.request(
         "POST",
-        `alerts/${id}/acknowledge`,
+        "alerts",
+        payload,
+        options
+      );
+    },
+
+    updateAlert(alertId, payload, options = {}) {
+      this.requireObject(payload, "Alert payload");
+
+      return this.request(
+        "PATCH",
+        `alerts/${this.encode(alertId, "alertId")}`,
+        payload,
+        options
+      );
+    },
+
+    acknowledgeAlert(alertId, payload = {}, options = {}) {
+      this.requireObject(payload, "Acknowledgement payload");
+
+      return this.request(
+        "POST",
+        `alerts/${this.encode(alertId, "alertId")}/acknowledge`,
         payload,
         options
       );
     },
 
     resolveAlert(alertId, payload = {}, options = {}) {
-      const id = this.encode(alertId, "alertId");
+      this.requireObject(payload, "Resolution payload");
 
       return this.request(
         "POST",
-        `alerts/${id}/resolve`,
+        `alerts/${this.encode(alertId, "alertId")}/resolve`,
         payload,
         options
       );
     },
 
     deleteAlert(alertId, options = {}) {
-      const id = this.encode(alertId, "alertId");
-      return this.request("DELETE", `alerts/${id}`, null, options);
+      return this.request(
+        "DELETE",
+        `alerts/${this.encode(alertId, "alertId")}`,
+        null,
+        options
+      );
     },
 
-    // -------------------------------------------------------
+    // =======================================================
     // Incidents
-    // -------------------------------------------------------
+    // =======================================================
 
     getIncidents(options = {}) {
       return this.request("GET", "incidents", null, {
         ...options,
-        query: this.pagination(options),
+        query: this.buildQuery(options),
       });
     },
 
     getIncident(incidentId, options = {}) {
-      const id = this.encode(incidentId, "incidentId");
-      return this.request("GET", `incidents/${id}`, null, options);
+      return this.request(
+        "GET",
+        `incidents/${this.encode(incidentId, "incidentId")}`,
+        null,
+        options
+      );
     },
 
     createIncident(payload, options = {}) {
       this.requireObject(payload, "Incident payload");
-      return this.request("POST", "incidents", payload, options);
-    },
-
-    updateIncident(incidentId, payload, options = {}) {
-      const id = this.encode(incidentId, "incidentId");
-      this.requireObject(payload, "Incident payload");
-
-      return this.request("PATCH", `incidents/${id}`, payload, options);
-    },
-
-    closeIncident(incidentId, payload = {}, options = {}) {
-      const id = this.encode(incidentId, "incidentId");
 
       return this.request(
         "POST",
-        `incidents/${id}/close`,
+        "incidents",
         payload,
         options
       );
     },
 
-    // -------------------------------------------------------
-    // Historical data and reporting
-    // -------------------------------------------------------
+    updateIncident(incidentId, payload, options = {}) {
+      this.requireObject(payload, "Incident payload");
+
+      return this.request(
+        "PATCH",
+        `incidents/${this.encode(incidentId, "incidentId")}`,
+        payload,
+        options
+      );
+    },
+
+    closeIncident(incidentId, payload = {}, options = {}) {
+      this.requireObject(payload, "Incident payload");
+
+      return this.request(
+        "POST",
+        `incidents/${this.encode(incidentId, "incidentId")}/close`,
+        payload,
+        options
+      );
+    },
+
+    // =======================================================
+    // History and reports
+    // =======================================================
 
     getHistory(metric, options = {}) {
-      const name = this.encode(metric, "metric");
-
-      return this.request("GET", `history/${name}`, null, {
-        ...options,
-        query: this.pagination(options),
-      });
+      return this.request(
+        "GET",
+        `history/${this.encode(metric, "metric")}`,
+        null,
+        {
+          ...options,
+          query: this.buildQuery(options),
+        }
+      );
     },
 
     getReports(options = {}) {
       return this.request("GET", "reports", null, {
         ...options,
-        query: this.pagination(options),
+        query: this.buildQuery(options),
       });
     },
 
     getReport(reportId, options = {}) {
-      const id = this.encode(reportId, "reportId");
-      return this.request("GET", `reports/${id}`, null, options);
+      return this.request(
+        "GET",
+        `reports/${this.encode(reportId, "reportId")}`,
+        null,
+        options
+      );
     },
 
     generateReport(payload, options = {}) {
       this.requireObject(payload, "Report payload");
-      return this.request("POST", "reports", payload, options);
+
+      return this.request(
+        "POST",
+        "reports",
+        payload,
+        options
+      );
     },
 
-    // -------------------------------------------------------
-    // Validation and events
-    // -------------------------------------------------------
-
-    requireObject(value, label) {
-      if (!value || typeof value !== "object" || Array.isArray(value)) {
-        throw new BXMonitoringError(`${label} must be an object.`, {
-          code: "INVALID_ARGUMENT",
-        });
-      }
-    },
+    // =======================================================
+    // Events
+    // =======================================================
 
     on(eventName, callback) {
       if (typeof callback !== "function") {
-        throw new BXMonitoringError("Callback must be a function.", {
-          code: "INVALID_CALLBACK",
-        });
+        throw new BXMonitoringError(
+          "Callback must be a function.",
+          { code: "INVALID_CALLBACK" }
+        );
       }
 
       if (!this.events.has(eventName)) {
@@ -561,19 +975,27 @@
     },
 
     once(eventName, callback) {
-      let unsubscribe;
+      if (typeof callback !== "function") {
+        throw new BXMonitoringError(
+          "Callback must be a function.",
+          { code: "INVALID_CALLBACK" }
+        );
+      }
 
-      unsubscribe = this.on(eventName, (payload) => {
-        unsubscribe();
+      const wrapper = (payload) => {
+        this.off(eventName, wrapper);
         callback(payload);
-      });
+      };
 
-      return unsubscribe;
+      return this.on(eventName, wrapper);
     },
 
     off(eventName, callback) {
       const listeners = this.events.get(eventName);
-      if (!listeners) return false;
+
+      if (!listeners) {
+        return false;
+      }
 
       const removed = listeners.delete(callback);
 
@@ -586,7 +1008,10 @@
 
     emit(eventName, payload) {
       const listeners = this.events.get(eventName);
-      if (!listeners) return;
+
+      if (!listeners) {
+        return;
+      }
 
       for (const callback of [...listeners]) {
         try {
@@ -602,25 +1027,62 @@
       }
     },
 
+    // =======================================================
+    // Status and lifecycle
+    // =======================================================
+
     getStatus() {
       return {
+        version: this.version,
         initialized: this.initialized,
+
         clientAvailable: Boolean(
-          this.client && typeof this.client.request === "function"
+          this.client &&
+          typeof this.client.request === "function"
         ),
+
         cacheEntries: this.cache.size,
         inflightRequests: this.inflight.size,
+        activeControllers: this.controllers.size,
+
         prefix: this.config.prefix,
       };
     },
 
-    reset() {
+    reset(options = {}) {
+      if (options.abortRequests === true) {
+        this.abortAll("Monitoring client reset");
+      }
+
       this.clearCache();
       this.inflight.clear();
       this.events.clear();
+
+      if (options.disconnect === true) {
+        this.client = null;
+        this.initialized = false;
+      }
+
+      return this;
+    },
+
+    destroy() {
+      this.abortAll("Monitoring client destroyed");
+      this.clearCache();
+
+      this.emit("destroy", this.getStatus());
+
+      this.events.clear();
+      this.client = null;
+      this.initialized = false;
+
       return this;
     },
   };
+
+  // =========================================================
+  // Global and CommonJS exports
+  // =========================================================
 
   root.BXMonitoring = BXMonitoring;
   root.BXMonitoringError = BXMonitoringError;
