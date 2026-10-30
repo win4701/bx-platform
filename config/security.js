@@ -1,15 +1,15 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 SECURITY CONFIGURATION
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
-module.exports = {
-
+const security = {
     /*
     ==========================================
     AUTHENTICATION
@@ -17,21 +17,21 @@ module.exports = {
     */
 
     authentication: {
-
-        enabled: true,
+        enabled:
+            process.env.BXS_AUTH_ENABLED !== "false",
 
         jwt:
-
-            process.env.BXS_JWT ===
-
-            "true",
+            process.env.BXS_JWT === "true",
 
         apiKey:
+            process.env.BXS_API_KEY === "true",
 
-            process.env.BXS_API_KEY ===
-
-            "true"
-
+        session: {
+            enabled: false,
+            secure: true,
+            httpOnly: true,
+            sameSite: "strict"
+        }
     },
 
     /*
@@ -41,15 +41,14 @@ module.exports = {
     */
 
     authorization: {
-
         enabled: true,
 
         role:
+            process.env.BXS_ROLE || "user",
 
-            process.env.BXS_ROLE ||
+        defaultPermissions: [],
 
-            "user"
-
+        enforceOwnership: true
     },
 
     /*
@@ -59,19 +58,20 @@ module.exports = {
     */
 
     encryption: {
-
         algorithm:
-
-            process.env.BXS_ENCRYPTION ||
-
-            "aes-256-gcm",
+            process.env.BXS_ENCRYPTION || "aes-256-gcm",
 
         key:
+            process.env.BXS_ENCRYPTION_KEY || null,
 
-            process.env.BXS_ENCRYPTION_KEY ||
+        keyRotation: {
+            enabled:
+                process.env.BXS_KEY_ROTATION === "true",
 
-            null
-
+            intervalDays: Number(
+                process.env.BXS_KEY_ROTATION_DAYS || 90
+            )
+        }
     },
 
     /*
@@ -81,13 +81,10 @@ module.exports = {
     */
 
     hash: {
-
         algorithm:
+            process.env.BXS_HASH || "sha256",
 
-            process.env.BXS_HASH ||
-
-            "sha256"
-
+        encoding: "hex"
     },
 
     /*
@@ -97,15 +94,28 @@ module.exports = {
     */
 
     cors: {
-
         enabled: true,
 
         origin:
+            process.env.BXS_CORS || "*",
 
-            process.env.BXS_CORS ||
+        methods: [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+        ],
 
-            "*"
+        allowedHeaders: [
+            "Content-Type",
+            "Authorization",
+            "X-API-Key"
+        ],
 
+        credentials:
+            process.env.BXS_CORS_CREDENTIALS === "true"
     },
 
     /*
@@ -115,45 +125,49 @@ module.exports = {
     */
 
     rateLimit: {
-
         enabled: true,
 
-        window:
+        window: Number(
+            process.env.BXS_RATE_WINDOW || 60000
+        ),
 
-            Number(
+        max: Number(
+            process.env.BXS_RATE_MAX || 1000
+        ),
 
-                process.env.BXS_RATE_WINDOW ||
+        standardHeaders: true,
 
-                60000
-
-            ),
-
-        max:
-
-            Number(
-
-                process.env.BXS_RATE_MAX ||
-
-                1000
-
-            )
-
+        legacyHeaders: false
     },
 
     /*
     ==========================================
-    HEADERS
+    SECURITY HEADERS
     ==========================================
     */
 
     headers: {
-
         poweredBy: false,
 
         frameOptions: "DENY",
 
-        contentTypeOptions: "nosniff"
+        contentTypeOptions: "nosniff",
 
+        referrerPolicy: "strict-origin-when-cross-origin",
+
+        contentSecurityPolicy: {
+            enabled:
+                process.env.BXS_CSP_ENABLED === "true"
+        },
+
+        strictTransportSecurity: {
+            enabled:
+                process.env.BXS_HSTS_ENABLED === "true",
+
+            maxAge: 31536000,
+
+            includeSubDomains: true
+        }
     },
 
     /*
@@ -163,11 +177,118 @@ module.exports = {
     */
 
     audit: {
-
         enabled: true,
 
-        logFailures: true
+        logFailures: true,
 
+        logAuthentication: true,
+
+        logAuthorization: true,
+
+        logAdminActions: true,
+
+        redactFields: [
+            "password",
+            "token",
+            "authorization",
+            "apiKey",
+            "secret",
+            "encryptionKey"
+        ]
+    },
+
+    /*
+    ==========================================
+    REQUEST SECURITY
+    ==========================================
+    */
+
+    request: {
+        maxBodySize:
+            process.env.BXS_SECURITY_BODY_LIMIT || "20mb",
+
+        rejectUnknownContentTypes: false,
+
+        preventParameterPollution: true
+    }
+};
+
+/*
+==========================================
+CONFIGURATION VALIDATION
+==========================================
+*/
+
+function validateSecurityConfig(config) {
+    const supportedEncryption = [
+        "aes-256-gcm"
+    ];
+
+    const supportedHash = [
+        "sha256",
+        "sha384",
+        "sha512"
+    ];
+
+    if (
+        !supportedEncryption.includes(
+            config.encryption.algorithm
+        )
+    ) {
+        throw new Error(
+            "Unsupported BXS encryption algorithm"
+        );
     }
 
-};
+    if (
+        !supportedHash.includes(config.hash.algorithm)
+    ) {
+        throw new Error(
+            "Unsupported BXS hash algorithm"
+        );
+    }
+
+    if (
+        !Number.isInteger(config.rateLimit.window) ||
+        config.rateLimit.window < 1
+    ) {
+        throw new Error(
+            "Invalid BXS rate limit window"
+        );
+    }
+
+    if (
+        !Number.isInteger(config.rateLimit.max) ||
+        config.rateLimit.max < 1
+    ) {
+        throw new Error(
+            "Invalid BXS rate limit maximum"
+        );
+    }
+
+    if (
+        !Number.isInteger(
+            config.encryption.keyRotation.intervalDays
+        ) ||
+        config.encryption.keyRotation.intervalDays < 1
+    ) {
+        throw new Error(
+            "Invalid encryption key rotation interval"
+        );
+    }
+
+    if (
+        config.cors.credentials &&
+        config.cors.origin === "*"
+    ) {
+        throw new Error(
+            "CORS credentials cannot be enabled with wildcard origin"
+        );
+    }
+
+    return true;
+}
+
+validateSecurityConfig(security);
+
+module.exports = security;
