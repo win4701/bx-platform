@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 BRIDGE ASSETS ENGINE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -13,34 +14,194 @@ const crypto = require("crypto");
 class Assets {
 
     constructor(options = {}) {
+        this.storage = options.storage;
+        this.cache = options.cache;
+        this.networks = options.networks;
+        this.config = options.config || {};
 
-        this.storage =
-            options.storage;
+        this.assets = new Map();
 
-        this.cache =
-            options.cache;
-
-        this.networks =
-            options.networks;
-
-        this.config =
-            options.config || {};
-
-        this.assets =
-            new Map();
+        this.initialized = false;
+        this.initializing = null;
 
         this.metrics = {
-
             registered: 0,
-
             enabled: 0,
-
             disabled: 0,
-
-            wrapped: 0
-
+            wrapped: 0,
+            updated: 0,
+            failed: 0
         };
 
+        this.storageKey = "bridge.assets";
+        this.cacheKey = "bridge.assets";
+    }
+
+    /*
+    ==========================================
+    INTERNAL HELPERS
+    ==========================================
+    */
+
+    normalizeSymbol(symbol) {
+        if (typeof symbol !== "string" || !symbol.trim()) {
+            throw new Error("INVALID_ASSET_SYMBOL");
+        }
+
+        return symbol.trim().toUpperCase();
+    }
+
+    validateAsset(data) {
+        if (!data || typeof data !== "object" || Array.isArray(data)) {
+            throw new Error("INVALID_ASSET_DATA");
+        }
+
+        const symbol = this.normalizeSymbol(data.symbol);
+
+        if (typeof data.name !== "string" || !data.name.trim()) {
+            throw new Error("INVALID_ASSET_NAME");
+        }
+
+        if (typeof data.network !== "string" || !data.network.trim()) {
+            throw new Error("INVALID_ASSET_NETWORK");
+        }
+
+        const decimals = data.decimals ?? this.config.DEFAULT_DECIMALS ?? 18;
+
+        if (!Number.isInteger(decimals) || decimals < 0 || decimals > 255) {
+            throw new Error("INVALID_ASSET_DECIMALS");
+        }
+
+        if (
+            data.address !== undefined &&
+            data.address !== null &&
+            (typeof data.address !== "string" || !data.address.trim())
+        ) {
+            throw new Error("INVALID_ASSET_ADDRESS");
+        }
+
+        if (
+            data.metadata !== undefined &&
+            (!data.metadata || typeof data.metadata !== "object" || Array.isArray(data.metadata))
+        ) {
+            throw new Error("INVALID_ASSET_METADATA");
+        }
+
+        return {
+            ...data,
+            symbol,
+            name: data.name.trim(),
+            network: data.network.trim(),
+            decimals
+        };
+    }
+
+    clone(asset) {
+        return asset ? structuredClone(asset) : null;
+    }
+
+    recalculateMetrics() {
+        const list = this.list();
+
+        this.metrics.registered = list.length;
+        this.metrics.enabled = list.filter(a => a.enabled).length;
+        this.metrics.disabled = list.filter(a => !a.enabled).length;
+        this.metrics.wrapped = list.filter(a => a.wrapped).length;
+    }
+
+    async persist() {
+        const data = this.list().map(asset => this.clone(asset));
+
+        if (this.storage) {
+            if (typeof this.storage.set !== "function") {
+                throw new Error("INVALID_ASSET_STORAGE");
+            }
+
+            await this.storage.set(this.storageKey, data);
+        }
+
+        if (this.cache) {
+            if (typeof this.cache.set === "function") {
+                await this.cache.set(this.cacheKey, data);
+            }
+        }
+
+        return true;
+    }
+
+    /*
+    ==========================================
+    INITIALIZE
+    ==========================================
+    */
+
+    async initialize() {
+        if (this.initialized) {
+            return this.statistics();
+        }
+
+        if (this.initializing) {
+            return this.initializing;
+        }
+
+        this.initializing = this._initialize();
+
+        try {
+            return await this.initializing;
+        } finally {
+            this.initializing = null;
+        }
+    }
+
+    async _initialize() {
+        try {
+            let stored = [];
+
+            if (this.storage) {
+                if (typeof this.storage.get !== "function") {
+                    throw new Error("INVALID_ASSET_STORAGE");
+                }
+
+                stored = await this.storage.get(this.storageKey);
+            }
+
+            if (stored !== null && stored !== undefined && !Array.isArray(stored)) {
+                throw new Error("INVALID_STORED_ASSET_DATA");
+            }
+
+            const restored = new Map();
+
+            for (const item of stored || []) {
+                const data = this.validateAsset(item);
+
+                if (restored.has(data.symbol)) {
+                    throw new Error(`DUPLICATE_STORED_ASSET:${data.symbol}`);
+                }
+
+                restored.set(data.symbol, {
+                    ...data,
+                    id: item.id || crypto.randomUUID(),
+                    enabled: item.enabled !== false,
+                    wrapped: Boolean(item.wrapped),
+                    native: Boolean(item.native),
+                    metadata: { ...(item.metadata || {}) },
+                    createdAt: item.createdAt || Date.now()
+                });
+            }
+
+            this.assets = restored;
+            this.recalculateMetrics();
+
+            this.initialized = true;
+
+            await this.warmCache();
+
+            return this.statistics();
+
+        } catch (error) {
+            this.metrics.failed++;
+            throw error;
+        }
     }
 
     /*
@@ -50,72 +211,47 @@ class Assets {
     */
 
     async register(data) {
+        const validated = this.validateAsset(data);
 
-        const asset = {
-
-            id:
-                crypto.randomUUID(),
-
-            symbol:
-                data.symbol,
-
-            name:
-                data.name,
-
-            network:
-                data.network,
-
-            address:
-                data.address ||
-
-                null,
-
-            decimals:
-                data.decimals ||
-
-                18,
-
-            wrapped:
-                Boolean(data.wrapped),
-
-            native:
-                Boolean(data.native),
-
-            enabled:
-                true,
-
-            metadata:
-                data.metadata ||
-
-                {},
-
-            createdAt:
-                Date.now()
-
-        };
-
-        this.assets.set(
-
-            asset.symbol,
-
-            asset
-
-        );
-
-        this.metrics.registered++;
-
-        this.metrics.enabled++;
-
-        if (asset.wrapped) {
-
-            this.metrics.wrapped++;
-
+        if (this.assets.has(validated.symbol)) {
+            throw new Error("ASSET_ALREADY_EXISTS");
         }
 
-        await this.persist();
+        const asset = {
+            id: crypto.randomUUID(),
 
-        return asset;
+            symbol: validated.symbol,
+            name: validated.name,
+            network: validated.network,
 
+            address: validated.address || null,
+            decimals: validated.decimals,
+
+            wrapped: Boolean(validated.wrapped),
+            native: Boolean(validated.native),
+
+            enabled: true,
+
+            metadata: { ...(validated.metadata || {}) },
+
+            createdAt: Date.now(),
+            updatedAt: null
+        };
+
+        this.assets.set(asset.symbol, asset);
+
+        try {
+            await this.persist();
+            this.recalculateMetrics();
+
+            return this.clone(asset);
+
+        } catch (error) {
+            this.assets.delete(asset.symbol);
+            this.recalculateMetrics();
+            this.metrics.failed++;
+            throw error;
+        }
     }
 
     /*
@@ -124,42 +260,59 @@ class Assets {
     ==========================================
     */
 
-    async update(
-
-        symbol,
-
-        changes = {}
-
-    ) {
-
-        const asset =
-            this.get(symbol);
+    async update(symbol, changes = {}) {
+        const key = this.normalizeSymbol(symbol);
+        const asset = this.assets.get(key);
 
         if (!asset) {
-
             return null;
-
         }
 
-        Object.assign(
+        if (!changes || typeof changes !== "object" || Array.isArray(changes)) {
+            throw new Error("INVALID_ASSET_UPDATE");
+        }
 
-            asset,
+        const protectedFields = [
+            "id",
+            "symbol",
+            "createdAt",
+            "enabled",
+            "wrapped"
+        ];
 
-            changes,
-
-            {
-
-                updatedAt:
-                    Date.now()
-
+        for (const field of protectedFields) {
+            if (Object.prototype.hasOwnProperty.call(changes, field)) {
+                throw new Error(`ASSET_FIELD_NOT_UPDATABLE:${field}`);
             }
+        }
 
-        );
+        const updated = this.validateAsset({
+            ...asset,
+            ...changes,
+            symbol: key
+        });
 
-        await this.persist();
+        const previous = this.clone(asset);
 
-        return asset;
+        Object.assign(asset, {
+            ...updated,
+            symbol: key,
+            updatedAt: Date.now()
+        });
 
+        try {
+            await this.persist();
+            this.recalculateMetrics();
+            this.metrics.updated++;
+
+            return this.clone(asset);
+
+        } catch (error) {
+            this.assets.set(key, previous);
+            this.recalculateMetrics();
+            this.metrics.failed++;
+            throw error;
+        }
     }
 
     /*
@@ -169,28 +322,31 @@ class Assets {
     */
 
     async enable(symbol) {
-
-        const asset =
-            this.get(symbol);
+        const key = this.normalizeSymbol(symbol);
+        const asset = this.assets.get(key);
 
         if (!asset) {
-
             return false;
-
         }
 
-        if (!asset.enabled) {
-
-            asset.enabled = true;
-
-            this.metrics.enabled++;
-
-            this.metrics.disabled--;
-
+        if (asset.enabled) {
+            return true;
         }
 
-        return true;
+        asset.enabled = true;
+        asset.updatedAt = Date.now();
 
+        try {
+            await this.persist();
+            this.recalculateMetrics();
+            return true;
+
+        } catch (error) {
+            asset.enabled = false;
+            this.recalculateMetrics();
+            this.metrics.failed++;
+            throw error;
+        }
     }
 
     /*
@@ -200,28 +356,31 @@ class Assets {
     */
 
     async disable(symbol) {
-
-        const asset =
-            this.get(symbol);
+        const key = this.normalizeSymbol(symbol);
+        const asset = this.assets.get(key);
 
         if (!asset) {
-
             return false;
-
         }
 
-        if (asset.enabled) {
-
-            asset.enabled = false;
-
-            this.metrics.enabled--;
-
-            this.metrics.disabled++;
-
+        if (!asset.enabled) {
+            return true;
         }
 
-        return true;
+        asset.enabled = false;
+        asset.updatedAt = Date.now();
 
+        try {
+            await this.persist();
+            this.recalculateMetrics();
+            return true;
+
+        } catch (error) {
+            asset.enabled = true;
+            this.recalculateMetrics();
+            this.metrics.failed++;
+            throw error;
+        }
     }
 
     /*
@@ -231,27 +390,31 @@ class Assets {
     */
 
     async wrap(symbol) {
-
-        const asset =
-            this.get(symbol);
+        const key = this.normalizeSymbol(symbol);
+        const asset = this.assets.get(key);
 
         if (!asset) {
-
             return null;
+        }
 
+        if (asset.wrapped) {
+            return this.clone(asset);
         }
 
         asset.wrapped = true;
+        asset.updatedAt = Date.now();
 
-        asset.updatedAt =
-            Date.now();
+        try {
+            await this.persist();
+            this.recalculateMetrics();
+            return this.clone(asset);
 
-        this.metrics.wrapped++;
-
-        await this.persist();
-
-        return asset;
-
+        } catch (error) {
+            asset.wrapped = false;
+            this.recalculateMetrics();
+            this.metrics.failed++;
+            throw error;
+        }
     }
 
     /*
@@ -261,35 +424,31 @@ class Assets {
     */
 
     async unwrap(symbol) {
-
-        const asset =
-            this.get(symbol);
+        const key = this.normalizeSymbol(symbol);
+        const asset = this.assets.get(key);
 
         if (!asset) {
-
             return null;
+        }
 
+        if (!asset.wrapped) {
+            return this.clone(asset);
         }
 
         asset.wrapped = false;
+        asset.updatedAt = Date.now();
 
-        asset.updatedAt =
-            Date.now();
+        try {
+            await this.persist();
+            this.recalculateMetrics();
+            return this.clone(asset);
 
-        if (
-
-            this.metrics.wrapped > 0
-
-        ) {
-
-            this.metrics.wrapped--;
-
+        } catch (error) {
+            asset.wrapped = true;
+            this.recalculateMetrics();
+            this.metrics.failed++;
+            throw error;
         }
-
-        await this.persist();
-
-        return asset;
-
     }
 
     /*
@@ -299,11 +458,8 @@ class Assets {
     */
 
     get(symbol) {
-
-        return this.assets.get(symbol)
-
-            || null;
-
+        const key = this.normalizeSymbol(symbol);
+        return this.clone(this.assets.get(key) || null);
     }
 
     /*
@@ -313,9 +469,8 @@ class Assets {
     */
 
     exists(symbol) {
-
-        return this.assets.has(symbol);
-
+        const key = this.normalizeSymbol(symbol);
+        return this.assets.has(key);
     }
 
     /*
@@ -325,13 +480,8 @@ class Assets {
     */
 
     list() {
-
-        return Array.from(
-
-            this.assets.values()
-
-        );
-
+        return Array.from(this.assets.values())
+            .map(asset => this.clone(asset));
     }
 
     /*
@@ -341,18 +491,9 @@ class Assets {
     */
 
     byNetwork(network) {
-
-        return this.list()
-
-            .filter(
-
-                asset =>
-
-                    asset.network ===
-                    network
-
-            );
-
+        return this.list().filter(
+            asset => asset.network === network
+        );
     }
 
     /*
@@ -362,17 +503,17 @@ class Assets {
     */
 
     enabled() {
+        return this.list().filter(asset => asset.enabled);
+    }
 
-        return this.list()
+    /*
+    ==========================================
+    DISABLED
+    ==========================================
+    */
 
-            .filter(
-
-                asset =>
-
-                    asset.enabled
-
-            );
-
+    disabled() {
+        return this.list().filter(asset => !asset.enabled);
     }
 
     /*
@@ -382,17 +523,7 @@ class Assets {
     */
 
     wrapped() {
-
-        return this.list()
-
-            .filter(
-
-                asset =>
-
-                    asset.wrapped
-
-            );
-
+        return this.list().filter(asset => asset.wrapped);
     }
 
     /*
@@ -402,29 +533,16 @@ class Assets {
     */
 
     search(keyword) {
+        const query = String(keyword ?? "").trim().toLowerCase();
 
-        keyword =
-            String(keyword)
-                .toLowerCase();
+        if (!query) {
+            return [];
+        }
 
-        return this.list()
-
-            .filter(
-
-                asset =>
-
-                    asset.symbol
-                        .toLowerCase()
-                        .includes(keyword)
-
-                    ||
-
-                    asset.name
-                        .toLowerCase()
-                        .includes(keyword)
-
-            );
-
+        return this.list().filter(asset =>
+            asset.symbol.toLowerCase().includes(query) ||
+            asset.name.toLowerCase().includes(query)
+        );
     }
 
     /*
@@ -433,22 +551,8 @@ class Assets {
     ==========================================
     */
 
-    async persist() {
-
-        if (!this.storage) {
-
-            return;
-
-        }
-
-        await this.storage.set(
-
-            "bridge.assets",
-
-            this.list()
-
-        );
-
+    async save() {
+        return this.persist();
     }
 
     /*
@@ -458,21 +562,20 @@ class Assets {
     */
 
     async warmCache() {
-
         if (!this.cache) {
+            return false;
+        }
 
-            return;
-
+        if (typeof this.cache.set !== "function") {
+            throw new Error("INVALID_ASSET_CACHE");
         }
 
         await this.cache.set(
-
-            "bridge.assets",
-
-            this.list()
-
+            this.cacheKey,
+            this.list().map(asset => this.clone(asset))
         );
 
+        return true;
     }
 
     /*
@@ -482,36 +585,22 @@ class Assets {
     */
 
     statistics() {
+        const list = this.list();
 
         return {
+            total: list.length,
 
-            total:
-                this.assets.size,
+            registered: this.metrics.registered,
+            enabled: list.filter(a => a.enabled).length,
+            disabled: list.filter(a => !a.enabled).length,
+            wrapped: list.filter(a => a.wrapped).length,
 
-            enabled:
-                this.enabled().length,
+            networks: new Set(
+                list.map(asset => asset.network)
+            ).size,
 
-            wrapped:
-                this.wrapped().length,
-
-            networks:
-
-                new Set(
-
-                    this.list()
-
-                        .map(
-
-                            asset =>
-
-                                asset.network
-
-                        )
-
-                ).size
-
+            initialized: this.initialized
         };
-
     }
 
     /*
@@ -521,25 +610,20 @@ class Assets {
     */
 
     health() {
-
         return {
+            online: this.initialized,
+            service: "bridge-assets",
+            version: "4.2.0",
 
-            online: true,
+            assets: this.assets.size,
 
-            service:
-                "bridge-assets",
+            storage: Boolean(this.storage),
+            cache: Boolean(this.cache),
 
-            assets:
-                this.assets.size,
+            statistics: this.statistics(),
 
-            statistics:
-                this.statistics(),
-
-            timestamp:
-                Date.now()
-
+            timestamp: Date.now()
         };
-
     }
 
 }
