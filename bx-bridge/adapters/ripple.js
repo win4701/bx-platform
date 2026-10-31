@@ -1,342 +1,612 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 RIPPLE (XRPL) BRIDGE ADAPTER
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
+
+Notes:
+- CommonJS
+- XRP native unit: drops (1 XRP = 1,000,000 drops)
+- chainId 144 is the BXS internal identifier.
+- XRPL transaction finality is based on validated ledgers.
+- Bridge deposit/withdraw require dedicated client methods.
+- Cryptographic proof verification is not implemented here.
 */
 
-const crypto = require("crypto");
 const Adapter = require("./adapter");
 
-class RippleAdapter extends Adapter {
+const XRP_DROPS = 1_000_000n;
+const XRP_ADDRESS_REGEX = /^r[1-9A-HJ-NP-Za-km-z]{24,34}$/;
+const TX_HASH_REGEX = /^[A-Fa-f0-9]{64}$/;
+const HEX_REGEX = /^(?:[A-Fa-f0-9]{2})+$/;
 
+class RippleAdapter extends Adapter {
     constructor(options = {}) {
+        const network = options.network || "mainnet";
+
+        const networks = {
+            mainnet: {
+                networkId: 0,
+                rpc: "https://s1.ripple.com:51234",
+                explorer: "https://livenet.xrpl.org"
+            },
+            testnet: {
+                networkId: 1,
+                rpc: "https://s.altnet.rippletest.net:51234",
+                explorer: "https://testnet.xrpl.org"
+            },
+            devnet: {
+                networkId: 2,
+                rpc: "https://s.devnet.rippletest.net:51234",
+                explorer: "https://devnet.xrpl.org"
+            }
+        };
+
+        const config = networks[network];
+
+        if (!config) {
+            throw new Error(`Unsupported XRPL network: ${network}`);
+        }
 
         super({
-
             id: "ripple",
-
             name: "XRP Ledger",
-
-            chainId:
-                options.chainId || 144,
-
-            rpc:
-                options.rpc ||
-
-                "https://s1.ripple.com:51234",
-
-            explorer:
-                options.explorer ||
-
-                "https://livenet.xrpl.org"
-
+            chainId: options.chainId ?? 144,
+            rpc: options.rpc || config.rpc,
+            explorer: options.explorer || config.explorer
         });
 
-        this.client =
-            options.client;
+        this.client = options.client || null;
+        this.network = network;
 
+        this.networkId =
+            options.networkId ?? config.networkId;
+
+        this.minimumLedgerVersion =
+            options.minimumLedgerVersion ?? 1;
+
+        this.connected = false;
     }
 
-    /*
-    ==========================================
-    HEIGHT
-    ==========================================
-    */
+    // ------------------------------------------------
+    // INTERNAL HELPERS
+    // ------------------------------------------------
+
+    _requireClient() {
+        if (!this.client) {
+            throw new Error("XRPL client is not configured");
+        }
+    }
+
+    _requireConnected() {
+        this._requireClient();
+
+        if (!this.connected) {
+            throw new Error("XRPL adapter is not connected");
+        }
+    }
+
+    _requireMethod(method) {
+        this._requireClient();
+
+        if (typeof this.client[method] !== "function") {
+            throw new Error(
+                `XRPL client method "${method}" is not implemented`
+            );
+        }
+    }
+
+    async _call(method, ...args) {
+        this._requireConnected();
+        this._requireMethod(method);
+
+        this.metrics.requests++;
+
+        try {
+            return await this.client[method](...args);
+        } catch (error) {
+            this.lastError = error.message;
+            this.metrics.failures++;
+            throw error;
+        }
+    }
+
+    _validateAddress(address) {
+        if (
+            typeof address !== "string" ||
+            !XRP_ADDRESS_REGEX.test(address)
+        ) {
+            throw new Error("Invalid XRPL classic address");
+        }
+
+        // Full Base58Check validation should be performed
+        // by the configured XRPL client or address library.
+        if (typeof this.client?.validateAddress === "function") {
+            const result = this.client.validateAddress(address);
+
+            if (result !== true) {
+                throw new Error("XRPL address checksum validation failed");
+            }
+        } else {
+            throw new Error(
+                "XRPL client must implement validateAddress()"
+            );
+        }
+
+        return address;
+    }
+
+    _validateHash(hash) {
+        if (
+            typeof hash !== "string" ||
+            !TX_HASH_REGEX.test(hash)
+        ) {
+            throw new Error("Invalid XRPL transaction hash");
+        }
+
+        return hash.toUpperCase();
+    }
+
+    _validateLedgerIndex(index) {
+        const value = Number(index);
+
+        if (
+            !Number.isSafeInteger(value) ||
+            value < this.minimumLedgerVersion
+        ) {
+            throw new Error("Invalid XRPL ledger index");
+        }
+
+        return value;
+    }
+
+    _validateDestinationTag(tag) {
+        if (tag === undefined || tag === null) {
+            return undefined;
+        }
+
+        if (
+            !Number.isInteger(tag) ||
+            tag < 0 ||
+            tag > 0xFFFFFFFF
+        ) {
+            throw new Error(
+                "Destination tag must be an unsigned 32-bit integer"
+            );
+        }
+
+        return tag;
+    }
+
+    _xrpToDrops(amount) {
+        if (
+            typeof amount !== "string" &&
+            typeof amount !== "number" &&
+            typeof amount !== "bigint"
+        ) {
+            throw new Error("XRP amount must be a decimal value");
+        }
+
+        const value = String(amount);
+
+        if (!/^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/.test(value)) {
+            throw new Error(
+                "Invalid XRP amount: maximum precision is 6 decimals"
+            );
+        }
+
+        const [whole, fraction = ""] = value.split(".");
+        const drops =
+            BigInt(whole) * XRP_DROPS +
+            BigInt((fraction + "000000").slice(0, 6));
+
+        if (drops <= 0n) {
+            throw new Error("XRP amount must be greater than zero");
+        }
+
+        return drops.toString();
+    }
+
+    _normalizeTransactionHash(result) {
+        const hash =
+            typeof result === "string"
+                ? result
+                : result?.hash || result?.txid;
+
+        return this._validateHash(hash);
+    }
+
+    // ------------------------------------------------
+    // CONNECTION
+    // ------------------------------------------------
+
+    async connect() {
+        this._requireClient();
+
+        try {
+            await super.connect();
+
+            if (typeof this.client.getNetworkId === "function") {
+                const actualNetworkId =
+                    await this.client.getNetworkId();
+
+                if (
+                    Number(actualNetworkId) !==
+                    Number(this.networkId)
+                ) {
+                    throw new Error(
+                        `XRPL network mismatch: expected ${this.networkId}, received ${actualNetworkId}`
+                    );
+                }
+            } else {
+                throw new Error(
+                    "XRPL client must implement getNetworkId() for network verification"
+                );
+            }
+
+            this.connected = true;
+            this.lastError = null;
+
+            return {
+                connected: true,
+                network: this.network,
+                networkId: this.networkId,
+                chainId: this.chainId
+            };
+        } catch (error) {
+            this.connected = false;
+            this.lastError = error.message;
+            throw error;
+        }
+    }
+
+    async disconnect() {
+        if (this.client && typeof this.client.disconnect === "function") {
+            await this.client.disconnect();
+        }
+
+        this.connected = false;
+
+        return { disconnected: true };
+    }
+
+    // ------------------------------------------------
+    // LEDGER HEIGHT
+    // ------------------------------------------------
 
     async height() {
+        const result = await this._call("height");
 
-        this.metrics.requests++;
+        const index =
+            typeof result === "object"
+                ? result?.ledger_index ?? result?.index
+                : result;
 
-        return await this.client
-            ?.height?.()
-
-            || 0;
-
+        return this._validateLedgerIndex(index);
     }
 
-    /*
-    ==========================================
-    BALANCE
-    ==========================================
-    */
+    // ------------------------------------------------
+    // BALANCE
+    // ------------------------------------------------
 
-    async balance(address) {
+    async balance(address, asset = "XRP") {
+        this._validateAddress(address);
 
-        this.metrics.requests++;
+        if (
+            typeof asset !== "string" ||
+            asset.length === 0
+        ) {
+            throw new Error("Invalid asset identifier");
+        }
 
-        return await this.client
-            ?.balance?.(address)
-
-            || "0";
-
+        return this._call("balance", address, asset);
     }
 
-    /*
-    ==========================================
-    TRANSFER
-    ==========================================
-    */
+    // ------------------------------------------------
+    // TRANSFER
+    // ------------------------------------------------
 
-    async transfer(data) {
+    async transfer(data = {}) {
+        this._requireConnected();
+
+        if (!data || typeof data !== "object") {
+            throw new Error("Transfer data is required");
+        }
+
+        const destination =
+            this._validateAddress(data.destination || data.to);
+
+        const amountDrops = data.amountDrops !== undefined
+            ? String(data.amountDrops)
+            : this._xrpToDrops(data.amountXrp ?? data.amount);
+
+        if (!/^[1-9]\d*$/.test(amountDrops)) {
+            throw new Error("amountDrops must be a positive integer");
+        }
+
+        const destinationTag =
+            this._validateDestinationTag(data.destinationTag);
+
+        const payload = {
+            ...data,
+            destination,
+            amountDrops,
+            ...(destinationTag !== undefined
+                ? { destinationTag }
+                : {})
+        };
+
+        delete payload.amount;
+        delete payload.amountXrp;
+        delete payload.to;
+
+        const result = await this._call("transfer", payload);
+
+        const hash = this._normalizeTransactionHash(result);
 
         this.metrics.transfers++;
 
-        if (
-
-            this.client?.transfer
-
-        ) {
-
-            return this.client.transfer(
-                data
-            );
-
-        }
-
         return {
-
-            hash:
-
-                crypto
-                    .randomBytes(32)
-                    .toString("hex"),
-
-            status:
-                "PENDING"
-
+            hash,
+            status: result?.status || "SUBMITTED",
+            network: this.network
         };
-
     }
 
-    /*
-    ==========================================
-    DEPOSIT
-    ==========================================
-    */
+    // ------------------------------------------------
+    // BRIDGE DEPOSIT
+    // ------------------------------------------------
 
-    async deposit(data) {
+    async deposit(data = {}) {
+        this._requireConnected();
+
+        if (!data || typeof data !== "object") {
+            throw new Error("Deposit data is required");
+        }
+
+        if (!data.bridgeId) {
+            throw new Error("bridgeId is required for deposit");
+        }
+
+        const result = await this._call("deposit", data);
+        const hash = this._normalizeTransactionHash(result);
 
         this.metrics.deposits++;
 
-        return this.transfer(data);
-
+        return {
+            ...result,
+            hash,
+            status: result?.status || "SUBMITTED"
+        };
     }
 
-    /*
-    ==========================================
-    WITHDRAW
-    ==========================================
-    */
+    // ------------------------------------------------
+    // BRIDGE WITHDRAW
+    // ------------------------------------------------
 
-    async withdraw(data) {
+    async withdraw(data = {}) {
+        this._requireConnected();
+
+        if (!data || typeof data !== "object") {
+            throw new Error("Withdrawal data is required");
+        }
+
+        if (!data.bridgeId) {
+            throw new Error("bridgeId is required for withdrawal");
+        }
+
+        const result = await this._call("withdraw", data);
+        const hash = this._normalizeTransactionHash(result);
 
         this.metrics.withdrawals++;
 
-        return this.transfer(data);
-
+        return {
+            ...result,
+            hash,
+            status: result?.status || "SUBMITTED"
+        };
     }
 
-    /*
-    ==========================================
-    BROADCAST
-    ==========================================
-    */
+    // ------------------------------------------------
+    // BROADCAST SIGNED TRANSACTION
+    // ------------------------------------------------
 
     async broadcast(transaction) {
+        this._requireConnected();
+
+        if (
+            typeof transaction !== "string" ||
+            !HEX_REGEX.test(transaction)
+        ) {
+            throw new Error(
+                "Signed XRPL transaction must be a non-empty hexadecimal blob"
+            );
+        }
+
+        const result = await this._call(
+            "broadcast",
+            transaction.toUpperCase()
+        );
+
+        const hash = this._normalizeTransactionHash(result);
 
         this.metrics.broadcasts++;
 
-        if (
-
-            this.client?.broadcast
-
-        ) {
-
-            return this.client.broadcast(
-                transaction
-            );
-
-        }
-
-        return crypto
-            .randomBytes(32)
-            .toString("hex");
-
+        return {
+            hash,
+            status: result?.status || "SUBMITTED"
+        };
     }
 
-    /*
-    ==========================================
-    SEND
-    ==========================================
-    */
+    // ------------------------------------------------
+    // BRIDGE MESSAGE TRANSPORT
+    // ------------------------------------------------
 
     async send(message) {
-
-        this.metrics.requests++;
-
-        if (
-
-            this.client?.send
-
-        ) {
-
-            return this.client.send(
-                message
-            );
-
+        if (!message || typeof message !== "object") {
+            throw new Error("Bridge message is required");
         }
 
-        return true;
-
+        return this._call("send", message);
     }
-
-    /*
-    ==========================================
-    RECEIVE
-    ==========================================
-    */
 
     async receive(message) {
+        if (!message || typeof message !== "object") {
+            throw new Error("Bridge message is required");
+        }
 
-        this.metrics.requests++;
-
-        return {
-
-            accepted: true,
-
-            message
-
-        };
-
+        // The client must perform authentication, replay checks,
+        // and message validation. This adapter does not auto-accept.
+        return this._call("receive", message);
     }
 
-    /*
-    ==========================================
-    TRANSACTION
-    ==========================================
-    */
+    // ------------------------------------------------
+    // TRANSACTION
+    // ------------------------------------------------
 
     async transaction(hash) {
-
-        this.metrics.requests++;
-
-        return await this.client
-            ?.transaction?.(hash)
-
-            || null;
-
+        return this._call(
+            "transaction",
+            this._validateHash(hash)
+        );
     }
 
-    /*
-    ==========================================
-    BLOCK
-    ==========================================
-    */
+    // ------------------------------------------------
+    // BLOCK / LEDGER
+    // ------------------------------------------------
 
-    async block(height) {
-
-        this.metrics.requests++;
-
-        return await this.client
-            ?.block?.(height)
-
-            || null;
-
+    async block(ledgerIndex) {
+        return this._call(
+            "block",
+            this._validateLedgerIndex(ledgerIndex)
+        );
     }
 
-    /*
-    ==========================================
-    RECEIPT
-    ==========================================
-    */
+    // ------------------------------------------------
+    // RECEIPT
+    // ------------------------------------------------
 
     async receipt(hash) {
+        const result = await this._call(
+            "receipt",
+            this._validateHash(hash)
+        );
 
-        this.metrics.requests++;
+        if (!result) {
+            return null;
+        }
 
-        return await this.client
-            ?.receipt?.(hash)
+        const validated =
+            result.validated === true;
 
-            || null;
+        const ledgerIndex =
+            result.ledger_index ?? result.ledgerIndex ?? null;
 
+        return {
+            ...result,
+            hash: this._validateHash(
+                result.hash || result.transaction_hash || hash
+            ),
+            validated,
+            ledgerIndex,
+            successful:
+                validated &&
+                result.meta?.TransactionResult === "tesSUCCESS",
+            finalityVerified: false
+        };
     }
 
-    /*
-    ==========================================
-    TOKEN
-    ==========================================
-    */
+    // ------------------------------------------------
+    // TOKEN / ISSUED ASSET
+    // ------------------------------------------------
 
-    async token(address) {
+    async token(asset) {
+        if (
+            typeof asset !== "string" ||
+            asset.length === 0
+        ) {
+            throw new Error("Asset identifier is required");
+        }
 
-        this.metrics.requests++;
-
-        return await this.client
-            ?.token?.(address)
-
-            || null;
-
+        return this._call("token", asset);
     }
 
-    /*
-    ==========================================
-    NFT
-    ==========================================
-    */
+    // ------------------------------------------------
+    // NFT
+    // ------------------------------------------------
 
     async nft(id) {
+        if (
+            typeof id !== "string" ||
+            id.length === 0
+        ) {
+            throw new Error("NFT identifier is required");
+        }
 
-        this.metrics.requests++;
-
-        return await this.client
-            ?.nft?.(id)
-
-            || null;
-
+        return this._call("nft", id);
     }
 
-    /*
-    ==========================================
-    ESTIMATE FEE
-    ==========================================
-    */
+    // ------------------------------------------------
+    // FEE
+    // ------------------------------------------------
 
     async estimateFee(transaction) {
+        if (!transaction || typeof transaction !== "object") {
+            throw new Error("Transaction data is required");
+        }
 
-        this.metrics.requests++;
-
-        return await this.client
-            ?.estimateFee?.(
-                transaction
-            )
-
-            ||
-
-            "0";
-
+        return this._call("estimateFee", transaction);
     }
 
-    /*
-    ==========================================
-    PROOF
-    ==========================================
-    */
+    // ------------------------------------------------
+    // PROOF
+    // ------------------------------------------------
 
     async proof(hash) {
+        const result = await this._call(
+            "proof",
+            this._validateHash(hash)
+        );
 
-        this.metrics.requests++;
+        if (!result) {
+            return null;
+        }
 
-        return await this.client
-            ?.proof?.(hash)
-
-            || null;
-
+        return {
+            ...result,
+            verified: false,
+            verificationRequired: true
+        };
     }
 
+    // ------------------------------------------------
+    // STATUS
+    // ------------------------------------------------
+
+    async status() {
+        const baseStatus =
+            typeof super.status === "function"
+                ? await super.status()
+                : {};
+
+        return {
+            ...baseStatus,
+            adapter: "ripple",
+            network: this.network,
+            networkId: this.networkId,
+            chainId: this.chainId,
+            connected: this.connected,
+            proofVerificationAvailable: false,
+            finalityVerificationAvailable: false,
+            lastError: this.lastError || null
+        };
+    }
 }
+
+RippleAdapter.XRP_DROPS = XRP_DROPS;
 
 module.exports = RippleAdapter;
