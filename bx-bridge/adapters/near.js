@@ -1,44 +1,321 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NEAR BRIDGE ADAPTER
-Version: 3.0.0
+Version: 4.2.0
+====================================================
+
+Network support:
+- NEAR Mainnet
+- NEAR Testnet
+
+Internal BXS chain IDs:
+- Mainnet: 397
+- Testnet: 398
+
+Amount unit:
+- NEAR = human-readable amount
+- yoctoNEAR = 10^24 yoctoNEAR
+
+Important:
+- Requires a real NEAR client.
+- Does not generate fake transaction hashes.
+- Does not assume that a transaction is finalized.
+- Bridge deposit/withdraw require dedicated client methods.
 ====================================================
 */
 
-const crypto = require("crypto");
 const Adapter = require("./adapter");
 
 class NearAdapter extends Adapter {
 
     constructor(options = {}) {
 
+        const network = options.network || "mainnet";
+
+        if (!["mainnet", "testnet"].includes(network)) {
+            throw new Error("Unsupported NEAR network");
+        }
+
         super({
-
             id: "near",
-
             name: "NEAR Protocol",
 
-            chainId:
-                options.chainId || 397,
+            // Internal BXS identifiers, not protocol chain IDs.
+            chainId: options.chainId || (
+                network === "mainnet" ? 397 : 398
+            ),
 
-            rpc:
-                options.rpc ||
+            rpc: options.rpc || (
+                network === "mainnet"
+                    ? "https://rpc.mainnet.near.org"
+                    : "https://rpc.testnet.near.org"
+            ),
 
-                "https://rpc.mainnet.near.org",
+            explorer: options.explorer || (
+                network === "mainnet"
+                    ? "https://nearblocks.io"
+                    : "https://testnet.nearblocks.io"
+            ),
 
-            explorer:
-                options.explorer ||
-
-                "https://nearblocks.io"
-
+            client: options.client
         });
 
-        this.client =
-            options.client;
+        this.client = options.client || this.client;
 
+        this.network = network;
+
+        this.confirmationPolicy =
+            options.confirmationPolicy || "final";
+
+        this.maxAmountDecimals = 24;
+    }
+
+    /*
+    ==========================================
+    INTERNAL HELPERS
+    ==========================================
+    */
+
+    _assertReady() {
+
+        this._assertClient();
+        this._assertConnected();
+    }
+
+    async _call(method, ...args) {
+
+        this._assertReady();
+
+        if (typeof this.client[method] !== "function") {
+            throw new Error(
+                `NEAR client method not implemented: ${method}`
+            );
+        }
+
+        this.metrics.requests++;
+
+        try {
+
+            return await this.client[method](...args);
+
+        } catch (error) {
+
+            this.metrics.failures++;
+
+            throw error;
+        }
+    }
+
+    _validateAccountId(accountId) {
+
+        if (typeof accountId !== "string") {
+            throw new Error("NEAR account ID must be a string");
+        }
+
+        const value = accountId.trim();
+
+        if (value.length < 2 || value.length > 64) {
+            throw new Error("Invalid NEAR account ID length");
+        }
+
+        /*
+         * Named accounts:
+         * alice.near
+         * sub.account.near
+         * alice_1.near
+         *
+         * Implicit accounts:
+         * 64-character hexadecimal account IDs.
+         */
+
+        const namedAccount =
+            /^[a-z0-9]+(?:[-_.][a-z0-9]+)*$/.test(value);
+
+        const implicitAccount =
+            /^[0-9a-f]{64}$/.test(value);
+
+        if (!namedAccount && !implicitAccount) {
+            throw new Error("Invalid NEAR account ID");
+        }
+
+        return value;
+    }
+
+    _toYocto(amount) {
+
+        if (
+            typeof amount !== "string" &&
+            typeof amount !== "number" &&
+            typeof amount !== "bigint"
+        ) {
+            throw new Error("Invalid NEAR amount");
+        }
+
+        const value = String(amount);
+
+        if (!/^\d+(?:\.\d{1,24})?$/.test(value)) {
+            throw new Error(
+                "NEAR amount must be positive and have at most 24 decimals"
+            );
+        }
+
+        const [whole, fraction = ""] = value.split(".");
+
+        const yocto = (
+            whole + fraction.padEnd(24, "0")
+        ).replace(/^0+(?=\d)/, "");
+
+        const result = BigInt(yocto || "0");
+
+        if (result <= 0n) {
+            throw new Error("NEAR amount must be greater than zero");
+        }
+
+        return result.toString();
+    }
+
+    _validateTransactionHash(hash) {
+
+        if (
+            typeof hash !== "string" ||
+            !/^[1-9A-HJ-NP-Za-km-z]{32,50}$/.test(hash)
+        ) {
+            throw new Error("Invalid NEAR transaction hash");
+        }
+
+        // Decode Base58 and require exactly 32 bytes.
+        const alphabet =
+            "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+        let number = 0n;
+
+        for (const char of hash) {
+
+            const digit = alphabet.indexOf(char);
+
+            if (digit < 0) {
+                throw new Error("Invalid Base58 transaction hash");
+            }
+
+            number = number * 58n + BigInt(digit);
+        }
+
+        let bytes = 0;
+
+        while (number > 0n) {
+            bytes++;
+            number >>= 8n;
+        }
+
+        for (const char of hash) {
+            if (char !== "1") break;
+            bytes++;
+        }
+
+        if (bytes !== 32) {
+            throw new Error(
+                "NEAR transaction hash must decode to 32 bytes"
+            );
+        }
+
+        return hash;
+    }
+
+    _validateHeight(height) {
+
+        const value = Number(height);
+
+        if (
+            !Number.isSafeInteger(value) ||
+            value < 0
+        ) {
+            throw new Error("Invalid NEAR block height");
+        }
+
+        return value;
+    }
+
+    _validateSignedTransaction(transaction) {
+
+        if (
+            typeof transaction !== "string" ||
+            transaction.length === 0
+        ) {
+            throw new Error("Signed transaction is required");
+        }
+
+        // NEAR signed transactions are normally Base64 encoded.
+        if (
+            !/^[A-Za-z0-9+/]+={0,2}$/.test(transaction) ||
+            transaction.length % 4 !== 0
+        ) {
+            throw new Error(
+                "Signed transaction must be valid Base64"
+            );
+        }
+
+        const decoded = Buffer.from(transaction, "base64");
+
+        if (
+            decoded.length === 0 ||
+            decoded.toString("base64") !== transaction
+        ) {
+            throw new Error("Invalid Base64 signed transaction");
+        }
+
+        return transaction;
+    }
+
+    /*
+    ==========================================
+    CONNECTION AND NETWORK VERIFICATION
+    ==========================================
+    */
+
+    async connect() {
+
+        try {
+
+            const result = await super.connect();
+
+            if (
+                typeof this.client.getNetworkId === "function"
+            ) {
+
+                const actualNetwork =
+                    await this.client.getNetworkId();
+
+                if (actualNetwork !== this.network) {
+
+                    throw new Error(
+                        `NEAR network mismatch: expected ${this.network}, received ${actualNetwork}`
+                    );
+                }
+            }
+
+            return result;
+
+        } catch (error) {
+
+            try {
+                if (
+                    this.client &&
+                    typeof this.client.disconnect === "function"
+                ) {
+                    await this.client.disconnect();
+                }
+            } catch (_) {
+                // Preserve the original connection error.
+            }
+
+            this.connected = false;
+
+            throw error;
+        }
     }
 
     /*
@@ -49,13 +326,9 @@ class NearAdapter extends Adapter {
 
     async height() {
 
-        this.metrics.requests++;
+        const result = await this._call("height");
 
-        return await this.client
-            ?.height?.()
-
-            || 0;
-
+        return this._validateHeight(result);
     }
 
     /*
@@ -64,15 +337,21 @@ class NearAdapter extends Adapter {
     ==========================================
     */
 
-    async balance(address) {
+    async balance(accountId, asset = "NEAR") {
 
-        this.metrics.requests++;
+        const account = this._validateAccountId(accountId);
 
-        return await this.client
-            ?.balance?.(address)
+        const result = await this._call(
+            "balance",
+            account,
+            asset
+        );
 
-            || "0";
+        if (result === null || result === undefined) {
+            throw new Error("NEAR balance response is empty");
+        }
 
+        return result;
     }
 
     /*
@@ -81,137 +360,207 @@ class NearAdapter extends Adapter {
     ==========================================
     */
 
-    async transfer(data) {
+    async transfer(data = {}) {
 
-        this.metrics.transfers++;
+        this._assertReady();
 
-        if (
-
-            this.client?.transfer
-
-        ) {
-
-            return this.client.transfer(
-                data
-            );
-
+        if (!data || typeof data !== "object") {
+            throw new Error("Transfer data is required");
         }
 
-        return {
+        const receiverId =
+            this._validateAccountId(data.receiverId);
 
-            hash:
+        const senderId = data.senderId
+            ? this._validateAccountId(data.senderId)
+            : undefined;
 
-                crypto
-                    .randomBytes(32)
-                    .toString("hex"),
+        const amountYocto = this._toYocto(data.amount);
 
-            status:
-                "PENDING"
+        if (typeof this.client.transfer !== "function") {
+            throw new Error("NEAR transfer method is not implemented");
+        }
 
-        };
+        try {
 
+            const result = await this.client.transfer({
+                ...data,
+                senderId,
+                receiverId,
+                amountYocto
+            });
+
+            if (!result || !result.hash) {
+                throw new Error(
+                    "NEAR transfer did not return a transaction hash"
+                );
+            }
+
+            this._validateTransactionHash(result.hash);
+
+            this.metrics.transfers++;
+
+            return {
+                ...result,
+                hash: result.hash,
+                network: this.network,
+                amountYocto
+            };
+
+        } catch (error) {
+
+            this.metrics.failures++;
+
+            throw error;
+        }
     }
 
     /*
     ==========================================
-    DEPOSIT
+    BRIDGE DEPOSIT
     ==========================================
     */
 
-    async deposit(data) {
+    async deposit(data = {}) {
+
+        this._assertReady();
+
+        if (typeof this.client.deposit !== "function") {
+            throw new Error(
+                "Dedicated NEAR bridge deposit method is required"
+            );
+        }
+
+        const receiverId =
+            this._validateAccountId(data.receiverId);
+
+        const amountYocto =
+            this._toYocto(data.amount);
+
+        const result = await this._call("deposit", {
+            ...data,
+            receiverId,
+            amountYocto
+        });
+
+        if (!result || !result.hash) {
+            throw new Error(
+                "NEAR deposit did not return a transaction hash"
+            );
+        }
+
+        this._validateTransactionHash(result.hash);
 
         this.metrics.deposits++;
 
-        return this.transfer(data);
-
+        return result;
     }
 
     /*
     ==========================================
-    WITHDRAW
+    BRIDGE WITHDRAW
     ==========================================
     */
 
-    async withdraw(data) {
+    async withdraw(data = {}) {
+
+        this._assertReady();
+
+        if (typeof this.client.withdraw !== "function") {
+            throw new Error(
+                "Dedicated NEAR bridge withdraw method is required"
+            );
+        }
+
+        const receiverId =
+            this._validateAccountId(data.receiverId);
+
+        const amountYocto =
+            this._toYocto(data.amount);
+
+        const result = await this._call("withdraw", {
+            ...data,
+            receiverId,
+            amountYocto
+        });
+
+        if (!result || !result.hash) {
+            throw new Error(
+                "NEAR withdrawal did not return a transaction hash"
+            );
+        }
+
+        this._validateTransactionHash(result.hash);
 
         this.metrics.withdrawals++;
 
-        return this.transfer(data);
-
+        return result;
     }
 
     /*
     ==========================================
-    BROADCAST
+    BROADCAST SIGNED TRANSACTION
     ==========================================
     */
 
     async broadcast(transaction) {
 
-        this.metrics.broadcasts++;
+        const signedTransaction =
+            this._validateSignedTransaction(transaction);
 
-        if (
+        const result = await this._call(
+            "broadcast",
+            signedTransaction
+        );
 
-            this.client?.broadcast
+        const hash =
+            typeof result === "string"
+                ? result
+                : result?.hash;
 
-        ) {
-
-            return this.client.broadcast(
-                transaction
+        if (!hash) {
+            throw new Error(
+                "NEAR broadcast did not return a transaction hash"
             );
-
         }
 
-        return crypto
-            .randomBytes(32)
-            .toString("hex");
+        this._validateTransactionHash(hash);
 
+        this.metrics.broadcasts++;
+
+        return result;
     }
 
     /*
     ==========================================
-    SEND
+    SEND BRIDGE MESSAGE
     ==========================================
     */
 
     async send(message) {
 
-        this.metrics.requests++;
-
         if (
-
-            this.client?.send
-
+            !message ||
+            typeof message !== "object" ||
+            Array.isArray(message)
         ) {
-
-            return this.client.send(
-                message
-            );
-
+            throw new Error("Invalid bridge message");
         }
 
-        return true;
-
+        return await this._call("send", message);
     }
 
     /*
     ==========================================
-    RECEIVE
+    RECEIVE BRIDGE MESSAGE
     ==========================================
     */
 
-    async receive(message) {
+    async receive() {
 
-        this.metrics.requests++;
-
-        return {
-
-            accepted: true,
-
-            message
-
-        };
-
+        throw new Error(
+            "NEAR receive must be handled by the central BXS message verification pipeline"
+        );
     }
 
     /*
@@ -222,13 +571,15 @@ class NearAdapter extends Adapter {
 
     async transaction(hash) {
 
-        this.metrics.requests++;
+        const txHash =
+            this._validateTransactionHash(hash);
 
-        return await this.client
-            ?.transaction?.(hash)
+        const result = await this._call(
+            "transaction",
+            txHash
+        );
 
-            || null;
-
+        return result || null;
     }
 
     /*
@@ -239,13 +590,15 @@ class NearAdapter extends Adapter {
 
     async block(height) {
 
-        this.metrics.requests++;
+        const blockHeight =
+            this._validateHeight(height);
 
-        return await this.client
-            ?.block?.(height)
+        const result = await this._call(
+            "block",
+            blockHeight
+        );
 
-            || null;
-
+        return result || null;
     }
 
     /*
@@ -256,13 +609,42 @@ class NearAdapter extends Adapter {
 
     async receipt(hash) {
 
-        this.metrics.requests++;
+        const txHash =
+            this._validateTransactionHash(hash);
 
-        return await this.client
-            ?.receipt?.(hash)
+        const result = await this._call(
+            "receipt",
+            txHash
+        );
 
-            || null;
+        if (!result) {
+            return null;
+        }
 
+        const finalExecutionStatus =
+            result.finalExecutionStatus || null;
+
+        const status =
+            result.status || null;
+
+        /*
+         * A client must provide explicit finality evidence.
+         * Merely receiving a receipt is not enough.
+         */
+
+        const finalityVerified =
+            result.finalityVerified === true &&
+            result.finalExecutionStatus === "FINAL";
+
+        return {
+            ...result,
+            hash: txHash,
+            finalExecutionStatus,
+            status,
+            finalityVerified,
+            confirmed: finalityVerified,
+            network: this.network
+        };
     }
 
     /*
@@ -271,15 +653,21 @@ class NearAdapter extends Adapter {
     ==========================================
     */
 
-    async token(address) {
+    async token(tokenId) {
 
-        this.metrics.requests++;
+        if (
+            typeof tokenId !== "string" ||
+            tokenId.trim().length === 0
+        ) {
+            throw new Error("Token ID is required");
+        }
 
-        return await this.client
-            ?.token?.(address)
+        const result = await this._call(
+            "token",
+            tokenId.trim()
+        );
 
-            || null;
-
+        return result || null;
     }
 
     /*
@@ -288,15 +676,21 @@ class NearAdapter extends Adapter {
     ==========================================
     */
 
-    async nft(id) {
+    async nft(tokenId) {
 
-        this.metrics.requests++;
+        if (
+            typeof tokenId !== "string" ||
+            tokenId.trim().length === 0
+        ) {
+            throw new Error("NFT token ID is required");
+        }
 
-        return await this.client
-            ?.nft?.(id)
+        const result = await this._call(
+            "nft",
+            tokenId.trim()
+        );
 
-            || null;
-
+        return result || null;
     }
 
     /*
@@ -307,17 +701,23 @@ class NearAdapter extends Adapter {
 
     async estimateFee(transaction) {
 
-        this.metrics.requests++;
+        if (
+            !transaction ||
+            typeof transaction !== "object"
+        ) {
+            throw new Error("Transaction data is required");
+        }
 
-        return await this.client
-            ?.estimateFee?.(
-                transaction
-            )
+        const result = await this._call(
+            "estimateFee",
+            transaction
+        );
 
-            ||
+        if (result === null || result === undefined) {
+            throw new Error("NEAR fee estimate is unavailable");
+        }
 
-            "0";
-
+        return result;
     }
 
     /*
@@ -328,13 +728,57 @@ class NearAdapter extends Adapter {
 
     async proof(hash) {
 
-        this.metrics.requests++;
+        const txHash =
+            this._validateTransactionHash(hash);
 
-        return await this.client
-            ?.proof?.(hash)
+        const result = await this._call(
+            "proof",
+            txHash
+        );
 
-            || null;
+        if (!result) {
+            return null;
+        }
 
+        return {
+            ...result,
+
+            transactionHash: txHash,
+
+            // Retrieval is not cryptographic verification.
+            verified: false
+        };
+    }
+
+    /*
+    ==========================================
+    STATUS
+    ==========================================
+    */
+
+    async status() {
+
+        const baseStatus = await super.status();
+
+        return {
+            ...baseStatus,
+
+            adapter: "near",
+
+            network: this.network,
+
+            chainId: this.chainId,
+
+            rpc: this.rpc,
+
+            explorer: this.explorer,
+
+            confirmationPolicy: this.confirmationPolicy,
+
+            amountDecimals: this.maxAmountDecimals,
+
+            connected: this.connected === true
+        };
     }
 
 }
