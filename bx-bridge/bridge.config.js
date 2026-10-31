@@ -1,313 +1,1123 @@
+
 "use strict";
 
 /*
-====================================================
+========================================================
 BXS NETWORK
-BRIDGE CONFIGURATION
-Version: 3.0.0
-====================================================
+CROSS-CHAIN BRIDGE CONFIGURATION
+Version: 4.2.0
+========================================================
+
+Project:
+    BXS Network
+
+Module:
+    bx-bridge/bridge.config.js
+
+Purpose:
+    Multi-chain financial bridge configuration.
+
+Core Principles:
+    1. Source transaction verification.
+    2. Source chain finality verification.
+    3. Validator attestation.
+    4. Replay protection.
+    5. Idempotent message processing.
+    6. Secure destination settlement.
+    7. Emergency pause and recovery.
+
+Native Currency:
+    Bloxio (BX)
+    Decimals: 12
+
+IMPORTANT:
+    Configuration does not itself verify proofs.
+    Adapters and validators must implement verification.
+========================================================
 */
 
-module.exports = Object.freeze({
+/*
+========================================================
+CONSTANTS
+========================================================
+*/
 
-    VERSION: "3.0.0",
+const VERSION = "4.2.0";
 
-    NAME: "BXS Bridge",
+const NATIVE_CURRENCY = Object.freeze({
+    name: "Bloxio",
+    symbol: "BX",
+    decimals: 12
+});
 
-    ENABLED: true,
+const MESSAGE_STATUSES = Object.freeze([
+    "PENDING",
+    "SOURCE_DETECTED",
+    "CONFIRMING",
+    "SOURCE_FINALIZED",
+    "PROOF_VERIFIED",
+    "VALIDATOR_APPROVED",
+    "READY",
+    "EXECUTING",
+    "COMPLETED",
+    "RETRYING",
+    "FAILED",
+    "REJECTED",
+    "EXPIRED",
+    "CANCELLED"
+]);
 
-    AUTO_START: true,
+const SUPPORTED_PROOF_TYPES = Object.freeze([
+    "EVM_RECEIPT",
+    "EVM_LIGHT_CLIENT",
+    "BITCOIN_SPV",
+    "APTOS_PROOF",
+    "COSMOS_LIGHT_CLIENT",
+    "CUSTOM"
+]);
 
-    NETWORK: "mainnet",
+/*
+========================================================
+ENVIRONMENT HELPERS
+========================================================
+*/
+
+function envString(name, fallback) {
+    const value = process.env[name];
+
+    if (
+        value === undefined ||
+        value.trim() === ""
+    ) {
+        return fallback;
+    }
+
+    return value.trim();
+}
+
+function envNumber(name, fallback) {
+    const raw = process.env[name];
+
+    if (
+        raw === undefined ||
+        raw.trim() === ""
+    ) {
+        return fallback;
+    }
+
+    const value = Number(raw);
+
+    if (
+        !Number.isFinite(value) ||
+        !Number.isSafeInteger(value)
+    ) {
+        throw new Error(
+            `BXS_BRIDGE_INVALID_NUMBER: ${name}`
+        );
+    }
+
+    return value;
+}
+
+function envBoolean(name, fallback) {
+    const raw = process.env[name];
+
+    if (
+        raw === undefined ||
+        raw.trim() === ""
+    ) {
+        return fallback;
+    }
+
+    const value = raw.trim().toLowerCase();
+
+    if (
+        ["true", "1", "yes", "on"].includes(value)
+    ) {
+        return true;
+    }
+
+    if (
+        ["false", "0", "no", "off"].includes(value)
+    ) {
+        return false;
+    }
+
+    throw new Error(
+        `BXS_BRIDGE_INVALID_BOOLEAN: ${name}`
+    );
+}
+
+function envList(name, fallback = []) {
+    const raw = process.env[name];
+
+    if (
+        raw === undefined ||
+        raw.trim() === ""
+    ) {
+        return [...fallback];
+    }
+
+    return raw
+        .split(",")
+        .map(value => value.trim())
+        .filter(Boolean);
+}
+
+/*
+========================================================
+NETWORK REGISTRY
+========================================================
+
+All external networks are disabled by default.
+
+An adapter must exist and implement the required
+proof and finality checks before a network is enabled.
+========================================================
+*/
+
+const networks = {
+
+    bxs: {
+        id: "bxs-mainnet",
+        name: "BXS Mainnet",
+        type: "NATIVE",
+        chainId: 7777,
+        symbol: NATIVE_CURRENCY.symbol,
+        decimals: NATIVE_CURRENCY.decimals,
+        adapter: "bxs",
+        role: "DESTINATION",
+        enabled: true
+    },
+
+    ethereum: {
+        id: "ethereum-mainnet",
+        name: "Ethereum",
+        type: "EVM",
+        chainId: 1,
+        symbol: "ETH",
+        adapter: "ethereum",
+        role: "SOURCE",
+        enabled: false,
+        rpcUrl: envString(
+            "BXS_BRIDGE_ETHEREUM_RPC",
+            ""
+        ),
+        finality: {
+            mode: "CONFIRMATIONS",
+            confirmations: 64
+        },
+        proof: {
+            type: "EVM_RECEIPT",
+            required: true
+        }
+    },
+
+    bnb: {
+        id: "bnb-smart-chain",
+        name: "BNB Smart Chain",
+        type: "EVM",
+        chainId: 56,
+        symbol: "BNB",
+        adapter: "bnb",
+        role: "SOURCE",
+        enabled: false,
+        rpcUrl: envString(
+            "BXS_BRIDGE_BNB_RPC",
+            ""
+        ),
+        finality: {
+            mode: "CONFIRMATIONS",
+            confirmations: 15
+        },
+        proof: {
+            type: "EVM_RECEIPT",
+            required: true
+        }
+    },
+
+    arbitrum: {
+        id: "arbitrum-one",
+        name: "Arbitrum One",
+        type: "EVM",
+        chainId: 42161,
+        symbol: "ETH",
+        adapter: "arbitrum",
+        role: "SOURCE",
+        enabled: false,
+        rpcUrl: envString(
+            "BXS_BRIDGE_ARBITRUM_RPC",
+            ""
+        ),
+        finality: {
+            mode: "ADAPTER_VERIFIED",
+            confirmations: 0
+        },
+        proof: {
+            type: "EVM_RECEIPT",
+            required: true
+        }
+    },
+
+    avalanche: {
+        id: "avalanche-c",
+        name: "Avalanche C-Chain",
+        type: "EVM",
+        chainId: 43114,
+        symbol: "AVAX",
+        adapter: "avalanche",
+        role: "SOURCE",
+        enabled: false,
+        rpcUrl: envString(
+            "BXS_BRIDGE_AVALANCHE_RPC",
+            ""
+        ),
+        finality: {
+            mode: "ADAPTER_VERIFIED",
+            confirmations: 0
+        },
+        proof: {
+            type: "EVM_RECEIPT",
+            required: true
+        }
+    },
+
+    bitcoin: {
+        id: "bitcoin-mainnet",
+        name: "Bitcoin",
+        type: "UTXO",
+        chainId: null,
+        symbol: "BTC",
+        adapter: "bitcoin",
+        role: "SOURCE",
+        enabled: false,
+        rpcUrl: envString(
+            "BXS_BRIDGE_BITCOIN_RPC",
+            ""
+        ),
+        finality: {
+            mode: "CONFIRMATIONS",
+            confirmations: 6
+        },
+        proof: {
+            type: "BITCOIN_SPV",
+            required: true
+        }
+    },
+
+    aptos: {
+        id: "aptos-mainnet",
+        name: "Aptos",
+        type: "MOVE",
+        chainId: null,
+        symbol: "APT",
+        adapter: "aptos",
+        role: "SOURCE",
+        enabled: false,
+        rpcUrl: envString(
+            "BXS_BRIDGE_APTOS_RPC",
+            ""
+        ),
+        finality: {
+            mode: "ADAPTER_VERIFIED",
+            confirmations: 0
+        },
+        proof: {
+            type: "APTOS_PROOF",
+            required: true
+        }
+    },
+
+    cosmos: {
+        id: "cosmos-hub",
+        name: "Cosmos Hub",
+        type: "COSMOS",
+        chainId: "cosmoshub-4",
+        symbol: "ATOM",
+        adapter: "cosmos",
+        role: "SOURCE",
+        enabled: false,
+        rpcUrl: envString(
+            "BXS_BRIDGE_COSMOS_RPC",
+            ""
+        ),
+        finality: {
+            mode: "LIGHT_CLIENT",
+            confirmations: 1
+        },
+        proof: {
+            type: "COSMOS_LIGHT_CLIENT",
+            required: true
+        }
+    }
+
+};
+
+/*
+========================================================
+BRIDGE CONFIGURATION
+========================================================
+*/
+
+const config = {
 
     /*
-    ====================================================
-    BRIDGE
-    ====================================================
+    --------------------------------------------
+    APPLICATION
+    --------------------------------------------
     */
 
-    BRIDGE: {
+    name: "BXS Cross-Chain Bridge",
 
-        ID: "bxs-bridge",
+    version: VERSION,
 
-        MODE: "production",
+    environment: envString(
+        "NODE_ENV",
+        "development"
+    ),
 
-        MAX_CONCURRENT_TRANSFERS: 1000,
+    enabled: envBoolean(
+        "BXS_BRIDGE_ENABLED",
+        false
+    ),
 
-        AUTO_FINALIZE: true,
+    /*
+    --------------------------------------------
+    NETWORK IDENTITY
+    --------------------------------------------
+    */
 
-        VERIFY_PROOFS: true
+    nativeCurrency: {
+        ...NATIVE_CURRENCY
+    },
+
+    destination: {
+        networkId: "bxs-mainnet",
+        chainId: 7777,
+        symbol: "BX",
+        decimals: 12
+    },
+
+    networks,
+
+    /*
+    --------------------------------------------
+    ADAPTER MANAGEMENT
+    --------------------------------------------
+    */
+
+    adapters: {
+
+        directory: "./adapters",
+
+        strictMode: true,
+
+        requireRegisteredAdapter: true,
+
+        requireProofVerification: true,
+
+        requireFinalityVerification: true,
+
+        connectionTimeout: 15000,
+
+        requestTimeout: 30000,
+
+        healthCheckInterval: 30000,
+
+        maxConnectionRetries: 3
 
     },
 
     /*
-    ====================================================
-    TRANSFERS
-    ====================================================
+    --------------------------------------------
+    SOURCE VERIFICATION
+    --------------------------------------------
     */
 
-    TRANSFERS: {
+    verification: {
 
-        MIN_AMOUNT: "1",
+        enabled: true,
 
-        MAX_AMOUNT: "1000000000000000000",
+        requireTransactionExistence: true,
 
-        DEFAULT_CONFIRMATIONS: 12,
+        requireSuccessfulExecution: true,
 
-        TRANSFER_TIMEOUT: 3600000,
+        requireReceipt: true,
 
-        RETRY_LIMIT: 5
+        requireBlockHash: true,
+
+        requireCanonicalBlock: true,
+
+        requireSourceFinality: true,
+
+        rejectRevertedTransactions: true,
+
+        rejectUnknownNetworks: true,
+
+        rejectUnverifiedProofs: true,
+
+        allowedProofTypes: [
+            ...SUPPORTED_PROOF_TYPES
+        ]
 
     },
 
     /*
-    ====================================================
-    RELAYER
-    ====================================================
+    --------------------------------------------
+    FINALITY POLICY
+    --------------------------------------------
     */
 
-    RELAYER: {
+    finality: {
 
-        ENABLED: true,
+        enabled: true,
 
-        WORKERS: 4,
+        requireAdapterConfirmation: true,
 
-        QUEUE_SIZE: 10000,
+        rejectOrphanedBlocks: true,
 
-        RETRY_INTERVAL: 10000,
+        rejectReorganizedTransactions: true,
 
-        HEARTBEAT_INTERVAL: 30000,
+        timeout: 1800000,
 
-        MAX_RETRIES: 5
+        pollingInterval: 5000,
+
+        allowUnconfirmedSettlement: false
 
     },
 
     /*
-    ====================================================
-    VALIDATORS
-    ====================================================
+    --------------------------------------------
+    VALIDATOR POLICY
+    --------------------------------------------
     */
 
-    VALIDATORS: {
+    validators: {
 
-        ENABLED: true,
+        enabled: true,
 
-        MIN_SIGNATURES: 3,
+        minimumValidators: envNumber(
+            "BXS_BRIDGE_MIN_VALIDATORS",
+            3
+        ),
 
-        MAX_VALIDATORS: 100,
+        approvalThreshold: 0.67,
 
-        SLASH_ON_DOUBLE_SIGN: true,
+        requireUniqueValidators: true,
 
-        SLASH_ON_INVALID_PROOF: true
+        requireActiveStatus: true,
+
+        requireValidSignatures: true,
+
+        requireProofReference: true,
+
+        allowSelfApproval: false,
+
+        approvalTimeout: 300000,
+
+        rejectSuspendedValidators: true,
+
+        rejectSlashedValidators: true
 
     },
 
     /*
-    ====================================================
-    PROOFS
-    ====================================================
+    --------------------------------------------
+    MESSAGE ENGINE
+    --------------------------------------------
     */
 
-    PROOFS: {
+    messages: {
 
-        ENABLED: true,
+        enabled: true,
 
-        HASH_ALGORITHM: "sha256",
+        statuses: [
+            ...MESSAGE_STATUSES
+        ],
 
-        VERIFY_SIGNATURES: true,
+        idempotency: {
 
-        VERIFY_MERKLE_ROOT: true,
+            enabled: true,
 
-        CACHE_PROOFS: true
+            keyFields: [
+                "sourceNetwork",
+                "sourceTransaction",
+                "sourceEventIndex"
+            ],
+
+            persistent: true,
+
+            rejectDuplicates: true
+
+        },
+
+        replayProtection: {
+
+            enabled: true,
+
+            persistent: true,
+
+            checkSourceTransaction: true,
+
+            checkMessageId: true,
+
+            checkNonce: true
+
+        },
+
+        expiration: {
+
+            enabled: true,
+
+            ttl: 86400000
+
+        },
+
+        maxPayloadSize: 65536,
+
+        requireMessageSignature: true,
+
+        requireUniqueMessageId: true
 
     },
 
     /*
-    ====================================================
-    MESSAGES
-    ====================================================
+    --------------------------------------------
+    SETTLEMENT
+    --------------------------------------------
     */
 
-    MESSAGES: {
+    settlement: {
 
-        ENABLED: true,
+        enabled: true,
 
-        MAX_SIZE: 1048576,
+        destination: "bxs",
 
-        REPLAY_PROTECTION: true,
+        requireVerifiedProof: true,
 
-        MESSAGE_TIMEOUT: 600000,
+        requireFinality: true,
 
-        COMPRESS: false
+        requireValidatorApproval: true,
+
+        preventDoubleSettlement: true,
+
+        atomicExecution: true,
+
+        confirmExecution: true,
+
+        allowPartialSettlement: false,
+
+        requireSettlementReceipt: true
 
     },
 
     /*
-    ====================================================
-    NETWORKS
-    ====================================================
-    */
-
-    NETWORKS: {
-
-        AUTO_CONNECT: true,
-
-        HEALTH_CHECK_INTERVAL: 60000,
-
-        CONNECTION_TIMEOUT: 30000,
-
-        RECONNECT_INTERVAL: 15000
-
-    },
-
-    /*
-    ====================================================
-    ASSETS
-    ====================================================
-    */
-
-    ASSETS: {
-
-        ENABLED: true,
-
-        ALLOW_NATIVE: true,
-
-        ALLOW_WRAPPED: true,
-
-        VERIFY_METADATA: true,
-
-        DEFAULT_DECIMALS: 18
-
-    },
-
-    /*
-    ====================================================
-    API
-    ====================================================
-    */
-
-    API: {
-
-        ENABLED: true,
-
-        HOST: "0.0.0.0",
-
-        PORT: 9090,
-
-        PREFIX: "/api",
-
-        VERSION: "v1",
-
-        REQUEST_TIMEOUT: 30000,
-
-        RATE_LIMIT: 1000,
-
-        ENABLE_CORS: true
-
-    },
-
-    /*
-    ====================================================
-    CACHE
-    ====================================================
-    */
-
-    CACHE: {
-
-        ENABLED: true,
-
-        DRIVER: "memory",
-
-        TTL: 300000,
-
-        MAX_ENTRIES: 50000,
-
-        AUTO_CLEANUP: true,
-
-        CLEANUP_INTERVAL: 60000
-
-    },
-
-    /*
-    ====================================================
-    STORAGE
-    ====================================================
-    */
-
-    STORAGE: {
-
-        AUTO_SAVE: true,
-
-        SAVE_INTERVAL: 30000,
-
-        BACKUP_ENABLED: true,
-
-        BACKUP_INTERVAL: 86400000
-
-    },
-
-    /*
-    ====================================================
+    --------------------------------------------
     SECURITY
-    ====================================================
+    --------------------------------------------
     */
 
-    SECURITY: {
+    security: {
 
-        VERIFY_SIGNATURES: true,
+        enabled: true,
 
-        VERIFY_NETWORK: true,
+        pauseOnCriticalFailure: true,
 
-        VERIFY_RELAYER: true,
+        rejectUnknownSource: true,
 
-        ENABLE_RATE_LIMIT: true,
+        rejectUnknownDestination: true,
 
-        BLOCK_REPLAY_ATTACKS: true,
+        preventReplayAttacks: true,
 
-        STRICT_MODE: true
+        preventDoubleSpend: true,
+
+        validateAddress: true,
+
+        validateTransactionHash: true,
+
+        validateSignatures: true,
+
+        protectAgainstReentrancy: true,
+
+        requireAuthenticatedRequests: true,
+
+        maxClockDrift: 30000,
+
+        emergencyPause: envBoolean(
+            "BXS_BRIDGE_EMERGENCY_PAUSE",
+            false
+        ),
+
+        trustedOrigins: envList(
+            "BXS_BRIDGE_TRUSTED_ORIGINS",
+            []
+        )
 
     },
 
     /*
-    ====================================================
-    LOGGING
-    ====================================================
+    --------------------------------------------
+    RATE LIMITS
+    --------------------------------------------
     */
 
-    LOGGING: {
+    limits: {
 
-        ENABLED: true,
+        maxPendingMessages: 10000,
 
-        LEVEL: "info",
+        maxMessagesPerMinute: 120,
 
-        LOG_TRANSFERS: true,
+        maxMessagesPerSource: 30,
 
-        LOG_RELAYER: true,
+        maxConcurrentVerifications: 20,
 
-        LOG_VALIDATORS: true,
+        maxConcurrentSettlements: 10,
 
-        LOG_ERRORS: true
+        maxPayloadSize: 65536
 
     },
 
     /*
-    ====================================================
-    PERFORMANCE
-    ====================================================
+    --------------------------------------------
+    RETRY POLICY
+    --------------------------------------------
     */
 
-    PERFORMANCE: {
+    retry: {
 
-        MAX_PARALLEL_RELAYS: 500,
+        enabled: true,
 
-        MAX_PARALLEL_PROOFS: 500,
+        maxAttempts: 5,
 
-        MEMORY_WARNING_MB: 1024,
+        initialDelay: 1000,
 
-        MEMORY_CRITICAL_MB: 2048,
+        maxDelay: 60000,
 
-        REQUEST_QUEUE_LIMIT: 10000
+        backoffMultiplier: 2,
+
+        jitter: true,
+
+        retryableErrors: [
+            "NETWORK_TIMEOUT",
+            "RPC_UNAVAILABLE",
+            "TEMPORARY_PROVIDER_ERROR",
+            "RATE_LIMITED"
+        ],
+
+        nonRetryableErrors: [
+            "INVALID_PROOF",
+            "INVALID_SIGNATURE",
+            "REPLAY_DETECTED",
+            "DOUBLE_SPEND",
+            "SOURCE_TRANSACTION_REVERTED",
+            "UNKNOWN_NETWORK"
+        ]
+
+    },
+
+    /*
+    --------------------------------------------
+    CIRCUIT BREAKER
+    --------------------------------------------
+    */
+
+    circuitBreaker: {
+
+        enabled: true,
+
+        failureThreshold: 5,
+
+        resetTimeout: 60000,
+
+        halfOpenRequests: 2,
+
+        monitorWindow: 60000
+
+    },
+
+    /*
+    --------------------------------------------
+    OBSERVABILITY
+    --------------------------------------------
+    */
+
+    monitoring: {
+
+        enabled: true,
+
+        metrics: true,
+
+        healthCheck: true,
+
+        auditLog: true,
+
+        eventLogging: true,
+
+        traceMessages: true
+
+    },
+
+    /*
+    --------------------------------------------
+    STORAGE
+    --------------------------------------------
+    */
+
+    storage: {
+
+        persistent: true,
+
+        messages: "bridge.messages",
+
+        validators: "bridge.validators",
+
+        processed: "bridge.processed",
+
+        nonces: "bridge.nonces",
+
+        settlements: "bridge.settlements",
+
+        audit: "bridge.audit"
+
+    },
+
+    /*
+    --------------------------------------------
+    EVENTS
+    --------------------------------------------
+    */
+
+    events: {
+
+        messageReceived: "bridge.message.received",
+
+        sourceVerified: "bridge.source.verified",
+
+        sourceFinalized: "bridge.source.finalized",
+
+        proofVerified: "bridge.proof.verified",
+
+        validatorApproved: "bridge.validator.approved",
+
+        settlementStarted: "bridge.settlement.started",
+
+        settlementCompleted: "bridge.settlement.completed",
+
+        messageRejected: "bridge.message.rejected",
+
+        messageFailed: "bridge.message.failed",
+
+        emergencyPaused: "bridge.emergency.paused"
 
     }
 
-});
+};
+
+/*
+========================================================
+CONFIGURATION VALIDATION
+========================================================
+*/
+
+function validateConfig(value = config) {
+
+    const errors = [];
+
+    const validEnvironments = [
+        "development",
+        "test",
+        "production"
+    ];
+
+    if (
+        !validEnvironments.includes(
+            value.environment
+        )
+    ) {
+        errors.push("INVALID_ENVIRONMENT");
+    }
+
+    if (
+        !Number.isSafeInteger(
+            value.destination.chainId
+        ) ||
+        value.destination.chainId < 1
+    ) {
+        errors.push("INVALID_DESTINATION_CHAIN_ID");
+    }
+
+    if (
+        value.destination.symbol !==
+        NATIVE_CURRENCY.symbol
+    ) {
+        errors.push("INVALID_DESTINATION_SYMBOL");
+    }
+
+    if (
+        value.destination.decimals !==
+        NATIVE_CURRENCY.decimals
+    ) {
+        errors.push("INVALID_DESTINATION_DECIMALS");
+    }
+
+    if (
+        value.validators.minimumValidators < 1
+    ) {
+        errors.push("INVALID_MINIMUM_VALIDATORS");
+    }
+
+    if (
+        value.validators.approvalThreshold <= 0 ||
+        value.validators.approvalThreshold > 1
+    ) {
+        errors.push("INVALID_APPROVAL_THRESHOLD");
+    }
+
+    if (
+        value.validators.approvalThreshold <= 0.5
+    ) {
+        errors.push("INSUFFICIENT_APPROVAL_THRESHOLD");
+    }
+
+    if (
+        value.messages.maxPayloadSize < 1 ||
+        value.limits.maxPayloadSize < 1
+    ) {
+        errors.push("INVALID_PAYLOAD_LIMIT");
+    }
+
+    if (
+        value.retry.maxAttempts < 0 ||
+        value.retry.initialDelay < 0 ||
+        value.retry.maxDelay < value.retry.initialDelay
+    ) {
+        errors.push("INVALID_RETRY_POLICY");
+    }
+
+    if (
+        value.finality.timeout <= 0 ||
+        value.finality.pollingInterval <= 0
+    ) {
+        errors.push("INVALID_FINALITY_POLICY");
+    }
+
+    if (
+        value.security.maxClockDrift < 0
+    ) {
+        errors.push("INVALID_CLOCK_DRIFT");
+    }
+
+    if (
+        value.limits.maxPendingMessages < 1 ||
+        value.limits.maxMessagesPerMinute < 1 ||
+        value.limits.maxConcurrentVerifications < 1 ||
+        value.limits.maxConcurrentSettlements < 1
+    ) {
+        errors.push("INVALID_RESOURCE_LIMITS");
+    }
+
+    const networkIds = new Set();
+    const adapterIds = new Set();
+
+    for (
+        const [key, network] of
+        Object.entries(value.networks)
+    ) {
+
+        if (
+            !network.id ||
+            !network.name ||
+            !network.adapter
+        ) {
+            errors.push(
+                `INVALID_NETWORK_CONFIG: ${key}`
+            );
+            continue;
+        }
+
+        if (networkIds.has(network.id)) {
+            errors.push(
+                `DUPLICATE_NETWORK_ID: ${network.id}`
+            );
+        }
+
+        networkIds.add(network.id);
+
+        if (network.enabled) {
+
+            if (key !== "bxs") {
+
+                if (!network.rpcUrl) {
+                    errors.push(
+                        `MISSING_RPC_URL: ${key}`
+                    );
+                }
+
+                if (
+                    !network.finality ||
+                    !network.finality.mode
+                ) {
+                    errors.push(
+                        `MISSING_FINALITY_POLICY: ${key}`
+                    );
+                }
+
+                if (
+                    !network.proof ||
+                    !SUPPORTED_PROOF_TYPES.includes(
+                        network.proof.type
+                    )
+                ) {
+                    errors.push(
+                        `INVALID_PROOF_TYPE: ${key}`
+                    );
+                }
+
+                if (adapterIds.has(network.adapter)) {
+                    errors.push(
+                        `DUPLICATE_ADAPTER: ${network.adapter}`
+                    );
+                }
+
+                adapterIds.add(network.adapter);
+            }
+
+        }
+
+    }
+
+    if (
+        value.enabled &&
+        value.security.emergencyPause
+    ) {
+        errors.push(
+            "BRIDGE_ENABLED_DURING_EMERGENCY_PAUSE"
+        );
+    }
+
+    if (
+        errors.length > 0
+    ) {
+
+        const error = new Error(
+            "BXS_BRIDGE_CONFIGURATION_INVALID"
+        );
+
+        error.code =
+            "BXS_BRIDGE_CONFIG_ERROR";
+
+        error.details = errors;
+
+        throw error;
+
+    }
+
+    return true;
+
+}
+
+/*
+========================================================
+RUNTIME HELPERS
+========================================================
+*/
+
+function isNetworkEnabled(networkId) {
+
+    const network = Object.values(
+        config.networks
+    ).find(
+        item => item.id === networkId
+    );
+
+    return Boolean(
+        network && network.enabled
+    );
+
+}
+
+function getNetwork(networkId) {
+
+    return Object.values(
+        config.networks
+    ).find(
+        item => item.id === networkId
+    ) || null;
+
+}
+
+function getEnabledNetworks() {
+
+    return Object.values(
+        config.networks
+    ).filter(
+        network => network.enabled
+    );
+
+}
+
+function isBridgeOperational() {
+
+    return (
+        config.enabled === true &&
+        config.security.emergencyPause === false
+    );
+
+}
+
+/*
+========================================================
+FREEZE CONFIGURATION
+========================================================
+*/
+
+function deepFreeze(object) {
+
+    if (
+        object === null ||
+        typeof object !== "object" ||
+        Object.isFrozen(object)
+    ) {
+        return object;
+    }
+
+    Object.freeze(object);
+
+    for (
+        const value of Object.values(object)
+    ) {
+        deepFreeze(value);
+    }
+
+    return object;
+
+}
+
+/*
+========================================================
+INITIALIZATION
+========================================================
+*/
+
+validateConfig(config);
+
+deepFreeze(config);
+
+/*
+========================================================
+EXPORTS
+========================================================
+*/
+
+module.exports = Object.assign(
+    config,
+    {
+        validateConfig,
+        isNetworkEnabled,
+        getNetwork,
+        getEnabledNetworks,
+        isBridgeOperational,
+        MESSAGE_STATUSES,
+        SUPPORTED_PROOF_TYPES
+    }
+);
