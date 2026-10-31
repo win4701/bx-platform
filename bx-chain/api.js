@@ -5,28 +5,27 @@
 ====================================================
 BXS NETWORK
 BX-CHAIN API CLIENT
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 
-Responsibilities:
 - Centralized HTTP requests
-- JSON serialization and parsing
-- Request timeout and cancellation
-- Consistent error handling
-- Query-string construction
-- Optional authentication
-- Request concurrency control
-- Chain-specific API methods
+- Safe URL and query construction
+- Timeout and cancellation
+- Abortable concurrency queue
+- Safe client destruction
+- Authentication provider
+- Consistent API errors
+- V3 endpoint compatibility
+- V4 ChainAPI compatibility
 
-Compatibility:
-- Browser: window.ChainAPI
-- CommonJS: module.exports
-
-Security:
-- Never store private keys or secrets here.
-- Authentication is opt-in.
-- Use HTTPS in production.
+Browser: window.ChainAPI
+CommonJS: module.exports
+====================================================
 */
+
+// ==================================================
+// ERROR
+// ==================================================
 
 class ChainAPIError extends Error {
     constructor(message, options = {}) {
@@ -38,12 +37,26 @@ class ChainAPIError extends Error {
         this.details = options.details ?? null;
         this.url = options.url ?? null;
         this.method = options.method ?? null;
+
+        if (options.cause) {
+            this.cause = options.cause;
+        }
+
+        Error.captureStackTrace?.(this, ChainAPIError);
     }
 }
 
+// ==================================================
+// API CLIENT
+// ==================================================
+
 class ChainAPIClient {
     constructor(options = {}) {
-        this.version = "3.0.0";
+        if (!options || typeof options !== "object" || Array.isArray(options)) {
+            throw new TypeError("API options must be an object.");
+        }
+
+        this.version = "4.2.0";
 
         this.baseURL = this.normalizeBaseURL(
             options.baseURL ?? "/api/chain"
@@ -54,9 +67,8 @@ class ChainAPIClient {
             15000
         );
 
-        this.maxConcurrent = this.toPositiveNumber(
-            options.maxConcurrent,
-            10
+        this.maxConcurrent = Math.floor(
+            this.toPositiveNumber(options.maxConcurrent, 10)
         );
 
         this.credentials = options.credentials ?? "same-origin";
@@ -71,44 +83,94 @@ class ChainAPIClient {
                 ? options.tokenProvider
                 : null;
 
+        this.fetchImpl =
+            typeof options.fetch === "function"
+                ? options.fetch
+                : null;
+
         this.activeRequests = 0;
         this.requestQueue = [];
+
         this.destroyed = false;
+
+        this._requestControllers = new Set();
+        this._requestSequence = 0;
     }
 
-    /*
-    ==========================================
-    CONFIGURATION
-    ==========================================
-    */
+    // ==============================================
+    // CONFIGURATION
+    // ==============================================
 
     toPositiveNumber(value, fallback) {
-        return Number.isFinite(value) && value > 0
+        return (
+            typeof value === "number" &&
+            Number.isFinite(value) &&
+            value > 0
+        )
             ? value
             : fallback;
     }
 
     normalizeBaseURL(value) {
         if (typeof value !== "string" || !value.trim()) {
-            throw new TypeError("API baseURL must be a non-empty string.");
+            throw new TypeError(
+                "API baseURL must be a non-empty string."
+            );
         }
 
         return value.trim().replace(/\/+$/, "");
     }
 
     setBaseURL(value) {
+        this._assertAlive();
         this.baseURL = this.normalizeBaseURL(value);
         return this;
     }
 
     setTimeout(milliseconds) {
-        this.timeout = this.toPositiveNumber(milliseconds, 15000);
+        this._assertAlive();
+
+        if (
+            !Number.isFinite(milliseconds) ||
+            milliseconds <= 0
+        ) {
+            throw new TypeError(
+                "Timeout must be a positive number."
+            );
+        }
+
+        this.timeout = milliseconds;
+        return this;
+    }
+
+    setMaxConcurrent(value) {
+        this._assertAlive();
+
+        if (
+            !Number.isSafeInteger(value) ||
+            value < 1
+        ) {
+            throw new TypeError(
+                "maxConcurrent must be a positive integer."
+            );
+        }
+
+        this.maxConcurrent = value;
+        this._drainQueue();
+
         return this;
     }
 
     setTokenProvider(provider) {
-        if (provider !== null && typeof provider !== "function") {
-            throw new TypeError("tokenProvider must be a function or null.");
+        this._assertAlive();
+
+        if (
+            provider !== null &&
+            typeof provider !== "function"
+        ) {
+            throw new TypeError(
+                "tokenProvider must be a function or null."
+            );
         }
 
         this.tokenProvider = provider;
@@ -116,39 +178,113 @@ class ChainAPIClient {
     }
 
     setHeader(name, value) {
-        if (typeof name !== "string" || !name.trim()) {
+        this._assertAlive();
+
+        if (
+            typeof name !== "string" ||
+            !name.trim()
+        ) {
             throw new TypeError("Header name is required.");
         }
 
+        const key = name.trim();
+
         if (value === null || value === undefined) {
-            delete this.defaultHeaders[name];
+            delete this.defaultHeaders[key];
         } else {
-            this.defaultHeaders[name] = String(value);
+            this.defaultHeaders[key] = String(value);
         }
 
         return this;
     }
 
-    /*
-    ==========================================
-    URL BUILDING
-    ==========================================
-    */
+    setFetch(fetchFunction) {
+        this._assertAlive();
+
+        if (typeof fetchFunction !== "function") {
+            throw new TypeError("fetch must be a function.");
+        }
+
+        this.fetchImpl = fetchFunction;
+        return this;
+    }
+
+    _assertAlive() {
+        if (this.destroyed) {
+            throw new ChainAPIError(
+                "API client has been destroyed.",
+                { code: "CLIENT_DESTROYED" }
+            );
+        }
+    }
+
+    _getFetch() {
+        const implementation =
+            this.fetchImpl ??
+            (typeof globalThis !== "undefined"
+                ? globalThis.fetch
+                : null);
+
+        if (typeof implementation !== "function") {
+            throw new ChainAPIError(
+                "Fetch implementation is unavailable.",
+                { code: "FETCH_UNAVAILABLE" }
+            );
+        }
+
+        return implementation;
+    }
+
+    // ==============================================
+    // URL BUILDING
+    // ==============================================
 
     buildURL(path = "", query = {}) {
         if (typeof path !== "string") {
             throw new TypeError("API path must be a string.");
         }
 
-        const normalizedPath = path
-            .split("/")
-            .filter(Boolean)
-            .map(segment => encodeURIComponent(
-                decodeURIComponent(segment)
-            ))
+        if (
+            query === null ||
+            typeof query !== "object" ||
+            Array.isArray(query)
+        ) {
+            throw new TypeError("Query must be an object.");
+        }
+
+        const segments = path.split("/").filter(Boolean);
+
+        const normalizedPath = segments
+            .map(segment => {
+                let decoded;
+
+                try {
+                    decoded = decodeURIComponent(segment);
+                } catch {
+                    throw new ChainAPIError(
+                        "Invalid URL path encoding.",
+                        { code: "INVALID_URL_PATH" }
+                    );
+                }
+
+                if (
+                    decoded === "." ||
+                    decoded === ".." ||
+                    decoded.includes("/") ||
+                    decoded.includes("\\")
+                ) {
+                    throw new ChainAPIError(
+                        "Invalid URL path segment.",
+                        { code: "INVALID_URL_PATH" }
+                    );
+                }
+
+                return encodeURIComponent(decoded);
+            })
             .join("/");
 
         const base = this.baseURL;
+
         const url = new URL(
             normalizedPath
                 ? `${base}/${normalizedPath}`
@@ -158,17 +294,22 @@ class ChainAPIClient {
                 : "http://localhost"
         );
 
-        for (const [key, value] of Object.entries(query ?? {})) {
+        for (const [key, value] of Object.entries(query)) {
             if (value === undefined || value === null) {
                 continue;
             }
 
             if (Array.isArray(value)) {
                 for (const item of value) {
-                    url.searchParams.append(key, String(item));
+                    if (item !== undefined && item !== null) {
+                        url.searchParams.append(key, String(item));
+                    }
                 }
             } else if (typeof value === "object") {
-                url.searchParams.set(key, JSON.stringify(value));
+                url.searchParams.set(
+                    key,
+                    JSON.stringify(value)
+                );
             } else {
                 url.searchParams.set(key, String(value));
             }
@@ -177,17 +318,121 @@ class ChainAPIClient {
         return url;
     }
 
-    /*
-    ==========================================
-    CONCURRENCY QUEUE
-    ==========================================
-    */
+    // ==============================================
+    // CONCURRENCY QUEUE
+    // ==============================================
 
-    async acquireSlot() {
-        if (this.destroyed) {
-            throw new ChainAPIError("API client has been destroyed.", {
-                code: "CLIENT_DESTROYED"
-            });
+    _createQueueEntry(signal) {
+        return new Promise((resolve, reject) => {
+            const entry = {
+                id: ++this._requestSequence,
+                resolve,
+                reject,
+                signal,
+                abortHandler: null,
+                settled: false
+            };
+
+            const removeEntry = () => {
+                const index = this.requestQueue.indexOf(entry);
+
+                if (index !== -1) {
+                    this.requestQueue.splice(index, 1);
+                }
+            };
+
+            const rejectEntry = error => {
+                if (entry.settled) return;
+
+                entry.settled = true;
+                removeEntry();
+
+                if (signal && entry.abortHandler) {
+                    signal.removeEventListener(
+                        "abort",
+                        entry.abortHandler
+                    );
+                }
+
+                reject(error);
+            };
+
+            if (signal) {
+                if (signal.aborted) {
+                    rejectEntry(
+                        new ChainAPIError(
+                            "Request was cancelled.",
+                            { code: "REQUEST_ABORTED" }
+                        )
+                    );
+
+                    return;
+                }
+
+                entry.abortHandler = () => {
+                    rejectEntry(
+                        new ChainAPIError(
+                            "Request was cancelled while queued.",
+                            { code: "REQUEST_ABORTED" }
+                        )
+                    );
+
+                    this._drainQueue();
+                };
+
+                signal.addEventListener(
+                    "abort",
+                    entry.abortHandler,
+                    { once: true }
+                );
+            }
+
+            entry.grant = () => {
+                if (entry.settled) return false;
+
+                if (signal?.aborted || this.destroyed) {
+                    rejectEntry(
+                        new ChainAPIError(
+                            "Request cannot be started.",
+                            {
+                                code: this.destroyed
+                                    ? "CLIENT_DESTROYED"
+                                    : "REQUEST_ABORTED"
+                            }
+                        )
+                    );
+
+                    return false;
+                }
+
+                entry.settled = true;
+
+                if (signal && entry.abortHandler) {
+                    signal.removeEventListener(
+                        "abort",
+                        entry.abortHandler
+                    );
+                }
+
+                this.activeRequests++;
+                resolve();
+
+                return true;
+            };
+
+            this.requestQueue.push(entry);
+            this._drainQueue();
+        });
+    }
+
+    async acquireSlot(signal) {
+        this._assertAlive();
+
+        if (signal?.aborted) {
+            throw new ChainAPIError(
+                "Request was cancelled.",
+                { code: "REQUEST_ABORTED" }
+            );
         }
 
         if (this.activeRequests < this.maxConcurrent) {
@@ -195,75 +440,152 @@ class ChainAPIClient {
             return;
         }
 
-        await new Promise((resolve, reject) => {
-            this.requestQueue.push({ resolve, reject });
-        });
+        await this._createQueueEntry(signal);
+    }
 
-        if (this.destroyed) {
-            throw new ChainAPIError("API client has been destroyed.", {
-                code: "CLIENT_DESTROYED"
-            });
+    _drainQueue() {
+        while (
+            !this.destroyed &&
+            this.activeRequests < this.maxConcurrent &&
+            this.requestQueue.length > 0
+        ) {
+            const entry = this.requestQueue.shift();
+
+            if (!entry || entry.settled) {
+                continue;
+            }
+
+            entry.grant();
         }
     }
 
     releaseSlot() {
-        if (this.requestQueue.length > 0 && !this.destroyed) {
-            const next = this.requestQueue.shift();
-            next.resolve();
-            return;
-        }
+        this.activeRequests = Math.max(
+            0,
+            this.activeRequests - 1
+        );
 
-        this.activeRequests = Math.max(0, this.activeRequests - 1);
+        this._drainQueue();
     }
 
-    /*
-    ==========================================
-    REQUEST
-    ==========================================
-    */
+    // ==============================================
+    // BODY HANDLING
+    // ==============================================
+
+    _isBodyCompatible(body) {
+        if (typeof body === "string") {
+            return true;
+        }
+
+        if (typeof FormData !== "undefined" && body instanceof FormData) {
+            return true;
+        }
+
+        if (typeof Blob !== "undefined" && body instanceof Blob) {
+            return true;
+        }
+
+        if (
+            typeof URLSearchParams !== "undefined" &&
+            body instanceof URLSearchParams
+        ) {
+            return true;
+        }
+
+        if (
+            typeof ArrayBuffer !== "undefined" &&
+            (
+                body instanceof ArrayBuffer ||
+                ArrayBuffer.isView(body)
+            )
+        ) {
+            return true;
+        }
+
+        return false;
+    }
+
+    // ==============================================
+    // REQUEST
+    // ==============================================
 
     async request(method, path = "", options = {}) {
-        if (this.destroyed) {
-            throw new ChainAPIError("API client has been destroyed.", {
-                code: "CLIENT_DESTROYED"
-            });
+        this._assertAlive();
+
+        if (
+            !options ||
+            typeof options !== "object" ||
+            Array.isArray(options)
+        ) {
+            throw new TypeError("Request options must be an object.");
         }
 
         const httpMethod = String(method).toUpperCase();
+
         const allowedMethods = [
-            "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD"
         ];
 
         if (!allowedMethods.includes(httpMethod)) {
-            throw new ChainAPIError("Unsupported HTTP method.", {
-                code: "INVALID_METHOD",
-                method: httpMethod
-            });
+            throw new ChainAPIError(
+                "Unsupported HTTP method.",
+                {
+                    code: "INVALID_METHOD",
+                    method: httpMethod
+                }
+            );
         }
 
         const url = this.buildURL(path, options.query);
+
+        const timeout = options.timeout ?? this.timeout;
+
+        if (
+            !Number.isFinite(timeout) ||
+            timeout <= 0
+        ) {
+            throw new ChainAPIError(
+                "Invalid request timeout.",
+                { code: "INVALID_TIMEOUT" }
+            );
+        }
+
         const controller = new AbortController();
         const externalSignal = options.signal;
 
         let timedOut = false;
-        let externalAbortHandler;
+        let slotAcquired = false;
+        let externalAbortHandler = null;
+        let timeoutId = null;
 
-        const timeoutId = setTimeout(() => {
-            timedOut = true;
+        const requestId = ++this._requestSequence;
+
+        this._requestControllers.add(controller);
+
+        const abortRequest = () => {
             controller.abort();
-        }, options.timeout ?? this.timeout);
+        };
 
         if (externalSignal) {
             if (externalSignal.aborted) {
-                clearTimeout(timeoutId);
-                throw new ChainAPIError("Request was cancelled.", {
-                    code: "REQUEST_ABORTED",
-                    url: url.href,
-                    method: httpMethod
-                });
+                this._requestControllers.delete(controller);
+
+                throw new ChainAPIError(
+                    "Request was cancelled.",
+                    {
+                        code: "REQUEST_ABORTED",
+                        url: url.href,
+                        method: httpMethod
+                    }
+                );
             }
 
-            externalAbortHandler = () => controller.abort();
+            externalAbortHandler = abortRequest;
 
             externalSignal.addEventListener(
                 "abort",
@@ -272,11 +594,23 @@ class ChainAPIClient {
             );
         }
 
-        let slotAcquired = false;
+        timeoutId = setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+        }, timeout);
 
         try {
-            await this.acquireSlot();
+            await this.acquireSlot(controller.signal);
             slotAcquired = true;
+
+            if (controller.signal.aborted) {
+                throw new ChainAPIError(
+                    "Request was cancelled.",
+                    { code: "REQUEST_ABORTED" }
+                );
+            }
+
+            this._assertAlive();
 
             const headers = {
                 ...this.defaultHeaders,
@@ -287,6 +621,13 @@ class ChainAPIClient {
 
             if (this.tokenProvider) {
                 token = await this.tokenProvider();
+
+                if (controller.signal.aborted) {
+                    throw new ChainAPIError(
+                        "Request was cancelled.",
+                        { code: "REQUEST_ABORTED" }
+                    );
+                }
             }
 
             if (token) {
@@ -301,34 +642,65 @@ class ChainAPIClient {
             let body;
 
             if (hasBody) {
-                if (
-                    typeof options.body === "string" ||
-                    options.body instanceof FormData ||
-                    options.body instanceof Blob ||
-                    options.body instanceof URLSearchParams ||
-                    options.body instanceof ArrayBuffer
-                ) {
+                if (this._isBodyCompatible(options.body)) {
                     body = options.body;
                 } else {
-                    body = JSON.stringify(options.body);
+                    try {
+                        body = JSON.stringify(options.body);
+                    } catch (error) {
+                        throw new ChainAPIError(
+                            "Request body could not be serialized.",
+                            {
+                                code: "BODY_SERIALIZATION_FAILED",
+                                cause: error
+                            }
+                        );
+                    }
 
-                    if (!headers["Content-Type"]) {
+                    if (body === undefined) {
+                        throw new ChainAPIError(
+                            "Request body is not serializable.",
+                            { code: "INVALID_BODY" }
+                        );
+                    }
+
+                    if (
+                        !Object.keys(headers).some(
+                            key => key.toLowerCase() === "content-type"
+                        )
+                    ) {
                         headers["Content-Type"] = "application/json";
                     }
                 }
             }
 
-            const response = await fetch(url.href, {
+            const fetchFunction = this._getFetch();
+
+            const response = await fetchFunction(url.href, {
                 method: httpMethod,
                 headers,
                 body,
                 signal: controller.signal,
                 credentials: options.credentials ?? this.credentials,
                 cache: options.cache ?? "no-store",
-                redirect: "error"
+                redirect: options.redirect ?? "error"
             });
 
-            if (response.status === 204 || httpMethod === "HEAD") {
+            if (!response || typeof response.ok !== "boolean") {
+                throw new ChainAPIError(
+                    "Invalid HTTP response.",
+                    {
+                        code: "INVALID_HTTP_RESPONSE",
+                        url: url.href,
+                        method: httpMethod
+                    }
+                );
+            }
+
+            if (
+                response.status === 204 ||
+                httpMethod === "HEAD"
+            ) {
                 if (!response.ok) {
                     throw new ChainAPIError(
                         `HTTP request failed (${response.status}).`,
@@ -345,21 +717,22 @@ class ChainAPIClient {
             }
 
             const contentType =
-                response.headers.get("content-type") ?? "";
+                response.headers?.get?.("content-type") ?? "";
 
             let payload;
 
-            if (contentType.includes("application/json")) {
+            if (contentType.toLowerCase().includes("json")) {
                 try {
                     payload = await response.json();
-                } catch {
+                } catch (error) {
                     throw new ChainAPIError(
                         "Server returned invalid JSON.",
                         {
                             status: response.status,
                             code: "INVALID_JSON",
                             url: url.href,
-                            method: httpMethod
+                            method: httpMethod,
+                            cause: error
                         }
                     );
                 }
@@ -386,8 +759,15 @@ class ChainAPIClient {
                 });
             }
 
-            if (options.validateResponse) {
-                const valid = options.validateResponse(payload);
+            if (options.validateResponse !== undefined) {
+                if (typeof options.validateResponse !== "function") {
+                    throw new ChainAPIError(
+                        "validateResponse must be a function.",
+                        { code: "INVALID_VALIDATOR" }
+                    );
+                }
+
+                const valid = await options.validateResponse(payload);
 
                 if (!valid) {
                     throw new ChainAPIError(
@@ -409,19 +789,43 @@ class ChainAPIClient {
             }
 
             if (timedOut) {
-                throw new ChainAPIError("API request timed out.", {
-                    code: "REQUEST_TIMEOUT",
-                    url: url.href,
-                    method: httpMethod
-                });
+                throw new ChainAPIError(
+                    "API request timed out.",
+                    {
+                        code: "REQUEST_TIMEOUT",
+                        url: url.href,
+                        method: httpMethod,
+                        cause: error
+                    }
+                );
             }
 
-            if (externalSignal?.aborted || error?.name === "AbortError") {
-                throw new ChainAPIError("API request was cancelled.", {
-                    code: "REQUEST_ABORTED",
-                    url: url.href,
-                    method: httpMethod
-                });
+            if (
+                externalSignal?.aborted ||
+                controller.signal.aborted ||
+                error?.name === "AbortError"
+            ) {
+                throw new ChainAPIError(
+                    "API request was cancelled.",
+                    {
+                        code: "REQUEST_ABORTED",
+                        url: url.href,
+                        method: httpMethod,
+                        cause: error
+                    }
+                );
+            }
+
+            if (this.destroyed) {
+                throw new ChainAPIError(
+                    "API client has been destroyed.",
+                    {
+                        code: "CLIENT_DESTROYED",
+                        url: url.href,
+                        method: httpMethod,
+                        cause: error
+                    }
+                );
             }
 
             throw new ChainAPIError(
@@ -429,7 +833,8 @@ class ChainAPIClient {
                 {
                     code: "NETWORK_ERROR",
                     url: url.href,
-                    method: httpMethod
+                    method: httpMethod,
+                    cause: error
                 }
             );
         } finally {
@@ -442,43 +847,50 @@ class ChainAPIClient {
                 );
             }
 
+            this._requestControllers.delete(controller);
+
             if (slotAcquired) {
                 this.releaseSlot();
             }
         }
     }
 
-    /*
-    ==========================================
-    HTTP SHORTCUTS
-    ==========================================
-    */
+    // ==============================================
+    // HTTP SHORTCUTS
+    // ==============================================
 
     get(path, options = {}) {
         return this.request("GET", path, options);
     }
 
     post(path, body, options = {}) {
-        return this.request("POST", path, { ...options, body });
+        return this.request("POST", path, {
+            ...options,
+            body
+        });
     }
 
     put(path, body, options = {}) {
-        return this.request("PUT", path, { ...options, body });
+        return this.request("PUT", path, {
+            ...options,
+            body
+        });
     }
 
     patch(path, body, options = {}) {
-        return this.request("PATCH", path, { ...options, body });
+        return this.request("PATCH", path, {
+            ...options,
+            body
+        });
     }
 
     delete(path, options = {}) {
         return this.request("DELETE", path, options);
     }
 
-    /*
-    ==========================================
-    CHAIN
-    ==========================================
-    */
+    // ==============================================
+    // CHAIN
+    // ==============================================
 
     blockchain(options = {}) {
         return this.get("blockchain", options);
@@ -488,23 +900,29 @@ class ChainAPIClient {
         return this.get("", options);
     }
 
-    /*
-    ==========================================
-    BLOCKS
-    ==========================================
-    */
+    // ==============================================
+    // BLOCKS - V3 API
+    // ==============================================
 
     blocks(query = {}, options = {}) {
-        return this.get("blocks", { ...options, query });
+        return this.get("blocks", {
+            ...options,
+            query
+        });
     }
 
     block(height, options = {}) {
         this.requireIdentifier(height, "block height");
-        return this.get(`blocks/${this.encodeIdentifier(height)}`, options);
+
+        return this.get(
+            `blocks/${this.encodeIdentifier(height)}`,
+            options
+        );
     }
 
     blockByHash(hash, options = {}) {
         this.requireIdentifier(hash, "block hash");
+
         return this.get(
             `blocks/hash/${this.encodeIdentifier(hash)}`,
             options
@@ -515,18 +933,45 @@ class ChainAPIClient {
         return this.get("blocks/latest", options);
     }
 
-    /*
-    ==========================================
-    TRANSACTIONS
-    ==========================================
-    */
+    // ==============================================
+    // BLOCKS - V4 COMPATIBILITY
+    // ==============================================
+
+    getBlocks(options = {}) {
+        const query = options.query ?? options;
+
+        return this.blocks(query, {
+            signal: options.signal,
+            timeout: options.timeout
+        });
+    }
+
+    getBlock(identifier, options = {}) {
+        return this.block(identifier, options);
+    }
+
+    getBlockByHash(hash, options = {}) {
+        return this.blockByHash(hash, options);
+    }
+
+    getLatestBlock(options = {}) {
+        return this.latestBlock(options);
+    }
+
+    // ==============================================
+    // TRANSACTIONS
+    // ==============================================
 
     transactions(query = {}, options = {}) {
-        return this.get("transactions", { ...options, query });
+        return this.get("transactions", {
+            ...options,
+            query
+        });
     }
 
     transaction(hash, options = {}) {
         this.requireIdentifier(hash, "transaction hash");
+
         return this.get(
             `transactions/${this.encodeIdentifier(hash)}`,
             options
@@ -537,43 +982,77 @@ class ChainAPIClient {
         return this.post("transactions", data, options);
     }
 
-    /*
-    ==========================================
-    MEMPOOL
-    ==========================================
-    */
+    getTransactions(options = {}) {
+        return this.transactions(
+            options.query ?? options,
+            options
+        );
+    }
+
+    getTransaction(hash, options = {}) {
+        return this.transaction(hash, options);
+    }
+
+    // ==============================================
+    // MEMPOOL
+    // ==============================================
 
     mempool(query = {}, options = {}) {
-        return this.get("mempool", { ...options, query });
+        return this.get("mempool", {
+            ...options,
+            query
+        });
     }
 
     mempoolStats(options = {}) {
         return this.get("mempool/statistics", options);
     }
 
-    /*
-    ==========================================
-    VALIDATORS
-    ==========================================
-    */
+    getMempool(options = {}) {
+        return this.mempool(
+            options.query ?? options,
+            options
+        );
+    }
+
+    // ==============================================
+    // VALIDATORS - V3 API
+    // ==============================================
 
     validators(query = {}, options = {}) {
-        return this.get("validators", { ...options, query });
+        return this.get("validators", {
+            ...options,
+            query
+        });
     }
 
     validator(id, options = {}) {
         this.requireIdentifier(id, "validator ID");
+
         return this.get(
             `validators/${this.encodeIdentifier(id)}`,
             options
         );
     }
 
-    /*
-    ==========================================
-    CONSENSUS
-    ==========================================
-    */
+    // ==============================================
+    // VALIDATORS - V4 COMPATIBILITY
+    // ==============================================
+
+    getValidators(options = {}) {
+        return this.validators(
+            options.query ?? options,
+            options
+        );
+    }
+
+    getValidator(id, options = {}) {
+        return this.validator(id, options);
+    }
+
+    // ==============================================
+    // CONSENSUS
+    // ==============================================
 
     consensus(options = {}) {
         return this.get("consensus", options);
@@ -583,110 +1062,157 @@ class ChainAPIClient {
         return this.get("consensus/statistics", options);
     }
 
-    /*
-    ==========================================
-    GENESIS
-    ==========================================
-    */
+    getConsensus(options = {}) {
+        return this.consensus(options);
+    }
+
+    // ==============================================
+    // GENESIS
+    // ==============================================
 
     genesis(options = {}) {
         return this.get("genesis", options);
     }
 
-    /*
-    ==========================================
-    NETWORK
-    ==========================================
-    */
+    getGenesis(options = {}) {
+        return this.genesis(options);
+    }
+
+    // ==============================================
+    // NETWORK
+    // ==============================================
 
     network(options = {}) {
         return this.get("network", options);
     }
 
-    /*
-    ==========================================
-    SYNCHRONIZATION
-    ==========================================
-    */
+    getNetwork(options = {}) {
+        return this.network(options);
+    }
+
+    // ==============================================
+    // SYNCHRONIZATION
+    // ==============================================
 
     synchronization(options = {}) {
         return this.get("synchronization", options);
     }
 
     startSynchronization(data = {}, options = {}) {
-        return this.post("synchronization/start", data, options);
+        return this.post(
+            "synchronization/start",
+            data,
+            options
+        );
     }
 
     stopSynchronization(options = {}) {
-        return this.post("synchronization/stop", {}, options);
+        return this.post(
+            "synchronization/stop",
+            {},
+            options
+        );
     }
 
-    /*
-    ==========================================
-    FORKS
-    ==========================================
-    */
+    getSynchronization(options = {}) {
+        return this.synchronization(options);
+    }
+
+    // ==============================================
+    // FORKS
+    // ==============================================
 
     forks(query = {}, options = {}) {
-        return this.get("forks", { ...options, query });
+        return this.get("forks", {
+            ...options,
+            query
+        });
     }
 
     fork(id, options = {}) {
         this.requireIdentifier(id, "fork ID");
-        return this.get(`forks/${this.encodeIdentifier(id)}`, options);
+
+        return this.get(
+            `forks/${this.encodeIdentifier(id)}`,
+            options
+        );
     }
 
-    /*
-    ==========================================
-    CHECKPOINTS
-    ==========================================
-    */
+    // ==============================================
+    // CHECKPOINTS
+    // ==============================================
 
     checkpoints(query = {}, options = {}) {
-        return this.get("checkpoints", { ...options, query });
+        return this.get("checkpoints", {
+            ...options,
+            query
+        });
     }
 
     checkpoint(id, options = {}) {
         this.requireIdentifier(id, "checkpoint ID");
+
         return this.get(
             `checkpoints/${this.encodeIdentifier(id)}`,
             options
         );
     }
 
-    /*
-    ==========================================
-    STATISTICS / ANALYTICS
-    ==========================================
-    */
+    // ==============================================
+    // STATISTICS / ANALYTICS
+    // ==============================================
 
     statistics(options = {}) {
         return this.get("statistics", options);
     }
 
     analytics(query = {}, options = {}) {
-        return this.get("analytics", { ...options, query });
+        return this.get("analytics", {
+            ...options,
+            query
+        });
     }
 
-    /*
-    ==========================================
-    HEALTH / NOTIFICATIONS
-    ==========================================
-    */
+    getStatistics(options = {}) {
+        return this.statistics(options);
+    }
+
+    getAnalytics(options = {}) {
+        return this.analytics(
+            options.query ?? options,
+            options
+        );
+    }
+
+    // ==============================================
+    // HEALTH / NOTIFICATIONS
+    // ==============================================
 
     health(options = {}) {
         return this.get("health", options);
     }
 
     notifications(query = {}, options = {}) {
-        return this.get("notifications", { ...options, query });
+        return this.get("notifications", {
+            ...options,
+            query
+        });
     }
 
-    /*
-    ==========================================
-    UTILITIES
-    ==========================================
-    */
+    getHealth(options = {}) {
+        return this.health(options);
+    }
+
+    getNotifications(options = {}) {
+        return this.notifications(
+            options.query ?? options,
+            options
+        );
+    }
+
+    // ==============================================
+    // IDENTIFIER HELPERS
+    // ==============================================
 
     requireIdentifier(value, label) {
         if (
@@ -694,9 +1220,10 @@ class ChainAPIClient {
             value === null ||
             String(value).trim() === ""
         ) {
-            throw new ChainAPIError(`${label} is required.`, {
-                code: "INVALID_ARGUMENT"
-            });
+            throw new ChainAPIError(
+                `${label} is required.`,
+                { code: "INVALID_ARGUMENT" }
+            );
         }
     }
 
@@ -704,11 +1231,9 @@ class ChainAPIClient {
         return encodeURIComponent(String(value));
     }
 
-    /*
-    ==========================================
-    CLIENT STATUS
-    ==========================================
-    */
+    // ==============================================
+    // CLIENT STATUS
+    // ==============================================
 
     healthStatus() {
         return {
@@ -718,28 +1243,58 @@ class ChainAPIClient {
             activeRequests: this.activeRequests,
             queuedRequests: this.requestQueue.length,
             maxConcurrent: this.maxConcurrent,
-            status: this.destroyed ? "destroyed" : "ready"
+            status: this.destroyed
+                ? "destroyed"
+                : "ready"
         };
     }
 
+    // ==============================================
+    // DESTROY
+    // ==============================================
+
     destroy() {
+        if (this.destroyed) {
+            return;
+        }
+
         this.destroyed = true;
 
-        for (const queued of this.requestQueue.splice(0)) {
-            queued.reject(
-                new ChainAPIError("API client has been destroyed.", {
-                    code: "CLIENT_DESTROYED"
-                })
+        // Reject requests still waiting for a slot.
+        for (const entry of this.requestQueue.splice(0)) {
+            if (entry.settled) continue;
+
+            entry.settled = true;
+
+            if (entry.signal && entry.abortHandler) {
+                entry.signal.removeEventListener(
+                    "abort",
+                    entry.abortHandler
+                );
+            }
+
+            entry.reject(
+                new ChainAPIError(
+                    "API client has been destroyed.",
+                    { code: "CLIENT_DESTROYED" }
+                )
             );
+        }
+
+        // Abort active requests.
+        for (const controller of this._requestControllers) {
+            try {
+                controller.abort();
+            } catch {
+                // Continue destroying remaining requests.
+            }
         }
     }
 }
 
-/*
-====================================================
-DEFAULT INSTANCE
-====================================================
-*/
+// ==================================================
+// DEFAULT INSTANCE
+// ==================================================
 
 const ChainAPI = new ChainAPIClient({
     baseURL: "/api/chain",
@@ -747,11 +1302,19 @@ const ChainAPI = new ChainAPIClient({
     maxConcurrent: 10
 });
 
+// ==================================================
+// GLOBAL EXPORTS
+// ==================================================
+
 if (typeof window !== "undefined") {
     window.ChainAPI = ChainAPI;
     window.ChainAPIClient = ChainAPIClient;
     window.ChainAPIError = ChainAPIError;
 }
+
+// ==================================================
+// COMMONJS EXPORTS
+// ==================================================
 
 if (typeof module !== "undefined" && module.exports) {
     module.exports = {
