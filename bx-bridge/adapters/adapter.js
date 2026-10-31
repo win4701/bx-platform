@@ -16,7 +16,8 @@ Shared base adapter for BXS network adapters.
 - Serialized lifecycle operations
 - Safe event handling
 - Sanitized RPC metadata
-- String-safe amount validation
+- Precision-safe amount validation
+- Connected operation helper
 - No fabricated transactions, proofs or finality
 
 Network-specific adapters must implement their own
@@ -83,14 +84,15 @@ function sanitizeUrl(value) {
         parsed.password = "";
 
         for (const key of [...parsed.searchParams.keys()]) {
-            if (/key|token|secret|password|auth|credential|api/i.test(key)) {
+            if (
+                /key|token|secret|password|auth|credential|api/i.test(key)
+            ) {
                 parsed.searchParams.set(key, "[REDACTED]");
             }
         }
 
         return parsed.toString();
     } catch {
-        // Never expose malformed RPC configuration.
         return "[CONFIGURED]";
     }
 }
@@ -126,16 +128,75 @@ function isFailedHealthResponse(response) {
         return true;
     }
 
+    if (typeof response === "number") {
+        return !Number.isFinite(response) || response < 0;
+    }
+
     if (typeof response === "object") {
         if (
             response.ok === false ||
             response.success === false ||
             response.healthy === false ||
             response.status === "error" ||
-            response.status === "failed"
+            response.status === "failed" ||
+            response.status === "offline"
         ) {
             return true;
         }
+    }
+
+    return false;
+}
+
+function isSuccessfulHealthResponse(response) {
+    if (response === true) {
+        return true;
+    }
+
+    if (
+        typeof response === "number" &&
+        Number.isFinite(response) &&
+        response >= 0
+    ) {
+        return true;
+    }
+
+    if (typeof response === "string") {
+        return response.trim().length > 0;
+    }
+
+    if (!response || typeof response !== "object") {
+        return false;
+    }
+
+    if (
+        response.ok === true ||
+        response.success === true ||
+        response.healthy === true
+    ) {
+        return true;
+    }
+
+    if (
+        typeof response.status === "string" &&
+        ["ok", "healthy", "connected", "synced"].includes(
+            response.status.toLowerCase()
+        )
+    ) {
+        return true;
+    }
+
+    const height =
+        response.height ??
+        response.blockHeight ??
+        response.block_height;
+
+    if (
+        typeof height === "number" &&
+        Number.isSafeInteger(height) &&
+        height >= 0
+    ) {
+        return true;
     }
 
     return false;
@@ -266,44 +327,37 @@ class Adapter extends EventEmitter {
     // EVENT HANDLING
     // ==============================================
 
-    /*
-     * A listener exception must not turn a successful
-     * network operation into a failed network operation.
-     */
     _emitSafe(event, ...args) {
-        try {
-            const listeners = this.rawListeners(event);
+        const listeners = this.rawListeners(event);
 
-            for (const listener of listeners) {
-                try {
-                    listener.apply(this, args);
-                } catch (error) {
-                    this._recordFailure(
-                        error,
-                        "EVENT_LISTENER_FAILED"
-                    );
+        for (const listener of listeners) {
+            try {
+                listener.apply(this, args);
+            } catch (error) {
+                this._recordFailure(
+                    error,
+                    "EVENT_LISTENER_FAILED"
+                );
 
-                    if (event !== "listener:error") {
-                        const errorListeners =
-                            this.rawListeners("listener:error");
+                if (event === "listener:error") {
+                    continue;
+                }
 
-                        for (const errorListener of errorListeners) {
-                            try {
-                                errorListener.call(this, {
-                                    event,
-                                    error,
-                                    adapter: this.id
-                                });
-                            } catch {
-                                // Never allow error listeners to
-                                // break the adapter lifecycle.
-                            }
-                        }
+                const errorListeners =
+                    this.rawListeners("listener:error");
+
+                for (const errorListener of errorListeners) {
+                    try {
+                        errorListener.call(this, {
+                            event,
+                            error,
+                            adapter: this.id
+                        });
+                    } catch {
+                        // Listener errors must never break operations.
                     }
                 }
             }
-        } catch {
-            // Event delivery is intentionally non-fatal.
         }
     }
 
@@ -329,6 +383,10 @@ class Adapter extends EventEmitter {
                 `${this.name} adapter is not connected.`
             );
         }
+    }
+
+    isConnected() {
+        return this.connected === true;
     }
 
     _assertMethod(method) {
@@ -401,6 +459,16 @@ class Adapter extends EventEmitter {
         }
     }
 
+    /*
+     * Use this helper for RPC methods that must only
+     * execute after a successful adapter connection.
+     */
+    async _executeConnected(method, ...args) {
+        this._assertConnected();
+
+        return this._execute(method, ...args);
+    }
+
     _validateAddress(address, field = "address") {
         if (
             typeof address !== "string" ||
@@ -416,18 +484,17 @@ class Adapter extends EventEmitter {
     }
 
     /*
-     * Amounts remain strings to avoid floating-point loss.
-     * Network adapters must apply their own decimal limits.
+     * Financial values should be passed as strings or bigint.
+     * JavaScript numbers are rejected to avoid precision loss.
      */
     _validateAmount(amount, options = {}) {
         if (
             typeof amount !== "string" &&
-            typeof amount !== "number" &&
             typeof amount !== "bigint"
         ) {
             throw new AdapterError(
                 "INVALID_AMOUNT",
-                "Amount must be a decimal string, number, or bigint."
+                "Amount must be a decimal string or bigint."
             );
         }
 
@@ -531,12 +598,16 @@ class Adapter extends EventEmitter {
         const client = this._assertClient();
 
         let response;
+        let method;
 
         if (typeof client.ping === "function") {
+            method = "ping";
             response = await client.ping();
         } else if (typeof client.height === "function") {
+            method = "height";
             response = await client.height();
         } else if (typeof client.getBlockHeight === "function") {
+            method = "getBlockHeight";
             response = await client.getBlockHeight();
         } else {
             throw new AdapterError(
@@ -548,20 +619,16 @@ class Adapter extends EventEmitter {
         if (isFailedHealthResponse(response)) {
             throw new AdapterError(
                 "CONNECTION_CHECK_FAILED",
-                "Network health check failed."
+                "Network health check failed.",
+                { method }
             );
         }
 
-        if (
-            typeof response === "number" &&
-            (
-                !Number.isFinite(response) ||
-                response < 0
-            )
-        ) {
+        if (!isSuccessfulHealthResponse(response)) {
             throw new AdapterError(
                 "INVALID_HEALTH_RESPONSE",
-                "Network returned an invalid numeric health response."
+                "Client returned an unrecognized health response.",
+                { method }
             );
         }
 
@@ -573,7 +640,6 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async connect() {
-        // A disconnect already in progress must finish first.
         if (this._disconnecting) {
             await this._disconnecting;
         }
@@ -663,14 +729,14 @@ class Adapter extends EventEmitter {
     }
 
     async _disconnectInternal() {
-        // Invalidate any health check currently in progress.
+        // Invalidate a health check currently in progress.
         this._lifecycleGeneration++;
 
         if (this._connecting) {
             try {
                 await this._connecting;
             } catch {
-                // A failed or cancelled connection is handled.
+                // The connection failure is already recorded.
             }
         }
 
@@ -701,7 +767,6 @@ class Adapter extends EventEmitter {
 
             return true;
         } catch (error) {
-            // Do not report disconnected if client cleanup failed.
             this._recordFailure(
                 error,
                 "DISCONNECT_FAILED"
@@ -939,6 +1004,7 @@ class Adapter extends EventEmitter {
             adapter: this.name,
             id: this.id,
             chainId: this.chainId,
+
             rpc: this._rpcForDisplay(),
             explorer: this._explorerForDisplay(),
 
@@ -951,7 +1017,9 @@ class Adapter extends EventEmitter {
 
             lastConnectedAt: this.lastConnectedAt,
             lastDisconnectedAt: this.lastDisconnectedAt,
-            lastError: this.lastError,
+            lastError: this.lastError
+                ? { ...this.lastError }
+                : null,
 
             statistics: this.statistics(),
             timestamp: Date.now()
@@ -976,6 +1044,8 @@ class Adapter extends EventEmitter {
             name: this.name,
             chainId: this.chainId,
             connected: this.connected,
+            connecting: Boolean(this._connecting),
+            disconnecting: Boolean(this._disconnecting),
             rpc: this._rpcForDisplay(),
             explorer: this._explorerForDisplay(),
             hasClient: Boolean(this.client),
