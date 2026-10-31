@@ -5,7 +5,7 @@
 ====================================================
 BXS NETWORK
 BRIDGE ADAPTER REGISTRY
-Version: 4.2.1
+Version: 4.2.0
 ====================================================
 
 Responsibilities:
