@@ -5,141 +5,47 @@
 ====================================================
 BXS NETWORK
 BRIDGE ADAPTER REGISTRY
-Version: 4.2.0
+Version: 4.2.1
 ====================================================
 
 Responsibilities:
 - Register and manage bridge adapters.
-- Initialize and shutdown adapters safely.
-- Track enabled and connected states.
 - Serialize operations per adapter.
-- Persist metadata only, never live clients.
-- Roll back in-memory changes on persistence failure.
-- Protect sensitive RPC configuration.
-- Report lifecycle and persistence failures.
-
-Storage contract:
-  storage.set(key, value)
-
-Optional storage contract:
-  storage.get(key)
-
-Cache contract:
-  cache.set(key, value)
-
-IMPORTANT:
-This registry does not restore live adapters automatically.
-Adapters require explicit construction and client factories.
+- Serialize all storage writes.
+- Roll back metadata changes when persistence fails.
+- Keep runtime connection state consistent.
+- Support safe initialization and shutdown.
+- Persist metadata only (never live clients).
 ====================================================
 */
 
-// ==================================================
-// ERRORS
-// ==================================================
-
-class RegistryError extends Error {
-    constructor(code, message, details = {}, cause = null) {
-        super(message);
-
-        this.name = "RegistryError";
-        this.code = code || "REGISTRY_ERROR";
-        this.details = details;
-
-        if (cause) {
-            this.cause = cause;
-        }
-
-        Error.captureStackTrace?.(this, RegistryError);
-    }
-}
-
-// ==================================================
-// HELPERS
-// ==================================================
-
-function isPlainObject(value) {
-    if (!value || typeof value !== "object") {
-        return false;
-    }
-
-    const prototype = Object.getPrototypeOf(value);
-
-    return (
-        prototype === Object.prototype ||
-        prototype === null
-    );
-}
-
-function errorMessage(error) {
-    return error?.message || String(error);
-}
-
-function safeError(error) {
-    return {
-        code: error?.code || "UNKNOWN_ERROR",
-        message: errorMessage(error),
-        timestamp: Date.now()
-    };
-}
-
-function sanitizeRpc(value) {
-    if (typeof value !== "string" || !value) {
-        return null;
-    }
-
-    try {
-        const url = new URL(value);
-
-        url.username = "";
-        url.password = "";
-
-        for (const key of [...url.searchParams.keys()]) {
-            if (
-                /key|token|secret|password|auth|credential|api/i.test(key)
-            ) {
-                url.searchParams.set(key, "[REDACTED]");
-            }
-        }
-
-        return url.toString();
-    } catch {
-        return "[CONFIGURED]";
-    }
-}
-
-// ==================================================
-// REGISTRY
-// ==================================================
-
 class AdapterRegistry {
     constructor(options = {}) {
-        if (!isPlainObject(options)) {
-            throw new RegistryError(
-                "INVALID_OPTIONS",
-                "Registry options must be a plain object."
-            );
+        if (!options || typeof options !== "object" || Array.isArray(options)) {
+            throw new TypeError("INVALID_REGISTRY_OPTIONS");
         }
 
         this.storage = options.storage || null;
         this.cache = options.cache || null;
         this.config = options.config || {};
 
-        this.storageKey =
-            options.storageKey || "bridge.adapters";
-
         this.adapters = new Map();
-
         this.enabledAdapters = new Set();
         this.connectedAdapters = new Set();
 
         // Per-adapter operation queues.
         this.operations = new Map();
 
+        // Global serialized persistence queue.
+        this.persistenceQueue = Promise.resolve();
+
         this.initialized = false;
         this.shuttingDown = false;
+        this.initializing = null;
+        this.shutdownPromise = null;
 
         this.lastError = null;
-        this.lastPersistedAt = null;
+        this.lastPersistenceAt = null;
 
         this.metrics = {
             registered: 0,
@@ -150,9 +56,7 @@ class AdapterRegistry {
             disconnected: 0,
             connectionFailures: 0,
             disconnectionFailures: 0,
-            persistenceFailures: 0,
-            initializationFailures: 0,
-            shutdownFailures: 0
+            persistenceFailures: 0
         };
     }
 
@@ -161,14 +65,8 @@ class AdapterRegistry {
     // ==============================================
 
     _validateId(id) {
-        if (
-            typeof id !== "string" ||
-            !id.trim()
-        ) {
-            throw new RegistryError(
-                "INVALID_ADAPTER_ID",
-                "Adapter ID must be a non-empty string."
-            );
+        if (typeof id !== "string" || !id.trim()) {
+            throw new Error("INVALID_ADAPTER_ID");
         }
 
         return id.trim();
@@ -180,38 +78,20 @@ class AdapterRegistry {
             typeof adapter !== "object" ||
             Array.isArray(adapter)
         ) {
-            throw new RegistryError(
-                "INVALID_ADAPTER",
-                "Adapter must be an object."
-            );
+            throw new Error("INVALID_ADAPTER");
         }
 
         const id = this._validateId(adapter.id);
 
         if (typeof adapter.connect !== "function") {
-            throw new RegistryError(
-                "INVALID_ADAPTER_CONNECT_METHOD",
-                `Adapter '${id}' must implement connect().`
-            );
+            throw new Error(`INVALID_ADAPTER_CONNECT_METHOD: ${id}`);
         }
 
         if (typeof adapter.disconnect !== "function") {
-            throw new RegistryError(
-                "INVALID_ADAPTER_DISCONNECT_METHOD",
-                `Adapter '${id}' must implement disconnect().`
-            );
+            throw new Error(`INVALID_ADAPTER_DISCONNECT_METHOD: ${id}`);
         }
 
         return id;
-    }
-
-    _assertNotShuttingDown(operation) {
-        if (this.shuttingDown) {
-            throw new RegistryError(
-                "REGISTRY_IS_SHUTTING_DOWN",
-                `Cannot ${operation} while registry is shutting down.`
-            );
-        }
     }
 
     _assertStorage() {
@@ -219,98 +99,57 @@ class AdapterRegistry {
             this.storage &&
             typeof this.storage.set !== "function"
         ) {
-            throw new RegistryError(
-                "INVALID_STORAGE",
-                "Storage must implement set(key, value)."
+            throw new Error("INVALID_REGISTRY_STORAGE");
+        }
+    }
+
+    _assertNotShuttingDown(action = "operation") {
+        if (this.shuttingDown) {
+            throw new Error(
+                `REGISTRY_SHUTTING_DOWN: cannot ${action}`
             );
         }
     }
 
-    // ==============================================
-    // ADAPTER LOOKUP
-    // ==============================================
-
     _getAdapter(id) {
-        id = this._validateId(id);
-
-        return this.adapters.get(id) || null;
-    }
-
-    get(id) {
-        return this._getAdapter(id);
-    }
-
-    exists(id) {
-        return this.adapters.has(
-            this._validateId(id)
-        );
+        return this.adapters.get(this._validateId(id)) || null;
     }
 
     // ==============================================
-    // CONNECTION STATE
+    // STATE
     // ==============================================
 
     _isConnected(id) {
         const adapter = this.adapters.get(id);
 
         if (!adapter) {
-            this.connectedAdapters.delete(id);
             return false;
         }
 
-        // The adapter's actual state is authoritative.
-        const connected = adapter.connected === true;
+        // If the adapter exposes an explicit boolean,
+        // its runtime state is authoritative.
+        if (typeof adapter.connected === "boolean") {
+            if (adapter.connected) {
+                this.connectedAdapters.add(id);
+            } else {
+                this.connectedAdapters.delete(id);
+            }
 
-        if (connected) {
-            this.connectedAdapters.add(id);
-        } else {
-            this.connectedAdapters.delete(id);
+            return adapter.connected;
         }
 
-        return connected;
+        return this.connectedAdapters.has(id);
     }
-
-    _syncConnectedState(id) {
-        return this._isConnected(id);
-    }
-
-    // ==============================================
-    // METADATA
-    // ==============================================
 
     _metadata(adapter) {
-        const id = adapter.id;
-
-        let rpc = null;
-
-        // Prefer adapter's sanitized status output.
-        try {
-            if (typeof adapter.status === "function") {
-                const status = adapter.status();
-
-                if (
-                    status &&
-                    typeof status.rpc === "string"
-                ) {
-                    rpc = status.rpc;
-                }
-            }
-        } catch {
-            // Fall back to sanitizing adapter.rpc.
-        }
-
-        if (rpc === null) {
-            rpc = sanitizeRpc(adapter.rpc);
-        }
-
         return {
-            id,
-            name: adapter.name || id,
+            id: adapter.id,
+            name: adapter.name || adapter.id,
             chainId: adapter.chainId ?? null,
-            rpc,
+            rpc: adapter.rpc || null,
             explorer: adapter.explorer || null,
-            enabled: this.enabledAdapters.has(id),
-            connected: this._isConnected(id)
+            enabled: this.enabledAdapters.has(adapter.id),
+            connected: this._isConnected(adapter.id)
         };
     }
 
@@ -320,83 +159,6 @@ class AdapterRegistry {
             adapter => this._metadata(adapter)
         );
     }
-
-    // ==============================================
-    // PER-ADAPTER LOCK
-    // ==============================================
-
-    async _withLock(id, operation) {
-        id = this._validateId(id);
-
-        const previous =
-            this.operations.get(id) || Promise.resolve();
-
-        let release;
-
-        const current = new Promise(resolve => {
-            release = resolve;
-        });
-
-        this.operations.set(id, current);
-
-        await previous.catch(() => {});
-
-        try {
-            return await operation();
-        } finally {
-            release();
-
-            if (this.operations.get(id) === current) {
-                this.operations.delete(id);
-            }
-        }
-    }
-
-    // ==============================================
-    // PERSISTENCE
-    // ==============================================
-
-    async _persist() {
-        if (!this.storage) {
-            return false;
-        }
-
-        this._assertStorage();
-
-        const snapshot = this._snapshot();
-
-        try {
-            await this.storage.set(
-                this.storageKey,
-                snapshot
-            );
-
-            this.lastPersistedAt = Date.now();
-            this.lastError = null;
-
-            return true;
-        } catch (error) {
-            this.metrics.persistenceFailures++;
-            this.lastError = safeError(error);
-
-            throw new RegistryError(
-                "PERSISTENCE_FAILED",
-                "Failed to persist adapter registry.",
-                {
-                    storageKey: this.storageKey
-                },
-                error
-            );
-        }
-    }
-
-    async persist() {
-        return this._persist();
-    }
-
-    // ==============================================
-    // STATE TRANSACTION
-    // ==============================================
 
     _captureState(id) {
         return {
@@ -427,51 +189,156 @@ class AdapterRegistry {
     }
 
     // ==============================================
+    // LOCKS
+    // ==============================================
+
+    async _withLock(id, operation) {
+        const previous =
+            this.operations.get(id) || Promise.resolve();
+
+        let release;
+
+        const current = new Promise(resolve => {
+            release = resolve;
+        });
+
+        this.operations.set(id, current);
+
+        await previous.catch(() => {});
+
+        try {
+            return await operation();
+        } finally {
+            release();
+
+            if (this.operations.get(id) === current) {
+                this.operations.delete(id);
+            }
+        }
+    }
+
+    async _withPersistenceLock(operation) {
+        const previous = this.persistenceQueue;
+
+        let release;
+
+        this.persistenceQueue = new Promise(resolve => {
+            release = resolve;
+        });
+
+        await previous.catch(() => {});
+
+        try {
+            return await operation();
+        } finally {
+            release();
+        }
+    }
+
+    async _waitForAdapterOperations() {
+        const pending = Array.from(this.operations.values());
+
+        await Promise.all(
+            pending.map(operation => operation.catch(() => {}))
+        );
+    }
+
+    // ==============================================
+    // PERSISTENCE
+    // ==============================================
+
+    async _persist() {
+        if (!this.storage) {
+            return false;
+        }
+
+        this._assertStorage();
+
+        return this._withPersistenceLock(async () => {
+            // Build the snapshot only after acquiring the
+            // global lock, so it reflects the latest state.
+            const snapshot = this._snapshot();
+
+            try {
+                await this.storage.set(
+                    "bridge.adapters",
+                    snapshot
+                );
+
+                this.lastPersistenceAt = Date.now();
+
+                return true;
+            } catch (error) {
+                this.metrics.persistenceFailures++;
+                this.lastError = error.message || String(error);
+                throw error;
+            }
+        });
+    }
+
+    async _persistOrRollback(id, previousState) {
+        try {
+            await this._persist();
+        } catch (error) {
+            this._restoreState(id, previousState);
+            throw error;
+        }
+    }
+
+    async persist() {
+        return this._persist();
+    }
+
+    // ==============================================
     // INITIALIZE
     // ==============================================
 
     async initialize(options = {}) {
-        if (!isPlainObject(options)) {
-            throw new RegistryError(
-                "INVALID_OPTIONS",
-                "Initialize options must be an object."
-            );
+        if (this.initializing) {
+            return this.initializing;
         }
 
         if (this.initialized) {
             return {
                 initialized: true,
                 alreadyInitialized: true,
-                total: this.adapters.size,
                 connected: this.connected().length
             };
         }
 
         this._assertNotShuttingDown("initialize");
 
+        this.initializing = this._initialize(options);
+
+        try {
+            return await this.initializing;
+        } finally {
+            this.initializing = null;
+        }
+    }
+
+    async _initialize(options = {}) {
         const strict = options.strict === true;
         const results = [];
+        const connectedDuringInit = [];
 
-        for (const [id] of this.adapters) {
+        this._assertNotShuttingDown("initialize");
+
+        for (const [id, adapter] of this.adapters) {
+            if (!this.enabledAdapters.has(id)) {
+                results.push({
+                    id,
+                    success: true,
+                    skipped: true,
+                    reason: "ADAPTER_DISABLED"
+                });
+                continue;
+            }
+
             try {
                 await this._withLock(id, async () => {
-                    this._assertNotShuttingDown("initialize");
-
-                    const adapter = this.adapters.get(id);
-
-                    if (!adapter) {
-                        return;
-                    }
-
-                    if (!this.enabledAdapters.has(id)) {
-                        results.push({
-                            id,
-                            success: true,
-                            skipped: true,
-                            reason: "ADAPTER_DISABLED"
-                        });
-
-                        return;
+                    if (this.shuttingDown) {
+                        throw new Error("REGISTRY_SHUTTING_DOWN");
                     }
 
                     if (this._isConnected(id)) {
@@ -480,21 +347,20 @@ class AdapterRegistry {
                             success: true,
                             alreadyConnected: true
                         });
-
                         return;
                     }
 
                     await adapter.connect();
 
                     if (adapter.connected === false) {
-                        throw new RegistryError(
-                            "ADAPTER_CONNECTION_STATE_INVALID",
-                            `Adapter '${id}' did not enter connected state.`
+                        throw new Error(
+                            "ADAPTER_DID_NOT_CONNECT"
                         );
                     }
 
                     this.connectedAdapters.add(id);
                     this.metrics.connected++;
+                    connectedDuringInit.push(id);
 
                     results.push({
                         id,
@@ -502,43 +368,76 @@ class AdapterRegistry {
                     });
                 });
             } catch (error) {
-                this._syncConnectedState(id);
-
+                this.connectedAdapters.delete(id);
                 this.metrics.connectionFailures++;
-                this.metrics.initializationFailures++;
+                this.lastError = error.message || String(error);
 
                 results.push({
                     id,
                     success: false,
-                    error: errorMessage(error),
-                    code: error.code || "INITIALIZATION_FAILED"
+                    error: this.lastError
                 });
             }
         }
 
-        const failed = results.some(
+        const adapterFailures = results.some(
             result => !result.success
         );
 
-        this.initialized = !failed;
+        this.initialized = !adapterFailures;
 
         try {
             await this._persist();
         } catch (error) {
-            this.initialized = false;
-
             results.push({
                 id: "registry",
                 success: false,
-                error: errorMessage(error),
-                code: "PERSISTENCE_FAILED"
+                error: `PERSISTENCE_FAILED: ${error.message}`
             });
+
+            this.initialized = false;
+        }
+
+        // Strict mode attempts to undo connections made
+        // during this initialization attempt.
+        if (strict && !this.initialized) {
+            for (const id of connectedDuringInit.reverse()) {
+                const adapter = this.adapters.get(id);
+
+                if (!adapter) continue;
+
+                try {
+                    await this._withLock(id, async () => {
+                        await adapter.disconnect();
+                        this.connectedAdapters.delete(id);
+                        this.metrics.disconnected++;
+                    });
+                } catch (error) {
+                    this.metrics.disconnectionFailures++;
+                    results.push({
+                        id,
+                        success: false,
+                        rollback: true,
+                        error: error.message
+                    });
+                }
+            }
+
+            try {
+                await this._persist();
+            } catch (error) {
+                results.push({
+                    id: "registry",
+                    success: false,
+                    rollback: true,
+                    error: `ROLLBACK_PERSISTENCE_FAILED: ${error.message}`
+                });
+            }
         }
 
         const report = {
             initialized: this.initialized,
             total: this.adapters.size,
-            enabled: this.enabledAdapters.size,
             connected: this.connected().length,
             failed: results.filter(
                 result => !result.success
@@ -547,11 +446,14 @@ class AdapterRegistry {
         };
 
         if (strict && !report.initialized) {
-            throw new RegistryError(
-                "REGISTRY_INITIALIZATION_FAILED",
-                "One or more adapters failed to initialize.",
-                report
+            const error = new Error(
+                "REGISTRY_INITIALIZATION_FAILED"
             );
+
+            error.code = "REGISTRY_INITIALIZATION_FAILED";
+            error.details = report;
+
+            throw error;
         }
 
         return report;
@@ -562,111 +464,102 @@ class AdapterRegistry {
     // ==============================================
 
     async shutdown(options = {}) {
-        if (!isPlainObject(options)) {
-            throw new RegistryError(
-                "INVALID_OPTIONS",
-                "Shutdown options must be an object."
-            );
+        if (this.shutdownPromise) {
+            return this.shutdownPromise;
         }
 
         if (this.shuttingDown) {
-            throw new RegistryError(
-                "REGISTRY_SHUTDOWN_ALREADY_IN_PROGRESS",
-                "Registry shutdown is already in progress."
+            throw new Error(
+                "REGISTRY_SHUTDOWN_ALREADY_IN_PROGRESS"
             );
         }
 
-        // Close admission before waiting for adapter locks.
         this.shuttingDown = true;
 
-        const results = [];
+        this.shutdownPromise = this._shutdown(options);
 
         try {
-            for (const [id] of this.adapters) {
-                try {
-                    await this._withLock(id, async () => {
-                        const adapter = this.adapters.get(id);
+            return await this.shutdownPromise;
+        } finally {
+            this.shutdownPromise = null;
 
-                        if (!adapter || !this._isConnected(id)) {
-                            results.push({
-                                id,
-                                success: true,
-                                alreadyDisconnected: true
-                            });
+            // Keep admission closed if adapters remain connected.
+            this.shuttingDown = this.connected().length > 0;
+        }
+    }
 
-                            return;
-                        }
+    async _shutdown(options = {}) {
+        const results = [];
 
-                        await adapter.disconnect();
+        // Wait for operations admitted before shutdown began.
+        await this._waitForAdapterOperations();
 
-                        if (adapter.connected === true) {
-                            throw new RegistryError(
-                                "ADAPTER_DISCONNECT_STATE_INVALID",
-                                `Adapter '${id}' is still connected after disconnect().`
-                            );
-                        }
+        for (const [id, adapter] of this.adapters) {
+            try {
+                await this._withLock(id, async () => {
+                    if (!this._isConnected(id)) {
+                        return;
+                    }
 
-                        this.connectedAdapters.delete(id);
-                        this.metrics.disconnected++;
+                    await adapter.disconnect();
 
-                        results.push({
-                            id,
-                            success: true
-                        });
-                    });
-                } catch (error) {
-                    this._syncConnectedState(id);
+                    if (adapter.connected === true) {
+                        throw new Error(
+                            "ADAPTER_REMAINS_CONNECTED"
+                        );
+                    }
 
-                    this.metrics.disconnectionFailures++;
-                    this.metrics.shutdownFailures++;
+                    this.connectedAdapters.delete(id);
+                    this.metrics.disconnected++;
 
                     results.push({
                         id,
-                        success: false,
-                        error: errorMessage(error),
-                        code: error.code || "SHUTDOWN_FAILED"
+                        success: true
                     });
-                }
-            }
-
-            this.initialized = false;
-
-            try {
-                await this._persist();
+                });
             } catch (error) {
+                this.metrics.disconnectionFailures++;
+                this.lastError = error.message || String(error);
+
                 results.push({
-                    id: "registry",
+                    id,
                     success: false,
-                    error: errorMessage(error),
-                    code: "PERSISTENCE_FAILED"
+                    error: this.lastError
                 });
             }
-
-            const failed = results.some(
-                result => !result.success
-            );
-
-            const report = {
-                shutdown: !failed,
-                disconnected: this.connected().length === 0,
-                remainingConnected: this.connected().map(
-                    adapter => adapter.id
-                ),
-                results
-            };
-
-            if (options.strict === true && failed) {
-                throw new RegistryError(
-                    "REGISTRY_SHUTDOWN_FAILED",
-                    "One or more adapters failed to shut down.",
-                    report
-                );
-            }
-
-            return report;
-        } finally {
-            this.shuttingDown = false;
         }
+
+        this.initialized = false;
+
+        try {
+            await this._persist();
+        } catch (error) {
+            results.push({
+                id: "registry",
+                success: false,
+                error: `PERSISTENCE_FAILED: ${error.message}`
+            });
+        }
+
+        const disconnected = this.connected().length === 0;
+
+        const report = {
+            shutdown: disconnected && results.every(
+                result => result.success
+            ),
+            disconnected,
+            connected: this.connected().map(adapter => adapter.id),
+            results
+        };
+
+        if (options.strict === true && !report.shutdown) {
+            const error = new Error("REGISTRY_SHUTDOWN_FAILED");
+            error.code = "REGISTRY_SHUTDOWN_FAILED";
+            error.details = report;
+            throw error;
+        }
+
+        return report;
     }
 
     // ==============================================
@@ -676,82 +569,39 @@ class AdapterRegistry {
     async register(adapter, options = {}) {
         const id = this._validateAdapter(adapter);
 
-        if (!isPlainObject(options)) {
-            throw new RegistryError(
-                "INVALID_OPTIONS",
-                "Register options must be an object."
-            );
-        }
-
         this._assertNotShuttingDown("register");
 
         return this._withLock(id, async () => {
             this._assertNotShuttingDown("register");
 
-            const oldAdapter = this.adapters.get(id);
+            const previous = this._captureState(id);
 
-            if (oldAdapter && options.replace !== true) {
-                throw new RegistryError(
-                    "ADAPTER_ALREADY_REGISTERED",
-                    `Adapter '${id}' is already registered.`
+            if (previous.adapter && options.replace !== true) {
+                throw new Error(
+                    `ADAPTER_ALREADY_REGISTERED: ${id}`
                 );
             }
 
-            if (oldAdapter === adapter) {
-                return adapter;
-            }
-
-            const previousState = this._captureState(id);
-
-            let oldWasConnected = false;
-
-            if (oldAdapter) {
-                oldWasConnected = this._isConnected(id);
-
-                if (oldWasConnected) {
-                    await oldAdapter.disconnect();
-
-                    if (oldAdapter.connected === true) {
-                        throw new RegistryError(
-                            "OLD_ADAPTER_DISCONNECT_FAILED",
-                            `Existing adapter '${id}' did not disconnect.`
-                        );
-                    }
-                }
+            // A connected adapter must be disconnected before
+            // replacement. Do not silently discard its client.
+            if (previous.adapter && this._isConnected(id)) {
+                throw new Error(
+                    `ADAPTER_MUST_BE_DISCONNECTED_BEFORE_REPLACE: ${id}`
+                );
             }
 
             this.adapters.set(id, adapter);
-
-            // New adapters are enabled by default.
             this.enabledAdapters.add(id);
             this.connectedAdapters.delete(id);
 
             try {
                 await this._persist();
             } catch (error) {
-                this._restoreState(id, previousState);
-
-                // Best-effort restoration of the old connection.
-                if (
-                    oldAdapter &&
-                    oldWasConnected &&
-                    oldAdapter.connected !== true
-                ) {
-                    try {
-                        await oldAdapter.connect();
-                    } catch (reconnectError) {
-                        this.lastError = safeError(reconnectError);
-                    }
-                }
-
+                this._restoreState(id, previous);
                 throw error;
             }
 
             this.metrics.registered++;
-
-            if (oldAdapter) {
-                this.metrics.unregistered++;
-            }
 
             return adapter;
         });
@@ -775,17 +625,19 @@ class AdapterRegistry {
                 return false;
             }
 
-            const previousState = this._captureState(id);
+            const previous = this._captureState(id);
 
             if (this._isConnected(id)) {
                 await adapter.disconnect();
 
                 if (adapter.connected === true) {
-                    throw new RegistryError(
-                        "ADAPTER_DISCONNECT_FAILED",
-                        `Adapter '${id}' did not disconnect.`
+                    throw new Error(
+                        `ADAPTER_DISCONNECT_FAILED: ${id}`
                     );
                 }
+
+                this.connectedAdapters.delete(id);
+                this.metrics.disconnected++;
             }
 
             this.adapters.delete(id);
@@ -795,18 +647,23 @@ class AdapterRegistry {
             try {
                 await this._persist();
             } catch (error) {
-                this._restoreState(id, previousState);
+                // Restore registry metadata. The adapter may
+                // already be disconnected; reconnect best-effort.
+                this._restoreState(id, {
+                    ...previous,
+                    connected: false
+                });
 
-                // The adapter may already be disconnected.
-                // Restore its previous connection best-effort.
-                if (
-                    previousState.connected &&
-                    adapter.connected !== true
-                ) {
+                if (previous.connected || previous.adapter.connected === true) {
                     try {
-                        await adapter.connect();
-                    } catch (reconnectError) {
-                        this.lastError = safeError(reconnectError);
+                        await previous.adapter.connect();
+
+                        if (previous.adapter.connected !== false) {
+                            this.connectedAdapters.add(id);
+                        }
+                    } catch (rollbackError) {
+                        this.lastError =
+                            `UNREGISTER_ROLLBACK_CONNECT_FAILED: ${rollbackError.message}`;
                     }
                 }
 
@@ -814,14 +671,6 @@ class AdapterRegistry {
             }
 
             this.metrics.unregistered++;
-
-            if (previousState.enabled) {
-                this.metrics.disabled++;
-            }
-
-            if (previousState.connected) {
-                this.metrics.disconnected++;
-            }
 
             return true;
         });
@@ -847,12 +696,13 @@ class AdapterRegistry {
                 return true;
             }
 
+            const previous = this._captureState(id);
             this.enabledAdapters.add(id);
 
             try {
                 await this._persist();
             } catch (error) {
-                this.enabledAdapters.delete(id);
+                this._restoreState(id, previous);
                 throw error;
             }
 
@@ -890,9 +740,8 @@ class AdapterRegistry {
                 await adapter.disconnect();
 
                 if (adapter.connected === true) {
-                    throw new RegistryError(
-                        "ADAPTER_DISCONNECT_FAILED",
-                        `Adapter '${id}' did not disconnect.`
+                    throw new Error(
+                        `ADAPTER_DISCONNECT_FAILED: ${id}`
                     );
                 }
 
@@ -904,15 +753,20 @@ class AdapterRegistry {
             try {
                 await this._persist();
             } catch (error) {
+                // Restore enabled metadata. Reconnect if the
+                // adapter was connected before the operation.
                 this.enabledAdapters.add(id);
 
-                // Reconnect best-effort if persistence failed.
-                if (wasConnected && adapter.connected !== true) {
+                if (wasConnected) {
                     try {
                         await adapter.connect();
-                        this.connectedAdapters.add(id);
-                    } catch (reconnectError) {
-                        this.lastError = safeError(reconnectError);
+
+                        if (adapter.connected !== false) {
+                            this.connectedAdapters.add(id);
+                        }
+                    } catch (rollbackError) {
+                        this.lastError =
+                            `DISABLE_ROLLBACK_CONNECT_FAILED: ${rollbackError.message}`;
                     }
                 }
 
@@ -944,62 +798,50 @@ class AdapterRegistry {
             const adapter = this.adapters.get(id);
 
             if (!adapter) {
-                throw new RegistryError(
-                    "ADAPTER_NOT_FOUND",
-                    `Adapter '${id}' was not found.`
-                );
+                throw new Error(`ADAPTER_NOT_FOUND: ${id}`);
             }
 
             if (!this.enabledAdapters.has(id)) {
-                throw new RegistryError(
-                    "ADAPTER_DISABLED",
-                    `Adapter '${id}' is disabled.`
-                );
+                throw new Error(`ADAPTER_DISABLED: ${id}`);
             }
 
             if (this._isConnected(id)) {
                 return true;
             }
 
-            try {
-                await adapter.connect();
+            await adapter.connect();
 
-                if (adapter.connected === false) {
-                    throw new RegistryError(
-                        "ADAPTER_CONNECTION_STATE_INVALID",
-                        `Adapter '${id}' did not enter connected state.`
-                    );
-                }
-
-                this.connectedAdapters.add(id);
-
-                try {
-                    await this._persist();
-                } catch (error) {
-                    // Persistence failed after successful connection.
-                    // Restore durable/in-memory registry state.
-                    this.connectedAdapters.delete(id);
-
-                    try {
-                        await adapter.disconnect();
-                    } catch (disconnectError) {
-                        this.lastError = safeError(disconnectError);
-                    }
-
-                    throw error;
-                }
-
-                this.metrics.connected++;
-                this.lastError = null;
-
-                return true;
-            } catch (error) {
-                this._syncConnectedState(id);
+            if (adapter.connected === false) {
                 this.metrics.connectionFailures++;
-                this.lastError = safeError(error);
+                throw new Error("ADAPTER_DID_NOT_CONNECT");
+            }
 
+            this.connectedAdapters.add(id);
+
+            try {
+                await this._persist();
+            } catch (error) {
+                // The network connection succeeded. Do not mark
+                // it disconnected unless disconnect actually works.
+                try {
+                    await adapter.disconnect();
+
+                    if (adapter.connected === false) {
+                        this.connectedAdapters.delete(id);
+                    }
+                } catch (rollbackError) {
+                    this.connectedAdapters.add(id);
+                    this.lastError =
+                        `CONNECT_ROLLBACK_FAILED: ${rollbackError.message}`;
+                }
+
+                this.metrics.connectionFailures++;
                 throw error;
             }
+
+            this.metrics.connected++;
+
+            return true;
         });
     }
 
@@ -1010,6 +852,7 @@ class AdapterRegistry {
     async disconnect(id) {
         id = this._validateId(id);
 
+        // Disconnect remains available during shutdown.
         return this._withLock(id, async () => {
             const adapter = this.adapters.get(id);
 
@@ -1024,9 +867,9 @@ class AdapterRegistry {
             await adapter.disconnect();
 
             if (adapter.connected === true) {
-                throw new RegistryError(
-                    "ADAPTER_DISCONNECT_STATE_INVALID",
-                    `Adapter '${id}' is still connected.`
+                this.metrics.disconnectionFailures++;
+                throw new Error(
+                    `ADAPTER_REMAINS_CONNECTED: ${id}`
                 );
             }
 
@@ -1035,61 +878,52 @@ class AdapterRegistry {
             try {
                 await this._persist();
             } catch (error) {
-                // Do not reconnect automatically here:
-                // the actual adapter is already disconnected.
-                // Keep registry state aligned with reality.
-                this.connectedAdapters.delete(id);
+                // Runtime is disconnected. Do not lie by restoring
+                // connected state just because storage failed.
+                this.lastError =
+                    `DISCONNECT_PERSISTENCE_FAILED: ${error.message}`;
                 throw error;
             }
 
             this.metrics.disconnected++;
-            this.lastError = null;
 
             return true;
         });
     }
 
     // ==============================================
-    // LIST
+    // LOOKUPS
     // ==============================================
 
-    list(options = {}) {
-        const adapters = Array.from(
-            this.adapters.values()
-        );
+    get(id) {
+        return this.adapters.get(this._validateId(id)) || null;
+    }
 
-        if (options.metadata === true) {
-            return adapters.map(
-                adapter => this._metadata(adapter)
-            );
+    exists(id) {
+        return this.adapters.has(this._validateId(id));
+    }
+
+    list(options = {}) {
+        const adapters = Array.from(this.adapters.values());
+
+        if (options && options.metadata === true) {
+            return adapters.map(adapter => this._metadata(adapter));
         }
 
         return adapters;
     }
 
-    // ==============================================
-    // CONNECTED
-    // ==============================================
-
     connected() {
-        return this.list().filter(adapter => {
-            return this._isConnected(adapter.id);
-        });
+        return this.list().filter(adapter =>
+            this._isConnected(adapter.id)
+        );
     }
-
-    // ==============================================
-    // ENABLED
-    // ==============================================
 
     enabled() {
-        return this.list().filter(adapter => {
-            return this.enabledAdapters.has(adapter.id);
-        });
+        return this.list().filter(adapter =>
+            this.enabledAdapters.has(adapter.id)
+        );
     }
-
-    // ==============================================
-    // SEARCH
-    // ==============================================
 
     search(keyword) {
         const query = String(keyword || "")
@@ -1100,19 +934,10 @@ class AdapterRegistry {
             return this.list();
         }
 
-        return this.list().filter(adapter => {
-            return (
-                String(adapter.id)
-                    .toLowerCase()
-                    .includes(query) ||
-                String(adapter.name || "")
-                    .toLowerCase()
-                    .includes(query) ||
-                String(adapter.chainId ?? "")
-                    .toLowerCase()
-                    .includes(query)
-            );
-        });
+        return this.list().filter(adapter =>
+            String(adapter.id).toLowerCase().includes(query) ||
+            String(adapter.name || "").toLowerCase().includes(query)
+        );
     }
 
     // ==============================================
@@ -1125,28 +950,15 @@ class AdapterRegistry {
         }
 
         if (typeof this.cache.set !== "function") {
-            throw new RegistryError(
-                "INVALID_CACHE",
-                "Cache must implement set(key, value)."
-            );
+            throw new Error("INVALID_REGISTRY_CACHE");
         }
 
-        try {
-            await this.cache.set(
-                this.storageKey,
-                this._snapshot()
-            );
+        await this.cache.set(
+            "bridge.adapters",
+            this._snapshot()
+        );
 
-            return true;
-        } catch (error) {
-            this.lastError = safeError(error);
-            throw new RegistryError(
-                "CACHE_WRITE_FAILED",
-                "Failed to warm adapter cache.",
-                {},
-                error
-            );
-        }
+        return true;
     }
 
     // ==============================================
@@ -1163,7 +975,6 @@ class AdapterRegistry {
             connected,
             enabled,
             disabled: total - enabled,
-            disconnected: total - connected,
 
             registered: this.metrics.registered,
             unregistered: this.metrics.unregistered,
@@ -1171,20 +982,9 @@ class AdapterRegistry {
             successfulConnections: this.metrics.connected,
             successfulDisconnections: this.metrics.disconnected,
 
-            connectionFailures:
-                this.metrics.connectionFailures,
-
-            disconnectionFailures:
-                this.metrics.disconnectionFailures,
-
-            initializationFailures:
-                this.metrics.initializationFailures,
-
-            shutdownFailures:
-                this.metrics.shutdownFailures,
-
-            persistenceFailures:
-                this.metrics.persistenceFailures
+            connectionFailures: this.metrics.connectionFailures,
+            disconnectionFailures: this.metrics.disconnectionFailures,
+            persistenceFailures: this.metrics.persistenceFailures
         };
     }
 
@@ -1193,39 +993,30 @@ class AdapterRegistry {
     // ==============================================
 
     health() {
-        const statistics = this.statistics();
+        const total = this.adapters.size;
+        const connected = this.connected().length;
+        const enabled = this.enabledAdapters.size;
 
         return {
             online: !this.shuttingDown,
-
             service: "bridge-adapter-registry",
-
             initialized: this.initialized,
             shuttingDown: this.shuttingDown,
 
             adapters: {
-                total: statistics.total,
-                enabled: statistics.enabled,
-                disabled: statistics.disabled,
-                connected: statistics.connected,
-                disconnected: statistics.disconnected
+                total,
+                enabled,
+                disabled: total - enabled,
+                connected,
+                disconnected: total - connected
             },
 
-            pendingOperations: this.operations.size,
-
-            lastPersistedAt: this.lastPersistedAt,
+            statistics: this.statistics(),
             lastError: this.lastError,
-
-            statistics,
+            lastPersistenceAt: this.lastPersistenceAt,
             timestamp: Date.now()
         };
     }
 }
-
-// ==================================================
-// EXPORTS
-// ==================================================
-
-AdapterRegistry.RegistryError = RegistryError;
 
 module.exports = AdapterRegistry;
