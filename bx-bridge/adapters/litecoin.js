@@ -1,44 +1,226 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 LITECOIN BRIDGE ADAPTER
-Version: 3.0.0
+Version: 4.2.0
+====================================================
+
+Client contract:
+- height()
+- balance(address)
+- validateAddress(address)
+- transfer(data)
+- broadcast(rawTransaction)
+- transaction(txid)
+- block(height)
+- receipt(txid)
+- estimateFee(transaction)
+- proof(txid)
+
+Optional:
+- ping()
+- disconnect()
+- send(message)
+
+Amounts:
+- LTC supports 8 decimal places.
+- 1 LTC = 100,000,000 litoshi.
+
 ====================================================
 */
 
-const crypto = require("crypto");
 const Adapter = require("./adapter");
 
 class LitecoinAdapter extends Adapter {
-
     constructor(options = {}) {
+        const network = options.network || "mainnet";
+
+        const networks = {
+            mainnet: {
+                chainId: 2,
+                rpc: null,
+                explorer: "https://litecoinspace.org"
+            },
+            testnet: {
+                chainId: 1,
+                rpc: null,
+                explorer: "https://litecoinspace.org/testnet"
+            },
+            regtest: {
+                chainId: 4,
+                rpc: null,
+                explorer: null
+            }
+        };
+
+        if (!networks[network] && !options.rpc) {
+            throw new Error(`Unsupported Litecoin network: ${network}`);
+        }
+
+        const selected = networks[network] || {};
 
         super({
-
             id: "litecoin",
-
             name: "Litecoin",
-
-            chainId:
-                options.chainId || 2,
-
-            rpc:
-                options.rpc ||
-
-                "https://litecoinspace.org/api",
-
-            explorer:
-                options.explorer ||
-
-                "https://litecoinspace.org"
-
+            chainId: options.chainId ?? selected.chainId ?? null,
+            rpc: options.rpc || selected.rpc,
+            explorer: options.explorer || selected.explorer
         });
 
-        this.client =
-            options.client;
+        this.client = options.client || null;
+        this.network = network;
 
+        this.confirmationDepth =
+            options.confirmationDepth ?? 6;
+
+        if (
+            !Number.isInteger(this.confirmationDepth) ||
+            this.confirmationDepth < 1
+        ) {
+            throw new Error("Invalid Litecoin confirmationDepth");
+        }
+
+        this.metrics = this.metrics || {};
+        this.metrics.requests ??= 0;
+        this.metrics.transfers ??= 0;
+        this.metrics.deposits ??= 0;
+        this.metrics.withdrawals ??= 0;
+        this.metrics.broadcasts ??= 0;
+        this.metrics.failures ??= 0;
+    }
+
+    /*
+    ==========================================
+    INTERNAL HELPERS
+    ==========================================
+    */
+
+    _assertReady() {
+        if (!this.client) {
+            throw new Error("Litecoin client is not configured");
+        }
+
+        if (typeof this._assertConnected === "function") {
+            this._assertConnected();
+        } else if (!this.connected) {
+            throw new Error("Litecoin adapter is not connected");
+        }
+    }
+
+    async _call(method, ...args) {
+        this._assertReady();
+
+        if (typeof this.client[method] !== "function") {
+            throw new Error(
+                `Litecoin client method not implemented: ${method}`
+            );
+        }
+
+        this.metrics.requests++;
+
+        try {
+            return await this.client[method](...args);
+        } catch (error) {
+            this.metrics.failures++;
+            throw error;
+        }
+    }
+
+    async _validateAddress(address) {
+        if (
+            typeof address !== "string" ||
+            address.length < 26 ||
+            address.length > 62
+        ) {
+            throw new Error("Invalid Litecoin address format");
+        }
+
+        const result = await this._call(
+            "validateAddress",
+            address
+        );
+
+        if (result !== true && result?.valid !== true) {
+            throw new Error("Litecoin address validation failed");
+        }
+
+        if (
+            result?.network &&
+            result.network !== this.network
+        ) {
+            throw new Error("Litecoin address network mismatch");
+        }
+
+        return address;
+    }
+
+    _validateTransactionId(txid) {
+        if (
+            typeof txid !== "string" ||
+            !/^[a-fA-F0-9]{64}$/.test(txid)
+        ) {
+            throw new Error("Invalid Litecoin transaction ID");
+        }
+
+        return txid.toLowerCase();
+    }
+
+    _validateAmount(amount) {
+        const value = String(amount);
+
+        // LTC supports up to 8 decimal places.
+        if (!/^(?:0|[1-9]\d*)(?:\.\d{1,8})?$/.test(value)) {
+            throw new Error("Invalid LTC amount precision");
+        }
+
+        const [whole, fraction = ""] = value.split(".");
+
+        const litoshi =
+            BigInt(whole) * 100000000n +
+            BigInt(fraction.padEnd(8, "0"));
+
+        if (litoshi <= 0n) {
+            throw new Error("Amount must be greater than zero");
+        }
+
+        return value;
+    }
+
+    _validateHeight(height) {
+        if (
+            !Number.isSafeInteger(height) ||
+            height < 0
+        ) {
+            throw new Error("Invalid Litecoin block height");
+        }
+
+        return height;
+    }
+
+    _normalizeTransactionResult(result) {
+        if (!result || typeof result !== "object") {
+            throw new Error("Invalid Litecoin transaction result");
+        }
+
+        const txid =
+            result.txid ||
+            result.txId ||
+            result.transactionHash ||
+            result.hash;
+
+        if (!txid) {
+            throw new Error("Litecoin transaction result has no txid");
+        }
+
+        this._validateTransactionId(txid);
+
+        return {
+            ...result,
+            txid: txid.toLowerCase()
+        };
     }
 
     /*
@@ -48,14 +230,19 @@ class LitecoinAdapter extends Adapter {
     */
 
     async height() {
+        const result = await this._call("height");
 
-        this.metrics.requests++;
+        const height = Number(
+            typeof result === "object"
+                ? result.height ?? result.blockHeight
+                : result
+        );
 
-        return await this.client
-            ?.height?.()
+        if (!Number.isSafeInteger(height) || height < 0) {
+            throw new Error("Invalid Litecoin block height response");
+        }
 
-            || 0;
-
+        return height;
     }
 
     /*
@@ -65,14 +252,15 @@ class LitecoinAdapter extends Adapter {
     */
 
     async balance(address) {
+        await this._validateAddress(address);
 
-        this.metrics.requests++;
+        const result = await this._call("balance", address);
 
-        return await this.client
-            ?.balance?.(address)
+        if (result === null || result === undefined) {
+            throw new Error("Litecoin balance response is empty");
+        }
 
-            || "0";
-
+        return result;
     }
 
     /*
@@ -81,37 +269,26 @@ class LitecoinAdapter extends Adapter {
     ==========================================
     */
 
-    async transfer(data) {
+    async transfer(data = {}) {
+        if (!data || typeof data !== "object") {
+            throw new TypeError("Transfer data is required");
+        }
+
+        await this._validateAddress(data.to);
+
+        const amount = this._validateAmount(data.amount);
+
+        const result = await this._call("transfer", {
+            ...data,
+            amount
+        });
+
+        const normalized =
+            this._normalizeTransactionResult(result);
 
         this.metrics.transfers++;
 
-        if (
-
-            this.client?.transfer
-
-        ) {
-
-            return this.client.transfer(
-                data
-            );
-
-        }
-
-        return {
-
-            hash:
-
-                crypto
-
-                    .randomBytes(32)
-
-                    .toString("hex"),
-
-            status:
-                "PENDING"
-
-        };
-
+        return normalized;
     }
 
     /*
@@ -120,12 +297,12 @@ class LitecoinAdapter extends Adapter {
     ==========================================
     */
 
-    async deposit(data) {
+    async deposit(data = {}) {
+        const result = await this.transfer(data);
 
         this.metrics.deposits++;
 
-        return this.transfer(data);
-
+        return result;
     }
 
     /*
@@ -134,12 +311,12 @@ class LitecoinAdapter extends Adapter {
     ==========================================
     */
 
-    async withdraw(data) {
+    async withdraw(data = {}) {
+        const result = await this.transfer(data);
 
         this.metrics.withdrawals++;
 
-        return this.transfer(data);
-
+        return result;
     }
 
     /*
@@ -148,74 +325,68 @@ class LitecoinAdapter extends Adapter {
     ==========================================
     */
 
-    async broadcast(transaction) {
+    async broadcast(rawTransaction) {
+        if (
+            typeof rawTransaction !== "string" ||
+            !/^(?:[a-fA-F0-9]{2})+$/.test(rawTransaction)
+        ) {
+            throw new Error(
+                "Raw Litecoin transaction must be non-empty hexadecimal"
+            );
+        }
+
+        const result = await this._call(
+            "broadcast",
+            rawTransaction
+        );
+
+        const normalized =
+            this._normalizeTransactionResult(result);
 
         this.metrics.broadcasts++;
 
-        if (
-
-            this.client?.broadcast
-
-        ) {
-
-            return this.client.broadcast(
-                transaction
-            );
-
-        }
-
-        return crypto
-
-            .randomBytes(32)
-
-            .toString("hex");
-
+        return normalized;
     }
 
     /*
     ==========================================
-    SEND
+    SEND BRIDGE MESSAGE
     ==========================================
     */
 
     async send(message) {
-
-        this.metrics.requests++;
-
-        if (
-
-            this.client?.send
-
-        ) {
-
-            return this.client.send(
-                message
-            );
-
+        if (!message || typeof message !== "object") {
+            throw new TypeError("Bridge message is required");
         }
 
-        return true;
+        if (!message.id || !message.hash) {
+            throw new Error("Bridge message id and hash are required");
+        }
 
+        return this._call("send", message);
     }
 
     /*
     ==========================================
-    RECEIVE
+    RECEIVE BRIDGE MESSAGE
     ==========================================
     */
 
     async receive(message) {
+        if (!message || typeof message !== "object") {
+            throw new TypeError("Bridge message is required");
+        }
 
-        this.metrics.requests++;
+        if (!message.id || !message.hash) {
+            throw new Error("Bridge message id and hash are required");
+        }
 
-        return {
-
-            accepted: true,
-
-            message
-
-        };
-
+        // The central BXS message layer must verify signatures,
+        // source-chain proof, finality and replay protection.
+        throw new Error(
+            "Litecoin receive is not implemented. " +
+            "Use the BXS message verification pipeline."
+        );
     }
 
     /*
@@ -224,15 +395,13 @@ class LitecoinAdapter extends Adapter {
     ==========================================
     */
 
-    async transaction(hash) {
+    async transaction(txid) {
+        this._validateTransactionId(txid);
 
-        this.metrics.requests++;
-
-        return await this.client
-            ?.transaction?.(hash)
-
-            || null;
-
+        return this._call(
+            "transaction",
+            txid.toLowerCase()
+        );
     }
 
     /*
@@ -242,14 +411,9 @@ class LitecoinAdapter extends Adapter {
     */
 
     async block(height) {
+        this._validateHeight(height);
 
-        this.metrics.requests++;
-
-        return await this.client
-            ?.block?.(height)
-
-            || null;
-
+        return this._call("block", height);
     }
 
     /*
@@ -258,15 +422,35 @@ class LitecoinAdapter extends Adapter {
     ==========================================
     */
 
-    async receipt(hash) {
+    async receipt(txid) {
+        this._validateTransactionId(txid);
 
-        this.metrics.requests++;
+        const result = await this._call(
+            "receipt",
+            txid.toLowerCase()
+        );
 
-        return await this.client
-            ?.receipt?.(hash)
+        if (!result || typeof result !== "object") {
+            return null;
+        }
 
-            || null;
+        const confirmations = Number(result.confirmations);
 
+        const validConfirmations =
+            Number.isSafeInteger(confirmations) &&
+            confirmations >= 0;
+
+        return {
+            ...result,
+            txid: txid.toLowerCase(),
+            confirmations: validConfirmations
+                ? confirmations
+                : null,
+            confirmed:
+                validConfirmations &&
+                confirmations >= this.confirmationDepth,
+            confirmationDepth: this.confirmationDepth
+        };
     }
 
     /*
@@ -275,15 +459,10 @@ class LitecoinAdapter extends Adapter {
     ==========================================
     */
 
-    async token(address) {
-
-        this.metrics.requests++;
-
-        return await this.client
-            ?.token?.(address)
-
-            || null;
-
+    async token() {
+        throw new Error(
+            "Litecoin native adapter does not provide an EVM-style token interface"
+        );
     }
 
     /*
@@ -292,15 +471,10 @@ class LitecoinAdapter extends Adapter {
     ==========================================
     */
 
-    async nft(id) {
-
-        this.metrics.requests++;
-
-        return await this.client
-            ?.nft?.(id)
-
-            || null;
-
+    async nft() {
+        throw new Error(
+            "Litecoin native adapter does not provide a standard NFT interface"
+        );
     }
 
     /*
@@ -310,18 +484,20 @@ class LitecoinAdapter extends Adapter {
     */
 
     async estimateFee(transaction) {
+        if (!transaction || typeof transaction !== "object") {
+            throw new TypeError("Transaction data is required");
+        }
 
-        this.metrics.requests++;
+        const result = await this._call(
+            "estimateFee",
+            transaction
+        );
 
-        return await this.client
-            ?.estimateFee?.(
-                transaction
-            )
+        if (result === null || result === undefined) {
+            throw new Error("Litecoin fee estimate is unavailable");
+        }
 
-            ||
-
-            "0";
-
+        return result;
     }
 
     /*
@@ -330,17 +506,45 @@ class LitecoinAdapter extends Adapter {
     ==========================================
     */
 
-    async proof(hash) {
+    async proof(txid) {
+        this._validateTransactionId(txid);
 
-        this.metrics.requests++;
+        const result = await this._call(
+            "proof",
+            txid.toLowerCase()
+        );
 
-        return await this.client
-            ?.proof?.(hash)
+        if (!result || typeof result !== "object") {
+            throw new Error("Litecoin proof is unavailable");
+        }
 
-            || null;
-
+        // This retrieves a proof only.
+        // Merkle proof verification must happen in BXS.
+        return result;
     }
 
+    /*
+    ==========================================
+    STATUS
+    ==========================================
+    */
+
+    status() {
+        const baseStatus =
+            typeof super.status === "function"
+                ? super.status()
+                : {};
+
+        return {
+            ...baseStatus,
+            adapter: "litecoin",
+            network: this.network,
+            chainId: this.chainId,
+            confirmationDepth: this.confirmationDepth,
+            clientConfigured: Boolean(this.client),
+            connected: Boolean(this.connected)
+        };
+    }
 }
 
 module.exports = LitecoinAdapter;
