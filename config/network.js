@@ -7,9 +7,113 @@ BXS NETWORK
 NETWORK CONFIGURATION
 Version: 4.2.0
 ====================================================
+
+Native Currency:
+    Name: Bloxio
+    Symbol: BX
+    Decimals: 12
+
+Network:
+    Name: BXS Mainnet
+    Chain ID: 7777
+
+====================================================
+*/
+
+const NATIVE_CURRENCY = Object.freeze({
+    name: "Bloxio",
+    symbol: "BX",
+    decimals: 12
+});
+
+/*
+====================================================
+ENVIRONMENT HELPERS
+====================================================
+*/
+
+function envString(name, fallback) {
+
+    const value = process.env[name];
+
+    if (
+        value === undefined ||
+        value.trim() === ""
+    ) {
+        return fallback;
+    }
+
+    return value.trim();
+
+}
+
+function envNumber(name, fallback) {
+
+    const value = process.env[name];
+
+    if (
+        value === undefined ||
+        value.trim() === ""
+    ) {
+        return fallback;
+    }
+
+    const number = Number(value);
+
+    if (!Number.isSafeInteger(number)) {
+
+        throw new Error(
+            `INVALID_ENV_NUMBER: ${name}`
+        );
+
+    }
+
+    return number;
+
+}
+
+function envBoolean(name, fallback) {
+
+    const value = process.env[name];
+
+    if (
+        value === undefined ||
+        value.trim() === ""
+    ) {
+        return fallback;
+    }
+
+    const normalized =
+        value.trim().toLowerCase();
+
+    if (
+        ["true", "1", "yes", "on"]
+            .includes(normalized)
+    ) {
+        return true;
+    }
+
+    if (
+        ["false", "0", "no", "off"]
+            .includes(normalized)
+    ) {
+        return false;
+    }
+
+    throw new Error(
+        `INVALID_ENV_BOOLEAN: ${name}`
+    );
+
+}
+
+/*
+====================================================
+NETWORK CONFIGURATION
+====================================================
 */
 
 const network = {
+
     /*
     ==========================================
     APPLICATION
@@ -21,7 +125,10 @@ const network = {
     version: "4.2.0",
 
     environment:
-        process.env.NODE_ENV || "development",
+        envString(
+            "NODE_ENV",
+            "development"
+        ),
 
     /*
     ==========================================
@@ -30,27 +137,35 @@ const network = {
     */
 
     network: {
+
         id:
-            process.env.BXS_NETWORK_ID || "bxs-mainnet",
+            envString(
+                "BXS_NETWORK_ID",
+                "bxs-mainnet"
+            ),
 
         name:
-            process.env.BXS_NETWORK || "mainnet",
+            envString(
+                "BXS_NETWORK",
+                "mainnet"
+            ),
 
-        chainId: Number(
-            process.env.BXS_CHAIN_ID || 7777
-        ),
+        chainId:
+            envNumber(
+                "BXS_CHAIN_ID",
+                7777
+            ),
 
         symbol:
-            process.env.BXS_SYMBOL || "BX",
+            NATIVE_CURRENCY.symbol,
 
-        decimals: 18,
+        decimals:
+            NATIVE_CURRENCY.decimals,
 
         nativeCurrency: {
-            name: "BX",
-            symbol:
-                process.env.BXS_SYMBOL || "BX",
-            decimals: 18
+            ...NATIVE_CURRENCY
         }
+
     },
 
     /*
@@ -60,25 +175,43 @@ const network = {
     */
 
     rpc: {
+
         host:
-            process.env.BXS_RPC_HOST || "0.0.0.0",
+            envString(
+                "BXS_RPC_HOST",
+                "0.0.0.0"
+            ),
 
-        port: Number(
-            process.env.BXS_RPC_PORT || 8545
-        ),
+        port:
+            envNumber(
+                "BXS_RPC_PORT",
+                8545
+            ),
 
-        websocket: Number(
-            process.env.BXS_WS_PORT || 8546
-        ),
+        websocket:
+            envNumber(
+                "BXS_WS_PORT",
+                8546
+            ),
 
         enabled:
-            process.env.BXS_RPC_ENABLED !== "false",
+            envBoolean(
+                "BXS_RPC_ENABLED",
+                true
+            ),
 
         cors: {
+
             enabled: true,
+
             origin:
-                process.env.BXS_RPC_CORS || "*"
+                envString(
+                    "BXS_RPC_CORS",
+                    "*"
+                )
+
         }
+
     },
 
     /*
@@ -88,18 +221,31 @@ const network = {
     */
 
     api: {
-        host:
-            process.env.BXS_API_HOST || "0.0.0.0",
 
-        port: Number(
-            process.env.BXS_API_PORT || 3000
-        ),
+        host:
+            envString(
+                "BXS_API_HOST",
+                "0.0.0.0"
+            ),
+
+        port:
+            envNumber(
+                "BXS_API_PORT",
+                3000
+            ),
 
         prefix:
-            process.env.BXS_API_PREFIX || "/api",
+            envString(
+                "BXS_API_PREFIX",
+                "/api"
+            ),
 
         version:
-            process.env.BXS_API_VERSION || "v1"
+            envString(
+                "BXS_API_VERSION",
+                "v1"
+            )
+
     },
 
     /*
@@ -109,15 +255,25 @@ const network = {
     */
 
     explorer: {
-        host:
-            process.env.BXS_EXPLORER_HOST || "0.0.0.0",
 
-        port: Number(
-            process.env.BXS_EXPLORER_PORT || 8080
-        ),
+        host:
+            envString(
+                "BXS_EXPLORER_HOST",
+                "0.0.0.0"
+            ),
+
+        port:
+            envNumber(
+                "BXS_EXPLORER_PORT",
+                8080
+            ),
 
         enabled:
-            process.env.BXS_EXPLORER_ENABLED !== "false"
+            envBoolean(
+                "BXS_EXPLORER_ENABLED",
+                true
+            )
+
     },
 
     /*
@@ -127,25 +283,41 @@ const network = {
     */
 
     validator: {
+
         enabled:
-            process.env.BXS_VALIDATOR === "true"
+            envBoolean(
+                "BXS_VALIDATOR",
+                false
+            )
+
     },
 
     /*
     ==========================================
-    STORAGE PATHS
+    STORAGE
     ==========================================
     */
 
     storage: {
+
         data:
-            process.env.BXS_DATA || "./data",
+            envString(
+                "BXS_DATA",
+                "./data"
+            ),
 
         logs:
-            process.env.BXS_LOGS || "./logs",
+            envString(
+                "BXS_LOGS",
+                "./logs"
+            ),
 
         backups:
-            process.env.BXS_BACKUPS || "./backups"
+            envString(
+                "BXS_BACKUPS",
+                "./backups"
+            )
+
     },
 
     /*
@@ -155,89 +327,244 @@ const network = {
     */
 
     security: {
+
         tls:
-            process.env.BXS_TLS === "true",
+            envBoolean(
+                "BXS_TLS",
+                false
+            ),
 
         cors: true,
 
         trustedProxy:
-            process.env.BXS_TRUSTED_PROXY === "true"
+            envBoolean(
+                "BXS_TRUSTED_PROXY",
+                false
+            )
+
     },
 
     /*
     ==========================================
-    NETWORK OPERATIONS
+    OPERATIONS
     ==========================================
     */
 
     operations: {
+
         gracefulShutdown: true,
 
         healthCheck: true,
 
         metrics:
-            process.env.BXS_METRICS_ENABLED === "true"
+            envBoolean(
+                "BXS_METRICS_ENABLED",
+                false
+            )
+
     }
+
 };
 
 /*
-==========================================
-VALIDATION
-==========================================
+====================================================
+CONFIGURATION VALIDATION
+====================================================
 */
 
 function validateNetworkConfig(config) {
-    const validEnvironments = [
+
+    const environments = [
         "development",
         "test",
         "production"
     ];
 
-    if (!validEnvironments.includes(config.environment)) {
+    if (
+        !environments.includes(
+            config.environment
+        )
+    ) {
+
         throw new Error(
-            `Invalid BXS environment: ${config.environment}`
+            `INVALID_ENVIRONMENT: ${config.environment}`
         );
+
+    }
+
+    /*
+    ------------------------------------------
+    NETWORK IDENTITY
+    ------------------------------------------
+    */
+
+    if (
+        !config.network.id ||
+        !config.network.name ||
+        !config.network.symbol
+    ) {
+
+        throw new Error(
+            "INVALID_NETWORK_IDENTITY"
+        );
+
     }
 
     if (
-        !Number.isSafeInteger(config.network.chainId) ||
+        !Number.isSafeInteger(
+            config.network.chainId
+        ) ||
         config.network.chainId < 1
     ) {
-        throw new Error("Invalid BXS chain ID");
+
+        throw new Error(
+            "INVALID_CHAIN_ID"
+        );
+
     }
 
-    const ports = [
-        config.rpc.port,
-        config.rpc.websocket,
-        config.api.port,
-        config.explorer.port
-    ];
+    /*
+    ------------------------------------------
+    NATIVE CURRENCY
+    ------------------------------------------
+    */
 
-    for (const port of ports) {
+    if (
+        config.network.decimals !==
+        NATIVE_CURRENCY.decimals
+    ) {
+
+        throw new Error(
+            "INVALID_NATIVE_CURRENCY_DECIMALS"
+        );
+
+    }
+
+    if (
+        config.network.nativeCurrency.decimals !==
+        config.network.decimals
+    ) {
+
+        throw new Error(
+            "INCONSISTENT_CURRENCY_DECIMALS"
+        );
+
+    }
+
+    if (
+        config.network.symbol !==
+        config.network.nativeCurrency.symbol
+    ) {
+
+        throw new Error(
+            "INCONSISTENT_CURRENCY_SYMBOL"
+        );
+
+    }
+
+    /*
+    ------------------------------------------
+    PORT VALIDATION
+    ------------------------------------------
+    */
+
+    const ports = {
+
+        RPC: config.rpc.port,
+
+        WEBSOCKET: config.rpc.websocket,
+
+        API: config.api.port,
+
+        EXPLORER: config.explorer.port
+
+    };
+
+    for (
+        const [service, port]
+        of Object.entries(ports)
+    ) {
+
         if (
             !Number.isInteger(port) ||
             port < 1 ||
             port > 65535
         ) {
+
             throw new Error(
-                `Invalid BXS network port: ${port}`
+                `INVALID_${service}_PORT: ${port}`
             );
+
         }
+
     }
 
+    /*
+    ------------------------------------------
+    HOST VALIDATION
+    ------------------------------------------
+    */
+
+    const hosts = [
+        config.rpc.host,
+        config.api.host,
+        config.explorer.host
+    ];
+
     if (
-        !Number.isInteger(config.network.decimals) ||
-        config.network.decimals < 0 ||
-        config.network.decimals > 255
+        hosts.some(
+            host =>
+                typeof host !== "string" ||
+                host.trim() === ""
+        )
     ) {
+
         throw new Error(
-            "Invalid BXS currency decimals"
+            "INVALID_SERVICE_HOST"
         );
+
+    }
+
+    /*
+    ------------------------------------------
+    STORAGE VALIDATION
+    ------------------------------------------
+    */
+
+    for (
+        const [name, path]
+        of Object.entries(config.storage)
+    ) {
+
+        if (
+            typeof path !== "string" ||
+            path.trim() === ""
+        ) {
+
+            throw new Error(
+                `INVALID_STORAGE_PATH: ${name}`
+            );
+
+        }
+
     }
 
     return true;
+
 }
 
+/*
+====================================================
+INITIAL VALIDATION
+====================================================
+*/
+
 validateNetworkConfig(network);
+
+/*
+====================================================
+EXPORT
+====================================================
+*/
 
 module.exports = network;
