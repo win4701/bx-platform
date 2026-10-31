@@ -10,7 +10,7 @@ Version: 4.2.0
 
 Responsibilities:
 - Validator eligibility
-- Deterministic proposer selection
+- Deterministic proposer ranking
 - BigInt stake handling
 - Performance weighting
 - Missed block penalties
@@ -18,41 +18,94 @@ Responsibilities:
 - Validator statistics
 - Bounded proposer history
 
-IMPORTANT:
+Security notes:
 - Stake ownership must be verified externally.
-- All nodes must use identical validator snapshots,
-  epoch, round, seed and proposer configuration.
-- Local history is informational only and does not
-  influence deterministic selection.
+- Validator snapshots must be identical across nodes.
+- Epoch, round, seed and proposer configuration must
+  be identical across nodes.
+- Local selection history does not affect selection.
+- Floating-point score calculation is retained for
+  compatibility; it is not a consensus-grade fixed-point
+  specification.
 =====================================================
 */
 
 const crypto = require("crypto");
 
-const VERSION = "4.2.0";
+const VERSION = "4.2.1";
+const HASH_DOMAIN = "BXS-PROPOSER-V4";
+
+const DEFAULT_CONFIG = Object.freeze({
+    minimumStake: "10000",
+
+    uptimeWeight: 0.30,
+    stakeWeight: 0.40,
+    reputationWeight: 0.20,
+
+    // Legacy configuration name.
+    // This is a constant baseline contribution,
+    // not history-based proposer rotation.
+    rotationWeight: 0.10,
+
+    historyLimit: 100
+});
 
 class BXProposerEngine {
 
     constructor(config = {}) {
 
         this.config = {
-            minimumStake: config.minimumStake ?? "10000",
-
-            uptimeWeight: config.uptimeWeight ?? 0.30,
-            stakeWeight: config.stakeWeight ?? 0.40,
-            reputationWeight: config.reputationWeight ?? 0.20,
-            rotationWeight: config.rotationWeight ?? 0.10,
-
-            historyLimit: config.historyLimit ?? 100
+            ...DEFAULT_CONFIG
         };
 
         this.lastProposers = [];
 
-        this.validateConfig();
+        this.configure(config);
     }
 
     get VERSION() {
         return VERSION;
+    }
+
+    /* =====================================================
+       BASIC VALIDATION
+    ===================================================== */
+
+    isPlainObject(value) {
+
+        if (
+            value === null ||
+            typeof value !== "object" ||
+            Array.isArray(value)
+        ) {
+            return false;
+        }
+
+        const prototype = Object.getPrototypeOf(value);
+
+        return (
+            prototype === Object.prototype ||
+            prototype === null
+        );
+    }
+
+    normalizeId(value) {
+
+        if (
+            typeof value !== "string" &&
+            typeof value !== "number" &&
+            typeof value !== "bigint"
+        ) {
+            return null;
+        }
+
+        const id = String(value).trim();
+
+        if (!id || id.length > 256) {
+            return null;
+        }
+
+        return id;
     }
 
     /* =====================================================
@@ -86,6 +139,27 @@ class BXProposerEngine {
         return null;
     }
 
+    toCounter(value, name) {
+
+        if (value === undefined || value === null) {
+            return 0;
+        }
+
+        const number = this.toBigInt(value);
+
+        if (
+            number === null ||
+            number < 0n ||
+            number > BigInt(Number.MAX_SAFE_INTEGER)
+        ) {
+            throw new RangeError(
+                `Invalid ${name} counter`
+            );
+        }
+
+        return Number(number);
+    }
+
     validateRound(epoch, round) {
 
         if (
@@ -105,34 +179,52 @@ class BXProposerEngine {
                 "Round must be a non-negative safe integer"
             );
         }
+
+        return true;
     }
 
     /* =====================================================
        CONFIGURATION
     ===================================================== */
 
-    validateConfig() {
+    configure(config = {}) {
+
+        if (!this.isPlainObject(config)) {
+            throw new TypeError(
+                "Proposer configuration must be a plain object"
+            );
+        }
+
+        const next = {
+            ...this.config,
+            ...config
+        };
 
         const minimumStake = this.toBigInt(
-            this.config.minimumStake
+            next.minimumStake
         );
 
-        if (minimumStake === null || minimumStake < 0n) {
+        if (
+            minimumStake === null ||
+            minimumStake < 0n
+        ) {
             throw new RangeError(
                 "minimumStake must be a non-negative integer"
             );
         }
 
-        this.config.minimumStake = minimumStake.toString();
+        next.minimumStake = minimumStake.toString();
 
-        const weights = [
-            this.config.uptimeWeight,
-            this.config.stakeWeight,
-            this.config.reputationWeight,
-            this.config.rotationWeight
+        const weightNames = [
+            "uptimeWeight",
+            "stakeWeight",
+            "reputationWeight",
+            "rotationWeight"
         ];
 
-        for (const weight of weights) {
+        for (const name of weightNames) {
+
+            const weight = next[name];
 
             if (
                 typeof weight !== "number" ||
@@ -141,26 +233,52 @@ class BXProposerEngine {
                 weight > 1
             ) {
                 throw new RangeError(
-                    "Proposer weights must be between 0 and 1"
+                    `${name} must be a finite number between 0 and 1`
                 );
             }
         }
 
-        if (weights.every(weight => weight === 0)) {
+        if (
+            weightNames.every(name => next[name] === 0)
+        ) {
             throw new RangeError(
                 "At least one proposer weight must be positive"
             );
         }
 
         if (
-            !Number.isSafeInteger(this.config.historyLimit) ||
-            this.config.historyLimit < 1 ||
-            this.config.historyLimit > 100000
+            !Number.isSafeInteger(next.historyLimit) ||
+            next.historyLimit < 1 ||
+            next.historyLimit > 100000
         ) {
             throw new RangeError(
                 "historyLimit must be between 1 and 100000"
             );
         }
+
+        // Apply configuration only after all validation succeeds.
+        this.config = next;
+
+        while (
+            this.lastProposers.length >
+            this.config.historyLimit
+        ) {
+            this.lastProposers.shift();
+        }
+
+        return this.getConfig();
+    }
+
+    getConfig() {
+
+        return {
+            ...this.config
+        };
+    }
+
+    validateConfig() {
+
+        this.configure({});
 
         return true;
     }
@@ -171,19 +289,13 @@ class BXProposerEngine {
 
     validateValidator(validator) {
 
-        if (
-            !validator ||
-            typeof validator !== "object" ||
-            Array.isArray(validator)
-        ) {
+        if (!this.isPlainObject(validator)) {
             return false;
         }
 
-        if (
-            validator.id === undefined ||
-            validator.id === null ||
-            String(validator.id).trim() === ""
-        ) {
+        const id = this.normalizeId(validator.id);
+
+        if (id === null) {
             return false;
         }
 
@@ -193,7 +305,17 @@ class BXProposerEngine {
 
         const stake = this.toBigInt(validator.stake);
 
-        if (stake === null || stake < 0n) {
+        if (
+            stake === null ||
+            stake < 0n
+        ) {
+            return false;
+        }
+
+        if (
+            validator.slashed !== undefined &&
+            typeof validator.slashed !== "boolean"
+        ) {
             return false;
         }
 
@@ -215,13 +337,17 @@ class BXProposerEngine {
         const seen = new Set();
         const eligible = [];
 
+        const minimum = BigInt(
+            this.config.minimumStake
+        );
+
         for (const validator of validators) {
 
             if (!this.validateValidator(validator)) {
                 continue;
             }
 
-            const id = String(validator.id);
+            const id = this.normalizeId(validator.id);
 
             if (seen.has(id)) {
                 throw new Error(
@@ -238,8 +364,9 @@ class BXProposerEngine {
                 continue;
             }
 
-            const stake = this.toBigInt(validator.stake);
-            const minimum = BigInt(this.config.minimumStake);
+            const stake = this.toBigInt(
+                validator.stake
+            );
 
             if (stake < minimum) {
                 continue;
@@ -263,13 +390,24 @@ class BXProposerEngine {
 
         if (
             value === undefined ||
-            value === null ||
-            value === ""
+            value === null
         ) {
             return fallback;
         }
 
-        const number = Number(value);
+        let number;
+
+        if (typeof value === "number") {
+            number = value;
+        } else if (
+            typeof value === "string" &&
+            value.trim() !== "" &&
+            /^-?(?:\d+\.?\d*|\.\d+)$/.test(value.trim())
+        ) {
+            number = Number(value.trim());
+        } else {
+            return fallback;
+        }
 
         if (!Number.isFinite(number)) {
             return fallback;
@@ -291,8 +429,13 @@ class BXProposerEngine {
             return 0;
         }
 
-        const stake = this.toBigInt(validator.stake);
-        const maximum = this.toBigInt(maxStake);
+        const stake = this.toBigInt(
+            validator.stake
+        );
+
+        const maximum = this.toBigInt(
+            maxStake
+        );
 
         if (
             stake === null ||
@@ -304,16 +447,18 @@ class BXProposerEngine {
         }
 
         /*
-         * Calculate a bounded stake ratio without
-         * converting large token amounts directly
+         * Bounded stake ratio.
+         * Large token amounts are never converted directly
          * to JavaScript Number.
          */
 
         const precision = 1000000000000n;
 
-        const stakeRatio = Number(
-            (stake * precision) / maximum
-        ) / Number(precision);
+        const ratioInteger =
+            (stake * precision) / maximum;
+
+        const stakeRatio =
+            Number(ratioInteger) / Number(precision);
 
         const uptimeScore =
             this.normalizeMetric(validator.uptime) / 100;
@@ -321,12 +466,15 @@ class BXProposerEngine {
         const reputationScore =
             this.normalizeMetric(validator.reputation) / 100;
 
-        return (
+        const weight =
             stakeRatio * this.config.stakeWeight +
             uptimeScore * this.config.uptimeWeight +
             reputationScore * this.config.reputationWeight +
-            this.config.rotationWeight
-        );
+            this.config.rotationWeight;
+
+        return Number.isFinite(weight) && weight > 0
+            ? weight
+            : 0;
     }
 
     /* =====================================================
@@ -354,27 +502,39 @@ class BXProposerEngine {
 
         this.validateRound(epoch, round);
 
-        if (typeof seed !== "string") {
+        const id = this.normalizeId(validatorId);
+
+        if (id === null) {
             throw new TypeError(
-                "Seed must be a string"
+                "A valid validator ID is required"
             );
         }
 
-        const payload = [
-            "BXS-PROPOSER-V4",
-            String(epoch),
-            String(round),
-            String(validatorId),
+        if (
+            typeof seed !== "string" ||
+            seed.length > 4096
+        ) {
+            throw new TypeError(
+                "Seed must be a string no longer than 4096 characters"
+            );
+        }
+
+        /*
+         * JSON encoding avoids ambiguity caused by
+         * delimiter characters inside IDs or seeds.
+         */
+
+        const payload = JSON.stringify([
+            HASH_DOMAIN,
+            epoch,
+            round,
+            id,
             seed
-        ].join(":");
+        ]);
 
         const hash = this.hashValue(payload);
 
-        /*
-         * Extract exactly 52 bits.
-         * The result is always in (0, 1].
-         */
-
+        // Extract exactly 52 bits.
         const integer = BigInt(
             `0x${hash.slice(0, 13)}`
         );
@@ -402,6 +562,12 @@ class BXProposerEngine {
             return Infinity;
         }
 
+        if (!this.isPlainObject(options)) {
+            throw new TypeError(
+                "Selection options must be a plain object"
+            );
+        }
+
         const epoch = options.epoch ?? 1;
         const seed = options.seed ?? "";
 
@@ -411,7 +577,10 @@ class BXProposerEngine {
             options.maxStake ?? validator.stake
         );
 
-        if (maxStake === null || maxStake <= 0n) {
+        if (
+            maxStake === null ||
+            maxStake <= 0n
+        ) {
             return Infinity;
         }
 
@@ -432,11 +601,15 @@ class BXProposerEngine {
         );
 
         /*
-         * Weighted deterministic lottery.
-         * Lower scores have higher selection priority.
+         * Weighted deterministic exponential-race score.
+         * Lower score means higher selection priority.
          */
 
-        return -Math.log(randomValue) / weight;
+        const score = -Math.log(randomValue) / weight;
+
+        return Number.isFinite(score)
+            ? score
+            : Infinity;
     }
 
     /* =====================================================
@@ -449,9 +622,25 @@ class BXProposerEngine {
         options = {}
     ) {
 
+        if (!this.isPlainObject(options)) {
+            throw new TypeError(
+                "Selection options must be a plain object"
+            );
+        }
+
         const epoch = options.epoch ?? 1;
+        const seed = options.seed ?? "";
 
         this.validateRound(epoch, round);
+
+        if (
+            typeof seed !== "string" ||
+            seed.length > 4096
+        ) {
+            throw new TypeError(
+                "Seed must be a string no longer than 4096 characters"
+            );
+        }
 
         const eligible = this.getEligibleValidators(
             validators
@@ -476,27 +665,39 @@ class BXProposerEngine {
             0n
         );
 
-        return eligible.map(validator => ({
-            ...validator,
+        const ranked = eligible.map(validator => {
 
-            proposerScore: this.calculateScore(
+            const proposerScore = this.calculateScore(
                 validator,
                 round,
                 {
                     epoch,
-                    seed: options.seed ?? "",
+                    seed,
                     maxStake
                 }
-            )
+            );
 
-        })).sort((a, b) => {
+            return {
+                ...validator,
+                proposerScore
+            };
 
-            if (a.proposerScore !== b.proposerScore) {
-                return a.proposerScore - b.proposerScore;
+        });
+
+        ranked.sort((a, b) => {
+
+            if (a.proposerScore < b.proposerScore) {
+                return -1;
+            }
+
+            if (a.proposerScore > b.proposerScore) {
+                return 1;
             }
 
             return a.id.localeCompare(b.id);
         });
+
+        return ranked;
     }
 
     /* =====================================================
@@ -525,7 +726,9 @@ class BXProposerEngine {
 
         this.recordSelection(selected.id);
 
-        return { ...selected };
+        return {
+            ...selected
+        };
     }
 
     /* =====================================================
@@ -534,17 +737,15 @@ class BXProposerEngine {
 
     recordSelection(id) {
 
-        if (
-            id === undefined ||
-            id === null ||
-            String(id).trim() === ""
-        ) {
+        const normalizedId = this.normalizeId(id);
+
+        if (normalizedId === null) {
             throw new TypeError(
-                "Validator ID is required"
+                "A valid validator ID is required"
             );
         }
 
-        this.lastProposers.push(String(id));
+        this.lastProposers.push(normalizedId);
 
         while (
             this.lastProposers.length >
@@ -561,7 +762,10 @@ class BXProposerEngine {
     ===================================================== */
 
     getSelectionHistory() {
-        return [...this.lastProposers];
+
+        return [
+            ...this.lastProposers
+        ];
     }
 
     clearSelectionHistory() {
@@ -607,17 +811,14 @@ class BXProposerEngine {
         penalty = 5
     ) {
 
-        if (
-            !validator ||
-            typeof validator !== "object" ||
-            Array.isArray(validator)
-        ) {
+        if (!this.isPlainObject(validator)) {
             throw new TypeError(
                 "A valid validator object is required"
             );
         }
 
         if (
+            typeof penalty !== "number" ||
             !Number.isFinite(penalty) ||
             penalty < 0 ||
             penalty > 100
@@ -627,26 +828,29 @@ class BXProposerEngine {
             );
         }
 
-        const missed = Number(
-            validator.missedBlocks ?? 0
+        const missed = this.toCounter(
+            validator.missedBlocks,
+            "missedBlocks"
         );
 
-        if (
-            !Number.isSafeInteger(missed) ||
-            missed < 0 ||
-            missed === Number.MAX_SAFE_INTEGER
-        ) {
+        if (missed === Number.MAX_SAFE_INTEGER) {
             throw new RangeError(
-                "Invalid missedBlocks counter"
+                "missedBlocks counter limit reached"
             );
         }
 
-        validator.missedBlocks = missed + 1;
-
-        validator.reputation = Math.max(
-            0,
-            this.normalizeMetric(validator.reputation) - penalty
+        const reputation = this.normalizeMetric(
+            validator.reputation
         );
+
+        // Calculate first, then mutate.
+        const nextReputation = Math.max(
+            0,
+            reputation - penalty
+        );
+
+        validator.missedBlocks = missed + 1;
+        validator.reputation = nextReputation;
 
         return validator;
     }
@@ -660,17 +864,14 @@ class BXProposerEngine {
         reward = 1
     ) {
 
-        if (
-            !validator ||
-            typeof validator !== "object" ||
-            Array.isArray(validator)
-        ) {
+        if (!this.isPlainObject(validator)) {
             throw new TypeError(
                 "A valid validator object is required"
             );
         }
 
         if (
+            typeof reward !== "number" ||
             !Number.isFinite(reward) ||
             reward < 0 ||
             reward > 100
@@ -680,26 +881,28 @@ class BXProposerEngine {
             );
         }
 
-        const produced = Number(
-            validator.producedBlocks ?? 0
+        const produced = this.toCounter(
+            validator.producedBlocks,
+            "producedBlocks"
         );
 
-        if (
-            !Number.isSafeInteger(produced) ||
-            produced < 0 ||
-            produced === Number.MAX_SAFE_INTEGER
-        ) {
+        if (produced === Number.MAX_SAFE_INTEGER) {
             throw new RangeError(
-                "Invalid producedBlocks counter"
+                "producedBlocks counter limit reached"
             );
         }
 
-        validator.producedBlocks = produced + 1;
-
-        validator.reputation = Math.min(
-            100,
-            this.normalizeMetric(validator.reputation) + reward
+        const reputation = this.normalizeMetric(
+            validator.reputation
         );
+
+        const nextReputation = Math.min(
+            100,
+            reputation + reward
+        );
+
+        validator.producedBlocks = produced + 1;
+        validator.reputation = nextReputation;
 
         return validator;
     }
@@ -738,10 +941,11 @@ class BXProposerEngine {
 
         if (
             !Number.isSafeInteger(limit) ||
-            limit < 1
+            limit < 1 ||
+            limit > 100000
         ) {
             throw new RangeError(
-                "Limit must be a positive safe integer"
+                "Limit must be between 1 and 100000"
             );
         }
 
@@ -751,7 +955,9 @@ class BXProposerEngine {
             options
         )
             .slice(0, limit)
-            .map(validator => ({ ...validator }));
+            .map(validator => ({
+                ...validator
+            }));
     }
 
     /* =====================================================
@@ -824,16 +1030,18 @@ class BXProposerEngine {
             0n
         );
 
+        const activeValidators = validators.filter(
+            validator =>
+                validator &&
+                validator.active === true
+        ).length;
+
         return {
             version: VERSION,
 
             totalValidators: validators.length,
 
-            activeValidators: validators.filter(
-                validator =>
-                    validator &&
-                    validator.active === true
-            ).length,
+            activeValidators,
 
             eligibleValidators: eligible.length,
 
@@ -855,13 +1063,12 @@ class BXProposerEngine {
     }
 }
 
-/*
-=====================================================
-EXPORT
-=====================================================
-*/
+/* =====================================================
+   EXPORTS
+===================================================== */
 
 const proposer = new BXProposerEngine();
 
 module.exports = proposer;
 module.exports.BXProposerEngine = BXProposerEngine;
+module.exports.VERSION = VERSION;
