@@ -8,15 +8,21 @@ BRIDGE BASE ADAPTER
 Version: 4.2.0
 ====================================================
 
-Core adapter for all BXS bridge networks.
+Shared base adapter for BXS network adapters.
 
-Security principles:
-- No fake transactions or hashes.
-- No fake balances or fee estimates.
-- No automatic successful connection.
-- Explicit client integration.
-- Unified error handling and metrics.
-- Safe input validation.
+Compatibility goals:
+- CommonJS exports.
+- Supports numeric and string chain identifiers.
+- Supports clients passed through constructor.
+- Unified lifecycle and error handling.
+- Safe RPC metadata exposure.
+- String-safe amount validation.
+- No fake balances, transactions, proofs or finality.
+- No assumption that chain confirmation equals finality.
+
+IMPORTANT:
+This is an adapter foundation. Each network adapter must
+still implement and verify its own network-specific logic.
 ====================================================
 */
 
@@ -27,21 +33,116 @@ const EventEmitter = require("events");
 // ==================================================
 
 class AdapterError extends Error {
-
-    constructor(code, message, details = {}) {
-
+    constructor(code, message, details = {}, cause = null) {
         super(message);
 
         this.name = "AdapterError";
-        this.code = code;
+        this.code = code || "ADAPTER_ERROR";
         this.details = details;
 
-        Error.captureStackTrace?.(
-            this,
-            AdapterError
-        );
+        if (cause) {
+            this.cause = cause;
+        }
+
+        Error.captureStackTrace?.(this, AdapterError);
+    }
+}
+
+// ==================================================
+// HELPERS
+// ==================================================
+
+function isPlainObject(value) {
+    if (!value || typeof value !== "object") {
+        return false;
     }
 
+    const prototype = Object.getPrototypeOf(value);
+
+    return (
+        prototype === Object.prototype ||
+        prototype === null
+    );
+}
+
+function safeError(error) {
+    return {
+        code: error?.code || "UNKNOWN_ERROR",
+        message: error?.message || String(error),
+        timestamp: Date.now()
+    };
+}
+
+function sanitizeUrl(value) {
+    if (typeof value !== "string" || !value) {
+        return value || null;
+    }
+
+    try {
+        const parsed = new URL(value);
+
+        parsed.username = "";
+        parsed.password = "";
+
+        for (const key of [...parsed.searchParams.keys()]) {
+            if (
+                /key|token|secret|password|auth|credential|api/i.test(key)
+            ) {
+                parsed.searchParams.set(key, "[REDACTED]");
+            }
+        }
+
+        return parsed.toString();
+    } catch {
+        // Do not expose an unparseable RPC string.
+        return "[CONFIGURED]";
+    }
+}
+
+function validateChainIdentifier(chainId) {
+    if (
+        typeof chainId === "number" &&
+        Number.isSafeInteger(chainId)
+    ) {
+        return chainId;
+    }
+
+    if (
+        typeof chainId === "string" &&
+        chainId.trim() &&
+        chainId.length <= 128
+    ) {
+        return chainId.trim();
+    }
+
+    throw new AdapterError(
+        "INVALID_CHAIN_ID",
+        "chainId must be a safe integer or a non-empty string."
+    );
+}
+
+function isFailedHealthResponse(response) {
+    if (
+        response === false ||
+        response === null ||
+        response === undefined
+    ) {
+        return true;
+    }
+
+    if (typeof response === "object") {
+        if (
+            response.ok === false ||
+            response.success === false ||
+            response.healthy === false ||
+            response.status === "error" ||
+            response.status === "failed"
+        ) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 // ==================================================
@@ -49,40 +150,38 @@ class AdapterError extends Error {
 // ==================================================
 
 class Adapter extends EventEmitter {
-
     constructor(options = {}) {
-
         super();
+
+        if (!isPlainObject(options)) {
+            throw new AdapterError(
+                "INVALID_OPTIONS",
+                "Adapter options must be a plain object."
+            );
+        }
 
         this.id = options.id || "adapter";
 
-        this.name =
-            options.name || "Generic Adapter";
+        this.name = options.name || "Generic Adapter";
 
-        this.chainId =
-            options.chainId ?? 0;
+        this.chainId = validateChainIdentifier(
+            options.chainId ?? 0
+        );
 
-        this.rpc =
-            options.rpc || null;
+        this.rpc = options.rpc || null;
 
-        this.explorer =
-            options.explorer || null;
+        this.explorer = options.explorer || null;
 
-        this.client =
-            options.client || null;
+        this.client = options.client || null;
 
         this.connected = false;
 
         this.startedAt = null;
-
         this.lastConnectedAt = null;
-
         this.lastDisconnectedAt = null;
-
         this.lastError = null;
 
         this.metrics = {
-
             requests: 0,
             broadcasts: 0,
             transfers: 0,
@@ -91,15 +190,13 @@ class Adapter extends EventEmitter {
             failures: 0,
             connections: 0,
             disconnections: 0
-
         };
 
         this._connecting = null;
-
-        this._disconnecting = false;
+        this._disconnecting = null;
+        this._lifecycleGeneration = 0;
 
         this._validateConfiguration();
-
     }
 
     // ==============================================
@@ -107,72 +204,78 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     _validateConfiguration() {
-
         if (
             typeof this.id !== "string" ||
             !this.id.trim()
         ) {
-
             throw new AdapterError(
                 "INVALID_ADAPTER_ID",
                 "Adapter ID is required."
             );
-
         }
 
         if (
             typeof this.name !== "string" ||
             !this.name.trim()
         ) {
-
             throw new AdapterError(
                 "INVALID_ADAPTER_NAME",
                 "Adapter name is required."
             );
-
         }
 
         if (
-            !Number.isSafeInteger(this.chainId) ||
-            this.chainId < 0
+            !this.client &&
+            this.client !== null
         ) {
-
             throw new AdapterError(
-                "INVALID_CHAIN_ID",
-                "Chain ID must be a non-negative safe integer."
+                "INVALID_CLIENT",
+                "Client must be an object or null."
             );
-
         }
 
+        if (
+            this.client !== null &&
+            (
+                typeof this.client !== "object" &&
+                typeof this.client !== "function"
+            )
+        ) {
+            throw new AdapterError(
+                "INVALID_CLIENT",
+                "Client must be an object or null."
+            );
+        }
     }
 
     setClient(client) {
-
         if (
             !client ||
-            typeof client !== "object"
+            (
+                typeof client !== "object" &&
+                typeof client !== "function"
+            )
         ) {
-
             throw new AdapterError(
                 "INVALID_CLIENT",
                 "A valid network client is required."
             );
-
         }
 
-        if (this.connected) {
-
+        if (
+            this.connected ||
+            this._connecting ||
+            this._disconnecting
+        ) {
             throw new AdapterError(
-                "ADAPTER_ALREADY_CONNECTED",
-                "Disconnect before replacing the client."
+                "ADAPTER_BUSY",
+                "Cannot replace the client during an active lifecycle operation."
             );
-
         }
 
         this.client = client;
 
         return this;
-
     }
 
     // ==============================================
@@ -180,179 +283,254 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     _assertClient() {
-
         if (!this.client) {
-
             throw new AdapterError(
                 "CLIENT_NOT_CONFIGURED",
                 `${this.name} client is not configured.`
             );
-
         }
 
         return this.client;
-
     }
 
     _assertConnected() {
-
         if (!this.connected) {
-
             throw new AdapterError(
                 "ADAPTER_NOT_CONNECTED",
                 `${this.name} adapter is not connected.`
             );
-
         }
-
     }
 
     _assertMethod(method) {
+        if (
+            typeof method !== "string" ||
+            !method.trim()
+        ) {
+            throw new AdapterError(
+                "INVALID_METHOD",
+                "Client method name is required."
+            );
+        }
 
         const client = this._assertClient();
 
-        if (
-            typeof client[method] !== "function"
-        ) {
-
+        if (typeof client[method] !== "function") {
             throw new AdapterError(
                 "CLIENT_METHOD_NOT_IMPLEMENTED",
                 `Client method '${method}' is not implemented.`,
-                { method, adapter: this.id }
+                {
+                    method,
+                    adapter: this.id
+                }
             );
-
         }
 
         return client[method].bind(client);
+    }
 
+    _recordFailure(error, code = "CLIENT_OPERATION_FAILED") {
+        this.metrics.failures++;
+
+        this.lastError = {
+            code: error?.code || code,
+            message: error?.message || String(error),
+            timestamp: Date.now()
+        };
     }
 
     async _execute(method, ...args) {
-
         this.metrics.requests++;
 
         try {
-
             const fn = this._assertMethod(method);
 
             const result = await fn(...args);
 
-            if (result === undefined || result === null) {
-
+            if (result === null || result === undefined) {
                 throw new AdapterError(
                     "EMPTY_CLIENT_RESPONSE",
-                    `Client method '${method}' returned an empty response.`
+                    `Client method '${method}' returned an empty response.`,
+                    { method }
                 );
-
             }
 
             this.lastError = null;
 
             return result;
-
         } catch (error) {
-
-            this.metrics.failures++;
-
-            this.lastError = {
-
-                code: error.code || "CLIENT_OPERATION_FAILED",
-
-                message: error.message,
-
-                timestamp: Date.now()
-
-            };
+            this._recordFailure(error);
 
             this.emit("error:operation", {
-
                 adapter: this.id,
-
                 method,
-
                 error
-
             });
 
             throw error;
-
         }
-
     }
 
     _validateAddress(address, field = "address") {
-
         if (
             typeof address !== "string" ||
             !address.trim()
         ) {
-
             throw new AdapterError(
                 "INVALID_ADDRESS",
                 `${field} must be a non-empty string.`
             );
-
         }
 
         return address.trim();
-
     }
 
-    _validateAmount(amount) {
-
+    /*
+     * Amounts remain strings to avoid floating-point loss.
+     * Network adapters should apply their own decimal limits.
+     */
+    _validateAmount(amount, options = {}) {
         const value = String(amount ?? "");
 
         if (
             !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value) ||
             !/[1-9]/.test(value)
         ) {
-
             throw new AdapterError(
                 "INVALID_AMOUNT",
-                "Amount must be a positive decimal value."
+                "Amount must be a positive decimal string or number."
             );
+        }
 
+        if (
+            options.maxDecimals !== undefined &&
+            (
+                !Number.isSafeInteger(options.maxDecimals) ||
+                options.maxDecimals < 0
+            )
+        ) {
+            throw new AdapterError(
+                "INVALID_DECIMAL_LIMIT",
+                "maxDecimals must be a non-negative safe integer."
+            );
+        }
+
+        if (options.maxDecimals !== undefined) {
+            const decimals = value.includes(".")
+                ? value.split(".")[1].length
+                : 0;
+
+            if (decimals > options.maxDecimals) {
+                throw new AdapterError(
+                    "AMOUNT_PRECISION_EXCEEDED",
+                    `Amount supports at most ${options.maxDecimals} decimal places.`,
+                    {
+                        maxDecimals: options.maxDecimals,
+                        actualDecimals: decimals
+                    }
+                );
+            }
         }
 
         return value;
-
     }
 
     _validateHash(hash) {
-
         if (
             typeof hash !== "string" ||
             !hash.trim()
         ) {
-
             throw new AdapterError(
                 "INVALID_TRANSACTION_HASH",
                 "Transaction hash is required."
             );
-
         }
 
         return hash.trim();
-
     }
 
     _validateObject(value, field = "data") {
-
-        if (
-            !value ||
-            typeof value !== "object" ||
-            Array.isArray(value)
-        ) {
-
+        if (!isPlainObject(value)) {
             throw new AdapterError(
                 "INVALID_INPUT",
-                `${field} must be an object.`
+                `${field} must be a plain object.`
             );
-
         }
 
         return value;
+    }
 
+    _validateBlockHeight(height) {
+        if (
+            !Number.isSafeInteger(height) ||
+            height < 0
+        ) {
+            throw new AdapterError(
+                "INVALID_BLOCK_HEIGHT",
+                "Block height must be a non-negative safe integer."
+            );
+        }
+
+        return height;
+    }
+
+    _rpcForDisplay() {
+        return sanitizeUrl(this.rpc);
+    }
+
+    // ==============================================
+    // HEALTH CHECK
+    // ==============================================
+
+    async _performHealthCheck() {
+        const client = this._assertClient();
+
+        let response;
+
+        if (typeof client.ping === "function") {
+            response = await client.ping();
+        } else if (typeof client.height === "function") {
+            response = await client.height();
+        } else if (
+            typeof client.getBlockHeight === "function"
+        ) {
+            response = await client.getBlockHeight();
+        } else {
+            throw new AdapterError(
+                "NO_HEALTH_CHECK",
+                "Client must implement ping(), height(), or getBlockHeight()."
+            );
+        }
+
+        if (isFailedHealthResponse(response)) {
+            throw new AdapterError(
+                "CONNECTION_CHECK_FAILED",
+                "Network health check failed."
+            );
+        }
+
+        if (typeof response === "number") {
+            if (
+                !Number.isFinite(response) ||
+                response < 0
+            ) {
+                throw new AdapterError(
+                    "INVALID_HEALTH_RESPONSE",
+                    "Network returned an invalid health response."
+                );
+            }
+        }
+
+        if (
+            typeof response === "string" &&
+            response.trim() &&
+            !Number.isFinite(Number(response))
+        ) {
+            // A non-numeric string may be a valid ping response.
+            // It is not treated as a block height.
+        }
+
+        return response;
     }
 
     // ==============================================
@@ -360,132 +538,65 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async connect() {
-
         if (this.connected) {
-
             return this.status();
+        }
 
+        if (this._disconnecting) {
+            await this._disconnecting;
         }
 
         if (this._connecting) {
-
             return this._connecting;
-
         }
 
-        this._connecting = this._connectInternal();
+        const generation = ++this._lifecycleGeneration;
+
+        this._connecting = this._connectInternal(generation);
 
         try {
-
             return await this._connecting;
-
         } finally {
-
             this._connecting = null;
-
         }
-
     }
 
-    async _connectInternal() {
-
+    async _connectInternal(generation) {
         try {
+            await this._performHealthCheck();
 
-            const client = this._assertClient();
-
-            let response;
-
-            if (
-                typeof client.ping === "function"
-            ) {
-
-                response = await client.ping();
-
-            } else if (
-                typeof client.height === "function"
-            ) {
-
-                response = await client.height();
-
-            } else if (
-                typeof client.getBlockHeight === "function"
-            ) {
-
-                response = await client.getBlockHeight();
-
-            } else {
-
+            if (generation !== this._lifecycleGeneration) {
                 throw new AdapterError(
-                    "NO_HEALTH_CHECK",
-                    "Client must implement ping(), height(), or getBlockHeight()."
+                    "CONNECTION_CANCELLED",
+                    "Connection attempt was superseded."
                 );
-
-            }
-
-            if (
-                response === false ||
-                response === null ||
-                response === undefined
-            ) {
-
-                throw new AdapterError(
-                    "CONNECTION_CHECK_FAILED",
-                    "Network health check failed."
-                );
-
-            }
-
-            if (
-                typeof response === "number" &&
-                (
-                    !Number.isFinite(response) ||
-                    response < 0
-                )
-            ) {
-
-                throw new AdapterError(
-                    "INVALID_HEALTH_RESPONSE",
-                    "Network returned an invalid height."
-                );
-
             }
 
             this.connected = true;
 
             this.startedAt = Date.now();
-
             this.lastConnectedAt = this.startedAt;
 
             this.metrics.connections++;
-
             this.lastError = null;
 
-            this.emit("connected", this.status());
+            const status = this.status();
 
-            return this.status();
+            this.emit("connected", status);
 
+            return status;
         } catch (error) {
-
             this.connected = false;
 
-            this.metrics.failures++;
-
-            this.lastError = {
-
-                code: error.code || "CONNECTION_FAILED",
-
-                message: error.message,
-
-                timestamp: Date.now()
-
-            };
+            this._recordFailure(
+                error,
+                "CONNECTION_FAILED"
+            );
 
             this.emit("connection:error", error);
 
             throw error;
-
         }
-
     }
 
     // ==============================================
@@ -493,71 +604,63 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async disconnect() {
-
         if (this._disconnecting) {
-
-            return false;
-
+            return this._disconnecting;
         }
 
-        this._disconnecting = true;
+        this._disconnecting = this._disconnectInternal();
 
         try {
+            return await this._disconnecting;
+        } finally {
+            this._disconnecting = null;
+        }
+    }
 
+    async _disconnectInternal() {
+        // Invalidate a connection attempt that has not completed.
+        this._lifecycleGeneration++;
+
+        if (this._connecting) {
+            try {
+                await this._connecting;
+            } catch {
+                // A failed connection needs no further cleanup here.
+            }
+        }
+
+        const wasConnected = this.connected;
+
+        try {
             if (
                 this.client &&
                 typeof this.client.disconnect === "function"
             ) {
-
                 await this.client.disconnect();
-
             }
 
-            const wasConnected = this.connected;
-
             this.connected = false;
-
-            this.lastDisconnectedAt = Date.now();
-
             this.startedAt = null;
 
             if (wasConnected) {
-
+                this.lastDisconnectedAt = Date.now();
                 this.metrics.disconnections++;
 
-                this.emit(
-                    "disconnected",
-                    this.status()
-                );
-
+                this.emit("disconnected", this.status());
             }
 
+            this.lastError = null;
+
             return true;
-
         } catch (error) {
-
-            this.metrics.failures++;
-
-            this.lastError = {
-
-                code: error.code || "DISCONNECT_FAILED",
-
-                message: error.message,
-
-                timestamp: Date.now()
-
-            };
+            // Preserve the previous state when disconnect fails.
+            this._recordFailure(
+                error,
+                "DISCONNECT_FAILED"
+            );
 
             throw error;
-
-        } finally {
-
-            this.connected = false;
-
-            this._disconnecting = false;
-
         }
-
     }
 
     // ==============================================
@@ -565,53 +668,12 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async ping() {
-
         try {
-
-            const client = this._assertClient();
-
-            if (typeof client.ping === "function") {
-
-                const result = await client.ping();
-
-                return result !== false &&
-                    result !== null &&
-                    result !== undefined;
-
-            }
-
-            if (typeof client.height === "function") {
-
-                const result = await client.height();
-
-                return (
-                    Number.isFinite(Number(result)) &&
-                    Number(result) >= 0
-                );
-
-            }
-
-            if (
-                typeof client.getBlockHeight === "function"
-            ) {
-
-                const result = await client.getBlockHeight();
-
-                return (
-                    Number.isFinite(Number(result)) &&
-                    Number(result) >= 0
-                );
-
-            }
-
+            await this._performHealthCheck();
+            return true;
+        } catch {
             return false;
-
-        } catch (error) {
-
-            return false;
-
         }
-
     }
 
     // ==============================================
@@ -619,12 +681,10 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async height() {
-
         throw new AdapterError(
             "HEIGHT_NOT_IMPLEMENTED",
             `${this.name} height() is not implemented.`
         );
-
     }
 
     // ==============================================
@@ -632,14 +692,12 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async balance(address) {
-
         this._validateAddress(address);
 
         throw new AdapterError(
             "BALANCE_NOT_IMPLEMENTED",
             `${this.name} balance() is not implemented.`
         );
-
     }
 
     // ==============================================
@@ -647,18 +705,15 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async transfer(data) {
-
         this._validateObject(data);
 
         this._validateAddress(data.to, "to");
-
         this._validateAmount(data.amount);
 
         throw new AdapterError(
             "TRANSFER_NOT_IMPLEMENTED",
             `${this.name} transfer() is not implemented.`
         );
-
     }
 
     // ==============================================
@@ -666,14 +721,12 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async deposit(data) {
-
         this._validateObject(data);
 
         throw new AdapterError(
             "DEPOSIT_NOT_IMPLEMENTED",
             `${this.name} deposit() is not implemented.`
         );
-
     }
 
     // ==============================================
@@ -681,14 +734,12 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async withdraw(data) {
-
         this._validateObject(data);
 
         throw new AdapterError(
             "WITHDRAW_NOT_IMPLEMENTED",
             `${this.name} withdraw() is not implemented.`
         );
-
     }
 
     // ==============================================
@@ -696,7 +747,6 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async broadcast(transaction) {
-
         this._validateObject(
             transaction,
             "transaction"
@@ -706,7 +756,6 @@ class Adapter extends EventEmitter {
             "BROADCAST_NOT_IMPLEMENTED",
             `${this.name} broadcast() is not implemented.`
         );
-
     }
 
     // ==============================================
@@ -714,14 +763,12 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async send(message) {
-
         this._validateObject(message, "message");
 
         throw new AdapterError(
             "SEND_NOT_IMPLEMENTED",
             `${this.name} send() is not implemented.`
         );
-
     }
 
     // ==============================================
@@ -729,14 +776,12 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async receive(message) {
-
         this._validateObject(message, "message");
 
         throw new AdapterError(
             "RECEIVE_NOT_IMPLEMENTED",
             `${this.name} receive() is not implemented.`
         );
-
     }
 
     // ==============================================
@@ -744,14 +789,12 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async transaction(hash) {
-
         this._validateHash(hash);
 
         throw new AdapterError(
             "TRANSACTION_NOT_IMPLEMENTED",
             `${this.name} transaction() is not implemented.`
         );
-
     }
 
     // ==============================================
@@ -759,24 +802,12 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async block(height) {
-
-        if (
-            !Number.isSafeInteger(height) ||
-            height < 0
-        ) {
-
-            throw new AdapterError(
-                "INVALID_BLOCK_HEIGHT",
-                "Block height must be a non-negative safe integer."
-            );
-
-        }
+        this._validateBlockHeight(height);
 
         throw new AdapterError(
             "BLOCK_NOT_IMPLEMENTED",
             `${this.name} block() is not implemented.`
         );
-
     }
 
     // ==============================================
@@ -784,14 +815,12 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async receipt(hash) {
-
         this._validateHash(hash);
 
         throw new AdapterError(
             "RECEIPT_NOT_IMPLEMENTED",
             `${this.name} receipt() is not implemented.`
         );
-
     }
 
     // ==============================================
@@ -799,14 +828,12 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async token(address) {
-
         this._validateAddress(address);
 
         throw new AdapterError(
             "TOKEN_NOT_IMPLEMENTED",
             `${this.name} token() is not implemented.`
         );
-
     }
 
     // ==============================================
@@ -814,24 +841,20 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async nft(id) {
-
         if (
             typeof id !== "string" ||
             !id.trim()
         ) {
-
             throw new AdapterError(
                 "INVALID_NFT_ID",
                 "NFT ID is required."
             );
-
         }
 
         throw new AdapterError(
             "NFT_NOT_IMPLEMENTED",
             `${this.name} nft() is not implemented.`
         );
-
     }
 
     // ==============================================
@@ -839,7 +862,6 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async estimateFee(transaction) {
-
         this._validateObject(
             transaction,
             "transaction"
@@ -849,7 +871,6 @@ class Adapter extends EventEmitter {
             "FEE_ESTIMATION_NOT_IMPLEMENTED",
             `${this.name} estimateFee() is not implemented.`
         );
-
     }
 
     // ==============================================
@@ -857,14 +878,12 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async proof(hash) {
-
         this._validateHash(hash);
 
         throw new AdapterError(
             "PROOF_NOT_IMPLEMENTED",
             `${this.name} proof() is not implemented.`
         );
-
     }
 
     // ==============================================
@@ -872,35 +891,27 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     health() {
-
         return {
-
             online: this.connected,
-
             adapter: this.name,
-
             id: this.id,
-
             chainId: this.chainId,
+            rpc: this._rpcForDisplay(),
 
-            rpc: this.rpc,
-
-            uptime: this.connected && this.startedAt
+            uptime: (
+                this.connected &&
+                this.startedAt
+            )
                 ? Date.now() - this.startedAt
                 : 0,
 
             lastConnectedAt: this.lastConnectedAt,
-
             lastDisconnectedAt: this.lastDisconnectedAt,
-
             lastError: this.lastError,
 
             statistics: this.statistics(),
-
             timestamp: Date.now()
-
         };
-
     }
 
     // ==============================================
@@ -908,13 +919,9 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     statistics() {
-
         return {
-
             ...this.metrics
-
         };
-
     }
 
     // ==============================================
@@ -922,29 +929,17 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     status() {
-
         return {
-
             id: this.id,
-
             name: this.name,
-
             chainId: this.chainId,
-
             connected: this.connected,
-
-            rpc: this.rpc,
-
+            rpc: this._rpcForDisplay(),
             explorer: this.explorer,
-
             hasClient: Boolean(this.client),
-
             timestamp: Date.now()
-
         };
-
     }
-
 }
 
 // ==================================================
