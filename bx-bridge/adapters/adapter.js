@@ -10,19 +10,17 @@ Version: 4.2.0
 
 Shared base adapter for BXS network adapters.
 
-Compatibility goals:
-- CommonJS exports.
-- Supports numeric and string chain identifiers.
-- Supports clients passed through constructor.
-- Unified lifecycle and error handling.
-- Safe RPC metadata exposure.
-- String-safe amount validation.
-- No fake balances, transactions, proofs or finality.
-- No assumption that chain confirmation equals finality.
+- CommonJS exports
+- Numeric and string chain identifiers
+- Client injection
+- Serialized lifecycle operations
+- Safe event handling
+- Sanitized RPC metadata
+- String-safe amount validation
+- No fabricated transactions, proofs or finality
 
-IMPORTANT:
-This is an adapter foundation. Each network adapter must
-still implement and verify its own network-specific logic.
+Network-specific adapters must implement their own
+RPC logic and cryptographic verification.
 ====================================================
 */
 
@@ -38,9 +36,9 @@ class AdapterError extends Error {
 
         this.name = "AdapterError";
         this.code = code || "ADAPTER_ERROR";
-        this.details = details;
+        this.details = details || {};
 
-        if (cause) {
+        if (cause !== null && cause !== undefined) {
             this.cause = cause;
         }
 
@@ -74,8 +72,8 @@ function safeError(error) {
 }
 
 function sanitizeUrl(value) {
-    if (typeof value !== "string" || !value) {
-        return value || null;
+    if (typeof value !== "string" || !value.trim()) {
+        return null;
     }
 
     try {
@@ -85,16 +83,14 @@ function sanitizeUrl(value) {
         parsed.password = "";
 
         for (const key of [...parsed.searchParams.keys()]) {
-            if (
-                /key|token|secret|password|auth|credential|api/i.test(key)
-            ) {
+            if (/key|token|secret|password|auth|credential|api/i.test(key)) {
                 parsed.searchParams.set(key, "[REDACTED]");
             }
         }
 
         return parsed.toString();
     } catch {
-        // Do not expose an unparseable RPC string.
+        // Never expose malformed RPC configuration.
         return "[CONFIGURED]";
     }
 }
@@ -109,8 +105,8 @@ function validateChainIdentifier(chainId) {
 
     if (
         typeof chainId === "string" &&
-        chainId.trim() &&
-        chainId.length <= 128
+        chainId.trim().length > 0 &&
+        chainId.trim().length <= 128
     ) {
         return chainId.trim();
     }
@@ -160,19 +156,16 @@ class Adapter extends EventEmitter {
             );
         }
 
-        this.id = options.id || "adapter";
-
-        this.name = options.name || "Generic Adapter";
+        this.id = options.id ?? "adapter";
+        this.name = options.name ?? "Generic Adapter";
 
         this.chainId = validateChainIdentifier(
             options.chainId ?? 0
         );
 
-        this.rpc = options.rpc || null;
-
-        this.explorer = options.explorer || null;
-
-        this.client = options.client || null;
+        this.rpc = options.rpc ?? null;
+        this.explorer = options.explorer ?? null;
+        this.client = options.client ?? null;
 
         this.connected = false;
 
@@ -225,27 +218,18 @@ class Adapter extends EventEmitter {
         }
 
         if (
-            !this.client &&
-            this.client !== null
+            this.client !== null &&
+            typeof this.client !== "object" &&
+            typeof this.client !== "function"
         ) {
             throw new AdapterError(
                 "INVALID_CLIENT",
-                "Client must be an object or null."
+                "Client must be an object, function, or null."
             );
         }
 
-        if (
-            this.client !== null &&
-            (
-                typeof this.client !== "object" &&
-                typeof this.client !== "function"
-            )
-        ) {
-            throw new AdapterError(
-                "INVALID_CLIENT",
-                "Client must be an object or null."
-            );
-        }
+        this.id = this.id.trim();
+        this.name = this.name.trim();
     }
 
     setClient(client) {
@@ -276,6 +260,51 @@ class Adapter extends EventEmitter {
         this.client = client;
 
         return this;
+    }
+
+    // ==============================================
+    // EVENT HANDLING
+    // ==============================================
+
+    /*
+     * A listener exception must not turn a successful
+     * network operation into a failed network operation.
+     */
+    _emitSafe(event, ...args) {
+        try {
+            const listeners = this.rawListeners(event);
+
+            for (const listener of listeners) {
+                try {
+                    listener.apply(this, args);
+                } catch (error) {
+                    this._recordFailure(
+                        error,
+                        "EVENT_LISTENER_FAILED"
+                    );
+
+                    if (event !== "listener:error") {
+                        const errorListeners =
+                            this.rawListeners("listener:error");
+
+                        for (const errorListener of errorListeners) {
+                            try {
+                                errorListener.call(this, {
+                                    event,
+                                    error,
+                                    adapter: this.id
+                                });
+                            } catch {
+                                // Never allow error listeners to
+                                // break the adapter lifecycle.
+                            }
+                        }
+                    }
+                }
+            }
+        } catch {
+            // Event delivery is intentionally non-fatal.
+        }
     }
 
     // ==============================================
@@ -337,6 +366,8 @@ class Adapter extends EventEmitter {
             message: error?.message || String(error),
             timestamp: Date.now()
         };
+
+        return this.lastError;
     }
 
     async _execute(method, ...args) {
@@ -344,7 +375,6 @@ class Adapter extends EventEmitter {
 
         try {
             const fn = this._assertMethod(method);
-
             const result = await fn(...args);
 
             if (result === null || result === undefined) {
@@ -361,7 +391,7 @@ class Adapter extends EventEmitter {
         } catch (error) {
             this._recordFailure(error);
 
-            this.emit("error:operation", {
+            this._emitSafe("error:operation", {
                 adapter: this.id,
                 method,
                 error
@@ -387,10 +417,21 @@ class Adapter extends EventEmitter {
 
     /*
      * Amounts remain strings to avoid floating-point loss.
-     * Network adapters should apply their own decimal limits.
+     * Network adapters must apply their own decimal limits.
      */
     _validateAmount(amount, options = {}) {
-        const value = String(amount ?? "");
+        if (
+            typeof amount !== "string" &&
+            typeof amount !== "number" &&
+            typeof amount !== "bigint"
+        ) {
+            throw new AdapterError(
+                "INVALID_AMOUNT",
+                "Amount must be a decimal string, number, or bigint."
+            );
+        }
+
+        const value = String(amount);
 
         if (
             !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value) ||
@@ -398,7 +439,7 @@ class Adapter extends EventEmitter {
         ) {
             throw new AdapterError(
                 "INVALID_AMOUNT",
-                "Amount must be a positive decimal string or number."
+                "Amount must be a positive decimal value."
             );
         }
 
@@ -478,6 +519,10 @@ class Adapter extends EventEmitter {
         return sanitizeUrl(this.rpc);
     }
 
+    _explorerForDisplay() {
+        return sanitizeUrl(this.explorer);
+    }
+
     // ==============================================
     // HEALTH CHECK
     // ==============================================
@@ -491,9 +536,7 @@ class Adapter extends EventEmitter {
             response = await client.ping();
         } else if (typeof client.height === "function") {
             response = await client.height();
-        } else if (
-            typeof client.getBlockHeight === "function"
-        ) {
+        } else if (typeof client.getBlockHeight === "function") {
             response = await client.getBlockHeight();
         } else {
             throw new AdapterError(
@@ -509,25 +552,17 @@ class Adapter extends EventEmitter {
             );
         }
 
-        if (typeof response === "number") {
-            if (
+        if (
+            typeof response === "number" &&
+            (
                 !Number.isFinite(response) ||
                 response < 0
-            ) {
-                throw new AdapterError(
-                    "INVALID_HEALTH_RESPONSE",
-                    "Network returned an invalid health response."
-                );
-            }
-        }
-
-        if (
-            typeof response === "string" &&
-            response.trim() &&
-            !Number.isFinite(Number(response))
+            )
         ) {
-            // A non-numeric string may be a valid ping response.
-            // It is not treated as a block height.
+            throw new AdapterError(
+                "INVALID_HEALTH_RESPONSE",
+                "Network returned an invalid numeric health response."
+            );
         }
 
         return response;
@@ -538,12 +573,13 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async connect() {
-        if (this.connected) {
-            return this.status();
-        }
-
+        // A disconnect already in progress must finish first.
         if (this._disconnecting) {
             await this._disconnecting;
+        }
+
+        if (this.connected) {
+            return this.status();
         }
 
         if (this._connecting) {
@@ -552,12 +588,16 @@ class Adapter extends EventEmitter {
 
         const generation = ++this._lifecycleGeneration;
 
-        this._connecting = this._connectInternal(generation);
+        const operation = this._connectInternal(generation);
+
+        this._connecting = operation;
 
         try {
-            return await this._connecting;
+            return await operation;
         } finally {
-            this._connecting = null;
+            if (this._connecting === operation) {
+                this._connecting = null;
+            }
         }
     }
 
@@ -582,18 +622,19 @@ class Adapter extends EventEmitter {
 
             const status = this.status();
 
-            this.emit("connected", status);
+            this._emitSafe("connected", status);
 
             return status;
         } catch (error) {
             this.connected = false;
+            this.startedAt = null;
 
             this._recordFailure(
                 error,
                 "CONNECTION_FAILED"
             );
 
-            this.emit("connection:error", error);
+            this._emitSafe("connection:error", error);
 
             throw error;
         }
@@ -608,24 +649,28 @@ class Adapter extends EventEmitter {
             return this._disconnecting;
         }
 
-        this._disconnecting = this._disconnectInternal();
+        const operation = this._disconnectInternal();
+
+        this._disconnecting = operation;
 
         try {
-            return await this._disconnecting;
+            return await operation;
         } finally {
-            this._disconnecting = null;
+            if (this._disconnecting === operation) {
+                this._disconnecting = null;
+            }
         }
     }
 
     async _disconnectInternal() {
-        // Invalidate a connection attempt that has not completed.
+        // Invalidate any health check currently in progress.
         this._lifecycleGeneration++;
 
         if (this._connecting) {
             try {
                 await this._connecting;
             } catch {
-                // A failed connection needs no further cleanup here.
+                // A failed or cancelled connection is handled.
             }
         }
 
@@ -646,18 +691,23 @@ class Adapter extends EventEmitter {
                 this.lastDisconnectedAt = Date.now();
                 this.metrics.disconnections++;
 
-                this.emit("disconnected", this.status());
+                this._emitSafe(
+                    "disconnected",
+                    this.status()
+                );
             }
 
             this.lastError = null;
 
             return true;
         } catch (error) {
-            // Preserve the previous state when disconnect fails.
+            // Do not report disconnected if client cleanup failed.
             this._recordFailure(
                 error,
                 "DISCONNECT_FAILED"
             );
+
+            this._emitSafe("disconnection:error", error);
 
             throw error;
         }
@@ -706,7 +756,6 @@ class Adapter extends EventEmitter {
 
     async transfer(data) {
         this._validateObject(data);
-
         this._validateAddress(data.to, "to");
         this._validateAmount(data.amount);
 
@@ -747,10 +796,7 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async broadcast(transaction) {
-        this._validateObject(
-            transaction,
-            "transaction"
-        );
+        this._validateObject(transaction, "transaction");
 
         throw new AdapterError(
             "BROADCAST_NOT_IMPLEMENTED",
@@ -862,10 +908,7 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     async estimateFee(transaction) {
-        this._validateObject(
-            transaction,
-            "transaction"
-        );
+        this._validateObject(transaction, "transaction");
 
         throw new AdapterError(
             "FEE_ESTIMATION_NOT_IMPLEMENTED",
@@ -897,6 +940,7 @@ class Adapter extends EventEmitter {
             id: this.id,
             chainId: this.chainId,
             rpc: this._rpcForDisplay(),
+            explorer: this._explorerForDisplay(),
 
             uptime: (
                 this.connected &&
@@ -919,9 +963,7 @@ class Adapter extends EventEmitter {
     // ==============================================
 
     statistics() {
-        return {
-            ...this.metrics
-        };
+        return { ...this.metrics };
     }
 
     // ==============================================
@@ -935,7 +977,7 @@ class Adapter extends EventEmitter {
             chainId: this.chainId,
             connected: this.connected,
             rpc: this._rpcForDisplay(),
-            explorer: this.explorer,
+            explorer: this._explorerForDisplay(),
             hasClient: Boolean(this.client),
             timestamp: Date.now()
         };
@@ -947,5 +989,6 @@ class Adapter extends EventEmitter {
 // ==================================================
 
 Adapter.AdapterError = AdapterError;
+Adapter.safeError = safeError;
 
 module.exports = Adapter;
