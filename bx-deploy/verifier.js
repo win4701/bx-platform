@@ -1,31 +1,37 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 DEPLOY VERIFIER
-Version: 4.2.0
+Version: 4.2.1
 ====================================================
 
 Features:
-- Fail-closed provider verification.
-- Explicit verification result validation.
-- SHA-256 checksums.
-- Real asymmetric digital signatures.
-- Public-key signature verification.
-- Persistent verification history.
-- Recovery and input validation.
-- Registry synchronization tracking.
-- Serialized state mutations.
+- Fail-closed provider verification
+- Strict verification input validation
+- Provider result validation
+- SHA-256 checksums
+- RSA / ECDSA / Ed25519 signatures
+- Public-key signature verification
+- Persistent verification history
+- Recovery of interrupted verification
+- Registry synchronization tracking
+- Serialized state mutations
+- Safe shutdown
 
 IMPORTANT:
 - SHA-256 checksum is not a digital signature.
-- Digital signatures require trusted public/private keys.
-- Provider.verify() must perform real deployment verification.
+- Provider.verify() must perform real verification.
 - This manager does not independently prove blockchain finality.
+- Public keys must be trusted and managed securely.
+====================================================
 */
 
 const crypto = require("crypto");
+
+const VERSION = "4.2.1";
 
 const STORAGE_KEY = "deploy.verifications";
 const CACHE_KEY = "deploy.verifications";
@@ -39,23 +45,50 @@ const STATUSES = Object.freeze({
 const DEFAULTS = Object.freeze({
     maxRecords: 10000,
     maxResultBytes: 64 * 1024,
-    maxErrorLength: 1000
+    maxErrorLength: 1000,
+    maxIdentifierLength: 256
 });
 
-class Verifier {
+class VerifierError extends Error {
+    constructor(message, code = "VERIFIER_ERROR", options = {}) {
+        super(message);
 
+        this.name = "VerifierError";
+        this.code = code;
+
+        if (options.cause !== undefined) {
+            this.cause = options.cause;
+        }
+
+        if (options.details !== undefined) {
+            this.details = options.details;
+        }
+    }
+}
+
+class Verifier {
     constructor(options = {}) {
+        if (
+            !options ||
+            typeof options !== "object" ||
+            Array.isArray(options)
+        ) {
+            throw new TypeError("Verifier options must be an object");
+        }
 
         this.storage = options.storage || null;
         this.cache = options.cache || null;
         this.providers = options.providers || null;
         this.registry = options.registry || null;
+
         this.config = options.config || {};
 
         this.limits = {
             ...DEFAULTS,
             ...(this.config.limits || {})
         };
+
+        this._validateLimits();
 
         this.verifications = new Map();
 
@@ -68,25 +101,44 @@ class Verifier {
         };
 
         this.mutationQueue = Promise.resolve();
+        this.activeVerifications = new Set();
+
         this.initialized = false;
         this.destroyed = false;
+        this.destroyPromise = null;
     }
 
-    /*
-    ==========================================
-    LIFECYCLE
-    ==========================================
-    */
+    /* ==========================================
+       CONFIGURATION
+    ========================================== */
+
+    _validateLimits() {
+        for (const [name, value] of Object.entries(this.limits)) {
+            if (
+                !Number.isSafeInteger(value) ||
+                value < 1
+            ) {
+                throw new RangeError(
+                    `Invalid verifier limit: ${name}`
+                );
+            }
+        }
+    }
+
+    /* ==========================================
+       LIFECYCLE
+    ========================================== */
 
     _assertActive() {
-
         if (this.destroyed) {
-            throw new Error("Verifier has been destroyed");
+            throw new VerifierError(
+                "Verifier has been destroyed",
+                "VERIFIER_DESTROYED"
+            );
         }
     }
 
     async _withMutation(operation) {
-
         this._assertActive();
 
         const run = this.mutationQueue.then(() => {
@@ -99,23 +151,37 @@ class Verifier {
         return run;
     }
 
-    _clone(value) {
+    async _waitForActiveVerifications() {
+        while (this.activeVerifications.size > 0) {
+            await Promise.allSettled(
+                Array.from(this.activeVerifications)
+            );
+        }
+    }
 
-        return JSON.parse(JSON.stringify(value));
+    _clone(value) {
+        try {
+            return structuredClone(value);
+        } catch (error) {
+            throw new VerifierError(
+                "Value cannot be safely cloned",
+                "CLONE_FAILED",
+                { cause: error }
+            );
+        }
     }
 
     _cloneMap(map) {
+        const result = new Map();
 
-        return new Map(
-            Array.from(map.entries()).map(([id, value]) => [
-                id,
-                this._clone(value)
-            ])
-        );
+        for (const [id, value] of map.entries()) {
+            result.set(id, this._clone(value));
+        }
+
+        return result;
     }
 
     async _commit(operation) {
-
         const previousRecords = this._cloneMap(
             this.verifications
         );
@@ -125,113 +191,164 @@ class Verifier {
         };
 
         try {
-
             const result = await operation();
 
             await this.persist();
             await this.warmCache();
 
             return result;
-
         } catch (error) {
-
             this.verifications = previousRecords;
             this.metrics = previousMetrics;
+
+            /*
+             * Best-effort compensation for a storage write
+             * that succeeded before a cache failure.
+             */
+            try {
+                if (
+                    this.storage &&
+                    typeof this.storage.set === "function"
+                ) {
+                    await this.storage.set(
+                        STORAGE_KEY,
+                        Array.from(previousRecords.values())
+                    );
+                }
+            } catch (_) {
+                // Original error remains authoritative.
+            }
+
+            try {
+                if (
+                    this.cache &&
+                    typeof this.cache.set === "function"
+                ) {
+                    await this.cache.set(
+                        CACHE_KEY,
+                        Array.from(previousRecords.values())
+                    );
+                }
+            } catch (_) {
+                // Cache recovery can be performed on next initialize.
+            }
 
             throw error;
         }
     }
 
-    /*
-    ==========================================
-    VALIDATION
-    ==========================================
-    */
+    /* ==========================================
+       VALIDATION
+    ========================================== */
+
+    _validateIdentifier(value, name) {
+        if (
+            typeof value !== "string" ||
+            !value.trim() ||
+            value.trim().length > this.limits.maxIdentifierLength
+        ) {
+            throw new VerifierError(
+                `${name} is required and must be a valid string`,
+                "INVALID_IDENTIFIER"
+            );
+        }
+
+        return value.trim();
+    }
 
     _validateDeployment(data = {}) {
-
         if (
             !data ||
             typeof data !== "object" ||
             Array.isArray(data)
         ) {
-            throw new Error("Invalid verification request");
+            throw new VerifierError(
+                "Invalid verification request",
+                "INVALID_REQUEST"
+            );
         }
 
-        if (
-            typeof data.deploymentId !== "string" ||
-            !data.deploymentId.trim()
-        ) {
-            throw new Error("deploymentId is required");
-        }
+        const deploymentId = this._validateIdentifier(
+            data.deploymentId,
+            "deploymentId"
+        );
 
-        if (
-            typeof data.provider !== "string" ||
-            !data.provider.trim()
-        ) {
-            throw new Error("provider is required");
-        }
+        const provider = this._validateIdentifier(
+            data.provider,
+            "provider"
+        );
 
-        if (
-            typeof data.target !== "string" ||
-            !data.target.trim()
-        ) {
-            throw new Error("target is required");
-        }
+        const target = this._validateIdentifier(
+            data.target,
+            "target"
+        );
 
         return {
             ...data,
-            deploymentId: data.deploymentId.trim(),
-            provider: data.provider.trim(),
-            target: data.target.trim()
+            deploymentId,
+            provider,
+            target
         };
     }
 
     _validateProviderResult(result) {
-
         if (
             !result ||
             typeof result !== "object" ||
             Array.isArray(result) ||
             typeof result.success !== "boolean"
         ) {
-            throw new Error(
-                "Provider must return an explicit boolean success field"
+            throw new VerifierError(
+                "Provider must return an explicit boolean success field",
+                "INVALID_PROVIDER_RESULT"
             );
         }
 
-        const serialized = JSON.stringify(result);
+        let serialized;
+
+        try {
+            serialized = JSON.stringify(result);
+        } catch (error) {
+            throw new VerifierError(
+                "Provider result is not serializable",
+                "INVALID_PROVIDER_RESULT",
+                { cause: error }
+            );
+        }
+
+        if (typeof serialized !== "string") {
+            throw new VerifierError(
+                "Provider result is not serializable",
+                "INVALID_PROVIDER_RESULT"
+            );
+        }
 
         if (
             Buffer.byteLength(serialized, "utf8") >
             this.limits.maxResultBytes
         ) {
-            throw new Error("Provider result exceeds size limit");
+            throw new VerifierError(
+                "Provider result exceeds size limit",
+                "RESULT_TOO_LARGE"
+            );
         }
 
-        return this._clone(result);
+        return this._clone(JSON.parse(serialized));
     }
 
     _safeError(error) {
-
         const message = String(
             error?.message || "Verification failed"
         );
 
-        return message.slice(
-            0,
-            this.limits.maxErrorLength
-        );
+        return message.slice(0, this.limits.maxErrorLength);
     }
 
-    /*
-    ==========================================
-    CANONICAL SERIALIZATION
-    ==========================================
-    */
+    /* ==========================================
+       CANONICAL SERIALIZATION
+    ========================================== */
 
     _canonicalize(value) {
-
         if (
             value === null ||
             typeof value === "string" ||
@@ -241,49 +358,57 @@ class Verifier {
         }
 
         if (typeof value === "number") {
-
             if (!Number.isFinite(value)) {
-                throw new Error("Non-finite numbers are not supported");
+                throw new VerifierError(
+                    "Non-finite numbers are not supported",
+                    "INVALID_CANONICAL_VALUE"
+                );
             }
 
             return JSON.stringify(value);
         }
 
         if (Array.isArray(value)) {
-
             return "[" + value.map(item =>
                 this._canonicalize(item)
             ).join(",") + "]";
         }
 
         if (typeof value === "object") {
-
             const prototype = Object.getPrototypeOf(value);
 
             if (
                 prototype !== Object.prototype &&
                 prototype !== null
             ) {
-                throw new Error(
-                    "Only plain objects can be canonicalized"
+                throw new VerifierError(
+                    "Only plain objects can be canonicalized",
+                    "INVALID_CANONICAL_OBJECT"
                 );
             }
 
             const keys = Object.keys(value).sort();
 
-            return "{" + keys.map(key =>
-                JSON.stringify(key) + ":" +
-                this._canonicalize(value[key])
-            ).join(",") + "}";
+            return "{" + keys.map(key => {
+                if (value[key] === undefined) {
+                    throw new VerifierError(
+                        "Undefined object values are not supported",
+                        "INVALID_CANONICAL_VALUE"
+                    );
+                }
+
+                return JSON.stringify(key) + ":" +
+                    this._canonicalize(value[key]);
+            }).join(",") + "}";
         }
 
-        throw new Error(
-            "Unsupported value for canonical serialization"
+        throw new VerifierError(
+            "Unsupported value for canonical serialization",
+            "INVALID_CANONICAL_VALUE"
         );
     }
 
     _toBuffer(data) {
-
         if (Buffer.isBuffer(data)) {
             return Buffer.from(data);
         }
@@ -298,18 +423,14 @@ class Verifier {
         );
     }
 
-    /*
-    ==========================================
-    VERIFY DEPLOYMENT
-    ==========================================
-    */
+    /* ==========================================
+       VERIFY DEPLOYMENT
+    ========================================== */
 
     async verify(data = {}) {
-
         this._assertActive();
 
         const request = this._validateDeployment(data);
-
         const id = crypto.randomUUID();
 
         const verification = {
@@ -326,21 +447,35 @@ class Verifier {
             registrySyncError: null
         };
 
+        const task = this._verifyInternal(
+            request,
+            verification
+        );
+
+        this.activeVerifications.add(task);
+
+        try {
+            return await task;
+        } finally {
+            this.activeVerifications.delete(task);
+        }
+    }
+
+    async _verifyInternal(request, verification) {
         await this._withMutation(async () => {
-
             await this._commit(async () => {
-
                 if (
                     this.verifications.size >=
                     this.limits.maxRecords
                 ) {
-                    throw new Error(
-                        "Maximum verification history reached"
+                    throw new VerifierError(
+                        "Maximum verification history reached",
+                        "HISTORY_LIMIT_REACHED"
                     );
                 }
 
                 this.verifications.set(
-                    id,
+                    verification.id,
                     verification
                 );
 
@@ -348,29 +483,30 @@ class Verifier {
             });
         });
 
-        let providerResult;
+        let providerResult = null;
 
         try {
-
             const provider = this.providers?.get?.(
                 request.provider
             );
 
             if (!provider) {
-                throw new Error(
-                    `Provider '${request.provider}' not found`
+                throw new VerifierError(
+                    `Provider '${request.provider}' not found`,
+                    "PROVIDER_NOT_FOUND"
                 );
             }
 
             if (typeof provider.verify !== "function") {
-                throw new Error(
-                    "Provider does not implement verify()"
+                throw new VerifierError(
+                    "Provider does not implement verify()",
+                    "PROVIDER_VERIFY_UNAVAILABLE"
                 );
             }
 
             providerResult = await provider.verify({
                 ...request,
-                verificationId: id
+                verificationId: verification.id
             });
 
             providerResult = this._validateProviderResult(
@@ -378,9 +514,10 @@ class Verifier {
             );
 
             if (providerResult.success !== true) {
-                throw new Error(
+                throw new VerifierError(
                     providerResult.error ||
-                    "Provider verification failed"
+                        "Provider verification failed",
+                    "PROVIDER_VERIFICATION_FAILED"
                 );
             }
 
@@ -389,9 +526,7 @@ class Verifier {
             verification.finishedAt = Date.now();
 
             this.metrics.verified++;
-
         } catch (error) {
-
             verification.status = STATUSES.FAILED;
             verification.error = this._safeError(error);
             verification.finishedAt = Date.now();
@@ -400,42 +535,38 @@ class Verifier {
         }
 
         /*
-         * Persist verification outcome before registry sync.
-         * A registry error must not turn an actual provider
-         * verification into a false success or false failure.
+         * Persist provider verification result before
+         * attempting registry synchronization.
          */
 
         await this._withMutation(async () => {
-
             await this._commit(async () => {
-
                 this.verifications.set(
-                    id,
+                    verification.id,
                     verification
                 );
             });
         });
 
         /*
-        ==========================================
-        REGISTRY SYNC
-        ==========================================
-        */
+         * Registry synchronization is separate from
+         * provider verification. A sync failure does not
+         * change VERIFIED into FAILED.
+         */
 
         if (
             verification.status === STATUSES.VERIFIED &&
             this.registry
         ) {
-
             try {
-
                 if (typeof this.registry.update !== "function") {
-                    throw new Error(
-                        "Registry does not implement update()"
+                    throw new VerifierError(
+                        "Registry does not implement update()",
+                        "REGISTRY_UPDATE_UNAVAILABLE"
                     );
                 }
 
-                const registryResult = await this.registry.update(
+                const result = await this.registry.update(
                     verification.deploymentId,
                     {
                         verified: true,
@@ -444,43 +575,37 @@ class Verifier {
                     }
                 );
 
-                if (registryResult === null || registryResult === false) {
-                    throw new Error(
-                        "Registry record was not updated"
+                if (result === null || result === false) {
+                    throw new VerifierError(
+                        "Registry record was not updated",
+                        "REGISTRY_SYNC_FAILED"
                     );
                 }
 
                 verification.registrySynced = true;
-
             } catch (error) {
-
                 verification.registrySyncError =
                     this._safeError(error);
             }
 
             await this._withMutation(async () => {
-
                 await this._commit(async () => {
-
                     this.verifications.set(
-                        id,
+                        verification.id,
                         verification
                     );
                 });
             });
         }
 
-        return this.get(id);
+        return this.get(verification.id);
     }
 
-    /*
-    ==========================================
-    CHECKSUM
-    ==========================================
-    */
+    /* ==========================================
+       CHECKSUM
+    ========================================== */
 
     checksum(data) {
-
         this._assertActive();
 
         const digest = crypto
@@ -493,85 +618,136 @@ class Verifier {
         return digest;
     }
 
-    /*
-    ==========================================
-    DIGITAL SIGNATURE
-    ==========================================
-    */
+    /* ==========================================
+       SIGNATURE ALGORITHM
+    ========================================== */
+
+    _getKeyType(key) {
+        const keyObject = crypto.createPrivateKey(key);
+        return keyObject.asymmetricKeyType;
+    }
+
+    _getPublicKeyType(key) {
+        const keyObject = crypto.createPublicKey(key);
+        return keyObject.asymmetricKeyType;
+    }
+
+    _getSignatureAlgorithm(keyType, requestedAlgorithm) {
+        if (keyType === "ed25519" || keyType === "ed448") {
+            if (
+                requestedAlgorithm &&
+                requestedAlgorithm !== "null"
+            ) {
+                throw new VerifierError(
+                    "EdDSA keys require the null digest algorithm",
+                    "INVALID_SIGNATURE_ALGORITHM"
+                );
+            }
+
+            return null;
+        }
+
+        const algorithm = requestedAlgorithm || "sha256";
+
+        if (!["sha256", "sha384", "sha512"].includes(algorithm)) {
+            throw new VerifierError(
+                "Unsupported signature digest algorithm",
+                "INVALID_SIGNATURE_ALGORITHM"
+            );
+        }
+
+        return algorithm;
+    }
+
+    /* ==========================================
+       DIGITAL SIGNATURE
+    ========================================== */
 
     signature(data, privateKey, options = {}) {
-
         this._assertActive();
 
         if (!privateKey) {
-            throw new Error("Private key is required");
+            throw new VerifierError(
+                "Private key is required",
+                "PRIVATE_KEY_REQUIRED"
+            );
         }
 
-        const algorithm = options.algorithm || "sha256";
+        try {
+            const keyType = this._getKeyType(privateKey);
 
-        if (algorithm !== "sha256" && algorithm !== "sha384" &&
-            algorithm !== "sha512") {
-            throw new Error("Unsupported signature digest algorithm");
+            const algorithm = this._getSignatureAlgorithm(
+                keyType,
+                options.algorithm
+            );
+
+            const signature = crypto.sign(
+                algorithm,
+                this._toBuffer(data),
+                privateKey
+            );
+
+            this.metrics.signatures++;
+
+            return signature.toString("base64");
+        } catch (error) {
+            if (error instanceof VerifierError) {
+                throw error;
+            }
+
+            throw new VerifierError(
+                "Digital signature generation failed",
+                "SIGNATURE_GENERATION_FAILED",
+                { cause: error }
+            );
         }
-
-        const signature = crypto.sign(
-            algorithm,
-            this._toBuffer(data),
-            privateKey
-        );
-
-        this.metrics.signatures++;
-
-        return signature.toString("base64");
     }
 
-    /*
-    ==========================================
-    VERIFY DIGITAL SIGNATURE
-    ==========================================
-    */
+    /* ==========================================
+       VERIFY DIGITAL SIGNATURE
+    ========================================== */
 
     verifySignature(data, signature, publicKey, options = {}) {
-
         this._assertActive();
 
         if (
             typeof signature !== "string" ||
             !signature
         ) {
-            throw new Error("Signature is required");
+            throw new VerifierError(
+                "Signature is required",
+                "SIGNATURE_REQUIRED"
+            );
         }
 
         if (!publicKey) {
-            throw new Error("Trusted public key is required");
-        }
-
-        const algorithm = options.algorithm || "sha256";
-
-        if (!["sha256", "sha384", "sha512"].includes(algorithm)) {
-            throw new Error("Unsupported signature digest algorithm");
+            throw new VerifierError(
+                "Trusted public key is required",
+                "PUBLIC_KEY_REQUIRED"
+            );
         }
 
         let signatureBuffer;
 
         try {
-
             signatureBuffer = Buffer.from(
                 signature,
                 "base64"
             );
 
             if (
+                signatureBuffer.length === 0 ||
                 signatureBuffer.toString("base64") !== signature
             ) {
                 return false;
             }
 
-        } catch {
-            return false;
-        }
+            const keyType = this._getPublicKeyType(publicKey);
 
-        try {
+            const algorithm = this._getSignatureAlgorithm(
+                keyType,
+                options.algorithm
+            );
 
             return crypto.verify(
                 algorithm,
@@ -579,57 +755,66 @@ class Verifier {
                 publicKey,
                 signatureBuffer
             );
+        } catch (error) {
+            if (error instanceof VerifierError) {
+                throw error;
+            }
 
-        } catch {
             return false;
         }
     }
 
-    /*
-    ==========================================
-    GET
-    ==========================================
-    */
+    /* ==========================================
+       GET
+    ========================================== */
 
     get(id) {
-
         this._assertActive();
 
         const record = this.verifications.get(id);
 
-        return record
-            ? this._clone(record)
-            : null;
+        return record ? this._clone(record) : null;
     }
 
-    /*
-    ==========================================
-    EXISTS
-    ==========================================
-    */
+    /* ==========================================
+       EXISTS
+    ========================================== */
 
     exists(id) {
-
         this._assertActive();
 
         return this.verifications.has(id);
     }
 
-    /*
-    ==========================================
-    LIST
-    ==========================================
-    */
+    /* ==========================================
+       LIST
+    ========================================== */
 
     list(options = {}) {
-
         this._assertActive();
+
+        if (
+            !options ||
+            typeof options !== "object" ||
+            Array.isArray(options)
+        ) {
+            throw new VerifierError(
+                "Invalid list options",
+                "INVALID_LIST_OPTIONS"
+            );
+        }
 
         let records = Array.from(
             this.verifications.values()
         );
 
         if (options.status) {
+            if (!Object.values(STATUSES).includes(options.status)) {
+                throw new VerifierError(
+                    "Invalid verification status",
+                    "INVALID_STATUS"
+                );
+            }
 
             records = records.filter(
                 item => item.status === options.status
@@ -637,14 +822,12 @@ class Verifier {
         }
 
         if (options.provider) {
-
             records = records.filter(
                 item => item.provider === options.provider
             );
         }
 
         if (options.deploymentId) {
-
             records = records.filter(
                 item => item.deploymentId === options.deploymentId
             );
@@ -655,14 +838,16 @@ class Verifier {
         );
 
         if (options.limit !== undefined) {
-
             const limit = Number(options.limit);
 
             if (
-                !Number.isInteger(limit) ||
+                !Number.isSafeInteger(limit) ||
                 limit < 0
             ) {
-                throw new Error("Invalid list limit");
+                throw new VerifierError(
+                    "Invalid list limit",
+                    "INVALID_LIST_LIMIT"
+                );
             }
 
             records = records.slice(0, limit);
@@ -671,62 +856,47 @@ class Verifier {
         return records.map(item => this._clone(item));
     }
 
-    /*
-    ==========================================
-    VERIFIED
-    ==========================================
-    */
+    /* ==========================================
+       VERIFIED
+    ========================================== */
 
     verified() {
-
         return this.list({
             status: STATUSES.VERIFIED
         });
     }
 
-    /*
-    ==========================================
-    FAILED
-    ==========================================
-    */
+    /* ==========================================
+       FAILED
+    ========================================== */
 
     failed() {
-
         return this.list({
             status: STATUSES.FAILED
         });
     }
 
-    /*
-    ==========================================
-    SEARCH
-    ==========================================
-    */
+    /* ==========================================
+       SEARCH
+    ========================================== */
 
     search(keyword = "") {
-
         this._assertActive();
 
         keyword = String(keyword).toLowerCase();
 
         return this.list().filter(item =>
-
             item.provider.toLowerCase().includes(keyword) ||
-
             item.target.toLowerCase().includes(keyword) ||
-
             item.deploymentId.toLowerCase().includes(keyword)
         );
     }
 
-    /*
-    ==========================================
-    PERSISTENCE
-    ==========================================
-    */
+    /* ==========================================
+       PERSISTENCE
+    ========================================== */
 
     async persist() {
-
         this._assertActive();
 
         if (!this.storage) {
@@ -734,7 +904,10 @@ class Verifier {
         }
 
         if (typeof this.storage.set !== "function") {
-            throw new Error("Storage.set() is required");
+            throw new VerifierError(
+                "Storage.set() is required",
+                "STORAGE_UNAVAILABLE"
+            );
         }
 
         const snapshot = this.list();
@@ -747,14 +920,11 @@ class Verifier {
         return true;
     }
 
-    /*
-    ==========================================
-    CACHE
-    ==========================================
-    */
+    /* ==========================================
+       CACHE
+    ========================================== */
 
     async warmCache() {
-
         this._assertActive();
 
         if (!this.cache) {
@@ -762,7 +932,10 @@ class Verifier {
         }
 
         if (typeof this.cache.set !== "function") {
-            throw new Error("Cache.set() is required");
+            throw new VerifierError(
+                "Cache.set() is required",
+                "CACHE_UNAVAILABLE"
+            );
         }
 
         await this.cache.set(
@@ -773,16 +946,48 @@ class Verifier {
         return true;
     }
 
-    /*
-    ==========================================
-    INITIALIZE / RECOVERY
-    ==========================================
-    */
+    /* ==========================================
+       STORED RECORD VALIDATION
+    ========================================== */
+
+    _validateStoredRecord(item) {
+        if (
+            !item ||
+            typeof item !== "object" ||
+            typeof item.id !== "string" ||
+            typeof item.deploymentId !== "string" ||
+            typeof item.provider !== "string" ||
+            typeof item.target !== "string" ||
+            !Object.values(STATUSES).includes(item.status) ||
+            typeof item.createdAt !== "number" ||
+            !Number.isFinite(item.createdAt)
+        ) {
+            throw new VerifierError(
+                "Invalid persisted verification record",
+                "INVALID_STORED_RECORD"
+            );
+        }
+
+        if (
+            item.status !== STATUSES.VERIFYING &&
+            (
+                typeof item.finishedAt !== "number" ||
+                !Number.isFinite(item.finishedAt)
+            )
+        ) {
+            throw new VerifierError(
+                "Invalid verification completion timestamp",
+                "INVALID_STORED_RECORD"
+            );
+        }
+    }
+
+    /* ==========================================
+       RECOVERY
+    ========================================== */
 
     async initialize(options = {}) {
-
         return this._withMutation(async () => {
-
             if (this.initialized && !options.force) {
                 return this.health();
             }
@@ -791,8 +996,9 @@ class Verifier {
                 !this.storage ||
                 typeof this.storage.get !== "function"
             ) {
-                throw new Error(
-                    "Storage.get() is required for recovery"
+                throw new VerifierError(
+                    "Storage.get() is required for recovery",
+                    "STORAGE_UNAVAILABLE"
                 );
             }
 
@@ -805,27 +1011,41 @@ class Verifier {
                 stored !== undefined &&
                 !Array.isArray(stored)
             ) {
-                throw new Error(
-                    "Invalid verification history"
+                throw new VerifierError(
+                    "Invalid verification history",
+                    "INVALID_STORAGE_DATA"
                 );
             }
 
             const recovered = new Map();
+            let interrupted = 0;
 
-            for (const item of stored || []) {
+            for (const original of stored || []) {
+                this._validateStoredRecord(original);
 
-                this._validateStoredRecord(item);
-
-                if (recovered.has(item.id)) {
-                    throw new Error(
-                        "Duplicate verification ID"
+                if (recovered.has(original.id)) {
+                    throw new VerifierError(
+                        "Duplicate verification ID",
+                        "DUPLICATE_VERIFICATION_ID"
                     );
                 }
 
-                recovered.set(
-                    item.id,
-                    this._clone(item)
-                );
+                const item = this._clone(original);
+
+                /*
+                 * A VERIFYING record from a previous process
+                 * cannot be assumed to have succeeded.
+                 */
+                if (item.status === STATUSES.VERIFYING) {
+                    item.status = STATUSES.FAILED;
+                    item.finishedAt = Date.now();
+                    item.error =
+                        "Interrupted by process shutdown; reconciliation required";
+
+                    interrupted++;
+                }
+
+                recovered.set(item.id, item);
             }
 
             this.verifications = recovered;
@@ -834,45 +1054,17 @@ class Verifier {
 
             this.initialized = true;
 
+            if (interrupted > 0) {
+                await this.persist();
+            }
+
             await this.warmCache();
 
             return this.health();
         });
     }
 
-    _validateStoredRecord(item) {
-
-        if (
-            !item ||
-            typeof item !== "object" ||
-            typeof item.id !== "string" ||
-            typeof item.deploymentId !== "string" ||
-            typeof item.provider !== "string" ||
-            typeof item.target !== "string" ||
-            !Object.values(STATUSES).includes(item.status) ||
-            typeof item.createdAt !== "number" ||
-            !Number.isFinite(item.createdAt)
-        ) {
-            throw new Error(
-                "Invalid persisted verification record"
-            );
-        }
-
-        if (
-            item.status !== STATUSES.VERIFYING &&
-            (
-                typeof item.finishedAt !== "number" ||
-                !Number.isFinite(item.finishedAt)
-            )
-        ) {
-            throw new Error(
-                "Invalid verification completion timestamp"
-            );
-        }
-    }
-
     _recalculateMetrics() {
-
         const records = Array.from(
             this.verifications.values()
         );
@@ -888,14 +1080,11 @@ class Verifier {
         ).length;
     }
 
-    /*
-    ==========================================
-    STATISTICS
-    ==========================================
-    */
+    /* ==========================================
+       STATISTICS
+    ========================================== */
 
     statistics() {
-
         this._assertActive();
 
         return {
@@ -904,52 +1093,68 @@ class Verifier {
             verified: this.metrics.verified,
             failed: this.metrics.failed,
             signatures: this.metrics.signatures,
-            checksums: this.metrics.checksums
+            checksums: this.metrics.checksums,
+            active: this.activeVerifications.size
         };
     }
 
-    /*
-    ==========================================
-    HEALTH
-    ==========================================
-    */
+    /* ==========================================
+       HEALTH
+    ========================================== */
 
     health() {
-
         this._assertActive();
 
         return {
             online: true,
             service: "deploy-verifier",
-            version: "4.2.0",
+            version: VERSION,
             initialized: this.initialized,
             verificationRecords: this.verifications.size,
+            activeVerifications: this.activeVerifications.size,
             statistics: this.statistics(),
             timestamp: Date.now()
         };
     }
 
-    /*
-    ==========================================
-    DESTROY
-    ==========================================
-    */
+    /* ==========================================
+       DESTROY
+    ========================================== */
 
     async destroy() {
-
         if (this.destroyed) {
             return true;
         }
 
-        await this.mutationQueue;
+        if (this.destroyPromise) {
+            return this.destroyPromise;
+        }
 
-        this.verifications.clear();
+        this.destroyPromise = (async () => {
+            /*
+             * Wait for provider verification calls and
+             * persistence operations to finish.
+             */
+            await this._waitForActiveVerifications();
+            await this.mutationQueue;
 
-        this.destroyed = true;
+            this.verifications.clear();
 
-        return true;
+            this.destroyed = true;
+
+            return true;
+        })();
+
+        return this.destroyPromise;
     }
-
 }
 
+/* ==========================================
+   EXPORTS
+========================================== */
+
 module.exports = Verifier;
+module.exports.Verifier = Verifier;
+module.exports.VerifierError = VerifierError;
+module.exports.STATUSES = STATUSES;
+module.exports.VERSION = VERSION;
