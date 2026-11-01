@@ -1,54 +1,330 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 DEPLOY REST API
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
+
+Features:
+- Express 4 and Express 5 async error compatibility.
+- Centralized error handling.
+- Request ID tracking.
+- Service and method validation.
+- Request body validation.
+- Configurable middleware.
+- Configurable CORS/security integration.
+- Consistent HTTP error responses.
+- Existing route paths preserved.
+
+Security:
+- Authentication middleware must be supplied externally.
+- Rate limiting must be configured at application level
+  or supplied through middleware.
+- Request body size limits belong to the parent Express app.
 */
 
 const express = require("express");
+const crypto = require("crypto");
 
 class DeployAPI {
 
     constructor(options = {}) {
 
-        this.deploy =
-            options.deploy;
+        this.deploy = options.deploy || null;
+        this.builder = options.builder || null;
+        this.registry = options.registry || null;
+        this.targets = options.targets || null;
+        this.nodes = options.nodes || null;
+        this.services = options.services || null;
+        this.contracts = options.contracts || null;
+        this.health = options.health || null;
+        this.backup = options.backup || null;
+        this.restore = options.restore || null;
 
-        this.builder =
-            options.builder;
+        this.config = {
+            exposeErrors: false,
+            requestIdHeader: "X-Request-ID",
+            maxBodyBytes: 1024 * 1024,
+            ...options.config
+        };
 
-        this.registry =
-            options.registry;
+        this.middleware = {
+            beforeRoutes: Array.isArray(options.middleware)
+                ? options.middleware
+                : [],
 
-        this.targets =
-            options.targets;
+            authentication: options.authentication || null,
+            authorization: options.authorization || null
+        };
 
-        this.nodes =
-            options.nodes;
+        this.metrics = {
+            requests: 0,
+            errors: 0,
+            validationErrors: 0
+        };
 
-        this.services =
-            options.services;
+        this.router = express.Router();
 
-        this.contracts =
-            options.contracts;
-
-        this.health =
-            options.health;
-
-        this.backup =
-            options.backup;
-
-        this.restore =
-            options.restore;
-
-        this.router =
-            express.Router();
-
+        this._validateConfiguration();
+        this._installMiddleware();
         this.routes();
+        this._installErrorHandler();
+    }
 
+    /*
+    ==========================================
+    CONFIGURATION
+    ==========================================
+    */
+
+    _validateConfiguration() {
+
+        if (
+            !Number.isInteger(this.config.maxBodyBytes) ||
+            this.config.maxBodyBytes <= 0
+        ) {
+            throw new Error(
+                "maxBodyBytes must be a positive integer"
+            );
+        }
+
+        if (
+            typeof this.config.requestIdHeader !== "string" ||
+            !this.config.requestIdHeader.trim()
+        ) {
+            throw new Error(
+                "Invalid requestIdHeader configuration"
+            );
+        }
+
+        for (const middleware of this.middleware.beforeRoutes) {
+
+            if (typeof middleware !== "function") {
+                throw new Error(
+                    "Every middleware entry must be a function"
+                );
+            }
+        }
+
+        for (const middleware of [
+            this.middleware.authentication,
+            this.middleware.authorization
+        ]) {
+
+            if (
+                middleware !== null &&
+                typeof middleware !== "function"
+            ) {
+                throw new Error(
+                    "Authentication and authorization must be middleware functions"
+                );
+            }
+        }
+    }
+
+    /*
+    ==========================================
+    MIDDLEWARE
+    ==========================================
+    */
+
+    _installMiddleware() {
+
+        this.router.use((req, res, next) => {
+
+            const suppliedId = req.get(
+                this.config.requestIdHeader
+            );
+
+            const requestId =
+                typeof suppliedId === "string" &&
+                /^[a-zA-Z0-9._-]{1,128}$/.test(suppliedId)
+                    ? suppliedId
+                    : crypto.randomUUID();
+
+            req.requestId = requestId;
+
+            res.set(
+                this.config.requestIdHeader,
+                requestId
+            );
+
+            this.metrics.requests++;
+
+            next();
+        });
+
+        for (const middleware of this.middleware.beforeRoutes) {
+            this.router.use(middleware);
+        }
+
+        if (this.middleware.authentication) {
+            this.router.use(this.middleware.authentication);
+        }
+
+        if (this.middleware.authorization) {
+            this.router.use(this.middleware.authorization);
+        }
+    }
+
+    /*
+    ==========================================
+    ASYNC HANDLER
+    ==========================================
+    */
+
+    _async(handler) {
+
+        return (req, res, next) => {
+
+            Promise.resolve()
+                .then(() => handler(req, res, next))
+                .catch(next);
+        };
+    }
+
+    /*
+    ==========================================
+    SERVICE ACCESS
+    ==========================================
+    */
+
+    _service(name) {
+
+        const service = this[name];
+
+        if (!service) {
+            const error = new Error(
+                `Service '${name}' is not configured`
+            );
+
+            error.statusCode = 503;
+            error.code = "SERVICE_UNAVAILABLE";
+
+            throw error;
+        }
+
+        return service;
+    }
+
+    async _call(serviceName, methodName, ...args) {
+
+        const service = this._service(serviceName);
+
+        if (typeof service[methodName] !== "function") {
+
+            const error = new Error(
+                `Method '${methodName}' is unavailable on '${serviceName}'`
+            );
+
+            error.statusCode = 501;
+            error.code = "METHOD_NOT_IMPLEMENTED";
+
+            throw error;
+        }
+
+        return service[methodName](...args);
+    }
+
+    /*
+    ==========================================
+    REQUEST VALIDATION
+    ==========================================
+    */
+
+    _body(req) {
+
+        const body = req.body;
+
+        if (
+            !body ||
+            typeof body !== "object" ||
+            Array.isArray(body)
+        ) {
+
+            this.metrics.validationErrors++;
+
+            const error = new Error(
+                "Request body must be a JSON object"
+            );
+
+            error.statusCode = 400;
+            error.code = "INVALID_REQUEST_BODY";
+
+            throw error;
+        }
+
+        let size;
+
+        try {
+            size = Buffer.byteLength(
+                JSON.stringify(body),
+                "utf8"
+            );
+        } catch {
+            size = this.config.maxBodyBytes + 1;
+        }
+
+        if (size > this.config.maxBodyBytes) {
+
+            this.metrics.validationErrors++;
+
+            const error = new Error(
+                "Request body exceeds configured size limit"
+            );
+
+            error.statusCode = 413;
+            error.code = "REQUEST_TOO_LARGE";
+
+            throw error;
+        }
+
+        return body;
+    }
+
+    /*
+    ==========================================
+    RESPONSE HELPERS
+    ==========================================
+    */
+
+    _send(res, result, status = 200) {
+
+        if (result === undefined) {
+            return res.status(204).end();
+        }
+
+        return res.status(status).json(result);
+    }
+
+    /*
+    ==========================================
+    ROUTE REGISTRATION
+    ==========================================
+    */
+
+    _get(path, handler) {
+
+        this.router.get(
+            path,
+            this._async(handler)
+        );
+    }
+
+    _post(path, handler) {
+
+        this.router.post(
+            path,
+            this._async(async (req, res) => {
+
+                const body = this._body(req);
+
+                return handler(req, res, body);
+            })
+        );
     }
 
     /*
@@ -60,451 +336,371 @@ class DeployAPI {
     routes() {
 
         /*
-        --------------------------
+        ------------------------------------------
         HEALTH
-        --------------------------
+        ------------------------------------------
         */
 
-        this.router.get(
+        this._get("/health", async (req, res) => {
 
-            "/health",
+            const result = await this._call(
+                "deploy",
+                "healthStatus"
+            );
 
-            (req, res) =>
-
-                res.json(
-
-                    this.deploy
-
-                        ?.healthStatus()
-
-                )
-
-        );
+            return this._send(res, result);
+        });
 
         /*
-        --------------------------
+        ------------------------------------------
         DASHBOARD
-        --------------------------
+        ------------------------------------------
         */
 
-        this.router.get(
+        this._get("/dashboard", async (req, res) => {
 
-            "/dashboard",
+            const result = await this._call(
+                "deploy",
+                "dashboard"
+            );
 
-            async (req, res) => {
-
-                res.json(
-
-                    await this.deploy
-                        .dashboard()
-
-                );
-
-            }
-
-        );
+            return this._send(res, result);
+        });
 
         /*
-        --------------------------
+        ------------------------------------------
         BUILD
-        --------------------------
+        ------------------------------------------
         */
 
-        this.router.post(
+        this._post("/build", async (req, res, body) => {
 
-            "/build",
+            const result = await this._call(
+                "builder",
+                "build",
+                body
+            );
 
-            async (req, res) => {
-
-                const result =
-
-                    await this.builder
-                        .build(
-
-                            req.body
-
-                        );
-
-                res.json(result);
-
-            }
-
-        );
+            return this._send(res, result);
+        });
 
         /*
-        --------------------------
+        ------------------------------------------
         DEPLOY
-        --------------------------
+        ------------------------------------------
         */
 
-        this.router.post(
+        this._post("/deploy", async (req, res, body) => {
 
-            "/deploy",
+            const result = await this._call(
+                "deploy",
+                "deploy",
+                body
+            );
 
-            async (req, res) => {
-
-                const result =
-
-                    await this.deploy
-                        .deploy(
-
-                            req.body
-
-                        );
-
-                res.json(result);
-
-            }
-
-        );
+            return this._send(res, result);
+        });
 
         /*
-        --------------------------
+        ------------------------------------------
         VERIFY
-        --------------------------
+        ------------------------------------------
         */
 
-        this.router.post(
+        this._post("/verify", async (req, res, body) => {
 
-            "/verify",
+            const result = await this._call(
+                "deploy",
+                "verify",
+                body
+            );
 
-            async (req, res) => {
-
-                const result =
-
-                    await this.deploy
-                        .verify(
-
-                            req.body
-
-                        );
-
-                res.json(result);
-
-            }
-
-        );
+            return this._send(res, result);
+        });
 
         /*
-        --------------------------
+        ------------------------------------------
         TARGETS
-        --------------------------
+        ------------------------------------------
         */
 
-        this.router.get(
+        this._get("/targets", async (req, res) => {
 
-            "/targets",
+            const result = await this._call(
+                "targets",
+                "list"
+            );
 
-            (req, res) =>
+            return this._send(res, result);
+        });
 
-                res.json(
+        this._post("/targets", async (req, res, body) => {
 
-                    this.targets
-                        .list()
+            const result = await this._call(
+                "targets",
+                "register",
+                body
+            );
 
-                )
-
-        );
-
-        this.router.post(
-
-            "/targets",
-
-            async (req, res) => {
-
-                res.json(
-
-                    await this.targets
-                        .register(
-
-                            req.body
-
-                        )
-
-                );
-
-            }
-
-        );
+            return this._send(res, result, 201);
+        });
 
         /*
-        --------------------------
+        ------------------------------------------
         NODES
-        --------------------------
+        ------------------------------------------
         */
 
-        this.router.get(
+        this._get("/nodes", async (req, res) => {
 
-            "/nodes",
+            const result = await this._call(
+                "nodes",
+                "list"
+            );
 
-            (req, res) =>
+            return this._send(res, result);
+        });
 
-                res.json(
+        this._post("/nodes", async (req, res, body) => {
 
-                    this.nodes
-                        .list()
+            const result = await this._call(
+                "nodes",
+                "deploy",
+                body
+            );
 
-                )
-
-        );
-
-        this.router.post(
-
-            "/nodes",
-
-            async (req, res) => {
-
-                res.json(
-
-                    await this.nodes
-                        .deploy(
-
-                            req.body
-
-                        )
-
-                );
-
-            }
-
-        );
+            return this._send(res, result, 201);
+        });
 
         /*
-        --------------------------
+        ------------------------------------------
         SERVICES
-        --------------------------
+        ------------------------------------------
         */
 
-        this.router.get(
+        this._get("/services", async (req, res) => {
 
-            "/services",
+            const result = await this._call(
+                "services",
+                "list"
+            );
 
-            (req, res) =>
+            return this._send(res, result);
+        });
 
-                res.json(
+        this._post("/services", async (req, res, body) => {
 
-                    this.services
-                        .list()
+            const result = await this._call(
+                "services",
+                "deploy",
+                body
+            );
 
-                )
-
-        );
-
-        this.router.post(
-
-            "/services",
-
-            async (req, res) => {
-
-                res.json(
-
-                    await this.services
-                        .deploy(
-
-                            req.body
-
-                        )
-
-                );
-
-            }
-
-        );
+            return this._send(res, result, 201);
+        });
 
         /*
-        --------------------------
+        ------------------------------------------
         CONTRACTS
-        --------------------------
+        ------------------------------------------
         */
 
-        this.router.get(
+        this._get("/contracts", async (req, res) => {
 
-            "/contracts",
+            const result = await this._call(
+                "contracts",
+                "list"
+            );
 
-            (req, res) =>
+            return this._send(res, result);
+        });
 
-                res.json(
+        this._post("/contracts", async (req, res, body) => {
 
-                    this.contracts
-                        .list()
+            const result = await this._call(
+                "contracts",
+                "deploy",
+                body
+            );
 
-                )
-
-        );
-
-        this.router.post(
-
-            "/contracts",
-
-            async (req, res) => {
-
-                res.json(
-
-                    await this.contracts
-                        .deploy(
-
-                            req.body
-
-                        )
-
-                );
-
-            }
-
-        );
+            return this._send(res, result, 201);
+        });
 
         /*
-        --------------------------
+        ------------------------------------------
         REGISTRY
-        --------------------------
+        ------------------------------------------
         */
 
-        this.router.get(
+        this._get("/registry", async (req, res) => {
 
-            "/registry",
+            const result = await this._call(
+                "registry",
+                "list"
+            );
 
-            (req, res) =>
-
-                res.json(
-
-                    this.registry
-                        .list()
-
-                )
-
-        );
+            return this._send(res, result);
+        });
 
         /*
-        --------------------------
+        ------------------------------------------
         BACKUP
-        --------------------------
+        ------------------------------------------
         */
 
-        this.router.post(
+        this._post("/backup", async (req, res, body) => {
 
-            "/backup",
+            const result = await this._call(
+                "backup",
+                "create",
+                body
+            );
 
-            async (req, res) => {
-
-                res.json(
-
-                    await this.backup
-                        .create(
-
-                            req.body
-
-                        )
-
-                );
-
-            }
-
-        );
+            return this._send(res, result, 201);
+        });
 
         /*
-        --------------------------
+        ------------------------------------------
         RESTORE
-        --------------------------
+        ------------------------------------------
         */
 
-        this.router.post(
+        this._post("/restore", async (req, res, body) => {
 
-            "/restore",
+            const result = await this._call(
+                "restore",
+                "restore",
+                body
+            );
 
-            async (req, res) => {
-
-                res.json(
-
-                    await this.restore
-                        .restore(
-
-                            req.body
-
-                        )
-
-                );
-
-            }
-
-        );
+            return this._send(res, result, 202);
+        });
 
         /*
-        --------------------------
+        ------------------------------------------
         HEALTH CHECK
-        --------------------------
+        ------------------------------------------
         */
 
-        this.router.post(
+        this._post("/check", async (req, res, body) => {
 
-            "/check",
+            const result = await this._call(
+                "health",
+                "check",
+                body
+            );
 
-            async (req, res) => {
-
-                res.json(
-
-                    await this.health
-                        .check(
-
-                            req.body
-
-                        )
-
-                );
-
-            }
-
-        );
+            return this._send(res, result);
+        });
 
         /*
-        --------------------------
+        ------------------------------------------
         STATISTICS
-        --------------------------
+        ------------------------------------------
         */
 
-        this.router.get(
+        this._get("/statistics", async (req, res) => {
 
-            "/statistics",
+            const names = [
+                "deploy",
+                "builder",
+                "registry",
+                "targets",
+                "nodes",
+                "services",
+                "contracts",
+                "health"
+            ];
 
-            (req, res) =>
+            const result = {};
 
-                res.json({
+            for (const name of names) {
 
-                    deploy:
-                        this.deploy
-                            .statistics(),
+                const service = this._service(name);
 
-                    builder:
-                        this.builder
-                            .statistics(),
+                if (typeof service.statistics !== "function") {
 
-                    registry:
-                        this.registry
-                            .statistics(),
+                    const error = new Error(
+                        `statistics() is unavailable on '${name}'`
+                    );
 
-                    targets:
-                        this.targets
-                            .statistics(),
+                    error.statusCode = 501;
+                    error.code = "STATISTICS_UNAVAILABLE";
 
-                    nodes:
-                        this.nodes
-                            .statistics(),
+                    throw error;
+                }
 
-                    services:
-                        this.services
-                            .statistics(),
+                result[name] = await service.statistics();
+            }
 
-                    contracts:
-                        this.contracts
-                            .statistics(),
+            return this._send(res, result);
+        });
 
-                    health:
-                        this.health
-                            .statistics()
+        /*
+        ------------------------------------------
+        API METRICS
+        ------------------------------------------
+        */
 
-                })
+        this._get("/metrics", async (req, res) => {
 
-        );
+            return this._send(res, {
+                ...this.metrics,
+                timestamp: Date.now()
+            });
+        });
+    }
 
+    /*
+    ==========================================
+    CENTRAL ERROR HANDLER
+    ==========================================
+    */
+
+    _installErrorHandler() {
+
+        this.router.use((error, req, res, next) => {
+
+            if (res.headersSent) {
+                return next(error);
+            }
+
+            this.metrics.errors++;
+
+            let status = Number(error.statusCode);
+
+            if (
+                !Number.isInteger(status) ||
+                status < 400 ||
+                status > 599
+            ) {
+                status = 500;
+            }
+
+            const isServerError = status >= 500;
+
+            const response = {
+                success: false,
+                error: {
+                    code: error.code || "INTERNAL_SERVER_ERROR",
+                    message: isServerError &&
+                        !this.config.exposeErrors
+                            ? "An internal server error occurred"
+                            : error.message || "Request failed"
+                },
+                requestId: req.requestId || null,
+                timestamp: Date.now()
+            };
+
+            if (
+                this.config.exposeErrors &&
+                error.stack
+            ) {
+                response.error.stack = error.stack;
+            }
+
+            return res.status(status).json(response);
+        });
     }
 
     /*
@@ -516,7 +712,41 @@ class DeployAPI {
     getRouter() {
 
         return this.router;
+    }
 
+    /*
+    ==========================================
+    API HEALTH
+    ==========================================
+    */
+
+    healthStatus() {
+
+        return {
+            online: true,
+            service: "deploy-api",
+            version: "4.2.0",
+            routesRegistered: true,
+            statistics: {
+                ...this.metrics
+            },
+            timestamp: Date.now()
+        };
+    }
+
+    /*
+    ==========================================
+    DESTROY
+    ==========================================
+    */
+
+    async destroy() {
+
+        // This router does not own the managers.
+        // Their lifecycle must be controlled by the
+        // application bootstrap layer.
+
+        return true;
     }
 
 }
