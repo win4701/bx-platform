@@ -1,10 +1,24 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 BLOCK EXPLORER ENGINE
-Version: 3.0.0
+Version: 4.2.0
+====================================================
+
+Features:
+- Block lookup by height and hash
+- Cache integration
+- Latest blocks pagination
+- Block transactions
+- Confirmations
+- Block range queries
+- TPS analytics
+- Statistics and health
+- Backward-compatible API methods
+
 ====================================================
 */
 
@@ -16,405 +30,1018 @@ class BlocksExplorer extends EventEmitter {
 
         super();
 
-        this.blockchain =
-            options.blockchain;
+        this.blockchain = options.blockchain || null;
+        this.storage = options.storage || null;
+        this.cache = options.cache || null;
+        this.config = options.config || {};
 
-        this.storage =
-            options.storage;
+        this.versionNumber = "4.2.0";
 
-        this.cache =
-            options.cache;
+        this.started = false;
+        this.destroyed = false;
 
-        this.config =
-            options.config;
+        this.cachePrefix =
+            this.config.CACHE_PREFIX || "explorer:block:";
 
+        this.cacheEnabled =
+            this.config.CACHE_ENABLED !== false;
+
+        this.cacheTTL =
+            this._positiveInteger(
+                this.config.CACHE_TTL,
+                300000
+            );
+
+        this.defaultLimit =
+            this._positiveInteger(
+                this.config.DEFAULT_LIMIT ||
+                this.config.PAGINATION?.DEFAULT_LIMIT,
+                20
+            );
+
+        this.maxLimit =
+            this._positiveInteger(
+                this.config.MAX_LIMIT ||
+                this.config.PAGINATION?.MAX_LIMIT,
+                100
+            );
+
+        this.maxRange =
+            this._positiveInteger(
+                this.config.MAX_RANGE,
+                500
+            );
+
+        this.maxOffset =
+            this._positiveInteger(
+                this.config.MAX_OFFSET ||
+                this.config.PAGINATION?.MAX_OFFSET,
+                100000
+            );
+
+        if (this.defaultLimit > this.maxLimit) {
+            this.defaultLimit = this.maxLimit;
+        }
+
+        this.metrics = {
+            requests: 0,
+            cacheHits: 0,
+            cacheMisses: 0,
+            storageReads: 0,
+            errors: 0,
+            rangeQueries: 0
+        };
+
+        this.inflight = new Map();
     }
 
     /*
-    ==========================================
+    ====================================================
+    INTERNAL VALIDATION
+    ====================================================
+    */
+
+    _assertActive() {
+
+        if (this.destroyed) {
+            throw new Error(
+                "Blocks Explorer has been destroyed"
+            );
+        }
+    }
+
+    _positiveInteger(value, fallback) {
+
+        const number = Number(value);
+
+        if (
+            !Number.isSafeInteger(number) ||
+            number <= 0
+        ) {
+            return fallback;
+        }
+
+        return number;
+    }
+
+    _height(value) {
+
+        const height = Number(value);
+
+        if (
+            !Number.isSafeInteger(height) ||
+            height < 0
+        ) {
+            throw new RangeError(
+                "Invalid block height"
+            );
+        }
+
+        return height;
+    }
+
+    _hash(value) {
+
+        if (
+            typeof value !== "string" ||
+            !value.trim() ||
+            value.length > 256 ||
+            /[\u0000-\u001F\u007F]/.test(value)
+        ) {
+            throw new TypeError(
+                "Invalid block hash"
+            );
+        }
+
+        return value.trim();
+    }
+
+    _pagination(limit, offset = 0) {
+
+        const parsedLimit =
+            limit === undefined
+                ? this.defaultLimit
+                : Number(limit);
+
+        const parsedOffset =
+            offset === undefined
+                ? 0
+                : Number(offset);
+
+        if (
+            !Number.isSafeInteger(parsedLimit) ||
+            parsedLimit <= 0
+        ) {
+            throw new RangeError(
+                "Invalid block limit"
+            );
+        }
+
+        if (
+            !Number.isSafeInteger(parsedOffset) ||
+            parsedOffset < 0
+        ) {
+            throw new RangeError(
+                "Invalid block offset"
+            );
+        }
+
+        return {
+            limit: Math.min(
+                parsedLimit,
+                this.maxLimit
+            ),
+
+            offset: Math.min(
+                parsedOffset,
+                this.maxOffset
+            )
+        };
+    }
+
+    _requireStorageMethod(names) {
+
+        this._assertActive();
+
+        if (!this.storage) {
+            throw new Error(
+                "Block storage is unavailable"
+            );
+        }
+
+        for (const name of names) {
+
+            if (typeof this.storage[name] === "function") {
+                return this.storage[name].bind(this.storage);
+            }
+        }
+
+        throw new Error(
+            `Storage method unavailable: ${names.join(" or ")}`
+        );
+    }
+
+    _recordError(error, operation) {
+
+        this.metrics.errors++;
+
+        this.emit("error:operation", {
+            operation,
+            message: error?.message || "Unknown error",
+            timestamp: Date.now()
+        });
+    }
+
+    /*
+    ====================================================
+    CACHE
+    ====================================================
+    */
+
+    _cacheKey(type, value) {
+
+        return `${this.cachePrefix}${type}:${value}`;
+    }
+
+    async _cacheGet(key) {
+
+        if (
+            !this.cacheEnabled ||
+            !this.cache
+        ) {
+            return null;
+        }
+
+        if (typeof this.cache.get !== "function") {
+            return null;
+        }
+
+        const value = await this.cache.get(key);
+
+        if (
+            value === null ||
+            value === undefined
+        ) {
+            this.metrics.cacheMisses++;
+            return null;
+        }
+
+        this.metrics.cacheHits++;
+
+        return value;
+    }
+
+    async _cacheSet(key, value) {
+
+        if (
+            !this.cacheEnabled ||
+            !this.cache ||
+            typeof this.cache.set !== "function" ||
+            value === null ||
+            value === undefined
+        ) {
+            return false;
+        }
+
+        await this.cache.set(
+            key,
+            value,
+            this.cacheTTL
+        );
+
+        return true;
+    }
+
+    async _cached(key, loader) {
+
+        const cached = await this._cacheGet(key);
+
+        if (cached !== null) {
+            return cached;
+        }
+
+        if (this.inflight.has(key)) {
+            return this.inflight.get(key);
+        }
+
+        const task = (async () => {
+
+            try {
+
+                const result = await loader();
+
+                if (
+                    result !== null &&
+                    result !== undefined
+                ) {
+                    await this._cacheSet(
+                        key,
+                        result
+                    );
+                }
+
+                return result;
+
+            } finally {
+
+                this.inflight.delete(key);
+            }
+
+        })();
+
+        this.inflight.set(key, task);
+
+        return task;
+    }
+
+    /*
+    ====================================================
+    LIFECYCLE
+    ====================================================
+    */
+
+    async start() {
+
+        this._assertActive();
+
+        if (this.started) {
+            return true;
+        }
+
+        if (!this.storage) {
+            throw new Error(
+                "Cannot start Blocks Explorer without storage"
+            );
+        }
+
+        this.started = true;
+
+        this.emit("started", {
+            version: this.versionNumber,
+            timestamp: Date.now()
+        });
+
+        return true;
+    }
+
+    async stop() {
+
+        this._assertActive();
+
+        this.started = false;
+
+        this.emit("stopped", {
+            timestamp: Date.now()
+        });
+
+        return true;
+    }
+
+    /*
+    ====================================================
     BLOCK BY HEIGHT
-    ==========================================
+    ====================================================
     */
 
     async getBlock(height) {
 
-        const cacheKey =
-            `block:${height}`;
+        this._assertActive();
 
-        if (this.cache) {
+        height = this._height(height);
 
-            const cached =
-                await this.cache.get(
-                    cacheKey
-                );
+        this.metrics.requests++;
 
-            if (cached) {
+        const key = this._cacheKey(
+            "height",
+            height
+        );
 
-                return cached;
-            }
+        try {
 
-        }
+            return await this._cached(
+                key,
+                async () => {
 
-        const block =
+                    const getBlock =
+                        this._requireStorageMethod([
+                            "getBlock"
+                        ]);
 
-            await this.storage
-                .getBlock(
-                    height
-                );
+                    this.metrics.storageReads++;
 
-        if (
-            block &&
-            this.cache
-        ) {
+                    const block = await getBlock(height);
 
-            await this.cache.set(
+                    if (
+                        block &&
+                        Number(block.height) !== height
+                    ) {
+                        throw new Error(
+                            "Storage returned a block with an unexpected height"
+                        );
+                    }
 
-                cacheKey,
-
-                block
-
+                    return block || null;
+                }
             );
 
-        }
+        } catch (error) {
 
-        return block;
+            this._recordError(
+                error,
+                "getBlock"
+            );
+
+            throw error;
+        }
     }
 
     /*
-    ==========================================
+    ====================================================
+    COMPATIBILITY ALIAS
+    ====================================================
+    */
+
+    async get(height) {
+
+        return this.getBlock(height);
+    }
+
+    /*
+    ====================================================
     BLOCK BY HASH
-    ==========================================
+    ====================================================
     */
 
     async getBlockByHash(hash) {
 
-        return this.storage
-            .getBlockByHash(
-                hash
-            );
+        this._assertActive();
 
-    }
+        hash = this._hash(hash);
 
-    /*
-    ==========================================
-    LATEST BLOCKS
-    ==========================================
-    */
+        this.metrics.requests++;
 
-    async latestBlocks(
-        limit = 20
-    ) {
-
-        return this.storage
-            .latestBlocks(
-                limit
-            );
-
-    }
-
-    /*
-    ==========================================
-    BLOCK TRANSACTIONS
-    ==========================================
-    */
-
-    async transactions(
-        height
-    ) {
-
-        const block =
-
-            await this.getBlock(
-                height
-            );
-
-        return block
-            ? block.transactions || []
-            : [];
-
-    }
-
-    /*
-    ==========================================
-    BLOCK EXISTS
-    ==========================================
-    */
-
-    async exists(
-        height
-    ) {
-
-        const block =
-
-            await this.getBlock(
-                height
-            );
-
-        return !!block;
-
-    }
-
-    /*
-    ==========================================
-    BLOCK CONFIRMATIONS
-    ==========================================
-    */
-
-    async confirmations(
-        height
-    ) {
-
-        const latest =
-
-            await this.storage
-                .latestHeight();
-
-        return Math.max(
-
-            0,
-
-            latest - height
-
+        const key = this._cacheKey(
+            "hash",
+            hash
         );
 
+        try {
+
+            return await this._cached(
+                key,
+                async () => {
+
+                    const getBlock =
+                        this._requireStorageMethod([
+                            "getBlockByHash"
+                        ]);
+
+                    this.metrics.storageReads++;
+
+                    const block = await getBlock(hash);
+
+                    if (
+                        block &&
+                        block.hash !== hash
+                    ) {
+                        throw new Error(
+                            "Storage returned a block with an unexpected hash"
+                        );
+                    }
+
+                    return block || null;
+                }
+            );
+
+        } catch (error) {
+
+            this._recordError(
+                error,
+                "getBlockByHash"
+            );
+
+            throw error;
+        }
     }
 
     /*
-    ==========================================
-    BLOCK SUMMARY
-    ==========================================
+    ====================================================
+    LATEST BLOCKS
+    ====================================================
     */
 
-    async summary(
-        height
-    ) {
+    async latestBlocks(limit = this.defaultLimit, offset = 0) {
 
-        const block =
+        this._assertActive();
 
-            await this.getBlock(
-                height
+        const page = this._pagination(
+            limit,
+            offset
+        );
+
+        this.metrics.requests++;
+
+        try {
+
+            const latest =
+                this._requireStorageMethod([
+                    "latestBlocks"
+                ]);
+
+            this.metrics.storageReads++;
+
+            const result = await latest(
+                page.limit,
+                page.offset
             );
 
-        if (!block) {
+            if (!Array.isArray(result)) {
+                throw new TypeError(
+                    "Storage latestBlocks must return an array"
+                );
+            }
 
+            return result;
+
+        } catch (error) {
+
+            this._recordError(
+                error,
+                "latestBlocks"
+            );
+
+            throw error;
+        }
+    }
+
+    /*
+    ====================================================
+    COMPATIBILITY ALIAS
+    ====================================================
+    */
+
+    async latest(limit = this.defaultLimit, offset = 0) {
+
+        return this.latestBlocks(
+            limit,
+            offset
+        );
+    }
+
+    /*
+    ====================================================
+    BLOCK TRANSACTIONS
+    ====================================================
+    */
+
+    async transactions(height) {
+
+        this._assertActive();
+
+        height = this._height(height);
+
+        const block = await this.getBlock(height);
+
+        if (!block) {
+            return [];
+        }
+
+        if (!Array.isArray(block.transactions)) {
+            return [];
+        }
+
+        return block.transactions;
+    }
+
+    /*
+    ====================================================
+    BLOCK EXISTS
+    ====================================================
+    */
+
+    async exists(height) {
+
+        const block = await this.getBlock(height);
+
+        return block !== null &&
+            block !== undefined;
+    }
+
+    /*
+    ====================================================
+    LATEST HEIGHT
+    ====================================================
+    */
+
+    async latestHeight() {
+
+        this._assertActive();
+
+        try {
+
+            const latest =
+                this._requireStorageMethod([
+                    "latestHeight"
+                ]);
+
+            this.metrics.storageReads++;
+
+            const height = await latest();
+
+            return this._height(height);
+
+        } catch (error) {
+
+            this._recordError(
+                error,
+                "latestHeight"
+            );
+
+            throw error;
+        }
+    }
+
+    /*
+    ====================================================
+    BLOCK CONFIRMATIONS
+    ====================================================
+    */
+
+    async confirmations(height) {
+
+        this._assertActive();
+
+        height = this._height(height);
+
+        const latest = await this.latestHeight();
+
+        return Math.max(
+            0,
+            latest - height
+        );
+    }
+
+    /*
+    ====================================================
+    BLOCK SUMMARY
+    ====================================================
+    */
+
+    async summary(height) {
+
+        height = this._height(height);
+
+        const block = await this.getBlock(height);
+
+        if (!block) {
             return null;
         }
 
         return {
 
-            height:
-                block.height,
+            height: block.height,
 
-            hash:
-                block.hash,
+            hash: block.hash ?? null,
 
-            validator:
-                block.validator,
+            validator: block.validator ?? null,
 
-            transactions:
+            transactions: Array.isArray(block.transactions)
+                ? block.transactions.length
+                : 0,
 
-                block.transactions
-                    ?.length || 0,
-
-            timestamp:
-                block.timestamp
+            timestamp: block.timestamp ?? null
 
         };
-
     }
 
     /*
-    ==========================================
+    ====================================================
     BLOCK RANGE
-    ==========================================
+    ====================================================
     */
 
-    async range(
-        from,
-        to
-    ) {
+    async range(from, to) {
+
+        this._assertActive();
+
+        from = this._height(from);
+        to = this._height(to);
+
+        if (to < from) {
+            throw new RangeError(
+                "Range end must be greater than or equal to start"
+            );
+        }
+
+        const size = to - from + 1;
+
+        if (size > this.maxRange) {
+            throw new RangeError(
+                `Block range exceeds maximum of ${this.maxRange}`
+            );
+        }
+
+        this.metrics.rangeQueries++;
 
         const blocks = [];
 
-        for (
+        for (let height = from; height <= to; height++) {
 
-            let i = from;
-
-            i <= to;
-
-            i++
-
-        ) {
-
-            const block =
-
-                await this.getBlock(
-                    i
-                );
+            const block = await this.getBlock(height);
 
             if (block) {
-
-                blocks.push(
-                    block
-                );
-
+                blocks.push(block);
             }
-
         }
 
         return blocks;
-
     }
 
     /*
-    ==========================================
+    ====================================================
     SEARCH
-    ==========================================
+    ====================================================
     */
 
-    async search(
-        query
-    ) {
+    async search(query) {
+
+        this._assertActive();
 
         if (
-            /^\d+$/.test(
-                query
-            )
+            typeof query !== "string" &&
+            typeof query !== "number"
         ) {
-
-            return this.getBlock(
-                Number(query)
+            throw new TypeError(
+                "Invalid block search query"
             );
-
         }
 
-        return this.getBlockByHash(
-            query
-        );
+        const value = String(query).trim();
 
+        if (!value || value.length > 256) {
+            throw new RangeError(
+                "Invalid block search query"
+            );
+        }
+
+        if (/^\d+$/.test(value)) {
+
+            const height = Number(value);
+
+            if (!Number.isSafeInteger(height)) {
+                throw new RangeError(
+                    "Block height exceeds safe integer range"
+                );
+            }
+
+            return this.getBlock(height);
+        }
+
+        return this.getBlockByHash(value);
     }
 
     /*
-    ==========================================
+    ====================================================
     TPS
-    ==========================================
+    ====================================================
     */
 
-    async averageTPS(
-        blocks = 100
-    ) {
+    async averageTPS(limit = 100) {
 
-        const latest =
+        this._assertActive();
 
-            await this.latestBlocks(
-                blocks
-            );
+        const page = this._pagination(limit);
 
-        if (
-            latest.length < 2
-        ) {
+        const latest = await this.latestBlocks(
+            page.limit,
+            0
+        );
 
+        if (latest.length < 2) {
             return 0;
         }
 
-        let txs = 0;
+        let totalTransactions = 0;
 
-        for (
+        for (const block of latest) {
 
-            const block
-
-            of latest
-
-        ) {
-
-            txs +=
-
-                block.transactions
-                    ?.length || 0;
-
+            if (
+                Array.isArray(block.transactions)
+            ) {
+                totalTransactions += block.transactions.length;
+            }
         }
 
-        const first =
-            latest[0];
+        const first = latest[0];
 
-        const last =
-            latest[
-                latest.length - 1
-            ];
+        const last = latest[latest.length - 1];
 
-        const seconds =
+        const firstTimestamp = Number(first.timestamp);
 
-            Math.max(
+        const lastTimestamp = Number(last.timestamp);
 
-                1,
+        if (
+            !Number.isFinite(firstTimestamp) ||
+            !Number.isFinite(lastTimestamp)
+        ) {
+            return 0;
+        }
 
-                (
-                    first.timestamp -
-                    last.timestamp
-                ) / 1000
+        /*
+         * Preserves the timestamp unit assumption
+         * used by the original V3 implementation: milliseconds.
+         *
+         * Confirm the actual storage timestamp format before
+         * changing this calculation.
+         */
 
-            );
+        const elapsedSeconds =
+            (firstTimestamp - lastTimestamp) / 1000;
+
+        if (
+            !Number.isFinite(elapsedSeconds) ||
+            elapsedSeconds <= 0
+        ) {
+            return 0;
+        }
 
         return Number(
-
             (
-                txs / seconds
+                totalTransactions /
+                elapsedSeconds
             ).toFixed(2)
-
         );
-
     }
 
     /*
-    ==========================================
+    ====================================================
     BLOCK STATISTICS
-    ==========================================
+    ====================================================
     */
 
     async statistics() {
 
-        const latestHeight =
+        this._assertActive();
 
-            await this.storage
-                .latestHeight();
+        const latestHeight = await this.latestHeight();
+
+        const tps = await this.averageTPS();
 
         return {
 
             latestHeight,
 
-            tps:
+            tps,
 
-                await this.averageTPS(),
+            requests: this.metrics.requests,
 
-            timestamp:
-                Date.now()
+            storageReads: this.metrics.storageReads,
+
+            cacheHits: this.metrics.cacheHits,
+
+            cacheMisses: this.metrics.cacheMisses,
+
+            errors: this.metrics.errors,
+
+            rangeQueries: this.metrics.rangeQueries,
+
+            timestamp: Date.now()
 
         };
-
     }
 
     /*
-    ==========================================
+    ====================================================
+    CACHE INVALIDATION
+    ====================================================
+    */
+
+    async invalidateHeight(height) {
+
+        this._assertActive();
+
+        height = this._height(height);
+
+        if (
+            !this.cache ||
+            typeof this.cache.delete !== "function"
+        ) {
+            return false;
+        }
+
+        await this.cache.delete(
+            this._cacheKey("height", height)
+        );
+
+        return true;
+    }
+
+    async invalidateHash(hash) {
+
+        this._assertActive();
+
+        hash = this._hash(hash);
+
+        if (
+            !this.cache ||
+            typeof this.cache.delete !== "function"
+        ) {
+            return false;
+        }
+
+        await this.cache.delete(
+            this._cacheKey("hash", hash)
+        );
+
+        return true;
+    }
+
+    /*
+    ====================================================
     HEALTH
-    ==========================================
+    ====================================================
     */
 
     async health() {
 
+        this._assertActive();
+
+        try {
+
+            const latestHeight = await this.latestHeight();
+
+            return {
+
+                online: true,
+
+                healthy: true,
+
+                service: "blocks-explorer",
+
+                version: this.versionNumber,
+
+                started: this.started,
+
+                latestHeight,
+
+                storageAvailable: Boolean(this.storage),
+
+                cacheAvailable: Boolean(
+                    this.cacheEnabled &&
+                    this.cache
+                ),
+
+                timestamp: Date.now()
+
+            };
+
+        } catch (error) {
+
+            return {
+
+                online: false,
+
+                healthy: false,
+
+                service: "blocks-explorer",
+
+                version: this.versionNumber,
+
+                started: this.started,
+
+                error: error.message,
+
+                timestamp: Date.now()
+
+            };
+        }
+    }
+
+    /*
+    ====================================================
+    VERSION
+    ====================================================
+    */
+
+    version() {
+
         return {
 
-            online: true,
+            name: "BXS Block Explorer",
 
-            latestHeight:
-
-                await this.storage
-                    .latestHeight(),
-
-            timestamp:
-                Date.now()
+            version: this.versionNumber
 
         };
+    }
 
+    /*
+    ====================================================
+    DESTROY
+    ====================================================
+    */
+
+    async destroy() {
+
+        if (this.destroyed) {
+            return true;
+        }
+
+        this.started = false;
+        this.destroyed = true;
+
+        /*
+         * Do not destroy shared storage or cache instances.
+         * They may be used by other Explorer modules.
+         */
+
+        this.removeAllListeners();
+
+        this.blockchain = null;
+        this.storage = null;
+        this.cache = null;
+        this.config = null;
+
+        return true;
     }
 
 }
