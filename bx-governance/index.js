@@ -1,110 +1,441 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 GOVERNANCE INDEX
-Version: 3.0.0
+Version: 4.2.0
+====================================================
+
+Features:
+- Centralized module loading
+- Dependency validation
+- Browser global compatibility
+- CommonJS export compatibility
+- Module availability checks
+- Safe initialization
+- Backward-compatible exports
+- Governance module registry
+
 ====================================================
 */
 
-require("./config");
-require("./constants");
+(function initializeGovernance(root) {
 
-require("./helpers");
-require("./validation");
-require("./storage");
-require("./state");
-require("./events");
-require("./router");
+    const VERSION = "4.2.0";
 
-require("./api");
+    const MODULES = [
+        {
+            name: "config",
+            path: "./config",
+            global: "GovernanceConfig",
+            required: true
+        },
+        {
+            name: "constants",
+            path: "./constants",
+            global: "GovernanceConstants",
+            required: true
+        },
+        {
+            name: "helpers",
+            path: "./helpers",
+            global: "GovernanceHelpers",
+            required: true
+        },
+        {
+            name: "validation",
+            path: "./validation",
+            global: "GovernanceValidation",
+            required: true
+        },
+        {
+            name: "storage",
+            path: "./storage",
+            global: "GovernanceStorage",
+            required: true
+        },
+        {
+            name: "state",
+            path: "./state",
+            global: "GovernanceState",
+            required: true
+        },
+        {
+            name: "events",
+            path: "./events",
+            global: "GovernanceEvents",
+            required: true
+        },
+        {
+            name: "router",
+            path: "./router",
+            global: "GovernanceRouter",
+            required: true
+        },
+        {
+            name: "api",
+            path: "./api",
+            global: "GovernanceAPI",
+            required: true
+        },
+        {
+            name: "proposal",
+            path: "./proposal",
+            global: "GovernanceProposal",
+            required: true
+        },
+        {
+            name: "voting",
+            path: "./voting",
+            global: "GovernanceVoting",
+            required: true
+        },
+        {
+            name: "delegate",
+            path: "./delegate",
+            global: "GovernanceDelegate",
+            required: true
+        },
+        {
+            name: "member",
+            path: "./member",
+            global: "GovernanceMember",
+            required: true
+        },
+        {
+            name: "treasury",
+            path: "./treasury",
+            global: "GovernanceTreasury",
+            required: true
+        },
+        {
+            name: "treasuryTransaction",
+            path: "./treasury.transaction",
+            global: "GovernanceTreasuryTransaction",
+            required: true
+        },
+        {
+            name: "treasuryAsset",
+            path: "./treasury.asset",
+            global: "GovernanceTreasuryAsset",
+            required: true
+        },
+        {
+            name: "execution",
+            path: "./execution",
+            global: "GovernanceExecution",
+            required: true
+        },
+        {
+            name: "quorum",
+            path: "./quorum",
+            global: "GovernanceQuorum",
+            required: true
+        },
+        {
+            name: "analytics",
+            path: "./analytics",
+            global: "GovernanceAnalytics",
+            required: true
+        },
+        {
+            name: "statistics",
+            path: "./statistics",
+            global: "GovernanceStatistics",
+            required: true
+        },
+        {
+            name: "notification",
+            path: "./notification",
+            global: "GovernanceNotification",
+            required: true
+        },
+        {
+            name: "governance",
+            path: "./governance",
+            global: "Governance",
+            required: true
+        }
+    ];
 
-require("./proposal");
-require("./voting");
-require("./delegate");
-require("./member");
+    const EXPORTS = {
+        Config: "GovernanceConfig",
+        Constants: "GovernanceConstants",
+        API: "GovernanceAPI",
+        Governance: "Governance",
+        Proposal: "GovernanceProposal",
+        Voting: "GovernanceVoting",
+        Delegate: "GovernanceDelegate",
+        Member: "GovernanceMember",
+        Treasury: "GovernanceTreasury",
+        TreasuryTransaction: "GovernanceTreasuryTransaction",
+        TreasuryAsset: "GovernanceTreasuryAsset",
+        Execution: "GovernanceExecution",
+        Quorum: "GovernanceQuorum",
+        Analytics: "GovernanceAnalytics",
+        Statistics: "GovernanceStatistics",
+        Notification: "GovernanceNotification",
+        Validation: "GovernanceValidation",
+        Helpers: "GovernanceHelpers",
+        Events: "GovernanceEvents",
+        Router: "GovernanceRouter",
+        Storage: "GovernanceStorage",
+        State: "GovernanceState"
+    };
 
-require("./treasury");
-require("./treasury.transaction");
-require("./treasury.asset");
+    const hasCommonJS =
+        typeof module !== "undefined" &&
+        module.exports;
 
-require("./execution");
-require("./quorum");
+    const hasRequire =
+        typeof require === "function";
 
-require("./analytics");
-require("./statistics");
+    const errors = [];
+    const loaded = [];
 
-require("./notification");
+    let initialized = false;
+    let registry = null;
 
-require("./governance");
+    // ================================================
+    // GLOBAL RESOLUTION
+    // ================================================
 
-module.exports = {
+    function getGlobal(name) {
+        if (!root) {
+            return undefined;
+        }
 
-    Config:
-        window.GovernanceConfig,
+        return root[name];
+    }
 
-    Constants:
-        window.GovernanceConstants,
+    // ================================================
+    // MODULE LOADING
+    // ================================================
 
-    API:
-        window.GovernanceAPI,
+    function loadModules() {
 
-    Governance:
-        window.Governance,
+        if (!hasRequire) {
+            return;
+        }
 
-    Proposal:
-        window.GovernanceProposal,
+        for (const entry of MODULES) {
 
-    Voting:
-        window.GovernanceVoting,
+            try {
 
-    Delegate:
-        window.GovernanceDelegate,
+                require(entry.path);
 
-    Member:
-        window.GovernanceMember,
+                loaded.push(entry.name);
 
-    Treasury:
-        window.GovernanceTreasury,
+            } catch (error) {
 
-    TreasuryTransaction:
-        window.GovernanceTreasuryTransaction,
+                errors.push({
+                    module: entry.name,
+                    path: entry.path,
+                    message:
+                        error?.message ||
+                        "Module loading failed"
+                });
 
-    TreasuryAsset:
-        window.GovernanceTreasuryAsset,
+            }
+        }
+    }
 
-    Execution:
-        window.GovernanceExecution,
+    // ================================================
+    // MODULE VALIDATION
+    // ================================================
 
-    Quorum:
-        window.GovernanceQuorum,
+    function validateModules() {
 
-    Analytics:
-        window.GovernanceAnalytics,
+        const available = {};
+        const missing = [];
 
-    Statistics:
-        window.GovernanceStatistics,
+        for (const entry of MODULES) {
 
-    Notification:
-        window.GovernanceNotification,
+            const value = getGlobal(entry.global);
 
-    Validation:
-        window.GovernanceValidation,
+            const exists =
+                value !== undefined &&
+                value !== null;
 
-    Helpers:
-        window.GovernanceHelpers,
+            available[entry.name] = exists;
 
-    Events:
-        window.GovernanceEvents,
+            if (!exists && entry.required) {
 
-    Router:
-        window.GovernanceRouter,
+                missing.push({
+                    name: entry.name,
+                    global: entry.global
+                });
 
-    Storage:
-        window.GovernanceStorage,
+            }
+        }
 
-    State:
-        window.GovernanceState
+        return {
+            valid: missing.length === 0,
+            available,
+            missing
+        };
+    }
 
-};
+    // ================================================
+    // EXPORT CONSTRUCTION
+    // ================================================
+
+    function buildExports() {
+
+        const result = {};
+
+        for (const [exportName, globalName] of Object.entries(EXPORTS)) {
+
+            result[exportName] = getGlobal(globalName);
+
+        }
+
+        result.version = VERSION;
+
+        result.initialized = initialized;
+
+        result.loadedModules = [...loaded];
+
+        result.moduleStatus = validateModules();
+
+        result.errors = [...errors];
+
+        return result;
+    }
+
+    // ================================================
+    // INITIALIZATION
+    // ================================================
+
+    function initialize() {
+
+        if (initialized) {
+            return buildExports();
+        }
+
+        loadModules();
+
+        const validation = validateModules();
+
+        if (!validation.valid) {
+
+            const missingNames = validation.missing
+                .map(item => item.global);
+
+            errors.push({
+                module: "initialization",
+                message:
+                    `Missing required governance modules: ${missingNames.join(", ")}`
+            });
+
+        }
+
+        initialized = true;
+
+        registry = buildExports();
+
+        if (root) {
+
+            root.BXSGovernanceModules = registry;
+
+            root.BXSGovernanceVersion = VERSION;
+
+        }
+
+        return registry;
+    }
+
+    // ================================================
+    // PUBLIC API
+    // ================================================
+
+    const GovernanceIndex = {
+
+        version: VERSION,
+
+        initialize,
+
+        get(name) {
+
+            if (!Object.prototype.hasOwnProperty.call(EXPORTS, name)) {
+                return null;
+            }
+
+            return getGlobal(EXPORTS[name]) ?? null;
+
+        },
+
+        has(name) {
+
+            if (!Object.prototype.hasOwnProperty.call(EXPORTS, name)) {
+                return false;
+            }
+
+            return getGlobal(EXPORTS[name]) != null;
+
+        },
+
+        modules() {
+
+            return validateModules();
+
+        },
+
+        status() {
+
+            return {
+                version: VERSION,
+                initialized,
+                moduleStatus: validateModules(),
+                loadedModules: [...loaded],
+                errors: [...errors]
+            };
+
+        },
+
+        exports() {
+
+            return buildExports();
+
+        }
+
+    };
+
+    // ================================================
+    // INITIALIZE
+    // ================================================
+
+    const result = initialize();
+
+    // ================================================
+    // COMMONJS
+    // ================================================
+
+    if (hasCommonJS) {
+
+        module.exports = {
+            ...result,
+            Index: GovernanceIndex
+        };
+
+    }
+
+    // ================================================
+    // BROWSER GLOBAL
+    // ================================================
+
+    if (root) {
+
+        root.BXSGovernanceIndex = GovernanceIndex;
+
+    }
+
+})(
+    typeof window !== "undefined"
+        ? window
+        : typeof globalThis !== "undefined"
+            ? globalThis
+            : null
+);
