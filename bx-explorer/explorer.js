@@ -15,7 +15,7 @@ class ExplorerEngine extends EventEmitter {
     constructor(options = {}) {
         super();
 
-        this.versionNumber = "4.2.1";
+        this.versionNumber = "4.2.0";
 
         // Core modules
         this.blocks = options.blocks || null;
