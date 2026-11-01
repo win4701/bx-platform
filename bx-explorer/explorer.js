@@ -7,46 +7,21 @@ BXS NETWORK
 EXPLORER ENGINE
 Version: 4.2.0
 ====================================================
-
-Features:
-- Unified Explorer Engine
-- Module dependency validation
-- Safe lifecycle management
-- Dashboard aggregation
-- Partial failure reporting
-- Backward-compatible APIs
-- Health monitoring
-- Request metrics
-- Optional module support
-- Safe shutdown
-
-====================================================
 */
 
 const EventEmitter = require("events");
 
 class ExplorerEngine extends EventEmitter {
-
     constructor(options = {}) {
-
         super();
 
-        this.versionNumber = "4.2.0";
+        this.versionNumber = "4.2.1";
 
-        /*
-        ====================================================
-        CORE MODULES
-        ====================================================
-        */
-
+        // Core modules
         this.blocks = options.blocks || null;
-
         this.transactions = options.transactions || null;
-
         this.validators = options.validators || null;
-
         this.wallets = options.wallets || null;
-
         this.search = options.search || null;
 
         this.stats =
@@ -54,27 +29,12 @@ class ExplorerEngine extends EventEmitter {
             options.statistics ||
             null;
 
-        /*
-        ====================================================
-        OPTIONAL MODULES
-        ====================================================
-        */
-
+        // Optional modules
         this.tokens = options.tokens || null;
-
         this.mempool = options.mempool || null;
-
         this.treasury = options.treasury || null;
-
         this.bridge = options.bridge || null;
-
         this.api = options.api || null;
-
-        /*
-        ====================================================
-        CONFIGURATION
-        ====================================================
-        */
 
         this.config = options.config || {};
 
@@ -85,91 +45,67 @@ class ExplorerEngine extends EventEmitter {
             this.config.ENABLED !== false;
 
         this.started = false;
-
         this.destroyed = false;
+        this.destroying = false;
 
         this.startPromise = null;
-
         this.stopPromise = null;
-
         this.destroyPromise = null;
 
+        this.activeOperations = new Set();
+        this.operationSequence = 0;
+
         this.metrics = {
-
             requests: 0,
-
             errors: 0,
-
             successfulRequests: 0,
-
             dashboardRequests: 0,
-
             startedAt: null,
-
+            stoppedAt: null,
             lastRequestAt: null,
-
             lastErrorAt: null
-
         };
 
-        this.activeOperations = new Set();
-
-        /*
-        ====================================================
-        MODULE DEFINITIONS
-        ====================================================
-        */
-
         this.moduleNames = [
-
             "blocks",
-
             "transactions",
-
             "validators",
-
             "wallets",
-
             "search",
-
             "stats",
-
             "tokens",
-
             "mempool",
-
             "treasury",
-
             "bridge",
-
             "api"
-
         ];
 
+        this.requiredModules = [
+            "blocks",
+            "transactions",
+            "validators",
+            "wallets",
+            "search",
+            "stats"
+        ];
     }
 
-    /*
-    ====================================================
-    INTERNAL VALIDATION
-    ====================================================
-    */
+    // ================================================
+    // INTERNAL STATE
+    // ================================================
 
     _assertActive() {
-
-        if (this.destroyed) {
-
+        if (this.destroyed || this.destroying) {
             throw new Error(
-                "Explorer Engine has been destroyed"
+                "Explorer Engine is being destroyed or has been destroyed"
             );
         }
     }
 
     _assertStarted() {
-
         this._assertActive();
 
         if (!this.started) {
-
             throw new Error(
                 "Explorer Engine is not started"
             );
@@ -177,13 +113,17 @@ class ExplorerEngine extends EventEmitter {
     }
 
     _module(name, required = true) {
-
         this._assertActive();
+
+        if (!this.moduleNames.includes(name)) {
+            throw new Error(
+                `Unknown Explorer module: ${name}`
+            );
+        }
 
         const module = this[name];
 
         if (!module && required) {
-
             throw new Error(
                 `Explorer module is unavailable: ${name}`
             );
@@ -193,18 +133,14 @@ class ExplorerEngine extends EventEmitter {
     }
 
     _method(module, names, moduleName) {
-
         if (!module) {
-
             throw new Error(
                 `${moduleName} module is unavailable`
             );
         }
 
         for (const name of names) {
-
             if (typeof module[name] === "function") {
-
                 return module[name].bind(module);
             }
         }
@@ -215,40 +151,28 @@ class ExplorerEngine extends EventEmitter {
     }
 
     _recordSuccess() {
-
         this.metrics.requests++;
-
         this.metrics.successfulRequests++;
-
         this.metrics.lastRequestAt = Date.now();
     }
 
     _recordError(error, operation) {
-
         this.metrics.requests++;
-
         this.metrics.errors++;
 
         this.metrics.lastRequestAt = Date.now();
-
         this.metrics.lastErrorAt = Date.now();
 
         this.emit("operation:error", {
-
             operation,
-
             message: error?.message || "Unknown error",
-
             timestamp: Date.now()
-
         });
     }
 
-    /*
-    ====================================================
-    SAFE MODULE CALL
-    ====================================================
-    */
+    // ================================================
+    // SAFE MODULE CALL
+    // ================================================
 
     async _call(
         moduleName,
@@ -256,7 +180,6 @@ class ExplorerEngine extends EventEmitter {
         args = [],
         options = {}
     ) {
-
         this._assertStarted();
 
         const module = this._module(
@@ -265,7 +188,6 @@ class ExplorerEngine extends EventEmitter {
         );
 
         if (!module) {
-
             return options.fallback ?? null;
         }
 
@@ -276,108 +198,77 @@ class ExplorerEngine extends EventEmitter {
         );
 
         const operation = {
-
+            id: ++this.operationSequence,
             module: moduleName,
-
-            method: methods[0],
-
+            method: methods.join("|"),
             startedAt: Date.now()
-
         };
 
         this.activeOperations.add(operation);
 
         try {
-
             const result = await method(...args);
 
             this._recordSuccess();
 
             return result;
-
         } catch (error) {
-
             this._recordError(
                 error,
-                `${moduleName}.${methods[0]}`
+                `${moduleName}.${methods.join("|")}`
             );
 
             throw error;
-
         } finally {
-
             this.activeOperations.delete(operation);
+
+            this.emit("operation:complete", {
+                id: operation.id,
+                module: operation.module,
+                duration: Date.now() - operation.startedAt,
+                timestamp: Date.now()
+            });
         }
     }
 
-    /*
-    ====================================================
-    LIFECYCLE
-    ====================================================
-    */
+    // ================================================
+    // LIFECYCLE
+    // ================================================
 
     async start() {
-
         this._assertActive();
 
         if (this.started) {
-
             return true;
         }
 
         if (this.startPromise) {
-
             return this.startPromise;
         }
 
         this.startPromise = this._startInternal();
 
         try {
-
             return await this.startPromise;
-
         } finally {
-
             this.startPromise = null;
         }
     }
 
     async _startInternal() {
-
         this._assertActive();
 
         if (!this.enabled) {
-
             throw new Error(
                 "Explorer Engine is disabled by configuration"
             );
         }
 
-        const requiredModules = [
-
-            "blocks",
-
-            "transactions",
-
-            "validators",
-
-            "wallets",
-
-            "search",
-
-            "stats"
-
-        ];
-
-        const missing = requiredModules.filter(
+        const missing = this.requiredModules.filter(
             name => !this[name]
         );
 
-        if (
-            this.strictMode &&
-            missing.length > 0
-        ) {
-
+        if (this.strictMode && missing.length > 0) {
             throw new Error(
                 `Missing required Explorer modules: ${missing.join(", ")}`
             );
@@ -386,67 +277,53 @@ class ExplorerEngine extends EventEmitter {
         this.started = true;
 
         this.metrics.startedAt = Date.now();
+        this.metrics.stoppedAt = null;
 
         this.emit("explorer.started", {
-
             version: this.versionNumber,
-
             modules: this.modules(),
-
             timestamp: Date.now()
-
         });
 
         return true;
     }
 
     async stop() {
-
         this._assertActive();
 
         if (!this.started) {
-
             return true;
         }
 
         if (this.stopPromise) {
-
             return this.stopPromise;
         }
 
         this.stopPromise = this._stopInternal();
 
         try {
-
             return await this.stopPromise;
-
         } finally {
-
             this.stopPromise = null;
         }
     }
 
     async _stopInternal() {
-
         this.started = false;
+        this.metrics.stoppedAt = Date.now();
 
         this.emit("explorer.stopped", {
-
             timestamp: Date.now()
-
         });
 
         return true;
     }
 
-    /*
-    ====================================================
-    BLOCKS
-    ====================================================
-    */
+    // ================================================
+    // BLOCKS
+    // ================================================
 
     async block(height) {
-
         return this._call(
             "blocks",
             ["getBlock", "get"],
@@ -455,7 +332,6 @@ class ExplorerEngine extends EventEmitter {
     }
 
     async blockByHash(hash) {
-
         return this._call(
             "blocks",
             ["getBlockByHash"],
@@ -464,7 +340,6 @@ class ExplorerEngine extends EventEmitter {
     }
 
     async latestBlocks(limit = 20, offset = 0) {
-
         return this._call(
             "blocks",
             ["latestBlocks", "latest"],
@@ -473,7 +348,6 @@ class ExplorerEngine extends EventEmitter {
     }
 
     async blockTransactions(height) {
-
         return this._call(
             "blocks",
             ["transactions"],
@@ -481,14 +355,11 @@ class ExplorerEngine extends EventEmitter {
         );
     }
 
-    /*
-    ====================================================
-    TRANSACTIONS
-    ====================================================
-    */
+    // ================================================
+    // TRANSACTIONS
+    // ================================================
 
     async transaction(hash) {
-
         return this._call(
             "transactions",
             ["getTransaction", "get"],
@@ -497,7 +368,6 @@ class ExplorerEngine extends EventEmitter {
     }
 
     async latestTransactions(limit = 50, offset = 0) {
-
         return this._call(
             "transactions",
             ["latestTransactions", "latest"],
@@ -506,15 +376,11 @@ class ExplorerEngine extends EventEmitter {
     }
 
     async pendingTransactions(limit, offset = 0) {
-
         if (this.mempool) {
-
             return this._call(
                 "mempool",
                 ["pending", "pendingTransactions"],
-                limit === undefined
-                    ? []
-                    : [limit, offset],
+                limit === undefined ? [] : [limit, offset],
                 {
                     required: false,
                     fallback: []
@@ -525,9 +391,7 @@ class ExplorerEngine extends EventEmitter {
         return this._call(
             "transactions",
             ["pending", "pendingTransactions"],
-            limit === undefined
-                ? []
-                : [limit, offset],
+            limit === undefined ? [] : [limit, offset],
             {
                 required: false,
                 fallback: []
@@ -535,14 +399,11 @@ class ExplorerEngine extends EventEmitter {
         );
     }
 
-    /*
-    ====================================================
-    VALIDATORS
-    ====================================================
-    */
+    // ================================================
+    // VALIDATORS
+    // ================================================
 
     async validator(address) {
-
         return this._call(
             "validators",
             ["getValidator", "get"],
@@ -551,24 +412,42 @@ class ExplorerEngine extends EventEmitter {
     }
 
     async activeValidators(limit) {
-
         return this._call(
             "validators",
-            ["activeValidators", "active"],
-            limit === undefined
-                ? []
-                : [limit]
+            ["active", "activeValidators"],
+            limit === undefined ? [] : [limit]
         );
     }
 
-    /*
-    ====================================================
-    WALLETS
-    ====================================================
-    */
+    async validatorBlocks(address, limit = 50) {
+        return this._call(
+            "validators",
+            ["blocks", "validatorBlocks"],
+            [address, limit]
+        );
+    }
+
+    async validatorRewards(address) {
+        return this._call(
+            "validators",
+            ["rewards", "validatorRewards"],
+            [address]
+        );
+    }
+
+    async validatorDelegators(address, limit = 100) {
+        return this._call(
+            "validators",
+            ["delegators", "validatorDelegators"],
+            [address, limit]
+        );
+    }
+
+    // ================================================
+    // WALLETS
+    // ================================================
 
     async wallet(address) {
-
         return this._call(
             "wallets",
             ["getWallet", "get"],
@@ -576,39 +455,58 @@ class ExplorerEngine extends EventEmitter {
         );
     }
 
-    async walletBalance(address) {
-
-        return this._call(
-            "wallets",
-            ["balance", "getBalance"],
-            [address]
-        );
-    }
-
-    async walletTransactions(address, limit, offset = 0) {
-
-        const args = limit === undefined
-            ? [address]
-            : [address, limit, offset];
-
+    async walletTransactions(address, limit = 50) {
         return this._call(
             "wallets",
             ["transactions", "walletTransactions"],
-            args
+            [address, limit]
         );
     }
 
-    /*
-    ====================================================
-    TOKENS
-    ====================================================
-    */
+    async walletTokens(address) {
+        return this._call(
+            "wallets",
+            ["tokens", "walletTokens"],
+            [address],
+            {
+                required: false,
+                fallback: []
+            }
+        );
+    }
+
+    async walletStaking(address) {
+        return this._call(
+            "wallets",
+            ["staking", "walletStaking"],
+            [address],
+            {
+                required: false,
+                fallback: null
+            }
+        );
+    }
+
+    async walletNFTs(address) {
+        return this._call(
+            "wallets",
+            ["nfts", "walletNFTs"],
+            [address],
+            {
+                required: false,
+                fallback: []
+            }
+        );
+    }
+
+    // ================================================
+    // TOKENS
+    // ================================================
 
     async token(contract) {
-
         return this._call(
             "tokens",
-            ["getToken"],
+            ["getToken", "get"],
             [contract],
             {
                 required: false,
@@ -617,17 +515,14 @@ class ExplorerEngine extends EventEmitter {
         );
     }
 
-    /*
-    ====================================================
-    MEMPOOL
-    ====================================================
-    */
+    // ================================================
+    // MEMPOOL
+    // ================================================
 
-    async mempoolStatistics() {
-
+    async mempoolStatus() {
         return this._call(
             "mempool",
-            ["statistics", "stats"],
+            ["statistics", "stats", "health"],
             [],
             {
                 required: false,
@@ -636,14 +531,11 @@ class ExplorerEngine extends EventEmitter {
         );
     }
 
-    /*
-    ====================================================
-    TREASURY
-    ====================================================
-    */
+    // ================================================
+    // TREASURY
+    // ================================================
 
     async treasuryStatus() {
-
         return this._call(
             "treasury",
             ["statistics", "getStatistics"],
@@ -655,14 +547,11 @@ class ExplorerEngine extends EventEmitter {
         );
     }
 
-    /*
-    ====================================================
-    BRIDGE
-    ====================================================
-    */
+    // ================================================
+    // BRIDGE
+    // ================================================
 
     async bridgeStatus() {
-
         return this._call(
             "bridge",
             ["statistics", "getStatistics"],
@@ -674,14 +563,11 @@ class ExplorerEngine extends EventEmitter {
         );
     }
 
-    /*
-    ====================================================
-    GLOBAL SEARCH
-    ====================================================
-    */
+    // ================================================
+    // GLOBAL SEARCH
+    // ================================================
 
     async query(value) {
-
         return this._call(
             "search",
             ["search", "find"],
@@ -689,258 +575,213 @@ class ExplorerEngine extends EventEmitter {
         );
     }
 
-    /*
-    ====================================================
-    NETWORK OVERVIEW
-    ====================================================
-    */
+    // ================================================
+    // STATISTICS COMPATIBILITY
+    // ================================================
+
+    async _statisticsSection(names) {
+        const stats = this._module("stats");
+
+        const methodName = names.find(
+            name => typeof stats[name] === "function"
+        );
+
+        if (!methodName) {
+            throw new Error(
+                `Statistics method not implemented: ${names.join(" or ")}`
+            );
+        }
+
+        return this._call(
+            "stats",
+            [methodName],
+            []
+        );
+    }
 
     async overview() {
-
         this._assertStarted();
 
         const tasks = [
-
-            [
-                "chain",
-                "stats",
-                ["chainStats"]
-            ],
-
-            [
-                "transactions",
-                "stats",
-                ["transactionStats"]
-            ],
-
-            [
-                "validators",
-                "stats",
-                ["validatorStats"]
-            ],
-
-            [
-                "treasury",
-                "treasury",
-                ["statistics", "getStatistics"]
-            ],
-
-            [
-                "bridge",
-                "bridge",
-                ["statistics", "getStatistics"]
-            ]
-
+            {
+                key: "chain",
+                run: () => this._statisticsSection([
+                    "blockchain",
+                    "chainStats"
+                ])
+            },
+            {
+                key: "transactions",
+                run: () => this._statisticsSection([
+                    "transactions",
+                    "transactionStats"
+                ])
+            },
+            {
+                key: "validators",
+                run: () => this._statisticsSection([
+                    "validators",
+                    "validatorStats"
+                ])
+            },
+            {
+                key: "treasury",
+                optional: true,
+                run: () => this._statisticsSection([
+                    "treasury"
+                ])
+            },
+            {
+                key: "bridge",
+                optional: true,
+                run: () => this._statisticsSection([
+                    "bridge"
+                ])
+            },
+            {
+                key: "network",
+                optional: true,
+                run: () => this._statisticsSection([
+                    "network"
+                ])
+            }
         ];
 
         const results = await Promise.allSettled(
+            tasks.map(task => {
+                if (task.optional) {
+                    const available =
+                        task.key === "treasury"
+                            ? Boolean(this.treasury)
+                            : task.key === "bridge"
+                                ? Boolean(this.bridge)
+                                : true;
 
-            tasks.map(async ([key, moduleName, methods]) => {
-
-                const optional =
-                    moduleName === "treasury" ||
-                    moduleName === "bridge";
-
-                if (
-                    optional &&
-                    !this[moduleName]
-                ) {
-
-                    return [key, null];
+                    if (!available) {
+                        return Promise.resolve(null);
+                    }
                 }
 
-                const result = await this._call(
-                    moduleName,
-                    methods,
-                    [],
-                    {
-                        required: !optional,
-                        fallback: null
-                    }
-                );
-
-                return [key, result];
-
+                return task.run();
             })
-
         );
 
         const data = {};
-
         const errors = [];
 
-        for (let i = 0; i < results.length; i++) {
-
-            const result = results[i];
-
-            const key = tasks[i][0];
+        for (let index = 0; index < tasks.length; index++) {
+            const task = tasks[index];
+            const result = results[index];
 
             if (result.status === "fulfilled") {
-
-                data[key] = result.value[1];
-
+                data[task.key] = result.value;
             } else {
-
-                data[key] = null;
+                data[task.key] = null;
 
                 errors.push({
-
-                    module: key,
-
+                    module: task.key,
                     message:
                         result.reason?.message ||
                         "Unknown error"
-
                 });
             }
         }
 
         return {
-
             chain: data.chain,
-
             transactions: data.transactions,
-
             validators: data.validators,
-
             treasury: data.treasury,
-
             bridge: data.bridge,
-
+            network: data.network,
             partial: errors.length > 0,
-
             errors,
-
             generatedAt: Date.now()
-
         };
     }
 
-    /*
-    ====================================================
-    DASHBOARD
-    ====================================================
-    */
+    // ================================================
+    // DASHBOARD
+    // ================================================
 
     async dashboard() {
-
         this._assertStarted();
 
         this.metrics.dashboardRequests++;
 
         const tasks = {
-
-            latestBlocks: () =>
-                this.latestBlocks(10),
-
-            latestTransactions: () =>
-                this.latestTransactions(20),
-
-            validators: () =>
-                this.activeValidators(),
-
-            network: () =>
-                this.overview()
-
+            latestBlocks: () => this.latestBlocks(10),
+            latestTransactions: () => this.latestTransactions(20),
+            validators: () => this.activeValidators(),
+            network: () => this.overview()
         };
 
         const names = Object.keys(tasks);
 
         const results = await Promise.allSettled(
-
             names.map(name => tasks[name]())
-
         );
 
         const dashboard = {};
-
         const errors = [];
 
         names.forEach((name, index) => {
-
             const result = results[index];
 
             if (result.status === "fulfilled") {
-
                 dashboard[name] = result.value;
-
             } else {
-
                 dashboard[name] = null;
 
                 errors.push({
-
                     module: name,
-
                     message:
                         result.reason?.message ||
                         "Unknown error"
-
                 });
             }
-
         });
 
         return {
-
             ...dashboard,
-
             partial: errors.length > 0,
-
             errors,
-
             generatedAt: Date.now()
-
         };
     }
 
-    /*
-    ====================================================
-    MODULES
-    ====================================================
-    */
+    // ================================================
+    // MODULES
+    // ================================================
 
     modules() {
-
         const result = {};
 
         for (const name of this.moduleNames) {
-
             result[name] = Boolean(this[name]);
         }
 
         return result;
     }
 
-    /*
-    ====================================================
-    STATISTICS
-    ====================================================
-    */
+    // ================================================
+    // ENGINE STATISTICS
+    // ================================================
 
     async statistics() {
-
         this._assertActive();
 
         return {
-
             service: "bxs-explorer",
-
             version: this.versionNumber,
-
             started: this.started,
-
             destroyed: this.destroyed,
-
+            destroying: this.destroying,
             modules: this.modules(),
 
             metrics: {
-
                 ...this.metrics,
-
-                activeOperations:
-                    this.activeOperations.size
-
+                activeOperations: this.activeOperations.size
             },
 
             uptime: this.metrics.startedAt
@@ -948,69 +789,38 @@ class ExplorerEngine extends EventEmitter {
                 : 0,
 
             timestamp: Date.now()
-
         };
     }
 
-    /*
-    ====================================================
-    HEALTH
-    ====================================================
-    */
+    // ================================================
+    // HEALTH
+    // ================================================
 
     async health() {
-
         this._assertActive();
 
         const modules = this.modules();
 
-        const requiredModules = [
-
-            "blocks",
-
-            "transactions",
-
-            "validators",
-
-            "wallets",
-
-            "search",
-
-            "stats"
-
-        ];
-
-        const missing = requiredModules.filter(
+        const missing = this.requiredModules.filter(
             name => !modules[name]
         );
 
         const moduleHealth = {};
 
-        const checkableModules = [
-            "blocks",
-            "transactions",
-            "validators",
-            "wallets",
-            "search",
-            "stats"
-        ];
-
-        for (const name of checkableModules) {
-
+        for (const name of this.requiredModules) {
             const module = this[name];
 
             if (!module) {
-
                 moduleHealth[name] = {
                     available: false,
-                    healthy: false
+                    healthy: false,
+                    checked: false
                 };
 
                 continue;
             }
 
             if (typeof module.health !== "function") {
-
                 moduleHealth[name] = {
                     available: true,
                     healthy: null,
@@ -1021,33 +831,19 @@ class ExplorerEngine extends EventEmitter {
             }
 
             try {
-
                 const result = await module.health();
 
                 moduleHealth[name] = {
-
                     available: true,
-
-                    healthy:
-                        result?.healthy === true ||
-                        result?.online === true,
-
+                    healthy: result?.healthy === true,
                     checked: true
-
                 };
-
             } catch (error) {
-
                 moduleHealth[name] = {
-
                     available: true,
-
                     healthy: false,
-
                     checked: true,
-
-                    error: error.message
-
+                    error: error?.message || "Health check failed"
                 };
             }
         }
@@ -1056,74 +852,60 @@ class ExplorerEngine extends EventEmitter {
             .filter(([, value]) => value.healthy === false)
             .map(([name]) => name);
 
+        const unknown = Object.entries(moduleHealth)
+            .filter(([, value]) => value.healthy === null)
+            .map(([name]) => name);
+
         const healthy =
             this.started &&
             missing.length === 0 &&
-            unhealthy.length === 0;
+            unhealthy.length === 0 &&
+            unknown.length === 0;
 
         return {
-
             online: this.started,
-
             healthy,
-
             service: "bxs-explorer",
-
             version: this.versionNumber,
-
             modules,
-
             moduleHealth,
-
             missingModules: missing,
-
             unhealthyModules: unhealthy,
-
+            unknownHealthModules: unknown,
             activeOperations: this.activeOperations.size,
-
             timestamp: Date.now()
-
         };
     }
 
-    /*
-    ====================================================
-    VERSION
-    ====================================================
-    */
+    // ================================================
+    // VERSION
+    // ================================================
 
     version() {
-
         return {
-
             name: "BXS Explorer Engine",
-
             version: this.versionNumber,
-
             apiVersion:
                 this.config.API_VERSION ||
+                this.config.API?.VERSION ||
                 "v1"
-
         };
     }
 
-    /*
-    ====================================================
-    DESTROY
-    ====================================================
-    */
+    // ================================================
+    // DESTROY
+    // ================================================
 
     async destroy() {
-
         if (this.destroyed) {
-
             return true;
         }
 
         if (this.destroyPromise) {
-
             return this.destroyPromise;
         }
+
+        this.destroying = true;
 
         this.destroyPromise = this._destroyInternal();
 
@@ -1131,40 +913,46 @@ class ExplorerEngine extends EventEmitter {
     }
 
     async _destroyInternal() {
+        try {
+            if (this.started) {
+                this.started = false;
 
-        if (this.started) {
+                this.metrics.stoppedAt = Date.now();
 
-            await this.stop();
+                this.emit("explorer.stopped", {
+                    timestamp: Date.now(),
+                    reason: "destroy"
+                });
+            }
+
+            /*
+             * Wait for tracked operations.
+             * This does not cancel provider operations.
+             */
+            while (this.activeOperations.size > 0) {
+                await new Promise(resolve => {
+                    setImmediate(resolve);
+                });
+            }
+
+            this.started = false;
+            this.destroyed = true;
+            this.destroying = false;
+
+            this.removeAllListeners();
+
+            /*
+             * Injected modules are not destroyed here.
+             * They may be shared by other application services.
+             */
+
+            return true;
+        } catch (error) {
+            this.destroying = false;
+            this.destroyPromise = null;
+            throw error;
         }
-
-        /*
-         * Wait for currently tracked operations.
-         * This does not cancel operations inside providers.
-         */
-
-        while (this.activeOperations.size > 0) {
-
-            await new Promise(resolve => {
-
-                setImmediate(resolve);
-
-            });
-        }
-
-        this.started = false;
-
-        this.destroyed = true;
-
-        this.removeAllListeners();
-
-        /*
-         * Do not destroy injected modules.
-         * They may be shared by other application services.
-         */
-
-        return true;
     }
-
 }
 
 module.exports = ExplorerEngine;
