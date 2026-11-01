@@ -1,5 +1,5 @@
 
-'use strict';
+"use strict";
 
 /*
 ====================================================
@@ -9,310 +9,254 @@ Version: 4.2.0
 ====================================================
 
 Requirements:
-- Node.js 18+
-- Docker CLI installed
-- Docker daemon accessible to the current process
+  Docker Engine
+  Docker CLI
+
+Optional handlers:
+  deployContract
+  verifyContract
+  migrate
+  rollback
 
 Security:
-- Uses execFile (no shell interpolation).
-- Does not enable privileged containers.
-- Does not fabricate contract deployment results.
-- Destructive operations require a known deployment/container.
+  - execFile instead of shell command interpolation
+  - validated Docker arguments
+  - no simulated success
+  - explicit Docker command failures
+====================================================
 */
 
-const crypto = require('crypto');
-const { execFile } = require('child_process');
-const { promisify } = require('util');
+const crypto = require("crypto");
+const { execFile } = require("child_process");
+const { promisify } = require("util");
+const { EventEmitter } = require("events");
 
 const executeFile = promisify(execFile);
 
-class DockerProvider {
+class DockerProvider extends EventEmitter {
     constructor(options = {}) {
-        this.version = '4.2.0';
-        this.provider = 'docker';
+        super();
 
-        this.image = options.image || 'bxs:latest';
-        this.network = options.network || 'bridgex';
+        this.image = options.image || "bxs:latest";
+        this.network = options.network || "bridgex";
+        this.binary = options.binary || "docker";
 
-        this.commandTimeout = this._positiveInteger(
-            options.commandTimeout,
-            30000
-        );
-
-        this.maxOutputBytes = this._positiveInteger(
-            options.maxOutputBytes,
-            2 * 1024 * 1024
-        );
-
-        this.dockerBinary = options.dockerBinary || 'docker';
+        this.timeout = options.timeout ?? 120000;
+        this.maxBuffer = options.maxBuffer ?? 10 * 1024 * 1024;
+        this.maxDeployments = options.maxDeployments ?? 100;
 
         this.running = new Map();
-        this.containerIndex = new Map();
+        this.operations = new Set();
         this.locks = new Map();
 
         this.destroyed = false;
+        this.initialized = false;
+
+        this.handlers = {
+            deployContract: options.contractDeployer || null,
+            verifyContract: options.contractVerifier || null,
+            migrate: options.migrationHandler || null,
+            rollback: options.rollbackHandler || null
+        };
 
         this.statisticsData = {
             deployments: 0,
             containers: 0,
-            removals: 0,
             backups: 0,
             restores: 0,
             migrations: 0,
             verifications: 0,
+            removals: 0,
             failures: 0
+        };
+
+        this._validateConfiguration();
+    }
+
+    _validateConfiguration() {
+        if (typeof this.image !== "string" ||
+            !/^[a-zA-Z0-9][a-zA-Z0-9._/:@-]{0,254}$/.test(this.image)) {
+            throw new TypeError("Invalid Docker image reference");
+        }
+
+        if (typeof this.network !== "string" ||
+            !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/.test(this.network)) {
+            throw new TypeError("Invalid Docker network name");
+        }
+
+        if (typeof this.binary !== "string" || !this.binary.trim()) {
+            throw new TypeError("Docker binary path is required");
+        }
+
+        if (!Number.isSafeInteger(this.timeout) || this.timeout < 1000) {
+            throw new TypeError("timeout must be at least 1000ms");
+        }
+
+        if (!Number.isSafeInteger(this.maxBuffer) || this.maxBuffer < 1024) {
+            throw new TypeError("Invalid maxBuffer");
+        }
+
+        if (!Number.isSafeInteger(this.maxDeployments) ||
+            this.maxDeployments < 1) {
+            throw new TypeError("Invalid maxDeployments");
+        }
+    }
+
+    _assertActive() {
+        if (this.destroyed) {
+            throw new Error("Docker provider has been destroyed");
+        }
+    }
+
+    async _track(callback) {
+        this._assertActive();
+
+        const operation = Promise.resolve().then(callback);
+        this.operations.add(operation);
+
+        try {
+            return await operation;
+        } catch (error) {
+            this.statisticsData.failures++;
+            throw error;
+        } finally {
+            this.operations.delete(operation);
+        }
+    }
+
+    async _exec(args, options = {}) {
+        this._assertActive();
+
+        if (!Array.isArray(args) ||
+            args.some(arg => typeof arg !== "string")) {
+            throw new TypeError("Docker arguments must be strings");
+        }
+
+        const result = await executeFile(this.binary, args, {
+            timeout: options.timeout || this.timeout,
+            maxBuffer: this.maxBuffer,
+            windowsHide: true,
+            encoding: "utf8",
+            env: options.env || process.env,
+            cwd: options.cwd
+        });
+
+        return {
+            stdout: result.stdout || "",
+            stderr: result.stderr || ""
         };
     }
 
-    // =================================================
-    // VALIDATION
-    // =================================================
+    async _json(args) {
+        const result = await this._exec(args);
 
-    _positiveInteger(value, fallback) {
-        return Number.isSafeInteger(value) && value > 0
-            ? value
-            : fallback;
-    }
-
-    _assertAvailable() {
-        if (this.destroyed) {
-            throw new Error('DockerProvider has been destroyed');
+        try {
+            return JSON.parse(result.stdout);
+        } catch {
+            throw new Error("Docker returned invalid JSON");
         }
     }
 
-    _validateName(value, label = 'container name') {
-        if (
-            typeof value !== 'string' ||
-            !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/.test(value)
-        ) {
-            throw new TypeError(`Invalid ${label}`);
-        }
+    async initialize() {
+        return this._track(async () => {
+            await this._exec(["version", "--format", "{{json .}}"]);
 
-        return value;
-    }
+            await this._exec([
+                "network",
+                "inspect",
+                this.network
+            ]);
 
-    _validateImage(value) {
-        if (
-            typeof value !== 'string' ||
-            value.length > 255 ||
-            !/^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$/.test(value) ||
-            value.startsWith('-')
-        ) {
-            throw new TypeError('Invalid Docker image');
-        }
+            this.initialized = true;
 
-        return value;
-    }
+            this.emit("initialized", {
+                provider: "docker",
+                network: this.network
+            });
 
-    _validateNetwork(value) {
-        if (
-            typeof value !== 'string' ||
-            !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/.test(value)
-        ) {
-            throw new TypeError('Invalid Docker network');
-        }
-
-        return value;
-    }
-
-    _validateEnv(env) {
-        if (env === undefined) return [];
-
-        const entries = Array.isArray(env)
-            ? env
-            : (
-                env && typeof env === 'object' && !Array.isArray(env)
-                    ? Object.entries(env).map(([key, value]) => `${key}=${value}`)
-                    : null
-            );
-
-        if (!entries || entries.length > 100) {
-            throw new TypeError('Invalid environment configuration');
-        }
-
-        return entries.map(entry => {
-            if (
-                typeof entry !== 'string' ||
-                entry.length > 8192 ||
-                !/^[A-Za-z_][A-Za-z0-9_]*=/.test(entry)
-            ) {
-                throw new TypeError('Invalid environment variable');
-            }
-
-            return entry;
+            return true;
         });
     }
 
-    _validatePorts(ports) {
-        if (ports === undefined) return [];
+    _validateName(name) {
+        if (typeof name !== "string" ||
+            !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/.test(name)) {
+            throw new TypeError("Invalid Docker container name");
+        }
 
-        if (!ports || typeof ports !== 'object' || Array.isArray(ports)) {
-            throw new TypeError('Ports must be an object');
+        return name;
+    }
+
+    _validateContainerId(id) {
+        if (typeof id !== "string" ||
+            !/^[a-f0-9]{12,64}$/i.test(id)) {
+            throw new TypeError("Invalid Docker container ID");
+        }
+
+        return id;
+    }
+
+    _validateEnvironment(environment = {}) {
+        if (!environment ||
+            typeof environment !== "object" ||
+            Array.isArray(environment)) {
+            throw new TypeError("Environment must be an object");
         }
 
         const result = [];
 
-        for (const [containerPort, hostPort] of Object.entries(ports)) {
-            if (
-                !/^\d{1,5}(\/tcp|\/udp)?$/.test(containerPort) ||
-                !/^\d{1,5}$/.test(String(hostPort))
-            ) {
-                throw new TypeError('Invalid port mapping');
+        for (const [key, value] of Object.entries(environment)) {
+            if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
+                throw new TypeError(`Invalid environment key: ${key}`);
             }
 
-            const containerNumber = Number(containerPort.split('/')[0]);
-            const hostNumber = Number(hostPort);
-
-            if (
-                containerNumber < 1 ||
-                containerNumber > 65535 ||
-                hostNumber < 1 ||
-                hostNumber > 65535
-            ) {
-                throw new RangeError('Port must be between 1 and 65535');
+            if (typeof value !== "string" &&
+                typeof value !== "number" &&
+                typeof value !== "boolean") {
+                throw new TypeError(`Invalid environment value: ${key}`);
             }
 
-            result.push(`${hostNumber}:${containerPort}`);
+            result.push(`${key}=${String(value)}`);
         }
 
         return result;
     }
 
-    _validateCommand(command) {
-        if (command === undefined) return [];
-
-        if (
-            !Array.isArray(command) ||
-            command.length > 100 ||
-            command.some(
-                item =>
-                    typeof item !== 'string' ||
-                    item.length > 8192 ||
-                    item.includes('\0')
-            )
-        ) {
-            throw new TypeError('Container command must be an array of strings');
+    _validatePorts(ports = []) {
+        if (!Array.isArray(ports)) {
+            throw new TypeError("ports must be an array");
         }
 
-        return command;
+        return ports.map(item => {
+            if (!item || typeof item !== "object") {
+                throw new TypeError("Invalid port mapping");
+            }
+
+            const host = Number(item.host);
+            const container = Number(item.container);
+
+            if (!Number.isInteger(host) || host < 1 || host > 65535 ||
+                !Number.isInteger(container) ||
+                container < 1 || container > 65535) {
+                throw new TypeError("Invalid port number");
+            }
+
+            const protocol = item.protocol || "tcp";
+
+            if (!["tcp", "udp"].includes(protocol)) {
+                throw new TypeError("Invalid port protocol");
+            }
+
+            const hostIp = item.hostIp || "127.0.0.1";
+
+            if (typeof hostIp !== "string" ||
+                !/^(?:[0-9a-fA-F:.]+)$/.test(hostIp)) {
+                throw new TypeError("Invalid host IP");
+            }
+
+            return `${hostIp}:${host}:${container}/${protocol}`;
+        });
     }
-
-    // =================================================
-    // DOCKER CLI
-    // =================================================
-
-    async _run(args, options = {}) {
-        this._assertAvailable();
-
-        if (
-            !Array.isArray(args) ||
-            args.some(
-                arg => typeof arg !== 'string' || arg.includes('\0')
-            )
-        ) {
-            throw new TypeError('Invalid Docker command arguments');
-        }
-
-        try {
-            const result = await executeFile(
-                this.dockerBinary,
-                args,
-                {
-                    timeout: options.timeout || this.commandTimeout,
-                    maxBuffer: this.maxOutputBytes,
-                    windowsHide: true,
-                    encoding: 'utf8'
-                }
-            );
-
-            return {
-                stdout: result.stdout || '',
-                stderr: result.stderr || ''
-            };
-        } catch (error) {
-            this.statisticsData.failures++;
-
-            const detail = String(
-                error.stderr || error.stdout || error.message || 'Unknown Docker error'
-            ).trim();
-
-            const wrapped = new Error(`Docker command failed: ${detail}`);
-            wrapped.code = error.code || 'DOCKER_COMMAND_FAILED';
-            wrapped.exitCode = error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
-                ? null
-                : error.code;
-
-            throw wrapped;
-        }
-    }
-
-    async _inspect(container) {
-        const name = this._validateName(container);
-
-        const result = await this._run([
-            'inspect',
-            name
-        ]);
-
-        let parsed;
-
-        try {
-            parsed = JSON.parse(result.stdout);
-        } catch {
-            throw new Error('Docker returned invalid inspect data');
-        }
-
-        if (!Array.isArray(parsed) || !parsed[0]) {
-            throw new Error('Docker container was not found');
-        }
-
-        return parsed[0];
-    }
-
-    _getContainerState(inspect) {
-        const state = inspect?.State || {};
-
-        return {
-            status: state.Status || 'unknown',
-            running: state.Running === true,
-            paused: state.Paused === true,
-            restarting: state.Restarting === true,
-            exitCode: Number.isSafeInteger(state.ExitCode)
-                ? state.ExitCode
-                : null,
-            startedAt: state.StartedAt || null,
-            finishedAt: state.FinishedAt || null,
-            health: state.Health?.Status || null
-        };
-    }
-
-    _resolveResource(resource) {
-        if (typeof resource === 'string') {
-            const deployment = this.running.get(resource);
-
-            return deployment
-                ? deployment.container
-                : this._validateName(resource);
-        }
-
-        if (!resource || typeof resource !== 'object') {
-            throw new TypeError('A deployment ID or container name is required');
-        }
-
-        if (resource.id && this.running.has(resource.id)) {
-            return this.running.get(resource.id).container;
-        }
-
-        if (resource.container) {
-            return this._validateName(resource.container);
-        }
-
-        throw new Error('Unknown Docker deployment');
-    }
-
-    // =================================================
-    // LOCKING
-    // =================================================
 
     async _withLock(key, callback) {
         const previous = this.locks.get(key) || Promise.resolve();
@@ -325,7 +269,7 @@ class DockerProvider {
 
         this.locks.set(key, current);
 
-        await previous;
+        await previous.catch(() => {});
 
         try {
             return await callback();
@@ -338,412 +282,644 @@ class DockerProvider {
         }
     }
 
-    // =================================================
-    // DEPLOY
-    // =================================================
+    /*
+    ==========================================
+    DEPLOY
+    ==========================================
+    */
 
     async deploy(request = {}, target = {}) {
-        this._assertAvailable();
-
-        if (!request || typeof request !== 'object' || Array.isArray(request)) {
-            throw new TypeError('Invalid deployment request');
-        }
-
-        if (!target || typeof target !== 'object' || Array.isArray(target)) {
-            throw new TypeError('Invalid deployment target');
-        }
-
-        const id = crypto.randomUUID();
-
-        const name = this._validateName(
-            target.name || `bxs-${id.slice(0, 8)}`
-        );
-
-        const image = this._validateImage(
-            request.image || target.image || this.image
-        );
-
-        const network = this._validateNetwork(
-            target.network || request.network || this.network
-        );
-
-        const env = this._validateEnv(request.env || target.env);
-
-        const ports = this._validatePorts(
-            request.ports || target.ports
-        );
-
-        const command = this._validateCommand(request.command);
-
-        const memory = request.memory || target.memory;
-        const cpus = request.cpus || target.cpus;
-
-        const args = [
-            'create',
-            '--name',
-            name,
-            '--network',
-            network,
-            '--label',
-            'bxs.managed=true',
-            '--label',
-            `bxs.deployment=${id}`
-        ];
-
-        if (memory !== undefined) {
-            if (
-                typeof memory !== 'string' ||
-                !/^\d+(k|m|g)?$/i.test(memory)
-            ) {
-                throw new TypeError('Invalid memory limit');
+        return this._track(async () => {
+            if (!request || typeof request !== "object" ||
+                Array.isArray(request)) {
+                throw new TypeError("Invalid deployment request");
             }
 
-            args.push('--memory', memory);
-        }
-
-        if (cpus !== undefined) {
-            const cpuValue = Number(cpus);
-
-            if (!Number.isFinite(cpuValue) || cpuValue <= 0 || cpuValue > 256) {
-                throw new TypeError('Invalid CPU limit');
+            if (!target || typeof target !== "object" ||
+                Array.isArray(target)) {
+                throw new TypeError("Invalid deployment target");
             }
 
-            args.push('--cpus', String(cpuValue));
-        }
+            if (this.running.size >= this.maxDeployments) {
+                throw new Error("Docker deployment limit reached");
+            }
 
-        for (const variable of env) {
-            args.push('--env', variable);
-        }
+            const id = crypto.randomUUID();
 
-        for (const port of ports) {
-            args.push('--publish', port);
-        }
+            const name = this._validateName(
+                target.name || `bxs-${id.slice(0, 8)}`
+            );
 
-        args.push(image, ...command);
+            const image = target.image || request.image || this.image;
 
-        return this._withLock(`container:${name}`, async () => {
-            let created = false;
+            if (typeof image !== "string" ||
+                !/^[a-zA-Z0-9][a-zA-Z0-9._/:@-]{0,254}$/.test(image)) {
+                throw new TypeError("Invalid deployment image");
+            }
 
-            try {
-                // Create first; do not report success until start and inspect pass.
-                const createResult = await this._run(args);
+            const network = target.network || this.network;
 
-                const containerId = createResult.stdout.trim();
+            if (typeof network !== "string" ||
+                !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/.test(network)) {
+                throw new TypeError("Invalid deployment network");
+            }
 
-                if (!/^[a-f0-9]{12,64}$/i.test(containerId)) {
-                    throw new Error('Docker returned an invalid container ID');
+            const env = this._validateEnvironment(
+                target.environment || request.environment || {}
+            );
+
+            const ports = this._validatePorts(
+                target.ports || request.ports || []
+            );
+
+            return this._withLock(`container:${name}`, async () => {
+                const args = [
+                    "run",
+                    "-d",
+                    "--name",
+                    name,
+                    "--network",
+                    network,
+                    "--label",
+                    "bxs.provider=docker",
+                    "--label",
+                    `bxs.deployment=${id}`
+                ];
+
+                for (const entry of env) {
+                    args.push("-e", entry);
                 }
 
-                created = true;
+                for (const port of ports) {
+                    args.push("-p", port);
+                }
 
-                await this._run([
-                    'start',
-                    containerId
-                ]);
+                const command = target.command || request.command;
 
-                const inspect = await this._inspect(containerId);
-                const state = this._getContainerState(inspect);
+                if (command !== undefined) {
+                    if (!Array.isArray(command) ||
+                        command.length === 0 ||
+                        command.some(item => typeof item !== "string")) {
+                        throw new TypeError("command must be a non-empty string array");
+                    }
+                }
 
-                if (!state.running) {
-                    throw new Error(
-                        `Container did not enter running state: ${state.status}`
-                    );
+                args.push(image);
+
+                if (command) {
+                    args.push(...command);
+                }
+
+                const result = await this._exec(args);
+                const containerId = result.stdout.trim();
+
+                if (!/^[a-f0-9]{12,64}$/i.test(containerId)) {
+                    // Avoid leaving an untracked container if Docker returned
+                    // an unexpected response but the name was created.
+                    try {
+                        await this._exec(["rm", "-f", name]);
+                    } catch {
+                        // Preserve the original error.
+                    }
+
+                    throw new Error("Docker did not return a valid container ID");
+                }
+
+                let inspected;
+
+                try {
+                    inspected = await this._json([
+                        "inspect",
+                        containerId
+                    ]);
+                } catch (error) {
+                    try {
+                        await this._exec(["rm", "-f", containerId]);
+                    } catch {
+                        // Manual reconciliation may be required.
+                    }
+
+                    throw error;
+                }
+
+                const details = inspected[0];
+
+                if (!details ||
+                    details.Id !== containerId ||
+                    !details.State ||
+                    details.State.Running !== true) {
+                    try {
+                        await this._exec(["rm", "-f", containerId]);
+                    } catch {
+                        // Preserve the original failure.
+                    }
+
+                    throw new Error("Docker container did not reach RUNNING state");
                 }
 
                 const deployment = {
                     id,
-                    provider: this.provider,
+                    provider: "docker",
                     container: name,
                     containerId,
                     image,
                     network,
                     target: target.name || null,
-                    status: 'RUNNING',
-                    createdAt: Date.now(),
-                    state
+                    status: "RUNNING",
+                    createdAt: Date.now()
                 };
 
                 this.running.set(id, deployment);
-                this.containerIndex.set(name, id);
-                this.containerIndex.set(containerId, id);
 
                 this.statisticsData.deployments++;
                 this.statisticsData.containers++;
 
+                this.emit("deployed", structuredClone(deployment));
+
                 return {
                     success: true,
-                    deployment: { ...deployment }
+                    deployment: structuredClone(deployment)
                 };
-            } catch (error) {
-                if (created) {
-                    try {
-                        await this._run([
-                            'rm',
-                            '--force',
-                            name
-                        ]);
-                    } catch {
-                        // Preserve the original deployment error.
-                    }
-                }
-
-                throw error;
-            }
+            });
         });
     }
 
-    // =================================================
-    // VERIFY
-    // =================================================
+    /*
+    ==========================================
+    REMOVE
+    ==========================================
+    */
 
-    async verify(resource) {
-        const container = this._resolveResource(resource);
-
-        const inspect = await this._inspect(container);
-        const state = this._getContainerState(inspect);
-
-        this.statisticsData.verifications++;
-
-        const success =
-            state.running &&
-            !state.paused &&
-            !state.restarting &&
-            state.status === 'running';
-
-        const deploymentId =
-            inspect.Config?.Labels?.['bxs.deployment'];
-
-        const deployment = deploymentId
-            ? this.running.get(deploymentId)
-            : null;
-
-        return {
-            success,
-            provider: this.provider,
-            container,
-            containerId: inspect.Id || null,
-            image: inspect.Config?.Image || null,
-            state,
-            deployment: deployment ? { ...deployment } : null,
-            timestamp: Date.now()
-        };
-    }
-
-    async verifyContract() {
-        this.statisticsData.verifications++;
-
-        return {
-            success: false,
-            verified: false,
-            reason: 'Docker provider does not implement blockchain contract verification'
-        };
-    }
-
-    // =================================================
-    // REMOVE
-    // =================================================
-
-    async remove(resource) {
-        const container = this._resolveResource(resource);
-
-        return this._withLock(`container:${container}`, async () => {
-            await this._run([
-                'rm',
-                '--force',
-                container
-            ]);
-
-            const id = this.containerIndex.get(container);
-
-            if (id) {
-                this.running.delete(id);
+    async remove(resource = {}) {
+        return this._track(async () => {
+            if (!resource || typeof resource !== "object") {
+                throw new TypeError("Resource is required");
             }
 
-            if (resource && typeof resource === 'object' && resource.id) {
+            const deployment = resource.id
+                ? this.running.get(resource.id)
+                : null;
+
+            const containerId = resource.containerId ||
+                deployment?.containerId;
+
+            const containerName = resource.container ||
+                deployment?.container;
+
+            if (!containerId && !containerName) {
+                throw new Error("Container ID or name is required");
+            }
+
+            const identifier = containerId
+                ? this._validateContainerId(containerId)
+                : this._validateName(containerName);
+
+            await this._exec(["rm", "-f", identifier]);
+
+            if (resource.id) {
                 this.running.delete(resource.id);
             }
 
-            this.containerIndex.delete(container);
-
             this.statisticsData.removals++;
 
+            this.emit("removed", {
+                id: resource.id || null,
+                container: identifier
+            });
+
+            return { success: true };
+        });
+    }
+
+    /*
+    ==========================================
+    DEPLOY CONTRACT
+    ==========================================
+    */
+
+    async deployContract(request = {}, target = {}) {
+        return this._track(async () => {
+            if (typeof this.handlers.deployContract !== "function") {
+                throw new Error("BXS contract deployer is not configured");
+            }
+
+            const result = await this.handlers.deployContract({
+                request,
+                target
+            });
+
+            if (!result ||
+                result.success !== true ||
+                typeof result.address !== "string" ||
+                typeof result.tx !== "string") {
+                throw new Error("Contract deployment was not confirmed");
+            }
+
+            if (!result.address.startsWith("xb")) {
+                throw new Error("Invalid BXS contract address prefix");
+            }
+
             return {
-                success: true,
-                container,
-                removedAt: Date.now()
+                address: result.address,
+                tx: result.tx,
+                resourceId: result.resourceId || null
             };
         });
     }
 
-    // =================================================
-    // CONTRACT DEPLOYMENT
-    // =================================================
+    /*
+    ==========================================
+    VERIFY CONTRACT
+    ==========================================
+    */
 
-    async deployContract() {
-        throw new Error(
-            'Contract deployment requires a blockchain deployment adapter; Docker alone cannot deploy a contract'
-        );
+    async verifyContract(contract) {
+        return this._track(async () => {
+            if (typeof this.handlers.verifyContract !== "function") {
+                throw new Error("BXS contract verifier is not configured");
+            }
+
+            const result = await this.handlers.verifyContract(contract);
+
+            if (!result || result.success !== true) {
+                return false;
+            }
+
+            this.statisticsData.verifications++;
+
+            return true;
+        });
     }
 
-    // =================================================
-    // MIGRATION
-    // =================================================
+    /*
+    ==========================================
+    VERIFY CONTAINER
+    ==========================================
+    */
 
-    async migrate() {
-        this.statisticsData.migrations++;
+    async verify(resource = {}) {
+        return this._track(async () => {
+            const deployment = resource.id
+                ? this.running.get(resource.id)
+                : null;
 
-        return {
-            success: false,
-            migrated: false,
-            reason: 'Migration execution is not configured'
-        };
-    }
+            const identifier = resource.containerId ||
+                deployment?.containerId ||
+                resource.container;
 
-    // =================================================
-    // BACKUP
-    // =================================================
+            if (!identifier) {
+                throw new Error("Container identifier is required");
+            }
 
-    async backup() {
-        this.statisticsData.backups++;
+            const safeIdentifier = /^[a-f0-9]{12,64}$/i.test(identifier)
+                ? this._validateContainerId(identifier)
+                : this._validateName(identifier);
 
-        return {
-            success: false,
-            backedUp: false,
-            reason: 'Backup storage and retention policy must be configured before backup is enabled'
-        };
-    }
-
-    // =================================================
-    // RESTORE
-    // =================================================
-
-    async restore() {
-        this.statisticsData.restores++;
-
-        return {
-            success: false,
-            restored: false,
-            reason: 'Restore requires a verified backup format and an explicit target policy'
-        };
-    }
-
-    // =================================================
-    // ROLLBACK
-    // =================================================
-
-    async rollback() {
-        return {
-            success: false,
-            rolledBack: false,
-            reason: 'Rollback requires a recorded deployment revision and verified recovery image'
-        };
-    }
-
-    // =================================================
-    // HEALTH
-    // =================================================
-
-    async health() {
-        this._assertAvailable();
-
-        const startedAt = Date.now();
-
-        try {
-            await this._run([
-                'info',
-                '--format',
-                '{{.ServerVersion}}'
+            const inspected = await this._json([
+                "inspect",
+                safeIdentifier
             ]);
 
+            const container = inspected[0];
+
+            const verified = Boolean(
+                container &&
+                container.State &&
+                container.State.Running === true
+            );
+
+            this.statisticsData.verifications++;
+
             return {
-                online: true,
-                healthy: true,
-                provider: this.provider,
-                dockerAvailable: true,
-                latency: Date.now() - startedAt,
-                containers: this.running.size,
-                timestamp: Date.now()
+                success: verified,
+                verified,
+                container: container?.Name || null,
+                status: container?.State?.Status || "unknown",
+                health: container?.State?.Health?.Status || null
             };
-        } catch (error) {
-            return {
-                online: false,
-                healthy: false,
-                provider: this.provider,
-                dockerAvailable: false,
-                latency: Date.now() - startedAt,
-                error: error.message,
-                containers: this.running.size,
-                timestamp: Date.now()
-            };
-        }
+        });
     }
 
-    // =================================================
-    // REGISTRY
-    // =================================================
+    /*
+    ==========================================
+    MIGRATION
+    ==========================================
+    */
+
+    async migrate(migration = {}) {
+        return this._track(async () => {
+            if (typeof this.handlers.migrate !== "function") {
+                throw new Error("Docker migration handler is not configured");
+            }
+
+            const result = await this.handlers.migrate(migration);
+
+            if (!result || result.success !== true) {
+                throw new Error("Migration was not confirmed");
+            }
+
+            this.statisticsData.migrations++;
+
+            return result;
+        });
+    }
+
+    /*
+    ==========================================
+    ROLLBACK
+    ==========================================
+    */
+
+    async rollback(deployment = {}) {
+        return this._track(async () => {
+            if (typeof this.handlers.rollback !== "function") {
+                throw new Error("Docker rollback handler is not configured");
+            }
+
+            const result = await this.handlers.rollback(deployment);
+
+            if (!result || result.success !== true) {
+                throw new Error("Rollback was not confirmed");
+            }
+
+            this.emit("rollback", {
+                deploymentId: deployment.id || null
+            });
+
+            return result;
+        });
+    }
+
+    /*
+    ==========================================
+    BACKUP
+    ==========================================
+    */
+
+    async backup(backup = {}) {
+        return this._track(async () => {
+            if (!backup || typeof backup !== "object") {
+                throw new TypeError("Backup request is required");
+            }
+
+            const deployment = backup.id
+                ? this.running.get(backup.id)
+                : null;
+
+            const identifier = backup.containerId ||
+                deployment?.containerId ||
+                backup.container;
+
+            if (!identifier) {
+                throw new Error("Backup container is required");
+            }
+
+            const safeIdentifier = /^[a-f0-9]{12,64}$/i.test(identifier)
+                ? this._validateContainerId(identifier)
+                : this._validateName(identifier);
+
+            const name = backup.name || `bxs-${Date.now()}`;
+
+            if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,120}$/.test(name)) {
+                throw new TypeError("Invalid backup name");
+            }
+
+            const output = await this._exec([
+                "export",
+                safeIdentifier
+            ], {
+                maxBuffer: this.maxBuffer,
+                timeout: this.timeout
+            });
+
+            const buffer = Buffer.from(output.stdout, "utf8");
+
+            if (buffer.length > this.maxBuffer) {
+                throw new Error("Backup exceeds configured maxBuffer");
+            }
+
+            const checksum = crypto
+                .createHash("sha256")
+                .update(buffer)
+                .digest("hex");
+
+            this.statisticsData.backups++;
+
+            return {
+                success: true,
+                file: `${name}.tar`,
+                size: buffer.length,
+                checksum,
+                data: buffer
+            };
+        });
+    }
+
+    /*
+    ==========================================
+    RESTORE
+    ==========================================
+    */
+
+    async restore(restoreRequest = {}) {
+        return this._track(async () => {
+            if (!restoreRequest || typeof restoreRequest !== "object") {
+                throw new TypeError("Restore request is required");
+            }
+
+            const data = restoreRequest.data;
+
+            if (!Buffer.isBuffer(data) ||
+                data.length === 0 ||
+                data.length > this.maxBuffer) {
+                throw new TypeError("A valid backup Buffer is required");
+            }
+
+            const name = this._validateName(
+                restoreRequest.name || `bxs-restore-${Date.now()}`
+            );
+
+            const image = restoreRequest.image || this.image;
+
+            if (typeof image !== "string" ||
+                !/^[a-zA-Z0-9][a-zA-Z0-9._/:@-]{0,254}$/.test(image)) {
+                throw new TypeError("Invalid restore image");
+            }
+
+            const checksum = crypto
+                .createHash("sha256")
+                .update(data)
+                .digest("hex");
+
+            if (restoreRequest.checksum &&
+                restoreRequest.checksum !== checksum) {
+                throw new Error("Backup checksum mismatch");
+            }
+
+            const imported = await this._exec(
+                ["import", "-", image],
+                { timeout: this.timeout }
+            );
+
+            const imageId = imported.stdout.trim();
+
+            if (!imageId.startsWith("sha256:") &&
+                !/^[a-f0-9]{12,64}$/i.test(imageId)) {
+                throw new Error("Docker import did not return a valid image ID");
+            }
+
+            this.statisticsData.restores++;
+
+            return {
+                success: true,
+                image: imageId,
+                name,
+                checksum,
+                restoredAt: Date.now()
+            };
+        });
+    }
+
+    /*
+    ==========================================
+    HEALTH
+    ==========================================
+    */
+
+    async health() {
+        return this._track(async () => {
+            const start = Date.now();
+
+            try {
+                await this._exec([
+                    "info",
+                    "--format",
+                    "{{json .}}"
+                ]);
+
+                const containers = await this._json([
+                    "ps",
+                    "-a",
+                    "--format",
+                    "{{json .}}"
+                ]).catch(async () => {
+                    const result = await this._exec([
+                        "ps",
+                        "-a",
+                        "--format",
+                        "json"
+                    ]);
+
+                    return result.stdout
+                        .split("\n")
+                        .filter(Boolean)
+                        .map(line => JSON.parse(line));
+                });
+
+                return {
+                    online: true,
+                    healthy: true,
+                    provider: "docker",
+                    containers: Array.isArray(containers)
+                        ? containers.length
+                        : this.running.size,
+                    latency: Date.now() - start
+                };
+            } catch (error) {
+                return {
+                    online: false,
+                    healthy: false,
+                    provider: "docker",
+                    containers: this.running.size,
+                    latency: Date.now() - start,
+                    error: error.message
+                };
+            }
+        });
+    }
+
+    /*
+    ==========================================
+    EXISTS / GET / LIST
+    ==========================================
+    */
 
     exists(id) {
+        this._assertActive();
         return this.running.has(id);
     }
 
     get(id) {
+        this._assertActive();
+
         const deployment = this.running.get(id);
 
         return deployment
-            ? { ...deployment, state: { ...deployment.state } }
+            ? structuredClone(deployment)
             : null;
     }
 
     list() {
-        return Array.from(this.running.values()).map(deployment => ({
-            ...deployment,
-            state: { ...deployment.state }
-        }));
+        this._assertActive();
+
+        return Array.from(
+            this.running.values(),
+            item => structuredClone(item)
+        );
     }
 
-    // =================================================
-    // STATISTICS
-    // =================================================
+    /*
+    ==========================================
+    STATISTICS
+    ==========================================
+    */
 
     statistics() {
+        this._assertActive();
+
         return {
             running: this.running.size,
             ...this.statisticsData
         };
     }
 
+    /*
+    ==========================================
+    HEALTH STATUS
+    ==========================================
+    */
+
     healthStatus() {
+        this._assertActive();
+
         return {
-            online: !this.destroyed,
-            provider: this.provider,
-            version: this.version,
+            online: this.initialized,
+            provider: "docker",
+            network: this.network,
             statistics: this.statistics(),
             timestamp: Date.now()
         };
     }
 
-    // =================================================
-    // DESTROY
-    // =================================================
+    /*
+    ==========================================
+    DESTROY
+    ==========================================
+    */
 
-    async destroy(options = {}) {
-        if (this.destroyed) {
-            return true;
-        }
+    async destroy() {
+        if (this.destroyed) return true;
 
-        if (options.removeContainers === true) {
-            const deployments = this.list();
-
-            for (const deployment of deployments) {
-                try {
-                    await this.remove(deployment.id);
-                } catch {
-                    // Continue cleanup; do not hide remaining deployments.
-                }
-            }
-        }
+        await Promise.allSettled(
+            Array.from(this.operations)
+        );
 
         this.destroyed = true;
+
+        this.running.clear();
+        this.locks.clear();
+
+        this.removeAllListeners();
 
         return true;
     }
