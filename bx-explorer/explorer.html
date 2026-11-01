@@ -1,553 +1,685 @@
+
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
-<meta name="description" content="BX Explorer - Blockchain Explorer">
+    <meta
+        name="description"
+        content="BX Explorer - BXS Network Blockchain Explorer"
+    >
 
-<title>BX Explorer</title>
+    <meta name="theme-color" content="#101827">
+    <meta name="color-scheme" content="dark">
 
-<link rel="stylesheet" href="explorer.css">
+    <title>BX Explorer | BXS Network</title>
+
+    <link rel="stylesheet" href="explorer.css">
 
 </head>
+
 <body>
 
-<header class="explorer-header">
+    <a class="skip-link" href="#main-content">
+        Skip to content
+    </a>
+
+    <header class="explorer-header">
+
+        <div class="explorer-brand">
+
+            <h1>BX Explorer</h1>
+
+            <span>
+                Explore BX Chain
+            </span>
+
+        </div>
+
+        <nav
+            class="explorer-nav"
+            aria-label="Main navigation"
+        >
+
+            <a href="#dashboard">Dashboard</a>
+            <a href="#blocks">Blocks</a>
+            <a href="#transactions">Transactions</a>
+            <a href="#wallets">Wallets</a>
+            <a href="#contracts">Contracts</a>
+            <a href="#projects">Projects</a>
+            <a href="#validators">Validators</a>
+            <a href="#assets">Assets</a>
+            <a href="#governance">DAO</a>
+            <a href="#treasury">Treasury</a>
+
+        </nav>
+
+        <div class="explorer-actions">
+
+            <span
+                id="lastUpdated"
+                aria-live="polite"
+            >
+                Not updated
+            </span>
+
+            <button
+                id="refreshBtn"
+                type="button"
+                aria-label="Refresh explorer data"
+            >
+                Refresh
+            </button>
+
+        </div>
+
+    </header>
+
+    <main
+        id="main-content"
+        class="explorer-main"
+    >
+
+        <!-- SEARCH -->
+
+        <section
+            class="hero"
+            aria-labelledby="hero-title"
+        >
+
+            <div class="hero-content">
+
+                <h2 id="hero-title">
+                    BX Chain Explorer
+                </h2>
+
+                <p>
+                    Search blocks, transactions, wallets,
+                    contracts, validators, DAOs, projects
+                    and ecosystem assets.
+                </p>
+
+            </div>
+
+            <form
+                id="globalSearchForm"
+                class="search-container"
+                role="search"
+            >
+
+                <label
+                    class="visually-hidden"
+                    for="globalSearch"
+                >
+                    Search BX Chain
+                </label>
+
+                <input
+                    type="search"
+                    id="globalSearch"
+                    name="query"
+                    placeholder="Search block, transaction, wallet, contract..."
+                    autocomplete="off"
+                    maxlength="256"
+                    required
+                >
+
+                <button
+                    id="searchBtn"
+                    type="submit"
+                >
+                    Search
+                </button>
+
+            </form>
+
+            <div
+                id="searchResults"
+                aria-live="polite"
+                aria-atomic="true"
+            ></div>
+
+        </section>
+
+        <!-- DASHBOARD -->
+
+        <section
+            id="dashboard"
+            class="stats-grid"
+            aria-label="Network statistics"
+        >
+
+            <div class="stat-card">
+                <span>Latest Block</span>
+                <h3 id="latestBlock">0</h3>
+            </div>
+
+            <div class="stat-card">
+                <span>Total Transactions</span>
+                <h3 id="totalTransactions">0</h3>
+            </div>
+
+            <div class="stat-card">
+                <span>Wallets</span>
+                <h3 id="walletCount">0</h3>
+            </div>
+
+            <div class="stat-card">
+                <span>Contracts</span>
+                <h3 id="contractCount">0</h3>
+            </div>
+
+            <div class="stat-card">
+                <span>Projects</span>
+                <h3 id="projectCount">0</h3>
+            </div>
+
+            <div class="stat-card">
+                <span>Validators</span>
+                <h3 id="validatorCount">0</h3>
+            </div>
+
+        </section>
+
+        <!-- NETWORK OVERVIEW -->
+
+        <section
+            class="panel"
+            aria-labelledby="network-heading"
+        >
+
+            <div class="panel-header">
+                <h2 id="network-heading">
+                    Network Overview
+                </h2>
+            </div>
+
+            <div class="info-grid">
+
+                <div class="info-card">
+                    <label>Network</label>
+                    <p id="networkName">BX Chain</p>
+                </div>
+
+                <div class="info-card">
+                    <label>Status</label>
+                    <p
+                        id="networkStatus"
+                        role="status"
+                        aria-live="polite"
+                    >
+                        UNKNOWN
+                    </p>
+                </div>
+
+                <div class="info-card">
+                    <label>TPS</label>
+                    <p id="networkTPS">0</p>
+                </div>
+
+                <div class="info-card">
+                    <label>Supply</label>
+                    <p id="networkSupply">
+                        Not available
+                    </p>
+                </div>
+
+                <div class="info-card">
+                    <label>Decimals</label>
+                    <p id="networkDecimals">
+                        Not available
+                    </p>
+                </div>
+
+                <div class="info-card">
+                    <label>Standard</label>
+                    <p id="networkStandard">
+                        BX12
+                    </p>
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- BLOCKS -->
+
+        <section
+            id="blocks"
+            class="panel"
+            aria-labelledby="blocks-heading"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="blocks-heading">
+                    Latest Blocks
+                </h2>
+
+            </div>
+
+            <div class="table-container">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th scope="col">Height</th>
+                            <th scope="col">Hash</th>
+                            <th scope="col">Validator</th>
+                            <th scope="col">TX</th>
+                            <th scope="col">Time</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="blocksTable">
+                        <tr>
+                            <td colspan="5">
+                                Waiting for blockchain data...
+                            </td>
+                        </tr>
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        <!-- TRANSACTIONS -->
+
+        <section
+            id="transactions"
+            class="panel"
+            aria-labelledby="transactions-heading"
+        >
 
-<div class="explorer-brand">
+            <div class="panel-header">
 
-<h1>BX Explorer</h1>
+                <h2 id="transactions-heading">
+                    Latest Transactions
+                </h2>
+
+            </div>
+
+            <div class="table-container">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th scope="col">Hash</th>
+                            <th scope="col">From</th>
+                            <th scope="col">To</th>
+                            <th scope="col">Amount</th>
+                            <th scope="col">Fee</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="transactionsTable">
+                        <tr>
+                            <td colspan="5">
+                                Waiting for transaction data...
+                            </td>
+                        </tr>
+                    </tbody>
+
+                </table>
+
+            </div>
 
-<span>
-Explore BX Chain
-</span>
+        </section>
+
+        <!-- WALLETS -->
 
-</div>
+        <section
+            id="wallets"
+            class="panel"
+            aria-labelledby="wallets-heading"
+        >
 
-<nav class="explorer-nav">
+            <div class="panel-header">
 
-<a href="#dashboard">Dashboard</a>
-<a href="#blocks">Blocks</a>
-<a href="#transactions">Transactions</a>
-<a href="#wallets">Wallets</a>
-<a href="#contracts">Contracts</a>
-<a href="#projects">Projects</a>
-<a href="#validators">Validators</a>
+                <h2 id="wallets-heading">
+                    Wallet Registry
+                </h2>
 
-</nav>
+            </div>
 
-<div class="explorer-actions">
+            <div class="table-container">
 
-<button id="refreshBtn">
-Refresh
-</button>
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th scope="col">Address</th>
+                            <th scope="col">Balance</th>
+                            <th scope="col">Transactions</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
 
-</div>
+                    <tbody id="walletTable">
+                        <tr>
+                            <td colspan="4">
+                                Waiting for wallet data...
+                            </td>
+                        </tr>
+                    </tbody>
 
-</header>
+                </table>
 
-<main class="explorer-main">
+            </div>
 
-<section class="hero">
+        </section>
 
-<div class="hero-content">
+        <!-- CONTRACTS -->
 
-<h2>
-BX Chain Explorer
-</h2>
+        <section
+            id="contracts"
+            class="panel"
+            aria-labelledby="contracts-heading"
+        >
 
-<p>
-Search blocks, transactions, wallets, contracts,
-validators, DAOs, projects and ecosystem assets.
-</p>
+            <div class="panel-header">
 
-</div>
+                <h2 id="contracts-heading">
+                    Contract Registry
+                </h2>
 
-<div class="search-container">
+            </div>
 
-<input
-type="text"
-id="globalSearch"
-placeholder="Search block, tx, wallet, contract..."
-autocomplete="off"
->
+            <div class="table-container">
 
-<button id="searchBtn">
-Search
-</button>
+                <table>
 
-</div>
+                    <thead>
+                        <tr>
+                            <th scope="col">Contract</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
 
-</section>
+                    <tbody id="contractTable">
+                        <tr>
+                            <td colspan="4">
+                                Waiting for contract data...
+                            </td>
+                        </tr>
+                    </tbody>
 
-<section
-id="dashboard"
-class="stats-grid"
->
+                </table>
 
-<div class="stat-card">
+            </div>
 
-<span>Latest Block</span>
+        </section>
 
-<h3 id="latestBlock">
-0
-</h3>
+        <!-- PROJECTS -->
 
-</div>
+        <section
+            id="projects"
+            class="panel"
+            aria-labelledby="projects-heading"
+        >
 
-<div class="stat-card">
+            <div class="panel-header">
 
-<span>Total Transactions</span>
+                <h2 id="projects-heading">
+                    Project Registry
+                </h2>
 
-<h3 id="totalTransactions">
-0
-</h3>
+            </div>
 
-</div>
+            <div class="table-container">
 
-<div class="stat-card">
+                <table>
 
-<span>Wallets</span>
+                    <thead>
+                        <tr>
+                            <th scope="col">ID</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Category</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
 
-<h3 id="walletCount">
-0
-</h3>
+                    <tbody id="projectTable">
+                        <tr>
+                            <td colspan="4">
+                                Waiting for project data...
+                            </td>
+                        </tr>
+                    </tbody>
 
-</div>
+                </table>
 
-<div class="stat-card">
+            </div>
 
-<span>Contracts</span>
+        </section>
 
-<h3 id="contractCount">
-0
-</h3>
+        <!-- ASSETS -->
 
-</div>
+        <section
+            id="assets"
+            class="panel"
+            aria-labelledby="assets-heading"
+        >
 
-<div class="stat-card">
+            <div class="panel-header">
 
-<span>Projects</span>
+                <h2 id="assets-heading">
+                    Asset Registry
+                </h2>
 
-<h3 id="projectCount">
-0
-</h3>
+            </div>
 
-</div>
+            <div class="table-container">
 
-<div class="stat-card">
+                <table>
 
-<span>Validators</span>
+                    <thead>
+                        <tr>
+                            <th scope="col">Asset ID</th>
+                            <th scope="col">Symbol</th>
+                            <th scope="col">Supply</th>
+                            <th scope="col">Owner</th>
+                        </tr>
+                    </thead>
 
-<h3 id="validatorCount">
-0
-</h3>
+                    <tbody id="assetTable">
+                        <tr>
+                            <td colspan="4">
+                                Waiting for asset data...
+                            </td>
+                        </tr>
+                    </tbody>
 
-</div>
+                </table>
 
-</section>
+            </div>
 
-<section class="panel">
+        </section>
 
-<div class="panel-header">
+        <!-- GOVERNANCE -->
 
-<h2>
-Network Overview
-</h2>
+        <section
+            id="governance"
+            class="panel"
+            aria-labelledby="governance-heading"
+        >
 
-</div>
+            <div class="panel-header">
 
-<div class="info-grid">
+                <h2 id="governance-heading">
+                    DAO Registry
+                </h2>
 
-<div class="info-card">
-<label>Network</label>
-<p>BX Chain</p>
-</div>
+            </div>
 
-<div class="info-card">
-<label>Status</label>
-<p id="networkStatus">
-ONLINE
-</p>
-</div>
+            <div class="table-container">
 
-<div class="info-card">
-<label>TPS</label>
-<p id="networkTPS">
-0
-</p>
-</div>
+                <table>
 
-<div class="info-card">
-<label>Supply</label>
-<p>
-1,000,000,000 BX
-</p>
-</div>
+                    <thead>
+                        <tr>
+                            <th scope="col">DAO ID</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Members</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
 
-<div class="info-card">
-<label>Decimals</label>
-<p>
-12
-</p>
-</div>
+                    <tbody id="daoTable">
+                        <tr>
+                            <td colspan="4">
+                                Waiting for DAO data...
+                            </td>
+                        </tr>
+                    </tbody>
 
-<div class="info-card">
-<label>Standard</label>
-<p>
-BX12
-</p>
-</div>
+                </table>
 
-</div>
+            </div>
 
-</section>
+        </section>
 
-<section
-id="blocks"
-class="panel"
->
+        <!-- VALIDATORS -->
 
-<div class="panel-header">
+        <section
+            id="validators"
+            class="panel"
+            aria-labelledby="validators-heading"
+        >
 
-<h2>
-Latest Blocks
-</h2>
+            <div class="panel-header">
 
-</div>
+                <h2 id="validators-heading">
+                    Validators
+                </h2>
 
-<table>
+            </div>
 
-<thead>
+            <div class="table-container">
 
-<tr>
-<th>Height</th>
-<th>Hash</th>
-<th>Validator</th>
-<th>TX</th>
-<th>Time</th>
-</tr>
+                <table>
 
-</thead>
+                    <thead>
+                        <tr>
+                            <th scope="col">Validator</th>
+                            <th scope="col">Stake</th>
+                            <th scope="col">Blocks</th>
+                            <th scope="col">Uptime</th>
+                        </tr>
+                    </thead>
 
-<tbody id="blocksTable"></tbody>
+                    <tbody id="validatorTable">
+                        <tr>
+                            <td colspan="4">
+                                Waiting for validator data...
+                            </td>
+                        </tr>
+                    </tbody>
 
-</table>
+                </table>
 
-</section>
+            </div>
 
-<section
-id="transactions"
-class="panel"
->
+        </section>
 
-<div class="panel-header">
+        <!-- TREASURY -->
 
-<h2>
-Latest Transactions
-</h2>
+        <section
+            id="treasury"
+            class="panel"
+            aria-labelledby="treasury-heading"
+        >
 
-</div>
+            <div class="panel-header">
 
-<table>
+                <h2 id="treasury-heading">
+                    Treasury
+                </h2>
 
-<thead>
+            </div>
 
-<tr>
-<th>Hash</th>
-<th>From</th>
-<th>To</th>
-<th>Amount</th>
-<th>Fee</th>
-</tr>
+            <div class="info-grid">
 
-</thead>
+                <div class="info-card">
+                    <label>Address</label>
+                    <p id="treasuryAddress">
+                        Not available
+                    </p>
+                </div>
 
-<tbody id="transactionsTable"></tbody>
+                <div class="info-card">
+                    <label>Balance</label>
+                    <p id="treasuryBalance">
+                        Not available
+                    </p>
+                </div>
 
-</table>
+                <div class="info-card">
+                    <label>Actions</label>
+                    <p id="treasuryActions">0</p>
+                </div>
 
-</section>
+            </div>
 
-<section
-id="wallets"
-class="panel"
->
+        </section>
 
-<div class="panel-header">
+        <!-- LOGS -->
 
-<h2>
-Wallet Registry
-</h2>
+        <section
+            class="panel"
+            aria-labelledby="logs-heading"
+        >
 
-</div>
+            <div class="panel-header">
 
-<table>
+                <h2 id="logs-heading">
+                    Explorer Logs
+                </h2>
 
-<thead>
+            </div>
 
-<tr>
-<th>Address</th>
-<th>Balance</th>
-<th>Transactions</th>
-<th>Status</th>
-</tr>
+            <div
+                id="explorerLogs"
+                class="explorer-logs"
+                role="log"
+                aria-live="polite"
+                aria-relevant="additions text"
+            >
 
-</thead>
+                <div class="log-item">
+                    BX Explorer Ready
+                </div>
 
-<tbody id="walletTable"></tbody>
+            </div>
 
-</table>
+        </section>
 
-</section>
+    </main>
 
-<section
-id="contracts"
-class="panel"
->
+    <footer class="explorer-footer">
 
-<div class="panel-header">
+        <div>BX Explorer</div>
+        <div>BX Chain</div>
+        <div>BX12 Standard</div>
+        <div>Powered By BXS Network</div>
 
-<h2>
-Contract Registry
-</h2>
+    </footer>
 
-</div>
+    <!-- Existing application scripts -->
 
-<table>
+    <script src="../core/app.js" defer></script>
+    <script src="../core/language.js" defer></script>
+    <script src="../core/translator.js" defer></script>
+    <script src="../core/rtl.js" defer></script>
 
-<thead>
-
-<tr>
-<th>Contract</th>
-<th>Name</th>
-<th>Type</th>
-<th>Status</th>
-</tr>
-
-</thead>
-
-<tbody id="contractTable"></tbody>
-
-</table>
-
-</section>
-
-<section
-id="projects"
-class="panel"
->
-
-<div class="panel-header">
-
-<h2>
-Project Registry
-</h2>
-
-</div>
-
-<table>
-
-<thead>
-
-<tr>
-<th>ID</th>
-<th>Name</th>
-<th>Category</th>
-<th>Status</th>
-</tr>
-
-</thead>
-
-<tbody id="projectTable"></tbody>
-
-</table>
-
-</section>
-
-<section
-class="panel"
->
-
-<div class="panel-header">
-
-<h2>
-Asset Registry
-</h2>
-
-</div>
-
-<table>
-
-<thead>
-
-<tr>
-<th>Asset ID</th>
-<th>Symbol</th>
-<th>Supply</th>
-<th>Owner</th>
-</tr>
-
-</thead>
-
-<tbody id="assetTable"></tbody>
-
-</table>
-
-</section>
-
-<section
-class="panel"
->
-
-<div class="panel-header">
-
-<h2>
-DAO Registry
-</h2>
-
-</div>
-
-<table>
-
-<thead>
-
-<tr>
-<th>DAO ID</th>
-<th>Name</th>
-<th>Members</th>
-<th>Status</th>
-</tr>
-
-</thead>
-
-<tbody id="daoTable"></tbody>
-
-</table>
-
-</section>
-
-<section
-id="validators"
-class="panel"
->
-
-<div class="panel-header">
-
-<h2>
-Validators
-</h2>
-
-</div>
-
-<table>
-
-<thead>
-
-<tr>
-<th>Validator</th>
-<th>Stake</th>
-<th>Blocks</th>
-<th>Uptime</th>
-</tr>
-
-</thead>
-
-<tbody id="validatorTable"></tbody>
-
-</table>
-
-</section>
-
-<section class="panel">
-
-<div class="panel-header">
-
-<h2>
-Treasury
-</h2>
-
-</div>
-
-<div class="info-grid">
-
-<div class="info-card">
-<label>Address</label>
-<p id="treasuryAddress">
-bxt0000000000000000000000000000000000000
-</p>
-</div>
-
-<div class="info-card">
-<label>Balance</label>
-<p id="treasuryBalance">
-0 BX
-</p>
-</div>
-
-<div class="info-card">
-<label>Actions</label>
-<p id="treasuryActions">
-0
-</p>
-</div>
-
-</div>
-
-</section>
-
-<section class="panel">
-
-<div class="panel-header">
-
-<h2>
-Explorer Logs
-</h2>
-
-</div>
-
-<div
-id="explorerLogs"
-class="explorer-logs"
->
-
-<div class="log-item">
-BX Explorer Ready
-</div>
-
-</div>
-
-</section>
-
-</main>
-
-<footer class="explorer-footer">
-
-<div>
-BX Explorer
-</div>
-
-<div>
-BX Chain
-</div>
-
-<div>
-BX12 Standard
-</div>
-
-<div>
-Powered By BXS Network
-</div>
-
-</footer>
-
-<script src="../core/app.js"></script>
-<script src="../core/language.js"></script>
-<script src="../core/translator.js"></script>
-<script src="../core/rtl.js"></script>
-
-<script src="explorer.js"></script>
+    <script src="explorer.js" defer></script>
 
 </body>
 </html>
