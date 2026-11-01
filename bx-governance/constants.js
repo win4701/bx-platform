@@ -1,157 +1,286 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 GOVERNANCE CONSTANTS
-Version: 3.0.0
+Version: 4.2.0
+====================================================
+
+Features:
+- Immutable constants
+- Proposal lifecycle states
+- Voting definitions
+- Member and delegate states
+- Execution states
+- Treasury operation types
+- Governance event names
+- Browser and CommonJS compatibility
+- Constant validation helpers
+
 ====================================================
 */
 
-const GovernanceConstants = Object.freeze({
+(function initializeGovernanceConstants(root) {
 
-    VERSION:
-        "3.0.0",
+    const VERSION = "4.2.0";
 
-    MODULE:
-        "governance",
+    // ================================================
+    // CONSTANT DEFINITIONS
+    // ================================================
 
-    API:
-        "/api/governance",
+    const DEFINITIONS = {
+        VERSION,
 
-    NETWORK:
-        "BX Mainnet",
+        MODULE: "governance",
 
-    TOKEN:
-        "BX",
+        API: "/api/governance",
 
-    CURRENCY:
-        "USDC",
+        NETWORK: "BX Mainnet",
 
-    PROPOSAL: Object.freeze({
+        TOKEN: "BX",
 
-        DRAFT:
-            "draft",
+        CURRENCY: "USDC",
 
-        PENDING:
-            "pending",
+        PROPOSAL: {
+            DRAFT: "draft",
+            PENDING: "pending",
+            ACTIVE: "active",
+            VOTING: "voting",
+            APPROVED: "approved",
+            REJECTED: "rejected",
+            EXECUTED: "executed",
+            CANCELLED: "cancelled",
+            EXPIRED: "expired"
+        },
 
-        ACTIVE:
-            "active",
+        VOTE: {
+            YES: "yes",
+            NO: "no",
+            ABSTAIN: "abstain"
+        },
 
-        VOTING:
-            "voting",
+        MEMBER: {
+            ACTIVE: "active",
+            INACTIVE: "inactive",
+            SUSPENDED: "suspended"
+        },
 
-        APPROVED:
-            "approved",
+        DELEGATE: {
+            ACTIVE: "active",
+            REVOKED: "revoked"
+        },
 
-        REJECTED:
-            "rejected",
+        EXECUTION: {
+            PENDING: "pending",
+            RUNNING: "running",
+            SUCCESS: "success",
+            FAILED: "failed"
+        },
 
-        EXECUTED:
-            "executed",
+        TREASURY: {
+            DEPOSIT: "deposit",
+            WITHDRAW: "withdraw",
+            TRANSFER: "transfer"
+        },
 
-        CANCELLED:
-            "cancelled",
+        EVENTS: {
+            READY: "ready",
+            LOAD: "load",
+            REFRESH: "refresh",
+            CREATE: "create",
+            UPDATE: "update",
+            DELETE: "delete",
+            VOTE: "vote",
+            EXECUTE: "execute"
+        }
+    };
 
-        EXPIRED:
-            "expired"
+    // ================================================
+    // IMMUTABLE OBJECT HELPER
+    // ================================================
 
-    }),
+    function deepFreeze(value, seen = new WeakSet()) {
 
-    VOTE: Object.freeze({
+        if (
+            value === null ||
+            typeof value !== "object" ||
+            seen.has(value)
+        ) {
+            return value;
+        }
 
-        YES:
-            "yes",
+        seen.add(value);
 
-        NO:
-            "no",
+        for (const key of Reflect.ownKeys(value)) {
+            deepFreeze(value[key], seen);
+        }
 
-        ABSTAIN:
-            "abstain"
+        return Object.freeze(value);
+    }
 
-    }),
+    const GovernanceConstants = deepFreeze(DEFINITIONS);
 
-    MEMBER: Object.freeze({
+    // ================================================
+    // VALIDATION HELPERS
+    // ================================================
 
-        ACTIVE:
-            "active",
+    function isValidGroup(group) {
+        return Object.prototype.hasOwnProperty.call(
+            GovernanceConstants,
+            group
+        ) && (
+            GovernanceConstants[group] !== null &&
+            typeof GovernanceConstants[group] === "object"
+        );
+    }
 
-        INACTIVE:
-            "inactive",
+    function hasValue(group, value) {
 
-        SUSPENDED:
-            "suspended"
+        if (!isValidGroup(group)) {
+            return false;
+        }
 
-    }),
+        return Object.values(
+            GovernanceConstants[group]
+        ).includes(value);
+    }
 
-    DELEGATE: Object.freeze({
+    function isProposalStatus(value) {
+        return hasValue("PROPOSAL", value);
+    }
 
-        ACTIVE:
-            "active",
+    function isVote(value) {
+        return hasValue("VOTE", value);
+    }
 
-        REVOKED:
-            "revoked"
+    function isMemberStatus(value) {
+        return hasValue("MEMBER", value);
+    }
 
-    }),
+    function isDelegateStatus(value) {
+        return hasValue("DELEGATE", value);
+    }
 
-    EXECUTION: Object.freeze({
+    function isExecutionStatus(value) {
+        return hasValue("EXECUTION", value);
+    }
 
-        PENDING:
-            "pending",
+    function isTreasuryOperation(value) {
+        return hasValue("TREASURY", value);
+    }
 
-        RUNNING:
-            "running",
+    function isEvent(value) {
+        return hasValue("EVENTS", value);
+    }
 
-        SUCCESS:
-            "success",
+    // ================================================
+    // LOOKUP HELPERS
+    // ================================================
 
-        FAILED:
-            "failed"
+    function getGroup(group) {
 
-    }),
+        if (!Object.prototype.hasOwnProperty.call(
+            GovernanceConstants,
+            group
+        )) {
+            return null;
+        }
 
-    TREASURY: Object.freeze({
+        const value = GovernanceConstants[group];
 
-        DEPOSIT:
-            "deposit",
+        if (
+            value === null ||
+            typeof value !== "object"
+        ) {
+            return null;
+        }
 
-        WITHDRAW:
-            "withdraw",
+        return value;
+    }
 
-        TRANSFER:
-            "transfer"
+    function getValue(group, key) {
 
-    }),
+        const values = getGroup(group);
 
-    EVENTS: Object.freeze({
+        if (!values) {
+            return null;
+        }
 
-        READY:
-            "ready",
+        return Object.prototype.hasOwnProperty.call(
+            values,
+            key
+        )
+            ? values[key]
+            : null;
+    }
 
-        LOAD:
-            "load",
+    // ================================================
+    // PUBLIC API
+    // ================================================
 
-        REFRESH:
-            "refresh",
+    const ConstantsAPI = Object.freeze({
 
-        CREATE:
-            "create",
+        VERSION,
 
-        UPDATE:
-            "update",
+        isValidGroup,
 
-        DELETE:
-            "delete",
+        hasValue,
 
-        VOTE:
-            "vote",
+        isProposalStatus,
 
-        EXECUTE:
-            "execute"
+        isVote,
 
-    })
+        isMemberStatus,
 
-});
+        isDelegateStatus,
 
-window.GovernanceConstants = GovernanceConstants;
+        isExecutionStatus,
+
+        isTreasuryOperation,
+
+        isEvent,
+
+        getGroup,
+
+        getValue
+
+    });
+
+    // ================================================
+    // BROWSER EXPORT
+    // ================================================
+
+    if (root) {
+
+        root.GovernanceConstants = GovernanceConstants;
+
+        root.GovernanceConstantsAPI = ConstantsAPI;
+
+    }
+
+    // ================================================
+    // COMMONJS EXPORT
+    // ================================================
+
+    if (
+        typeof module !== "undefined" &&
+        module.exports
+    ) {
+
+        module.exports = GovernanceConstants;
+
+        module.exports.Constants = GovernanceConstants;
+
+        module.exports.API = ConstantsAPI;
+
+    }
+
+})(
+    typeof window !== "undefined"
+        ? window
+        : typeof globalThis !== "undefined"
+            ? globalThis
+            : null
+);
