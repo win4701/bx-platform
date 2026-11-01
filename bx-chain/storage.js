@@ -12,9 +12,9 @@ Version: 4.2.0
 - Persistent backend support
 - Memory fallback
 - V3 legacy read compatibility
-- Per-key update locking
-- Safer batch operations
-- TTL cache support
+- Per-key operation locking
+- Safer batch operations with rollback
+- TTL expiration on read
 - BigInt-safe increment
 - Event subscriptions
 - Storage error reporting
@@ -27,7 +27,7 @@ removeItem(key)
 key(index)
 length
 
-The backend methods may be synchronous or asynchronous.
+Backend methods may be synchronous or asynchronous.
 ====================================================
 */
 
@@ -48,12 +48,10 @@ class ChainStorage {
     static serialize = true;
 
     static _locks = new Map();
-    static _getOrSetLocks = new Map();
-
     static _envelopeMarker = "__bx_chain_storage_v4__";
 
     // ==============================================
-    // STORAGE KEY
+    // KEYS
     // ==============================================
 
     static get storageKey() {
@@ -78,6 +76,15 @@ class ChainStorage {
     }
 
     static legacyKey(key) {
+        if (
+            typeof key !== "string" ||
+            !key.trim()
+        ) {
+            throw new TypeError(
+                "Storage key must be a non-empty string"
+            );
+        }
+
         return `${this.legacyStorageKey}${key.trim()}`;
     }
 
@@ -91,11 +98,7 @@ class ChainStorage {
                 return null;
             }
 
-            const storage = globalThis.localStorage;
-
-            if (!storage) return null;
-
-            return storage;
+            return globalThis.localStorage || null;
         } catch {
             return null;
         }
@@ -235,11 +238,7 @@ class ChainStorage {
             return null;
         }
 
-        if (!this.serialize) {
-            return raw;
-        }
-
-        if (typeof raw !== "string") {
+        if (!this.serialize || typeof raw !== "string") {
             return raw;
         }
 
@@ -270,6 +269,10 @@ class ChainStorage {
         return parsed;
     }
 
+    // ==============================================
+    // TTL
+    // ==============================================
+
     static _encodeTTL(value, expiresAt) {
         return {
             [this._envelopeMarker]: true,
@@ -299,8 +302,19 @@ class ChainStorage {
         };
     }
 
+    static _isExpiredTTL(decoded) {
+        if (!decoded.isTTL) {
+            return false;
+        }
+
+        return (
+            !Number.isFinite(decoded.expiresAt) ||
+            decoded.expiresAt <= Date.now()
+        );
+    }
+
     // ==============================================
-    // INTERNAL READ / WRITE
+    // RAW STORAGE
     // ==============================================
 
     static async _readRaw(fullKey) {
@@ -344,15 +358,61 @@ class ChainStorage {
         this.memory.delete(fullKey);
     }
 
-    static async _readValue(fullKey) {
+    static async _readDecoded(fullKey) {
         const raw = await this._readRaw(fullKey);
 
         if (raw === null || raw === undefined) {
-            return null;
+            return {
+                found: false,
+                value: null
+            };
         }
 
-        return this.decode(raw);
+        const value = this.decode(raw);
+        const ttl = this._decodeTTL(value);
+
+        if (this._isExpiredTTL(ttl)) {
+            await this._removeRaw(fullKey);
+
+            return {
+                found: false,
+                value: null,
+                expired: true
+            };
+        }
+
+        return {
+            found: true,
+            value: ttl.isTTL ? ttl.value : value
+        };
     }
+
+    static async _readWithLegacy(key) {
+        const currentKey = this.key(key);
+
+        const current = await this._readDecoded(currentKey);
+
+        if (current.found) {
+            return current;
+        }
+
+        const legacyKey = this.legacyKey(key);
+
+        const legacy = await this._readDecoded(legacyKey);
+
+        if (legacy.found) {
+            return legacy;
+        }
+
+        return {
+            found: false,
+            value: null
+        };
+    }
+
+    // ==============================================
+    // ERROR HANDLING
+    // ==============================================
 
     static _recordError(operation, key, error) {
         this.lastError = error;
@@ -369,8 +429,8 @@ class ChainStorage {
     // ==============================================
 
     static async _withKeyLock(key, callback) {
-        const previous = this._locks.get(key) ??
-            Promise.resolve();
+        const previous =
+            this._locks.get(key) || Promise.resolve();
 
         let release;
 
@@ -391,6 +451,23 @@ class ChainStorage {
                 this._locks.delete(key);
             }
         }
+    }
+
+    static async _withMultipleLocks(keys, callback) {
+        const uniqueKeys = [...new Set(keys)].sort();
+
+        const acquire = async index => {
+            if (index >= uniqueKeys.length) {
+                return callback();
+            }
+
+            return this._withKeyLock(
+                uniqueKeys[index],
+                () => acquire(index + 1)
+            );
+        };
+
+        return acquire(0);
     }
 
     // ==============================================
@@ -416,7 +493,9 @@ class ChainStorage {
     static off(eventName, callback) {
         const callbacks = this.events.get(eventName);
 
-        if (!callbacks) return false;
+        if (!callbacks) {
+            return false;
+        }
 
         const removed = callbacks.delete(callback);
 
@@ -430,7 +509,9 @@ class ChainStorage {
     static emit(eventName, payload) {
         const callbacks = this.events.get(eventName);
 
-        if (!callbacks) return;
+        if (!callbacks) {
+            return;
+        }
 
         for (const callback of [...callbacks]) {
             try {
@@ -478,30 +559,16 @@ class ChainStorage {
     // ==============================================
 
     static async get(key, fallback = null) {
-        const fullKey = this.key(key);
+        this.key(key);
 
         try {
-            let raw = await this._readRaw(fullKey);
+            const result = await this._readWithLegacy(key);
 
-            // Read-only compatibility with V3 data.
-            if (raw === null || raw === undefined) {
-                raw = await this._readRaw(
-                    this.legacyKey(key)
-                );
-            }
-
-            if (raw === null || raw === undefined) {
-                return fallback;
-            }
-
-            const value = this.decode(raw);
-
-            return value === null
-                ? fallback
-                : value;
+            return result.found
+                ? result.value
+                : fallback;
         } catch (error) {
             this._recordError("get", key, error);
-
             return fallback;
         }
     }
@@ -511,26 +578,14 @@ class ChainStorage {
     // ==============================================
 
     static async getStrict(key, fallback = null) {
-        const fullKey = this.key(key);
+        this.key(key);
 
         try {
-            let raw = await this._readRaw(fullKey);
+            const result = await this._readWithLegacy(key);
 
-            if (raw === null || raw === undefined) {
-                raw = await this._readRaw(
-                    this.legacyKey(key)
-                );
-            }
-
-            if (raw === null || raw === undefined) {
-                return fallback;
-            }
-
-            const value = this.decode(raw);
-
-            return value === null
-                ? fallback
-                : value;
+            return result.found
+                ? result.value
+                : fallback;
         } catch (error) {
             this._recordError("getStrict", key, error);
             throw error;
@@ -544,20 +599,21 @@ class ChainStorage {
     static async set(key, value) {
         const fullKey = this.key(key);
 
-        try {
-            const encoded = this.encode(value);
+        return this._withKeyLock(fullKey, async () => {
+            try {
+                const encoded = this.encode(value);
 
-            await this._writeRaw(fullKey, encoded);
+                await this._writeRaw(fullKey, encoded);
 
-            this.lastError = null;
+                this.lastError = null;
+                this.notifyChange("set", key, value);
 
-            this.notifyChange("set", key, value);
-
-            return true;
-        } catch (error) {
-            this._recordError("set", key, error);
-            return false;
-        }
+                return true;
+            } catch (error) {
+                this._recordError("set", key, error);
+                return false;
+            }
+        });
     }
 
     // ==============================================
@@ -567,19 +623,21 @@ class ChainStorage {
     static async setStrict(key, value) {
         const fullKey = this.key(key);
 
-        try {
-            const encoded = this.encode(value);
+        return this._withKeyLock(fullKey, async () => {
+            try {
+                const encoded = this.encode(value);
 
-            await this._writeRaw(fullKey, encoded);
+                await this._writeRaw(fullKey, encoded);
 
-            this.lastError = null;
-            this.notifyChange("set", key, value);
+                this.lastError = null;
+                this.notifyChange("set", key, value);
 
-            return true;
-        } catch (error) {
-            this._recordError("setStrict", key, error);
-            throw error;
-        }
+                return true;
+            } catch (error) {
+                this._recordError("setStrict", key, error);
+                throw error;
+            }
+        });
     }
 
     // ==============================================
@@ -589,17 +647,22 @@ class ChainStorage {
     static async remove(key) {
         const fullKey = this.key(key);
 
-        try {
-            await this._removeRaw(fullKey);
+        return this._withKeyLock(fullKey, async () => {
+            try {
+                await this._removeRaw(fullKey);
 
-            this.lastError = null;
-            this.notifyChange("remove", key, null);
+                // Remove the legacy copy too, if present.
+                await this._removeRaw(this.legacyKey(key));
 
-            return true;
-        } catch (error) {
-            this._recordError("remove", key, error);
-            return false;
-        }
+                this.lastError = null;
+                this.notifyChange("remove", key, null);
+
+                return true;
+            } catch (error) {
+                this._recordError("remove", key, error);
+                return false;
+            }
+        });
     }
 
     // ==============================================
@@ -607,20 +670,11 @@ class ChainStorage {
     // ==============================================
 
     static async has(key) {
-        const fullKey = this.key(key);
+        this.key(key);
 
         try {
-            const current = await this._readRaw(fullKey);
-
-            if (current !== null && current !== undefined) {
-                return true;
-            }
-
-            const legacy = await this._readRaw(
-                this.legacyKey(key)
-            );
-
-            return legacy !== null && legacy !== undefined;
+            const result = await this._readWithLegacy(key);
+            return result.found;
         } catch (error) {
             this._recordError("has", key, error);
             return false;
@@ -664,71 +718,94 @@ class ChainStorage {
         }
 
         const keys = Object.keys(entries);
-        const previous = new Map();
-        const written = [];
+        const fullKeys = keys.map(key => this.key(key));
 
-        try {
-            // Snapshot before writing.
-            for (const key of keys) {
-                previous.set(
-                    key,
-                    await this._readRaw(this.key(key))
-                );
-            }
+        const result = Object.fromEntries(
+            keys.map(key => [key, false])
+        );
 
-            for (const key of keys) {
-                const encoded = this.encode(entries[key]);
+        if (keys.length === 0) {
+            return result;
+        }
 
-                await this._writeRaw(
-                    this.key(key),
-                    encoded
-                );
+        return this._withMultipleLocks(
+            fullKeys,
+            async () => {
+                const previous = new Map();
+                const written = [];
 
-                written.push(key);
-            }
-
-            this.lastError = null;
-
-            for (const key of keys) {
-                this.notifyChange(
-                    "set",
-                    key,
-                    entries[key]
-                );
-            }
-
-            return Object.fromEntries(
-                keys.map(key => [key, true])
-            );
-        } catch (error) {
-            this._recordError("setMany", null, error);
-
-            // Best-effort rollback.
-            for (const key of written.reverse()) {
                 try {
-                    const oldValue = previous.get(key);
+                    // Capture the previous raw values.
+                    for (let index = 0; index < keys.length; index++) {
+                        const key = keys[index];
+                        const fullKey = fullKeys[index];
 
-                    if (oldValue === null || oldValue === undefined) {
-                        await this._removeRaw(this.key(key));
-                    } else {
-                        await this._writeRaw(
-                            this.key(key),
-                            oldValue
+                        previous.set(
+                            key,
+                            await this._readRaw(fullKey)
                         );
                     }
-                } catch (rollbackError) {
-                    this._recordError(
-                        "setMany.rollback",
+
+                    // Prepare all values before writing.
+                    const encodedEntries = keys.map(key => [
                         key,
-                        rollbackError
-                    );
+                        this.encode(entries[key])
+                    ]);
+
+                    for (const [key, encoded] of encodedEntries) {
+                        await this._writeRaw(
+                            this.key(key),
+                            encoded
+                        );
+
+                        written.push(key);
+                    }
+
+                    this.lastError = null;
+
+                    for (const key of keys) {
+                        result[key] = true;
+
+                        this.notifyChange(
+                            "set",
+                            key,
+                            entries[key]
+                        );
+                    }
+
+                    return result;
+                } catch (error) {
+                    this._recordError("setMany", null, error);
+
+                    // Best-effort rollback in reverse order.
+                    for (const key of written.reverse()) {
+                        try {
+                            const oldValue = previous.get(key);
+
+                            if (
+                                oldValue === null ||
+                                oldValue === undefined
+                            ) {
+                                await this._removeRaw(this.key(key));
+                            } else {
+                                await this._writeRaw(
+                                    this.key(key),
+                                    oldValue
+                                );
+                            }
+                        } catch (rollbackError) {
+                            this._recordError(
+                                "setMany.rollback",
+                                key,
+                                rollbackError
+                            );
+                        }
+                    }
+
+                    return result;
                 }
             }
-
-            return Object.fromEntries(
-                keys.map(key => [key, false])
-            );
-        }
+        );
     }
 
     // ==============================================
@@ -758,7 +835,6 @@ class ChainStorage {
                 await this._writeRaw(fullKey, encoded);
 
                 this.lastError = null;
-
                 this.notifyChange("set", key, next);
 
                 return next;
@@ -779,11 +855,11 @@ class ChainStorage {
         initialValue = 0
     ) {
         if (
-            typeof amount !== "number" ||
-            !Number.isFinite(amount)
+            !Number.isSafeInteger(amount) ||
+            !Number.isSafeInteger(initialValue)
         ) {
             throw new TypeError(
-                "Increment amount must be finite"
+                "Increment values must be safe integers"
             );
         }
 
@@ -794,17 +870,17 @@ class ChainStorage {
                     current ?? initialValue
                 );
 
-                if (!Number.isFinite(value)) {
+                if (!Number.isSafeInteger(value)) {
                     throw new TypeError(
-                        `Stored value for "${key}" is not numeric`
+                        `Stored value for "${key}" is not a safe integer`
                     );
                 }
 
                 const next = value + amount;
 
-                if (!Number.isFinite(next)) {
+                if (!Number.isSafeInteger(next)) {
                     throw new RangeError(
-                        "Increment result is not finite"
+                        "Increment result exceeds safe integer range"
                     );
                 }
 
@@ -878,6 +954,7 @@ class ChainStorage {
                     );
                 }
 
+                // Snapshot the key list because removals may shift indexes.
                 const length = backend.length;
 
                 for (let index = 0; index < length; index++) {
@@ -956,6 +1033,7 @@ class ChainStorage {
                 if (backend) {
                     if (
                         !Number.isSafeInteger(backend.length) ||
+                        backend.length < 0 ||
                         typeof backend.key !== "function"
                     ) {
                         throw new Error(
@@ -978,7 +1056,12 @@ class ChainStorage {
                     }
 
                     for (const fullKey of keysToRemove) {
-                        await backend.removeItem(fullKey);
+                        const result = await backend.removeItem(fullKey);
+
+                        this._assertBackendResult(
+                            result,
+                            "removeItem"
+                        );
                     }
                 }
             }
@@ -992,7 +1075,6 @@ class ChainStorage {
             }
 
             this.lastError = null;
-
             this.notifyChange("clear", "*", null);
 
             return true;
@@ -1055,26 +1137,10 @@ class ChainStorage {
         return this._withKeyLock(
             `getOrSet:${fullKey}`,
             async () => {
-                const current = await this.getStrict(
-                    key,
-                    fallback
-                );
+                const current = await this._readWithLegacy(key);
 
-                const decoded = this._decodeTTL(current);
-
-                if (current !== fallback) {
-                    if (!decoded.isTTL) {
-                        return current;
-                    }
-
-                    if (
-                        Number.isFinite(decoded.expiresAt) &&
-                        decoded.expiresAt > Date.now()
-                    ) {
-                        return decoded.value;
-                    }
-
-                    await this.remove(key);
+                if (current.found) {
+                    return current.value;
                 }
 
                 const value = await factory();
@@ -1086,16 +1152,12 @@ class ChainStorage {
                     )
                     : value;
 
-                const saved = await this.setStrict(
-                    key,
-                    storedValue
-                );
+                const encoded = this.encode(storedValue);
 
-                if (!saved) {
-                    throw new Error(
-                        `Unable to save generated value for "${key}"`
-                    );
-                }
+                await this._writeRaw(fullKey, encoded);
+
+                this.lastError = null;
+                this.notifyChange("set", key, storedValue);
 
                 return value;
             }
@@ -1111,17 +1173,28 @@ class ChainStorage {
         let removed = 0;
 
         for (const key of keys) {
-            const value = await this.getStrict(key);
-            const decoded = this._decodeTTL(value);
+            const fullKey = this.key(key);
 
-            if (
-                decoded.isTTL &&
-                Number.isFinite(decoded.expiresAt) &&
-                decoded.expiresAt <= Date.now()
-            ) {
-                if (await this.remove(key)) {
+            try {
+                const raw = await this._readRaw(fullKey);
+
+                if (raw === null || raw === undefined) {
+                    continue;
+                }
+
+                const value = this.decode(raw);
+                const decoded = this._decodeTTL(value);
+
+                if (this._isExpiredTTL(decoded)) {
+                    await this._removeRaw(fullKey);
                     removed++;
                 }
+            } catch (error) {
+                this._recordError(
+                    "pruneExpired",
+                    key,
+                    error
+                );
             }
         }
 
@@ -1136,38 +1209,47 @@ class ChainStorage {
         const currentKey = this.key(key);
         const oldKey = this.legacyKey(key);
 
-        try {
-            const current = await this._readRaw(currentKey);
+        return this._withKeyLock(currentKey, async () => {
+            try {
+                const current = await this._readRaw(currentKey);
 
-            if (current !== null && current !== undefined) {
-                return false;
+                if (
+                    current !== null &&
+                    current !== undefined
+                ) {
+                    return false;
+                }
+
+                const legacy = await this._readRaw(oldKey);
+
+                if (
+                    legacy === null ||
+                    legacy === undefined
+                ) {
+                    return false;
+                }
+
+                // Preserve the decoded logical value.
+                const value = this.decode(legacy);
+
+                await this._writeRaw(
+                    currentKey,
+                    this.encode(value)
+                );
+
+                this.notifyChange("migrate", key, value);
+
+                return true;
+            } catch (error) {
+                this._recordError(
+                    "migrateLegacyKey",
+                    key,
+                    error
+                );
+
+                throw error;
             }
-
-            const legacy = await this._readRaw(oldKey);
-
-            if (legacy === null || legacy === undefined) {
-                return false;
-            }
-
-            const value = this.decode(legacy);
-
-            await this._writeRaw(
-                currentKey,
-                this.encode(value)
-            );
-
-            this.notifyChange("migrate", key, value);
-
-            return true;
-        } catch (error) {
-            this._recordError(
-                "migrateLegacyKey",
-                key,
-                error
-            );
-
-            throw error;
-        }
+        });
     }
 
     // ==============================================
@@ -1210,6 +1292,16 @@ class ChainStorage {
     // ==============================================
 
     static reset(options = {}) {
+        if (
+            !options ||
+            typeof options !== "object" ||
+            Array.isArray(options)
+        ) {
+            throw new TypeError(
+                "Reset options must be an object"
+            );
+        }
+
         const {
             clearMemory = true,
             clearListeners = false,
@@ -1236,17 +1328,17 @@ class ChainStorage {
     }
 }
 
-// ==================================================
+// ==============================================
 // GLOBAL EXPORT
-// ==================================================
+// ==============================================
 
 if (typeof window !== "undefined") {
     window.ChainStorage = ChainStorage;
 }
 
-// ==================================================
+// ==============================================
 // COMMONJS EXPORT
-// ==================================================
+// ==============================================
 
 if (
     typeof module !== "undefined" &&
