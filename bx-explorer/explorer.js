@@ -1,10 +1,25 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 EXPLORER ENGINE
-Version: 3.0.0
+Version: 4.2.0
+====================================================
+
+Features:
+- Unified Explorer Engine
+- Module dependency validation
+- Safe lifecycle management
+- Dashboard aggregation
+- Partial failure reporting
+- Backward-compatible APIs
+- Health monitoring
+- Request metrics
+- Optional module support
+- Safe shutdown
+
 ====================================================
 */
 
@@ -16,393 +31,1138 @@ class ExplorerEngine extends EventEmitter {
 
         super();
 
-        this.blocks =
-            options.blocks;
+        this.versionNumber = "4.2.0";
 
-        this.transactions =
-            options.transactions;
+        /*
+        ====================================================
+        CORE MODULES
+        ====================================================
+        */
 
-        this.validators =
-            options.validators;
+        this.blocks = options.blocks || null;
 
-        this.wallets =
-            options.wallets;
+        this.transactions = options.transactions || null;
 
-        this.search =
-            options.search;
+        this.validators = options.validators || null;
+
+        this.wallets = options.wallets || null;
+
+        this.search = options.search || null;
 
         this.stats =
-            options.stats;
+            options.stats ||
+            options.statistics ||
+            null;
 
-        this.tokens =
-            options.tokens;
+        /*
+        ====================================================
+        OPTIONAL MODULES
+        ====================================================
+        */
 
-        this.mempool =
-            options.mempool;
+        this.tokens = options.tokens || null;
 
-        this.treasury =
-            options.treasury;
+        this.mempool = options.mempool || null;
 
-        this.bridge =
-            options.bridge;
+        this.treasury = options.treasury || null;
 
-        this.config =
-            options.config;
+        this.bridge = options.bridge || null;
+
+        this.api = options.api || null;
+
+        /*
+        ====================================================
+        CONFIGURATION
+        ====================================================
+        */
+
+        this.config = options.config || {};
+
+        this.strictMode =
+            this.config.SECURITY?.STRICT_MODE !== false;
+
+        this.enabled =
+            this.config.ENABLED !== false;
 
         this.started = false;
+
+        this.destroyed = false;
+
+        this.startPromise = null;
+
+        this.stopPromise = null;
+
+        this.destroyPromise = null;
+
+        this.metrics = {
+
+            requests: 0,
+
+            errors: 0,
+
+            successfulRequests: 0,
+
+            dashboardRequests: 0,
+
+            startedAt: null,
+
+            lastRequestAt: null,
+
+            lastErrorAt: null
+
+        };
+
+        this.activeOperations = new Set();
+
+        /*
+        ====================================================
+        MODULE DEFINITIONS
+        ====================================================
+        */
+
+        this.moduleNames = [
+
+            "blocks",
+
+            "transactions",
+
+            "validators",
+
+            "wallets",
+
+            "search",
+
+            "stats",
+
+            "tokens",
+
+            "mempool",
+
+            "treasury",
+
+            "bridge",
+
+            "api"
+
+        ];
+
     }
 
     /*
-    ==========================================
+    ====================================================
+    INTERNAL VALIDATION
+    ====================================================
+    */
+
+    _assertActive() {
+
+        if (this.destroyed) {
+
+            throw new Error(
+                "Explorer Engine has been destroyed"
+            );
+        }
+    }
+
+    _assertStarted() {
+
+        this._assertActive();
+
+        if (!this.started) {
+
+            throw new Error(
+                "Explorer Engine is not started"
+            );
+        }
+    }
+
+    _module(name, required = true) {
+
+        this._assertActive();
+
+        const module = this[name];
+
+        if (!module && required) {
+
+            throw new Error(
+                `Explorer module is unavailable: ${name}`
+            );
+        }
+
+        return module || null;
+    }
+
+    _method(module, names, moduleName) {
+
+        if (!module) {
+
+            throw new Error(
+                `${moduleName} module is unavailable`
+            );
+        }
+
+        for (const name of names) {
+
+            if (typeof module[name] === "function") {
+
+                return module[name].bind(module);
+            }
+        }
+
+        throw new Error(
+            `${moduleName} method not implemented: ${names.join(" or ")}`
+        );
+    }
+
+    _recordSuccess() {
+
+        this.metrics.requests++;
+
+        this.metrics.successfulRequests++;
+
+        this.metrics.lastRequestAt = Date.now();
+    }
+
+    _recordError(error, operation) {
+
+        this.metrics.requests++;
+
+        this.metrics.errors++;
+
+        this.metrics.lastRequestAt = Date.now();
+
+        this.metrics.lastErrorAt = Date.now();
+
+        this.emit("operation:error", {
+
+            operation,
+
+            message: error?.message || "Unknown error",
+
+            timestamp: Date.now()
+
+        });
+    }
+
+    /*
+    ====================================================
+    SAFE MODULE CALL
+    ====================================================
+    */
+
+    async _call(
+        moduleName,
+        methods,
+        args = [],
+        options = {}
+    ) {
+
+        this._assertStarted();
+
+        const module = this._module(
+            moduleName,
+            options.required !== false
+        );
+
+        if (!module) {
+
+            return options.fallback ?? null;
+        }
+
+        const method = this._method(
+            module,
+            methods,
+            moduleName
+        );
+
+        const operation = {
+
+            module: moduleName,
+
+            method: methods[0],
+
+            startedAt: Date.now()
+
+        };
+
+        this.activeOperations.add(operation);
+
+        try {
+
+            const result = await method(...args);
+
+            this._recordSuccess();
+
+            return result;
+
+        } catch (error) {
+
+            this._recordError(
+                error,
+                `${moduleName}.${methods[0]}`
+            );
+
+            throw error;
+
+        } finally {
+
+            this.activeOperations.delete(operation);
+        }
+    }
+
+    /*
+    ====================================================
     LIFECYCLE
-    ==========================================
+    ====================================================
     */
 
     async start() {
+
+        this._assertActive();
 
         if (this.started) {
 
             return true;
         }
 
+        if (this.startPromise) {
+
+            return this.startPromise;
+        }
+
+        this.startPromise = this._startInternal();
+
+        try {
+
+            return await this.startPromise;
+
+        } finally {
+
+            this.startPromise = null;
+        }
+    }
+
+    async _startInternal() {
+
+        this._assertActive();
+
+        if (!this.enabled) {
+
+            throw new Error(
+                "Explorer Engine is disabled by configuration"
+            );
+        }
+
+        const requiredModules = [
+
+            "blocks",
+
+            "transactions",
+
+            "validators",
+
+            "wallets",
+
+            "search",
+
+            "stats"
+
+        ];
+
+        const missing = requiredModules.filter(
+            name => !this[name]
+        );
+
+        if (
+            this.strictMode &&
+            missing.length > 0
+        ) {
+
+            throw new Error(
+                `Missing required Explorer modules: ${missing.join(", ")}`
+            );
+        }
+
         this.started = true;
 
-        this.emit(
-            "explorer.started"
-        );
+        this.metrics.startedAt = Date.now();
+
+        this.emit("explorer.started", {
+
+            version: this.versionNumber,
+
+            modules: this.modules(),
+
+            timestamp: Date.now()
+
+        });
 
         return true;
     }
 
     async stop() {
 
+        this._assertActive();
+
+        if (!this.started) {
+
+            return true;
+        }
+
+        if (this.stopPromise) {
+
+            return this.stopPromise;
+        }
+
+        this.stopPromise = this._stopInternal();
+
+        try {
+
+            return await this.stopPromise;
+
+        } finally {
+
+            this.stopPromise = null;
+        }
+    }
+
+    async _stopInternal() {
+
         this.started = false;
 
-        this.emit(
-            "explorer.stopped"
-        );
+        this.emit("explorer.stopped", {
+
+            timestamp: Date.now()
+
+        });
 
         return true;
     }
 
     /*
-    ==========================================
+    ====================================================
     BLOCKS
-    ==========================================
+    ====================================================
     */
 
     async block(height) {
 
-        return this.blocks
-            .getBlock(height);
+        return this._call(
+            "blocks",
+            ["getBlock", "get"],
+            [height]
+        );
     }
 
     async blockByHash(hash) {
 
-        return this.blocks
-            .getBlockByHash(hash);
+        return this._call(
+            "blocks",
+            ["getBlockByHash"],
+            [hash]
+        );
     }
 
-    async latestBlocks(limit = 20) {
+    async latestBlocks(limit = 20, offset = 0) {
 
-        return this.blocks
-            .latestBlocks(limit);
+        return this._call(
+            "blocks",
+            ["latestBlocks", "latest"],
+            [limit, offset]
+        );
+    }
+
+    async blockTransactions(height) {
+
+        return this._call(
+            "blocks",
+            ["transactions"],
+            [height]
+        );
     }
 
     /*
-    ==========================================
+    ====================================================
     TRANSACTIONS
-    ==========================================
+    ====================================================
     */
 
     async transaction(hash) {
 
-        return this.transactions
-            .getTransaction(hash);
+        return this._call(
+            "transactions",
+            ["getTransaction", "get"],
+            [hash]
+        );
     }
 
-    async latestTransactions(limit = 50) {
+    async latestTransactions(limit = 50, offset = 0) {
 
-        return this.transactions
-            .latestTransactions(limit);
+        return this._call(
+            "transactions",
+            ["latestTransactions", "latest"],
+            [limit, offset]
+        );
+    }
+
+    async pendingTransactions(limit, offset = 0) {
+
+        if (this.mempool) {
+
+            return this._call(
+                "mempool",
+                ["pending", "pendingTransactions"],
+                limit === undefined
+                    ? []
+                    : [limit, offset],
+                {
+                    required: false,
+                    fallback: []
+                }
+            );
+        }
+
+        return this._call(
+            "transactions",
+            ["pending", "pendingTransactions"],
+            limit === undefined
+                ? []
+                : [limit, offset],
+            {
+                required: false,
+                fallback: []
+            }
+        );
     }
 
     /*
-    ==========================================
+    ====================================================
     VALIDATORS
-    ==========================================
+    ====================================================
     */
 
     async validator(address) {
 
-        return this.validators
-            .getValidator(address);
+        return this._call(
+            "validators",
+            ["getValidator", "get"],
+            [address]
+        );
     }
 
-    async activeValidators() {
+    async activeValidators(limit) {
 
-        return this.validators
-            .activeValidators();
+        return this._call(
+            "validators",
+            ["activeValidators", "active"],
+            limit === undefined
+                ? []
+                : [limit]
+        );
     }
 
     /*
-    ==========================================
+    ====================================================
     WALLETS
-    ==========================================
+    ====================================================
     */
 
     async wallet(address) {
 
-        return this.wallets
-            .getWallet(address);
+        return this._call(
+            "wallets",
+            ["getWallet", "get"],
+            [address]
+        );
     }
 
-    async walletTransactions(address) {
+    async walletBalance(address) {
 
-        return this.wallets
-            .transactions(address);
+        return this._call(
+            "wallets",
+            ["balance", "getBalance"],
+            [address]
+        );
+    }
+
+    async walletTransactions(address, limit, offset = 0) {
+
+        const args = limit === undefined
+            ? [address]
+            : [address, limit, offset];
+
+        return this._call(
+            "wallets",
+            ["transactions", "walletTransactions"],
+            args
+        );
     }
 
     /*
-    ==========================================
+    ====================================================
     TOKENS
-    ==========================================
+    ====================================================
     */
 
     async token(contract) {
 
-        if (!this.tokens) {
-
-            return null;
-        }
-
-        return this.tokens
-            .getToken(contract);
+        return this._call(
+            "tokens",
+            ["getToken"],
+            [contract],
+            {
+                required: false,
+                fallback: null
+            }
+        );
     }
 
     /*
-    ==========================================
+    ====================================================
     MEMPOOL
-    ==========================================
+    ====================================================
     */
 
-    async pendingTransactions() {
+    async mempoolStatistics() {
 
-        if (!this.mempool) {
-
-            return [];
-        }
-
-        return this.mempool
-            .pending();
+        return this._call(
+            "mempool",
+            ["statistics", "stats"],
+            [],
+            {
+                required: false,
+                fallback: null
+            }
+        );
     }
 
     /*
-    ==========================================
+    ====================================================
     TREASURY
-    ==========================================
+    ====================================================
     */
 
     async treasuryStatus() {
 
-        if (!this.treasury) {
-
-            return null;
-        }
-
-        return this.treasury
-            .statistics();
+        return this._call(
+            "treasury",
+            ["statistics", "getStatistics"],
+            [],
+            {
+                required: false,
+                fallback: null
+            }
+        );
     }
 
     /*
-    ==========================================
+    ====================================================
     BRIDGE
-    ==========================================
+    ====================================================
     */
 
     async bridgeStatus() {
 
-        if (!this.bridge) {
-
-            return null;
-        }
-
-        return this.bridge
-            .statistics();
+        return this._call(
+            "bridge",
+            ["statistics", "getStatistics"],
+            [],
+            {
+                required: false,
+                fallback: null
+            }
+        );
     }
 
     /*
-    ==========================================
+    ====================================================
     GLOBAL SEARCH
-    ==========================================
+    ====================================================
     */
 
     async query(value) {
 
-        return this.search
-            .search(value);
+        return this._call(
+            "search",
+            ["search", "find"],
+            [value]
+        );
     }
 
     /*
-    ==========================================
+    ====================================================
     NETWORK OVERVIEW
-    ==========================================
+    ====================================================
     */
 
     async overview() {
 
+        this._assertStarted();
+
+        const tasks = [
+
+            [
+                "chain",
+                "stats",
+                ["chainStats"]
+            ],
+
+            [
+                "transactions",
+                "stats",
+                ["transactionStats"]
+            ],
+
+            [
+                "validators",
+                "stats",
+                ["validatorStats"]
+            ],
+
+            [
+                "treasury",
+                "treasury",
+                ["statistics", "getStatistics"]
+            ],
+
+            [
+                "bridge",
+                "bridge",
+                ["statistics", "getStatistics"]
+            ]
+
+        ];
+
+        const results = await Promise.allSettled(
+
+            tasks.map(async ([key, moduleName, methods]) => {
+
+                const optional =
+                    moduleName === "treasury" ||
+                    moduleName === "bridge";
+
+                if (
+                    optional &&
+                    !this[moduleName]
+                ) {
+
+                    return [key, null];
+                }
+
+                const result = await this._call(
+                    moduleName,
+                    methods,
+                    [],
+                    {
+                        required: !optional,
+                        fallback: null
+                    }
+                );
+
+                return [key, result];
+
+            })
+
+        );
+
+        const data = {};
+
+        const errors = [];
+
+        for (let i = 0; i < results.length; i++) {
+
+            const result = results[i];
+
+            const key = tasks[i][0];
+
+            if (result.status === "fulfilled") {
+
+                data[key] = result.value[1];
+
+            } else {
+
+                data[key] = null;
+
+                errors.push({
+
+                    module: key,
+
+                    message:
+                        result.reason?.message ||
+                        "Unknown error"
+
+                });
+            }
+        }
+
         return {
 
-            chain:
+            chain: data.chain,
 
-                await this.stats
-                    .chainStats(),
+            transactions: data.transactions,
 
-            transactions:
+            validators: data.validators,
 
-                await this.stats
-                    .transactionStats(),
+            treasury: data.treasury,
 
-            validators:
+            bridge: data.bridge,
 
-                await this.stats
-                    .validatorStats(),
+            partial: errors.length > 0,
 
-            treasury:
+            errors,
 
-                this.treasury
-
-                    ? await this.treasury
-                        .statistics()
-
-                    : null,
-
-            bridge:
-
-                this.bridge
-
-                    ? await this.bridge
-                        .statistics()
-
-                    : null
+            generatedAt: Date.now()
 
         };
     }
 
     /*
-    ==========================================
+    ====================================================
     DASHBOARD
-    ==========================================
+    ====================================================
     */
 
     async dashboard() {
 
+        this._assertStarted();
+
+        this.metrics.dashboardRequests++;
+
+        const tasks = {
+
+            latestBlocks: () =>
+                this.latestBlocks(10),
+
+            latestTransactions: () =>
+                this.latestTransactions(20),
+
+            validators: () =>
+                this.activeValidators(),
+
+            network: () =>
+                this.overview()
+
+        };
+
+        const names = Object.keys(tasks);
+
+        const results = await Promise.allSettled(
+
+            names.map(name => tasks[name]())
+
+        );
+
+        const dashboard = {};
+
+        const errors = [];
+
+        names.forEach((name, index) => {
+
+            const result = results[index];
+
+            if (result.status === "fulfilled") {
+
+                dashboard[name] = result.value;
+
+            } else {
+
+                dashboard[name] = null;
+
+                errors.push({
+
+                    module: name,
+
+                    message:
+                        result.reason?.message ||
+                        "Unknown error"
+
+                });
+            }
+
+        });
+
         return {
 
-            latestBlocks:
+            ...dashboard,
 
-                await this.latestBlocks(10),
+            partial: errors.length > 0,
 
-            latestTransactions:
+            errors,
 
-                await this.latestTransactions(20),
-
-            validators:
-
-                await this.activeValidators(),
-
-            network:
-
-                await this.overview()
+            generatedAt: Date.now()
 
         };
     }
 
     /*
-    ==========================================
+    ====================================================
     MODULES
-    ==========================================
+    ====================================================
     */
 
     modules() {
 
-        return {
+        const result = {};
 
-            blocks:
-                !!this.blocks,
+        for (const name of this.moduleNames) {
 
-            transactions:
-                !!this.transactions,
+            result[name] = Boolean(this[name]);
+        }
 
-            validators:
-                !!this.validators,
-
-            wallets:
-                !!this.wallets,
-
-            search:
-                !!this.search,
-
-            stats:
-                !!this.stats,
-
-            tokens:
-                !!this.tokens,
-
-            mempool:
-                !!this.mempool,
-
-            treasury:
-                !!this.treasury,
-
-            bridge:
-                !!this.bridge
-
-        };
+        return result;
     }
 
     /*
-    ==========================================
+    ====================================================
     STATISTICS
-    ==========================================
+    ====================================================
     */
 
     async statistics() {
 
+        this._assertActive();
+
         return {
 
-            started:
-                this.started,
+            service: "bxs-explorer",
 
-            modules:
-                this.modules(),
+            version: this.versionNumber,
 
-            timestamp:
-                Date.now()
+            started: this.started,
+
+            destroyed: this.destroyed,
+
+            modules: this.modules(),
+
+            metrics: {
+
+                ...this.metrics,
+
+                activeOperations:
+                    this.activeOperations.size
+
+            },
+
+            uptime: this.metrics.startedAt
+                ? Date.now() - this.metrics.startedAt
+                : 0,
+
+            timestamp: Date.now()
 
         };
     }
 
     /*
-    ==========================================
+    ====================================================
     HEALTH
-    ==========================================
+    ====================================================
     */
 
     async health() {
 
+        this._assertActive();
+
+        const modules = this.modules();
+
+        const requiredModules = [
+
+            "blocks",
+
+            "transactions",
+
+            "validators",
+
+            "wallets",
+
+            "search",
+
+            "stats"
+
+        ];
+
+        const missing = requiredModules.filter(
+            name => !modules[name]
+        );
+
+        const moduleHealth = {};
+
+        const checkableModules = [
+            "blocks",
+            "transactions",
+            "validators",
+            "wallets",
+            "search",
+            "stats"
+        ];
+
+        for (const name of checkableModules) {
+
+            const module = this[name];
+
+            if (!module) {
+
+                moduleHealth[name] = {
+                    available: false,
+                    healthy: false
+                };
+
+                continue;
+            }
+
+            if (typeof module.health !== "function") {
+
+                moduleHealth[name] = {
+                    available: true,
+                    healthy: null,
+                    checked: false
+                };
+
+                continue;
+            }
+
+            try {
+
+                const result = await module.health();
+
+                moduleHealth[name] = {
+
+                    available: true,
+
+                    healthy:
+                        result?.healthy === true ||
+                        result?.online === true,
+
+                    checked: true
+
+                };
+
+            } catch (error) {
+
+                moduleHealth[name] = {
+
+                    available: true,
+
+                    healthy: false,
+
+                    checked: true,
+
+                    error: error.message
+
+                };
+            }
+        }
+
+        const unhealthy = Object.entries(moduleHealth)
+            .filter(([, value]) => value.healthy === false)
+            .map(([name]) => name);
+
+        const healthy =
+            this.started &&
+            missing.length === 0 &&
+            unhealthy.length === 0;
+
         return {
 
-            online:
-                this.started,
+            online: this.started,
 
-            modules:
-                this.modules(),
+            healthy,
 
-            timestamp:
-                Date.now()
+            service: "bxs-explorer",
+
+            version: this.versionNumber,
+
+            modules,
+
+            moduleHealth,
+
+            missingModules: missing,
+
+            unhealthyModules: unhealthy,
+
+            activeOperations: this.activeOperations.size,
+
+            timestamp: Date.now()
 
         };
+    }
+
+    /*
+    ====================================================
+    VERSION
+    ====================================================
+    */
+
+    version() {
+
+        return {
+
+            name: "BXS Explorer Engine",
+
+            version: this.versionNumber,
+
+            apiVersion:
+                this.config.API_VERSION ||
+                "v1"
+
+        };
+    }
+
+    /*
+    ====================================================
+    DESTROY
+    ====================================================
+    */
+
+    async destroy() {
+
+        if (this.destroyed) {
+
+            return true;
+        }
+
+        if (this.destroyPromise) {
+
+            return this.destroyPromise;
+        }
+
+        this.destroyPromise = this._destroyInternal();
+
+        return this.destroyPromise;
+    }
+
+    async _destroyInternal() {
+
+        if (this.started) {
+
+            await this.stop();
+        }
+
+        /*
+         * Wait for currently tracked operations.
+         * This does not cancel operations inside providers.
+         */
+
+        while (this.activeOperations.size > 0) {
+
+            await new Promise(resolve => {
+
+                setImmediate(resolve);
+
+            });
+        }
+
+        this.started = false;
+
+        this.destroyed = true;
+
+        this.removeAllListeners();
+
+        /*
+         * Do not destroy injected modules.
+         * They may be shared by other application services.
+         */
+
+        return true;
     }
 
 }
