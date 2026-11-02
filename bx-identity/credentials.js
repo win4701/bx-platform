@@ -8,20 +8,26 @@ VERIFIABLE CREDENTIALS ENGINE
 Version: 4.2.0
 ====================================================
 
-Responsibilities:
+Features:
 - Credential issuance
 - Integrity verification
 - Revocation and expiration
 - Holder / issuer / type indexes
 - Search and lookup
-- Storage and cache integration
-- Statistics and health monitoring
+- Persistence and cache integration
+- Concurrency protection
+- Safe deletion
+- Lifecycle management
 
 Compatibility:
-- Preserves V3 public methods
+- Preserves V4.2 public methods
 - Preserves SHA-256 JSON hash format
-- Preserves existing storage keys
+- Preserves storage keys: credential:${id}
 - Does not assume a signature protocol
+
+Security:
+- SHA-256 verifies data integrity only.
+- It does not prove issuer identity or ownership.
 ====================================================
 */
 
@@ -44,6 +50,7 @@ class CredentialsManagerError extends Error {
 class CredentialsManager {
 
     constructor(options = {}) {
+
         if (
             options === null ||
             typeof options !== "object" ||
@@ -71,8 +78,13 @@ class CredentialsManager {
             verified: 0,
             revoked: 0,
             expired: 0,
+            deleted: 0,
             errors: 0
         };
+
+        this.pending = new Map();
+        this.reservedIds = new Set();
+        this.expiredIds = new Set();
 
         this.destroyed = false;
     }
@@ -84,6 +96,7 @@ class CredentialsManager {
     */
 
     _assertActive() {
+
         if (this.destroyed) {
             throw new CredentialsManagerError(
                 "Credentials manager has been destroyed",
@@ -93,6 +106,7 @@ class CredentialsManager {
     }
 
     _isObject(value) {
+
         if (
             value === null ||
             typeof value !== "object" ||
@@ -110,6 +124,7 @@ class CredentialsManager {
     }
 
     _clone(value, seen = new WeakMap()) {
+
         if (
             value === null ||
             typeof value !== "object"
@@ -133,6 +148,7 @@ class CredentialsManager {
         }
 
         if (Array.isArray(value)) {
+
             seen.set(value, true);
 
             const result = value.map(item =>
@@ -156,12 +172,16 @@ class CredentialsManager {
         const result = {};
 
         for (const [key, item] of Object.entries(value)) {
+
             if (
                 key === "__proto__" ||
                 key === "constructor" ||
                 key === "prototype"
             ) {
-                continue;
+                throw new CredentialsManagerError(
+                    "Unsafe credential object key",
+                    "UNSAFE_OBJECT_KEY"
+                );
             }
 
             result[key] = this._clone(item, seen);
@@ -172,7 +192,12 @@ class CredentialsManager {
         return result;
     }
 
+    _snapshot(record) {
+        return this._clone(record);
+    }
+
     _validateIdentifier(value, field) {
+
         if (
             typeof value !== "string" ||
             value.trim().length === 0
@@ -188,6 +213,7 @@ class CredentialsManager {
     }
 
     _validateCredentialInput(credential) {
+
         if (!this._isObject(credential)) {
             throw new CredentialsManagerError(
                 "Credential must be a plain object",
@@ -232,6 +258,7 @@ class CredentialsManager {
             credential.expiresAt !== undefined &&
             credential.expiresAt !== null
         ) {
+
             const expiration =
                 Number(credential.expiresAt);
 
@@ -245,13 +272,69 @@ class CredentialsManager {
                 );
             }
         }
+
+        if (
+            credential.id !== undefined &&
+            credential.id !== null
+        ) {
+            this._validateIdentifier(
+                credential.id,
+                "id"
+            );
+        }
     }
 
-    _snapshot(record) {
-        return this._clone(record);
+    _assertNoPending(id) {
+
+        if (this.pending.has(id)) {
+            throw new CredentialsManagerError(
+                "Credential operation already in progress",
+                "OPERATION_IN_PROGRESS",
+                { id }
+            );
+        }
     }
+
+    _beginOperation(id, operation) {
+
+        this._assertActive();
+        this._assertNoPending(id);
+
+        const token = Symbol(operation);
+
+        this.pending.set(id, token);
+
+        return token;
+    }
+
+    _endOperation(id, token) {
+
+        if (this.pending.get(id) === token) {
+            this.pending.delete(id);
+        }
+    }
+
+    _assertOperation(id, token) {
+
+        this._assertActive();
+
+        if (this.pending.get(id) !== token) {
+            throw new CredentialsManagerError(
+                "Credential operation is no longer valid",
+                "OPERATION_INVALIDATED",
+                { id }
+            );
+        }
+    }
+
+    /*
+    ==========================================
+    INDEX HELPERS
+    ==========================================
+    */
 
     _addIndex(index, key, id) {
+
         if (!index.has(key)) {
             index.set(key, new Set());
         }
@@ -260,6 +343,7 @@ class CredentialsManager {
     }
 
     _removeIndex(index, key, id) {
+
         const entries = index.get(key);
 
         if (!entries) {
@@ -274,6 +358,7 @@ class CredentialsManager {
     }
 
     _removeFromIndexes(record) {
+
         this._removeIndex(
             this.byHolder,
             record.holder,
@@ -287,6 +372,27 @@ class CredentialsManager {
         );
 
         this._removeIndex(
+            this.byType,
+            record.type,
+            record.id
+        );
+    }
+
+    _addToIndexes(record) {
+
+        this._addIndex(
+            this.byHolder,
+            record.holder,
+            record.id
+        );
+
+        this._addIndex(
+            this.byIssuer,
+            record.issuer,
+            record.id
+        );
+
+        this._addIndex(
             this.byType,
             record.type,
             record.id
@@ -294,6 +400,7 @@ class CredentialsManager {
     }
 
     _isExpired(record, now = Date.now()) {
+
         if (
             record.expiresAt === null ||
             record.expiresAt === undefined
@@ -301,357 +408,26 @@ class CredentialsManager {
             return false;
         }
 
-        return now > Number(record.expiresAt);
+        return now >= Number(record.expiresAt);
     }
 
     _markExpired(record) {
-        if (record.status === "EXPIRED") {
-            return;
-        }
-
-        if (record.status !== "ACTIVE") {
-            return;
-        }
-
-        record.status = "EXPIRED";
-
-        this.metrics.expired += 1;
-    }
-
-    /*
-    ==========================================
-    ISSUE
-    ==========================================
-    */
-
-    async issue(credential = {}) {
-        this._assertActive();
-
-        try {
-            this._validateCredentialInput(credential);
-
-            const id = credential.id
-                ? this._validateIdentifier(
-                    credential.id,
-                    "id"
-                )
-                : crypto.randomUUID();
-
-            if (this.credentials.has(id)) {
-                throw new CredentialsManagerError(
-                    "Credential already exists",
-                    "CREDENTIAL_EXISTS",
-                    { id }
-                );
-            }
-
-            const record = {
-                id,
-
-                issuer: credential.issuer.trim(),
-
-                holder: credential.holder.trim(),
-
-                type: credential.type
-                    ? credential.type.trim()
-                    : "GENERAL",
-
-                claims: this._clone(
-                    credential.claims || {}
-                ),
-
-                issuedAt: Date.now(),
-
-                expiresAt:
-                    credential.expiresAt ?? null,
-
-                status: "ACTIVE"
-            };
-
-            record.hash = this.hash(record);
-
-            // Persist before changing in-memory indexes.
-            await this.persist(record);
-
-            this._assertActive();
-
-            this.credentials.set(
-                id,
-                record
-            );
-
-            this.index(record);
-
-            this.metrics.issued += 1;
-
-            return this._snapshot(record);
-
-        } catch (error) {
-            this.metrics.errors += 1;
-            throw error;
-        }
-    }
-
-    /*
-    ==========================================
-    INDEX
-    ==========================================
-    */
-
-    index(record) {
-        this._assertActive();
-
-        if (!this._isObject(record)) {
-            throw new CredentialsManagerError(
-                "Invalid credential record",
-                "INVALID_CREDENTIAL"
-            );
-        }
-
-        this._addIndex(
-            this.byHolder,
-            record.holder,
-            record.id
-        );
-
-        this._addIndex(
-            this.byIssuer,
-            record.issuer,
-            record.id
-        );
-
-        this._addIndex(
-            this.byType,
-            record.type,
-            record.id
-        );
-
-        return true;
-    }
-
-    /*
-    ==========================================
-    VERIFY
-    ==========================================
-    */
-
-    verify(id) {
-        this._assertActive();
-
-        const credential = this.credentials.get(id);
-
-        if (!credential) {
-            return false;
-        }
 
         if (
-            credential.status !== "ACTIVE" ||
-            this.revoked.has(id)
+            record.status !== "ACTIVE" ||
+            !this._isExpired(record)
         ) {
             return false;
         }
 
-        if (this._isExpired(credential)) {
-            this._markExpired(credential);
+        if (!this.expiredIds.has(record.id)) {
 
-            return false;
+            this.expiredIds.add(record.id);
+
+            this.metrics.expired++;
         }
-
-        const calculatedHash = this.hash(
-            credential
-        );
-
-        if (
-            typeof credential.hash !== "string" ||
-            calculatedHash !== credential.hash
-        ) {
-            return false;
-        }
-
-        this.metrics.verified += 1;
 
         return true;
-    }
-
-    /*
-    ==========================================
-    REVOKE
-    ==========================================
-    */
-
-    revoke(id) {
-        this._assertActive();
-
-        const credential = this.credentials.get(id);
-
-        if (!credential) {
-            return false;
-        }
-
-        if (
-            credential.status === "REVOKED" ||
-            this.revoked.has(id)
-        ) {
-            return false;
-        }
-
-        if (credential.status !== "ACTIVE") {
-            return false;
-        }
-
-        credential.status = "REVOKED";
-
-        this.revoked.add(id);
-
-        this.metrics.revoked += 1;
-
-        return true;
-    }
-
-    /*
-    ==========================================
-    LOOKUP
-    ==========================================
-    */
-
-    get(id) {
-        this._assertActive();
-
-        const credential = this.credentials.get(id);
-
-        return credential
-            ? this._snapshot(credential)
-            : null;
-    }
-
-    holder(address) {
-        this._assertActive();
-
-        const ids = this.byHolder.get(address);
-
-        if (!ids) {
-            return [];
-        }
-
-        return Array.from(ids)
-            .map(id => this.get(id))
-            .filter(Boolean);
-    }
-
-    issuer(address) {
-        this._assertActive();
-
-        const ids = this.byIssuer.get(address);
-
-        if (!ids) {
-            return [];
-        }
-
-        return Array.from(ids)
-            .map(id => this.get(id))
-            .filter(Boolean);
-    }
-
-    type(type) {
-        this._assertActive();
-
-        const ids = this.byType.get(type);
-
-        if (!ids) {
-            return [];
-        }
-
-        return Array.from(ids)
-            .map(id => this.get(id))
-            .filter(Boolean);
-    }
-
-    /*
-    ==========================================
-    SEARCH
-    ==========================================
-    */
-
-    search(keyword) {
-        this._assertActive();
-
-        if (typeof keyword !== "string") {
-            throw new TypeError(
-                "Search keyword must be a string"
-            );
-        }
-
-        const query = keyword.toLowerCase();
-
-        return this.list().filter(credential => {
-            return [
-                credential.id,
-                credential.holder,
-                credential.issuer,
-                credential.type
-            ].some(value =>
-                String(value).toLowerCase().includes(query)
-            );
-        });
-    }
-
-    /*
-    ==========================================
-    LIST
-    ==========================================
-    */
-
-    list() {
-        this._assertActive();
-
-        return Array.from(
-            this.credentials.values()
-        ).map(record =>
-            this._snapshot(record)
-        );
-    }
-
-    active() {
-        this._assertActive();
-
-        return Array.from(
-            this.credentials.values()
-        )
-            .filter(record => {
-                if (record.status !== "ACTIVE") {
-                    return false;
-                }
-
-                if (this._isExpired(record)) {
-                    this._markExpired(record);
-                    return false;
-                }
-
-                return true;
-            })
-            .map(record => this._snapshot(record));
-    }
-
-    /*
-    ==========================================
-    DELETE
-    ==========================================
-    */
-
-    delete(id) {
-        this._assertActive();
-
-        const record = this.credentials.get(id);
-
-        if (!record) {
-            return false;
-        }
-
-        this._removeFromIndexes(record);
-
-        this.revoked.delete(id);
-
-        return this.credentials.delete(id);
     }
 
     /*
@@ -660,7 +436,8 @@ class CredentialsManager {
     ==========================================
     */
 
-    async persist(record) {
+    async _persistRecord(record) {
+
         this._assertActive();
 
         if (!this.storage) {
@@ -682,6 +459,522 @@ class CredentialsManager {
         this._assertActive();
     }
 
+    async _deleteStoredRecord(id) {
+
+        this._assertActive();
+
+        if (!this.storage) {
+            return;
+        }
+
+        if (typeof this.storage.delete !== "function") {
+            throw new CredentialsManagerError(
+                "Storage adapter must implement delete()",
+                "STORAGE_DELETE_UNSUPPORTED"
+            );
+        }
+
+        await this.storage.delete(
+            `credential:${id}`
+        );
+
+        this._assertActive();
+    }
+
+    /*
+    ==========================================
+    ISSUE
+    ==========================================
+    */
+
+    async issue(credential = {}) {
+
+        this._assertActive();
+
+        try {
+
+            this._validateCredentialInput(credential);
+
+            const id = credential.id
+                ? this._validateIdentifier(
+                    credential.id,
+                    "id"
+                )
+                : crypto.randomUUID();
+
+            if (
+                this.credentials.has(id) ||
+                this.reservedIds.has(id)
+            ) {
+                throw new CredentialsManagerError(
+                    "Credential already exists or is being created",
+                    "CREDENTIAL_EXISTS",
+                    { id }
+                );
+            }
+
+            this.reservedIds.add(id);
+
+            const token =
+                this._beginOperation(id, "issue");
+
+            try {
+
+                const now = Date.now();
+
+                const record = {
+
+                    id,
+
+                    issuer: credential.issuer.trim(),
+
+                    holder: credential.holder.trim(),
+
+                    type: credential.type
+                        ? credential.type.trim()
+                        : "GENERAL",
+
+                    claims: this._clone(
+                        credential.claims || {}
+                    ),
+
+                    issuedAt: now,
+
+                    expiresAt:
+                        credential.expiresAt ?? null,
+
+                    status: "ACTIVE"
+                };
+
+                record.hash = this.hash(record);
+
+                await this._persistRecord(record);
+
+                this._assertOperation(id, token);
+
+                this.credentials.set(
+                    id,
+                    this._snapshot(record)
+                );
+
+                this._addToIndexes(record);
+
+                this.metrics.issued++;
+
+                return this._snapshot(record);
+
+            } finally {
+
+                this._endOperation(id, token);
+
+                this.reservedIds.delete(id);
+            }
+
+        } catch (error) {
+
+            this.metrics.errors++;
+
+            throw error;
+        }
+    }
+
+    /*
+    ==========================================
+    INDEX
+    ==========================================
+    */
+
+    index(record) {
+
+        this._assertActive();
+
+        if (!this._isObject(record)) {
+            throw new CredentialsManagerError(
+                "Invalid credential record",
+                "INVALID_CREDENTIAL"
+            );
+        }
+
+        const existing =
+            this.credentials.get(record.id);
+
+        if (!existing) {
+            throw new CredentialsManagerError(
+                "Cannot index an unregistered credential",
+                "CREDENTIAL_NOT_REGISTERED"
+            );
+        }
+
+        if (
+            existing.holder !== record.holder ||
+            existing.issuer !== record.issuer ||
+            existing.type !== record.type
+        ) {
+            throw new CredentialsManagerError(
+                "Credential index data mismatch",
+                "INDEX_DATA_MISMATCH"
+            );
+        }
+
+        this._addToIndexes(existing);
+
+        return true;
+    }
+
+    /*
+    ==========================================
+    VERIFY
+    ==========================================
+    */
+
+    verify(id) {
+
+        this._assertActive();
+
+        const credential =
+            this.credentials.get(id);
+
+        if (!credential) {
+            return false;
+        }
+
+        if (
+            credential.status !== "ACTIVE" ||
+            this.revoked.has(id)
+        ) {
+            return false;
+        }
+
+        if (this._isExpired(credential)) {
+
+            this._markExpired(credential);
+
+            return false;
+        }
+
+        const calculatedHash =
+            this.hash(credential);
+
+        if (
+            typeof credential.hash !== "string" ||
+            calculatedHash !== credential.hash
+        ) {
+            return false;
+        }
+
+        this.metrics.verified++;
+
+        return true;
+    }
+
+    /*
+    ==========================================
+    REVOKE
+    ==========================================
+    */
+
+    async revoke(id) {
+
+        this._assertActive();
+
+        const credential =
+            this.credentials.get(id);
+
+        if (!credential) {
+            return false;
+        }
+
+        if (
+            credential.status !== "ACTIVE" ||
+            this.revoked.has(id)
+        ) {
+            return false;
+        }
+
+        if (this._isExpired(credential)) {
+            this._markExpired(credential);
+            return false;
+        }
+
+        const token =
+            this._beginOperation(id, "revoke");
+
+        try {
+
+            const next = {
+                ...credential,
+                status: "REVOKED"
+            };
+
+            /*
+             * Preserve the existing hash contract:
+             * hash covers the record excluding hash.
+             */
+
+            next.hash = this.hash(next);
+
+            await this._persistRecord(next);
+
+            this._assertOperation(id, token);
+
+            this.credentials.set(
+                id,
+                this._snapshot(next)
+            );
+
+            this.revoked.add(id);
+
+            this.metrics.revoked++;
+
+            return true;
+
+        } catch (error) {
+
+            this.metrics.errors++;
+
+            throw error;
+
+        } finally {
+
+            this._endOperation(id, token);
+        }
+    }
+
+    /*
+    ==========================================
+    LOOKUP
+    ==========================================
+    */
+
+    get(id) {
+
+        this._assertActive();
+
+        const credential =
+            this.credentials.get(id);
+
+        return credential
+            ? this._snapshot(credential)
+            : null;
+    }
+
+    _lookup(index, key) {
+
+        this._assertActive();
+
+        const ids = index.get(key);
+
+        if (!ids) {
+            return [];
+        }
+
+        return Array.from(ids)
+            .map(id => this.get(id))
+            .filter(Boolean);
+    }
+
+    holder(address) {
+        return this._lookup(
+            this.byHolder,
+            address
+        );
+    }
+
+    issuer(address) {
+        return this._lookup(
+            this.byIssuer,
+            address
+        );
+    }
+
+    type(type) {
+        return this._lookup(
+            this.byType,
+            type
+        );
+    }
+
+    /*
+    ==========================================
+    SEARCH
+    ==========================================
+    */
+
+    search(keyword) {
+
+        this._assertActive();
+
+        if (typeof keyword !== "string") {
+            throw new TypeError(
+                "Search keyword must be a string"
+            );
+        }
+
+        const query =
+            keyword.trim().toLowerCase();
+
+        if (!query) {
+            return [];
+        }
+
+        return this.list().filter(credential => {
+
+            return [
+                credential.id,
+                credential.holder,
+                credential.issuer,
+                credential.type
+            ].some(value =>
+                String(value)
+                    .toLowerCase()
+                    .includes(query)
+            );
+        });
+    }
+
+    /*
+    ==========================================
+    LIST
+    ==========================================
+    */
+
+    list() {
+
+        this._assertActive();
+
+        return Array.from(
+            this.credentials.values()
+        ).map(record =>
+            this._snapshot(record)
+        );
+    }
+
+    active() {
+
+        this._assertActive();
+
+        const now = Date.now();
+
+        return Array.from(
+            this.credentials.values()
+        )
+        .filter(record => {
+
+            if (
+                record.status !== "ACTIVE" ||
+                this.revoked.has(record.id)
+            ) {
+                return false;
+            }
+
+            if (this._isExpired(record, now)) {
+
+                this._markExpired(record);
+
+                return false;
+            }
+
+            return true;
+        })
+        .map(record => this._snapshot(record));
+    }
+
+    /*
+    ==========================================
+    DELETE
+    ==========================================
+    */
+
+    async delete(id) {
+
+        this._assertActive();
+
+        const record =
+            this.credentials.get(id);
+
+        if (!record) {
+            return false;
+        }
+
+        const token =
+            this._beginOperation(id, "delete");
+
+        try {
+
+            /*
+             * Delete persistent data first.
+             * Memory and indexes remain unchanged
+             * if storage deletion fails.
+             */
+
+            await this._deleteStoredRecord(id);
+
+            this._assertOperation(id, token);
+
+            this._removeFromIndexes(record);
+
+            this.credentials.delete(id);
+
+            this.revoked.delete(id);
+
+            this.expiredIds.delete(id);
+
+            this.metrics.deleted++;
+
+            return true;
+
+        } catch (error) {
+
+            this.metrics.errors++;
+
+            throw error;
+
+        } finally {
+
+            this._endOperation(id, token);
+        }
+    }
+
+    /*
+    ==========================================
+    PERSIST
+    ==========================================
+    */
+
+    async persist(record) {
+
+        this._assertActive();
+
+        if (!this._isObject(record)) {
+            throw new CredentialsManagerError(
+                "Invalid credential record",
+                "INVALID_CREDENTIAL"
+            );
+        }
+
+        const existing =
+            this.credentials.get(record.id);
+
+        if (!existing) {
+            return false;
+        }
+
+        if (
+            existing.hash !== record.hash ||
+            existing.issuer !== record.issuer ||
+            existing.holder !== record.holder
+        ) {
+            throw new CredentialsManagerError(
+                "Credential persistence snapshot mismatch",
+                "PERSISTENCE_MISMATCH"
+            );
+        }
+
+        await this._persistRecord(existing);
+
+        return true;
+    }
+
     /*
     ==========================================
     CACHE
@@ -689,6 +982,7 @@ class CredentialsManager {
     */
 
     async warmCache() {
+
         this._assertActive();
 
         if (!this.cache) {
@@ -719,6 +1013,7 @@ class CredentialsManager {
     */
 
     hash(data) {
+
         if (!this._isObject(data)) {
             throw new CredentialsManagerError(
                 "Hash input must be a plain object",
@@ -732,7 +1027,10 @@ class CredentialsManager {
 
         return crypto
             .createHash("sha256")
-            .update(JSON.stringify(copy), "utf8")
+            .update(
+                JSON.stringify(copy),
+                "utf8"
+            )
             .digest("hex");
     }
 
@@ -743,11 +1041,14 @@ class CredentialsManager {
     */
 
     statistics() {
+
         this._assertActive();
 
-        const activeCount = this.active().length;
+        const activeCount =
+            this.active().length;
 
         return {
+
             credentials: this.credentials.size,
 
             active: activeCount,
@@ -760,7 +1061,11 @@ class CredentialsManager {
 
             expired: this.metrics.expired,
 
-            errors: this.metrics.errors
+            deleted: this.metrics.deleted,
+
+            errors: this.metrics.errors,
+
+            pending: this.pending.size
         };
     }
 
@@ -771,18 +1076,28 @@ class CredentialsManager {
     */
 
     health() {
+
+        const online = !this.destroyed;
+
         return {
+
             module: "credentials",
 
-            version: "4.2.0",
+            version: CredentialsManager.VERSION,
 
-            online: !this.destroyed,
+            online,
 
-            healthy: !this.destroyed,
+            healthy: online,
 
             credentials: this.credentials.size,
 
             revoked: this.revoked.size,
+
+            pending: this.pending.size,
+
+            storageConfigured: Boolean(this.storage),
+
+            cacheConfigured: Boolean(this.cache),
 
             timestamp: Date.now()
         };
@@ -794,9 +1109,30 @@ class CredentialsManager {
     ==========================================
     */
 
-    destroy() {
+    destroy(options = {}) {
+
         if (this.destroyed) {
             return true;
+        }
+
+        if (
+            options === null ||
+            typeof options !== "object" ||
+            Array.isArray(options)
+        ) {
+            throw new TypeError(
+                "Destroy options must be an object"
+            );
+        }
+
+        if (this.pending.size > 0) {
+            throw new CredentialsManagerError(
+                "Cannot destroy while operations are running",
+                "OPERATIONS_IN_PROGRESS",
+                {
+                    pending: this.pending.size
+                }
+            );
         }
 
         this.credentials.clear();
@@ -806,6 +1142,8 @@ class CredentialsManager {
         this.byType.clear();
 
         this.revoked.clear();
+        this.expiredIds.clear();
+        this.reservedIds.clear();
 
         this.storage = null;
         this.cache = null;
