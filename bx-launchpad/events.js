@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 LAUNCHPAD EVENTS
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,9 +13,44 @@ class LaunchpadEvents {
 
     constructor() {
 
-        this.events =
-            new Map();
+        this.events = new Map();
+    }
 
+    /*
+    ==========================================
+    VALIDATE EVENT NAME
+    ==========================================
+    */
+
+    validateName(name) {
+
+        if (
+            typeof name !== "string" ||
+            name.trim() === ""
+        ) {
+            throw new TypeError(
+                "Event name must be a non-empty string."
+            );
+        }
+
+        return name;
+    }
+
+    /*
+    ==========================================
+    VALIDATE LISTENER
+    ==========================================
+    */
+
+    validateListener(listener) {
+
+        if (typeof listener !== "function") {
+            throw new TypeError(
+                "Event listener must be a function."
+            );
+        }
+
+        return listener;
     }
 
     /*
@@ -25,38 +61,16 @@ class LaunchpadEvents {
 
     on(name, listener) {
 
-        if (
+        name = this.validateName(name);
+        listener = this.validateListener(listener);
 
-            !this.events.has(
-
-                name
-
-            )
-
-        ) {
-
-            this.events.set(
-
-                name,
-
-                []
-
-            );
-
+        if (!this.events.has(name)) {
+            this.events.set(name, []);
         }
 
-        this.events
-
-            .get(name)
-
-            .push(
-
-                listener
-
-            );
+        this.events.get(name).push(listener);
 
         return this;
-
     }
 
     /*
@@ -67,34 +81,17 @@ class LaunchpadEvents {
 
     once(name, listener) {
 
-        const wrapper =
+        name = this.validateName(name);
+        listener = this.validateListener(listener);
 
-            (...args) => {
+        const wrapper = (...args) => {
 
-                this.off(
+            this.off(name, wrapper);
 
-                    name,
+            return listener(...args);
+        };
 
-                    wrapper
-
-                );
-
-                listener(
-
-                    ...args
-
-                );
-
-            };
-
-        return this.on(
-
-            name,
-
-            wrapper
-
-        );
-
+        return this.on(name, wrapper);
     }
 
     /*
@@ -105,42 +102,30 @@ class LaunchpadEvents {
 
     off(name, listener) {
 
-        if (
+        name = this.validateName(name);
 
-            !this.events.has(
-
-                name
-
-            )
-
-        ) {
-
+        if (!this.events.has(name)) {
             return this;
-
         }
 
-        this.events.set(
+        if (listener === undefined) {
+            this.events.delete(name);
+            return this;
+        }
 
-            name,
+        listener = this.validateListener(listener);
 
-            this.events
+        const remaining = this.events
+            .get(name)
+            .filter(event => event !== listener);
 
-                .get(name)
-
-                .filter(
-
-                    event =>
-
-                        event !==
-
-                        listener
-
-                )
-
-        );
+        if (remaining.length === 0) {
+            this.events.delete(name);
+        } else {
+            this.events.set(name, remaining);
+        }
 
         return this;
-
     }
 
     /*
@@ -151,42 +136,40 @@ class LaunchpadEvents {
 
     emit(name, ...args) {
 
-        if (
+        name = this.validateName(name);
 
-            !this.events.has(
-
-                name
-
-            )
-
-        ) {
-
+        if (!this.events.has(name)) {
             return false;
-
         }
 
-        for (
+        // Snapshot prevents listener changes from
+        // unexpectedly affecting the current dispatch.
+        const listeners = [
+            ...this.events.get(name)
+        ];
 
-            const listener
+        let firstError = null;
 
-            of this.events.get(
+        for (const listener of listeners) {
 
-                name
+            try {
 
-            )
+                listener(...args);
 
-        ) {
+            } catch (error) {
 
-            listener(
+                if (firstError === null) {
+                    firstError = error;
+                }
+            }
+        }
 
-                ...args
-
-            );
-
+        // Preserve error visibility after all listeners run.
+        if (firstError !== null) {
+            throw firstError;
         }
 
         return true;
-
     }
 
     /*
@@ -197,28 +180,18 @@ class LaunchpadEvents {
 
     clear(name) {
 
-        if (
+        if (name !== undefined) {
 
-            name
+            name = this.validateName(name);
 
-        ) {
+            this.events.delete(name);
 
-            this.events.delete(
-
-                name
-
-            );
-
-        }
-
-        else {
+        } else {
 
             this.events.clear();
-
         }
 
         return this;
-
     }
 
     /*
@@ -229,12 +202,9 @@ class LaunchpadEvents {
 
     has(name) {
 
-        return this.events.has(
+        name = this.validateName(name);
 
-            name
-
-        );
-
+        return this.events.has(name);
     }
 
     /*
@@ -245,12 +215,22 @@ class LaunchpadEvents {
 
     list() {
 
-        return [
+        return Array.from(this.events.keys());
+    }
 
-            ...this.events.keys()
+    /*
+    ==========================================
+    LISTENER COUNT
+    ==========================================
+    */
 
-        ];
+    listenerCount(name) {
 
+        name = this.validateName(name);
+
+        return this.events.has(name)
+            ? this.events.get(name).length
+            : 0;
     }
 
     /*
@@ -262,7 +242,6 @@ class LaunchpadEvents {
     count() {
 
         return this.events.size;
-
     }
 
     /*
@@ -273,20 +252,35 @@ class LaunchpadEvents {
 
     health() {
 
+        let totalListeners = 0;
+
+        for (const listeners of this.events.values()) {
+            totalListeners += listeners.length;
+        }
+
         return {
-
-            module:
-
-                "events",
-
-            events:
-
-                this.count()
-
+            module: "events",
+            version: "4.2.0",
+            status: "ready",
+            events: this.count(),
+            listeners: totalListeners
         };
-
     }
 
 }
 
-window.LaunchpadEvents = new LaunchpadEvents();
+/*
+====================================================
+EXPORTS
+====================================================
+*/
+
+const launchpadEvents = new LaunchpadEvents();
+
+if (typeof window !== "undefined") {
+    window.LaunchpadEvents = launchpadEvents;
+}
+
+if (typeof module !== "undefined" && module.exports) {
+    module.exports = launchpadEvents;
+}
