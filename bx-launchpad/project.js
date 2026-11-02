@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 LAUNCHPAD PROJECT
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,71 @@ class LaunchpadProject {
 
     constructor() {
 
-        this.projects =
-            [];
+        this.projects = [];
+
+        this.version = "4.2.0";
+
+    }
+
+    /*
+    ==========================================
+    INTERNAL VALIDATION
+    ==========================================
+    */
+
+    validateAPI() {
+
+        if (
+            typeof LaunchpadAPI === "undefined" ||
+            !LaunchpadAPI ||
+            typeof LaunchpadAPI.request !== "function"
+        ) {
+
+            throw new Error(
+                "LaunchpadAPI is not available"
+            );
+
+        }
+
+        return true;
+
+    }
+
+    validateId(id) {
+
+        if (
+            id === undefined ||
+            id === null ||
+            String(id).trim() === ""
+        ) {
+
+            throw new TypeError(
+                "Project ID is required"
+            );
+
+        }
+
+        return encodeURIComponent(
+            String(id)
+        );
+
+    }
+
+    validateData(data) {
+
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+
+            throw new TypeError(
+                "Project data must be a valid object"
+            );
+
+        }
+
+        return data;
 
     }
 
@@ -25,9 +89,20 @@ class LaunchpadProject {
 
     async load() {
 
-        this.projects =
+        this.validateAPI();
 
+        const result =
             await LaunchpadAPI.projects();
+
+        if (!Array.isArray(result)) {
+
+            throw new TypeError(
+                "Invalid projects response: expected an array"
+            );
+
+        }
+
+        this.projects = result;
 
         return this.projects;
 
@@ -41,10 +116,13 @@ class LaunchpadProject {
 
     async get(id) {
 
+        this.validateAPI();
+
+        const projectId =
+            this.validateId(id);
+
         return LaunchpadAPI.project(
-
-            id
-
+            projectId
         );
 
     }
@@ -57,10 +135,13 @@ class LaunchpadProject {
 
     async create(data = {}) {
 
+        this.validateAPI();
+
+        const projectData =
+            this.validateData(data);
+
         return LaunchpadAPI.create(
-
-            data
-
+            projectData
         );
 
     }
@@ -73,13 +154,21 @@ class LaunchpadProject {
 
     async update(id, data = {}) {
 
+        this.validateAPI();
+
+        const projectId =
+            this.validateId(id);
+
+        const projectData =
+            this.validateData(data);
+
         return LaunchpadAPI.request(
 
             "PUT",
 
-            `/projects/${id}`,
+            `/projects/${projectId}`,
 
-            data
+            projectData
 
         );
 
@@ -93,11 +182,16 @@ class LaunchpadProject {
 
     async delete(id) {
 
+        this.validateAPI();
+
+        const projectId =
+            this.validateId(id);
+
         return LaunchpadAPI.request(
 
             "DELETE",
 
-            `/projects/${id}`
+            `/projects/${projectId}`
 
         );
 
@@ -110,6 +204,8 @@ class LaunchpadProject {
     */
 
     async featured() {
+
+        this.validateAPI();
 
         return LaunchpadAPI.request(
 
@@ -129,6 +225,8 @@ class LaunchpadProject {
 
     async trending() {
 
+        this.validateAPI();
+
         return LaunchpadAPI.request(
 
             "GET",
@@ -147,11 +245,27 @@ class LaunchpadProject {
 
     async search(query) {
 
+        this.validateAPI();
+
+        if (
+            typeof query !== "string" ||
+            query.trim() === ""
+        ) {
+
+            throw new TypeError(
+                "Search query must be a non-empty string"
+            );
+
+        }
+
+        const encodedQuery =
+            encodeURIComponent(query.trim());
+
         return LaunchpadAPI.request(
 
             "GET",
 
-            `/projects/search?q=${encodeURIComponent(query)}`
+            `/projects/search?q=${encodedQuery}`
 
         );
 
@@ -165,7 +279,9 @@ class LaunchpadProject {
 
     count() {
 
-        return this.projects.length;
+        return Array.isArray(this.projects)
+            ? this.projects.length
+            : 0;
 
     }
 
@@ -179,13 +295,16 @@ class LaunchpadProject {
 
         return {
 
-            module:
+            module: "project",
 
-                "project",
+            version: this.version,
 
-            projects:
+            projects: this.count(),
 
-                this.count()
+            apiAvailable:
+                typeof LaunchpadAPI !== "undefined" &&
+                !!LaunchpadAPI &&
+                typeof LaunchpadAPI.request === "function"
 
         };
 
@@ -193,4 +312,31 @@ class LaunchpadProject {
 
 }
 
-window.LaunchpadProject = new LaunchpadProject();
+/*
+====================================================
+GLOBAL INSTANCE
+====================================================
+*/
+
+const launchpadProject =
+    new LaunchpadProject();
+
+if (typeof window !== "undefined") {
+
+    window.LaunchpadProject =
+        launchpadProject;
+
+}
+
+/*
+====================================================
+COMMONJS EXPORT
+====================================================
+*/
+
+if (typeof module !== "undefined" && module.exports) {
+
+    module.exports =
+        launchpadProject;
+
+}
