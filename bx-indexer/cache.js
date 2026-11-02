@@ -1,63 +1,144 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 CACHE ENGINE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
 const EventEmitter = require("events");
 const crypto = require("crypto");
 
+class CacheEngineError extends Error {
+    constructor(message, code = "CACHE_ERROR") {
+        super(message);
+        this.name = "CacheEngineError";
+        this.code = code;
+    }
+}
+
 class CacheEngine extends EventEmitter {
 
     constructor(options = {}) {
-
         super();
 
-        this.config =
-            options.config || {};
+        this.config = options.config || {};
+        this.storage = options.storage || null;
 
-        this.storage =
-            options.storage || null;
+        this.namespace = options.namespace || "bxs";
 
-        this.namespace =
-            options.namespace || "bxs";
+        this.maxEntries = Number(
+            options.maxEntries ?? 100000
+        );
 
-        this.maxEntries =
-            options.maxEntries || 100000;
+        this.defaultTTL = Number(
+            options.defaultTTL ?? 300000
+        );
 
-        this.defaultTTL =
-            options.defaultTTL || 300000;
+        this.cleanupInterval = Number(
+            options.cleanupInterval ?? 60000
+        );
 
-        this.cleanupInterval =
-            options.cleanupInterval || 60000;
+        if (
+            !Number.isSafeInteger(this.maxEntries) ||
+            this.maxEntries < 1
+        ) {
+            throw new CacheEngineError(
+                "maxEntries must be a positive safe integer",
+                "INVALID_MAX_ENTRIES"
+            );
+        }
 
-        this.cache =
-            new Map();
+        this.validateTTL(this.defaultTTL);
+
+        if (
+            !Number.isFinite(this.cleanupInterval) ||
+            this.cleanupInterval < 0
+        ) {
+            throw new CacheEngineError(
+                "Invalid cleanupInterval",
+                "INVALID_CLEANUP_INTERVAL"
+            );
+        }
+
+        if (
+            typeof this.namespace !== "string" ||
+            !this.namespace.trim()
+        ) {
+            throw new CacheEngineError(
+                "Invalid cache namespace",
+                "INVALID_NAMESPACE"
+            );
+        }
+
+        this.cache = new Map();
 
         this.metrics = {
-
             hits: 0,
-
             misses: 0,
-
             writes: 0,
-
             deletes: 0,
-
             evictions: 0,
-
             expirations: 0,
-
+            errors: 0,
             startedAt: Date.now()
-
         };
 
         this.cleaner = null;
+        this.destroyed = false;
+    }
 
+    /*
+    ==========================================
+    GUARDS
+    ==========================================
+    */
+
+    assertActive() {
+        if (this.destroyed) {
+            throw new CacheEngineError(
+                "CacheEngine has been destroyed",
+                "CACHE_DESTROYED"
+            );
+        }
+    }
+
+    validateTTL(ttl) {
+        const value = Number(ttl);
+
+        if (
+            !Number.isFinite(value) ||
+            value < 0
+        ) {
+            throw new CacheEngineError(
+                "TTL must be a non-negative number",
+                "INVALID_TTL"
+            );
+        }
+
+        return value;
+    }
+
+    clone(value) {
+        if (value === undefined) {
+            return undefined;
+        }
+
+        if (typeof structuredClone === "function") {
+            return structuredClone(value);
+        }
+
+        try {
+            return JSON.parse(JSON.stringify(value));
+        } catch {
+            throw new CacheEngineError(
+                "Value cannot be cloned",
+                "UNCLONEABLE_VALUE"
+            );
+        }
     }
 
     /*
@@ -67,25 +148,36 @@ class CacheEngine extends EventEmitter {
     */
 
     start() {
+        this.assertActive();
 
         if (this.cleaner) {
-
             return true;
+        }
 
+        if (this.cleanupInterval === 0) {
+            return false;
         }
 
         this.cleaner = setInterval(() => {
+            try {
+                this.cleanup();
+            } catch (error) {
+                this.metrics.errors++;
 
-            this.cleanup();
-
+                this.emit(
+                    "cache.error",
+                    error
+                );
+            }
         }, this.cleanupInterval);
 
-        this.emit(
-            "cache.started"
-        );
+        if (typeof this.cleaner.unref === "function") {
+            this.cleaner.unref();
+        }
+
+        this.emit("cache.started");
 
         return true;
-
     }
 
     /*
@@ -95,23 +187,16 @@ class CacheEngine extends EventEmitter {
     */
 
     stop() {
-
         if (this.cleaner) {
-
-            clearInterval(
-                this.cleaner
-            );
-
+            clearInterval(this.cleaner);
             this.cleaner = null;
-
         }
 
-        this.emit(
-            "cache.stopped"
-        );
+        if (!this.destroyed) {
+            this.emit("cache.stopped");
+        }
 
         return true;
-
     }
 
     /*
@@ -121,9 +206,90 @@ class CacheEngine extends EventEmitter {
     */
 
     key(key) {
+        this.assertActive();
+
+        if (
+            typeof key !== "string" ||
+            !key.trim()
+        ) {
+            throw new CacheEngineError(
+                "Cache key must be a non-empty string",
+                "INVALID_KEY"
+            );
+        }
 
         return `${this.namespace}:${key}`;
+    }
 
+    /*
+    ==========================================
+    RECORD
+    ==========================================
+    */
+
+    createRecord(id, value, ttl) {
+        const now = Date.now();
+
+        return {
+            key: id,
+            value: this.clone(value),
+            ttl,
+            createdAt: now,
+            expiresAt: ttl > 0 ? now + ttl : 0,
+            hits: 0,
+            checksum: this.hash(value)
+        };
+    }
+
+    isExpired(record, now = Date.now()) {
+        return Boolean(
+            record &&
+            record.expiresAt > 0 &&
+            now >= record.expiresAt
+        );
+    }
+
+    /*
+    ==========================================
+    STORAGE
+    ==========================================
+    */
+
+    async persist(record) {
+        if (!this.storage) {
+            return true;
+        }
+
+        if (typeof this.storage.set !== "function") {
+            throw new CacheEngineError(
+                "Storage adapter must implement set()",
+                "INVALID_STORAGE_ADAPTER"
+            );
+        }
+
+        await this.storage.set(
+            record.key,
+            this.clone(record)
+        );
+
+        return true;
+    }
+
+    async removeStored(id) {
+        if (!this.storage) {
+            return true;
+        }
+
+        if (typeof this.storage.delete !== "function") {
+            throw new CacheEngineError(
+                "Storage adapter must implement delete()",
+                "STORAGE_DELETE_UNSUPPORTED"
+            );
+        }
+
+        await this.storage.delete(id);
+
+        return true;
     }
 
     /*
@@ -132,86 +298,56 @@ class CacheEngine extends EventEmitter {
     ==========================================
     */
 
-    async set(
+    async set(key, value, ttl = this.defaultTTL) {
+        this.assertActive();
 
-        key,
+        const id = this.key(key);
+        const expiration = this.validateTTL(ttl);
 
-        value,
-
-        ttl = this.defaultTTL
-
-    ) {
-
-        if (
-
-            this.cache.size >=
-            this.maxEntries
-
-        ) {
-
-            this.evict();
-
-        }
-
-        const record = {
-
-            key:
-                this.key(key),
-
-            value,
-
-            ttl,
-
-            createdAt:
-                Date.now(),
-
-            expiresAt:
-
-                ttl > 0
-
-                    ? Date.now() + ttl
-
-                    : 0,
-
-            hits: 0,
-
-            checksum:
-
-                this.hash(
-                    value
-                )
-
-        };
-
-        this.cache.set(
-
-            record.key,
-
-            record
-
-        );
-
-        this.metrics.writes++;
-
-        if (this.storage) {
-
-            await this.storage.set(
-
-                record.key,
-
-                record
-
+        if (value === undefined) {
+            throw new CacheEngineError(
+                "Undefined values cannot be cached",
+                "INVALID_CACHE_VALUE"
             );
-
         }
 
-        this.emit(
-            "cache.set",
-            record.key
+        const record = this.createRecord(
+            id,
+            value,
+            expiration
         );
 
-        return true;
+        try {
+            /*
+             * Persist first. Do not commit to memory
+             * when storage fails.
+             */
+            await this.persist(record);
 
+            this.assertActive();
+
+            const isNew = !this.cache.has(id);
+
+            if (
+                isNew &&
+                this.cache.size >= this.maxEntries
+            ) {
+                this.evict();
+            }
+
+            this.cache.delete(id);
+            this.cache.set(id, record);
+
+            this.metrics.writes++;
+
+            this.emit("cache.set", id);
+
+            return true;
+
+        } catch (error) {
+            this.metrics.errors++;
+            throw error;
+        }
     }
 
     /*
@@ -220,70 +356,82 @@ class CacheEngine extends EventEmitter {
     ==========================================
     */
 
-    async get(
-        key
-    ) {
+    async get(key) {
+        this.assertActive();
 
-        const id =
-            this.key(key);
+        const id = this.key(key);
 
-        let record =
-            this.cache.get(id);
+        try {
+            let record = this.cache.get(id);
 
-        if (
+            if (!record && this.storage) {
+                if (typeof this.storage.get !== "function") {
+                    throw new CacheEngineError(
+                        "Storage adapter must implement get()",
+                        "INVALID_STORAGE_ADAPTER"
+                    );
+                }
 
-            !record &&
-            this.storage
+                record = await this.storage.get(id);
 
-        ) {
+                this.assertActive();
 
-            record =
+                if (record) {
+                    if (
+                        typeof record !== "object" ||
+                        record.key !== id
+                    ) {
+                        throw new CacheEngineError(
+                            "Invalid stored cache record",
+                            "INVALID_STORED_RECORD"
+                        );
+                    }
 
-                await this.storage.get(
-                    id
-                );
-
-            if (record) {
-
-                this.cache.set(
-                    id,
-                    record
-                );
-
+                    record = this.clone(record);
+                }
             }
 
+            if (!record) {
+                this.metrics.misses++;
+                return null;
+            }
+
+            if (this.isExpired(record)) {
+                this.cache.delete(id);
+
+                this.metrics.expirations++;
+
+                if (this.storage) {
+                    await this.removeStored(id);
+                }
+
+                this.metrics.misses++;
+
+                this.emit("cache.expired", id);
+
+                return null;
+            }
+
+            if (!this.cache.has(id)) {
+                this.cache.set(id, record);
+            } else {
+                /*
+                 * Refresh LRU position.
+                 */
+                this.cache.delete(id);
+                this.cache.set(id, record);
+            }
+
+            record.hits++;
+
+            this.metrics.hits++;
+
+            return this.clone(record.value);
+
+        } catch (error) {
+            this.metrics.errors++;
+            throw error;
         }
-
-        if (!record) {
-
-            this.metrics.misses++;
-
-            return null;
-
-        }
-
-        if (
-
-            record.expiresAt &&
-            Date.now() >
-            record.expiresAt
-
-        ) {
-
-            this.cache.delete(id);
-
-            this.metrics.expirations++;
-
-            return null;
-
-        }
-
-        record.hits++;
-
-        this.metrics.hits++;
-
-        return record.value;
-
     }
 
     /*
@@ -292,14 +440,26 @@ class CacheEngine extends EventEmitter {
     ==========================================
     */
 
-    exists(
-        key
-    ) {
+    exists(key) {
+        this.assertActive();
 
-        return this.cache.has(
-            this.key(key)
-        );
+        const id = this.key(key);
+        const record = this.cache.get(id);
 
+        if (!record) {
+            return false;
+        }
+
+        if (this.isExpired(record)) {
+            this.cache.delete(id);
+            this.metrics.expirations++;
+
+            this.emit("cache.expired", id);
+
+            return false;
+        }
+
+        return true;
     }
 
     /*
@@ -308,27 +468,28 @@ class CacheEngine extends EventEmitter {
     ==========================================
     */
 
-    async delete(
-        key
-    ) {
+    async delete(key) {
+        this.assertActive();
 
-        const id =
-            this.key(key);
+        const id = this.key(key);
 
-        this.metrics.deletes++;
+        try {
+            await this.removeStored(id);
 
-        this.cache.delete(id);
+            this.assertActive();
 
-        if (this.storage) {
+            this.cache.delete(id);
 
-            await this.storage.delete(
-                id
-            );
+            this.metrics.deletes++;
 
+            this.emit("cache.delete", id);
+
+            return true;
+
+        } catch (error) {
+            this.metrics.errors++;
+            throw error;
         }
-
-        return true;
-
     }
 
     /*
@@ -338,15 +499,18 @@ class CacheEngine extends EventEmitter {
     */
 
     async clear() {
+        this.assertActive();
 
+        /*
+         * The original storage interface does not
+         * establish a clear() contract.
+         * This clears the in-memory cache only.
+         */
         this.cache.clear();
 
-        this.emit(
-            "cache.cleared"
-        );
+        this.emit("cache.cleared");
 
         return true;
-
     }
 
     /*
@@ -355,31 +519,30 @@ class CacheEngine extends EventEmitter {
     ==========================================
     */
 
-    touch(
+    touch(key, ttl = this.defaultTTL) {
+        this.assertActive();
 
-        key,
+        const id = this.key(key);
+        const expiration = this.validateTTL(ttl);
 
-        ttl = this.defaultTTL
+        const record = this.cache.get(id);
 
-    ) {
-
-        const record =
-
-            this.cache.get(
-                this.key(key)
-            );
-
-        if (!record) {
+        if (!record || this.isExpired(record)) {
+            if (record) {
+                this.cache.delete(id);
+                this.metrics.expirations++;
+            }
 
             return false;
-
         }
 
-        record.expiresAt =
-            Date.now() + ttl;
+        record.ttl = expiration;
+
+        record.expiresAt = expiration > 0
+            ? Date.now() + expiration
+            : 0;
 
         return true;
-
     }
 
     /*
@@ -388,28 +551,11 @@ class CacheEngine extends EventEmitter {
     ==========================================
     */
 
-    hash(
-        value
-    ) {
-
+    hash(value) {
         return crypto
-
-            .createHash(
-                "sha256"
-            )
-
-            .update(
-
-                JSON.stringify(
-                    value
-                )
-
-            )
-
-            .digest(
-                "hex"
-            );
-
+            .createHash("sha256")
+            .update(JSON.stringify(value))
+            .digest("hex");
     }
 
     /*
@@ -418,32 +564,20 @@ class CacheEngine extends EventEmitter {
     ==========================================
     */
 
-    verify(
-        key
-    ) {
+    verify(key) {
+        this.assertActive();
 
-        const record =
+        const id = this.key(key);
+        const record = this.cache.get(id);
 
-            this.cache.get(
-                this.key(key)
-            );
-
-        if (!record) {
-
+        if (!record || this.isExpired(record)) {
             return false;
-
         }
 
         return (
-
-            record.checksum ===
-
-            this.hash(
-                record.value
-            )
-
+            typeof record.checksum === "string" &&
+            record.checksum === this.hash(record.value)
         );
-
     }
 
     /*
@@ -453,44 +587,36 @@ class CacheEngine extends EventEmitter {
     */
 
     evict() {
+        this.assertActive();
 
-        let oldest = null;
-
-        for (
-
-            const item
-
-            of
-
-            this.cache.values()
-
-        ) {
-
-            if (
-
-                !oldest ||
-
-                item.createdAt <
-                oldest.createdAt
-
-            ) {
-
-                oldest = item;
-
-            }
-
+        if (this.cache.size === 0) {
+            return false;
         }
 
-        if (oldest) {
+        let oldestKey = null;
 
-            this.cache.delete(
-                oldest.key
-            );
-
-            this.metrics.evictions++;
-
+        /*
+         * Map insertion order is used as LRU order.
+         */
+        for (const key of this.cache.keys()) {
+            oldestKey = key;
+            break;
         }
 
+        if (oldestKey === null) {
+            return false;
+        }
+
+        this.cache.delete(oldestKey);
+
+        this.metrics.evictions++;
+
+        this.emit(
+            "cache.evicted",
+            oldestKey
+        );
+
+        return true;
     }
 
     /*
@@ -500,44 +626,29 @@ class CacheEngine extends EventEmitter {
     */
 
     cleanup() {
+        this.assertActive();
 
-        const now =
-            Date.now();
+        const now = Date.now();
+        let removed = 0;
 
-        for (
-
-            const [
-
-                key,
-
-                value
-
-            ]
-
-            of
-
-            this.cache.entries()
-
-        ) {
-
-            if (
-
-                value.expiresAt &&
-                now >
-                value.expiresAt
-
-            ) {
-
-                this.cache.delete(
-                    key
-                );
+        for (const [id, record] of this.cache.entries()) {
+            if (this.isExpired(record, now)) {
+                this.cache.delete(id);
 
                 this.metrics.expirations++;
 
+                removed++;
             }
-
         }
 
+        if (removed > 0) {
+            this.emit(
+                "cache.cleanup",
+                removed
+            );
+        }
+
+        return removed;
     }
 
     /*
@@ -547,13 +658,11 @@ class CacheEngine extends EventEmitter {
     */
 
     keys() {
+        this.assertActive();
 
-        return Array.from(
+        this.cleanup();
 
-            this.cache.keys()
-
-        );
-
+        return Array.from(this.cache.keys());
     }
 
     /*
@@ -563,9 +672,11 @@ class CacheEngine extends EventEmitter {
     */
 
     size() {
+        this.assertActive();
+
+        this.cleanup();
 
         return this.cache.size;
-
     }
 
     /*
@@ -575,21 +686,17 @@ class CacheEngine extends EventEmitter {
     */
 
     memoryUsage() {
+        this.assertActive();
 
-        return Buffer.byteLength(
-
-            JSON.stringify(
-
-                Array.from(
-
-                    this.cache.values()
-
+        try {
+            return Buffer.byteLength(
+                JSON.stringify(
+                    Array.from(this.cache.values())
                 )
-
-            )
-
-        );
-
+            );
+        } catch {
+            return 0;
+        }
     }
 
     /*
@@ -599,63 +706,38 @@ class CacheEngine extends EventEmitter {
     */
 
     statistics() {
+        this.assertActive();
+
+        this.cleanup();
 
         const requests =
-
             this.metrics.hits +
             this.metrics.misses;
 
         return {
+            entries: this.cache.size,
+            maxEntries: this.maxEntries,
+            hits: this.metrics.hits,
+            misses: this.metrics.misses,
 
-            entries:
-                this.cache.size,
+            hitRate: requests === 0
+                ? 0
+                : Number(
+                    (
+                        this.metrics.hits *
+                        100 /
+                        requests
+                    ).toFixed(2)
+                ),
 
-            maxEntries:
-                this.maxEntries,
-
-            hits:
-                this.metrics.hits,
-
-            misses:
-                this.metrics.misses,
-
-            hitRate:
-
-                requests === 0
-
-                    ? 0
-
-                    : Number(
-
-                        (
-
-                            this.metrics.hits *
-
-                            100 /
-
-                            requests
-
-                        ).toFixed(2)
-
-                    ),
-
-            writes:
-                this.metrics.writes,
-
-            deletes:
-                this.metrics.deletes,
-
-            evictions:
-                this.metrics.evictions,
-
-            expirations:
-                this.metrics.expirations,
-
-            memory:
-                this.memoryUsage()
-
+            writes: this.metrics.writes,
+            deletes: this.metrics.deletes,
+            evictions: this.metrics.evictions,
+            expirations: this.metrics.expirations,
+            errors: this.metrics.errors,
+            memory: this.memoryUsage(),
+            uptime: Date.now() - this.metrics.startedAt
         };
-
     }
 
     /*
@@ -665,33 +747,44 @@ class CacheEngine extends EventEmitter {
     */
 
     health() {
-
         return {
-
-            online: true,
-
-            namespace:
-                this.namespace,
-
-            entries:
-                this.cache.size,
-
-            memory:
-                this.memoryUsage(),
-
-            hits:
-                this.metrics.hits,
-
-            misses:
-                this.metrics.misses,
-
-            timestamp:
-                Date.now()
-
+            online: !this.destroyed,
+            running: Boolean(this.cleaner),
+            namespace: this.namespace,
+            entries: this.cache.size,
+            maxEntries: this.maxEntries,
+            memory: this.memoryUsage(),
+            hits: this.metrics.hits,
+            misses: this.metrics.misses,
+            errors: this.metrics.errors,
+            timestamp: Date.now()
         };
-
     }
 
+    /*
+    ==========================================
+    DESTROY
+    ==========================================
+    */
+
+    destroy() {
+        if (this.destroyed) {
+            return true;
+        }
+
+        this.stop();
+
+        this.cache.clear();
+
+        this.destroyed = true;
+
+        this.emit("cache.destroyed");
+
+        this.removeAllListeners();
+
+        return true;
+    }
 }
 
 module.exports = CacheEngine;
+module.exports.CacheEngineError = CacheEngineError;
