@@ -1,179 +1,226 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 LAUNCHPAD CONSTANTS
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
-const LaunchpadConstants = Object.freeze({
+/**
+ * Deep-freeze an object and all nested objects.
+ * Prevents accidental runtime mutation.
+ */
+function freezeLaunchpadConstants(value) {
+    if (
+        value === null ||
+        typeof value !== "object" ||
+        Object.isFrozen(value)
+    ) {
+        return value;
+    }
 
-    VERSION:
-        "3.0.0",
+    for (const key of Reflect.ownKeys(value)) {
+        freezeLaunchpadConstants(value[key]);
+    }
 
-    MODULE:
-        "launchpad",
+    return Object.freeze(value);
+}
 
-    API:
-        "/api/launchpad",
+/**
+ * Validate the constants structure before publishing it.
+ */
+function validateLaunchpadConstants(constants) {
+    if (!constants || typeof constants !== "object") {
+        throw new TypeError(
+            "Launchpad constants must be an object."
+        );
+    }
 
-    NETWORK:
-        "BX Mainnet",
+    const requiredStrings = [
+        "VERSION",
+        "MODULE",
+        "API",
+        "NETWORK",
+        "TOKEN",
+        "CURRENCY"
+    ];
 
-    TOKEN:
-        "BX",
+    for (const key of requiredStrings) {
+        if (
+            typeof constants[key] !== "string" ||
+            constants[key].trim() === ""
+        ) {
+            throw new TypeError(
+                `Invalid Launchpad constant: ${key}`
+            );
+        }
+    }
 
-    CURRENCY:
-        "USDC",
+    if (!constants.API.startsWith("/")) {
+        throw new TypeError(
+            "Launchpad API must be a root-relative path."
+        );
+    }
 
-    STATUS: Object.freeze({
+    const requiredGroups = [
+        "STATUS",
+        "PROJECT",
+        "INVESTMENT",
+        "VESTING",
+        "ALLOCATION",
+        "WALLET",
+        "GOVERNANCE",
+        "EVENTS"
+    ];
 
-        DRAFT:
-            "draft",
+    for (const group of requiredGroups) {
+        if (
+            !constants[group] ||
+            typeof constants[group] !== "object" ||
+            Array.isArray(constants[group])
+        ) {
+            throw new TypeError(
+                `Invalid Launchpad constants group: ${group}`
+            );
+        }
 
-        PENDING:
-            "pending",
+        if (Object.keys(constants[group]).length === 0) {
+            throw new TypeError(
+                `Launchpad constants group is empty: ${group}`
+            );
+        }
+    }
 
-        UPCOMING:
-            "upcoming",
+    const investment = constants.INVESTMENT;
 
-        ACTIVE:
-            "active",
+    if (
+        !Number.isFinite(investment.MIN) ||
+        !Number.isFinite(investment.MAX) ||
+        investment.MIN < 0 ||
+        investment.MAX < investment.MIN
+    ) {
+        throw new TypeError(
+            "Invalid Launchpad investment limits."
+        );
+    }
 
-        PAUSED:
-            "paused",
+    for (const group of requiredGroups) {
+        for (const [key, value] of Object.entries(constants[group])) {
+            if (
+                typeof key !== "string" ||
+                typeof value !== "string" &&
+                typeof value !== "number"
+            ) {
+                throw new TypeError(
+                    `Invalid constant value in ${group}.${key}`
+                );
+            }
 
-        COMPLETED:
-            "completed",
+            if (
+                typeof value === "string" &&
+                value.trim() === ""
+            ) {
+                throw new TypeError(
+                    `Empty constant value in ${group}.${key}`
+                );
+            }
+        }
+    }
 
-        CANCELLED:
-            "cancelled",
+    return true;
+}
 
-        FAILED:
-            "failed"
+const LaunchpadConstants = {
+    VERSION: "4.2.0",
 
-    }),
+    MODULE: "launchpad",
 
-    PROJECT: Object.freeze({
+    API: "/api/launchpad",
 
-        ECOSYSTEM:
-            "ecosystem",
+    NETWORK: "BX Mainnet",
 
-        AI:
-            "ai",
+    TOKEN: "BX",
 
-        DEFI:
-            "defi",
+    CURRENCY: "USDC",
 
-        GAME:
-            "game",
+    STATUS: {
+        DRAFT: "draft",
+        PENDING: "pending",
+        UPCOMING: "upcoming",
+        ACTIVE: "active",
+        PAUSED: "paused",
+        COMPLETED: "completed",
+        CANCELLED: "cancelled",
+        FAILED: "failed"
+    },
 
-        INFRASTRUCTURE:
-            "infrastructure",
+    PROJECT: {
+        ECOSYSTEM: "ecosystem",
+        AI: "ai",
+        DEFI: "defi",
+        GAME: "game",
+        INFRASTRUCTURE: "infrastructure",
+        MEME: "meme",
+        NFT: "nft",
+        SOCIAL: "social"
+    },
 
-        MEME:
-            "meme",
+    INVESTMENT: {
+        MIN: 1,
+        MAX: 1000000000
+    },
 
-        NFT:
-            "nft",
+    VESTING: {
+        NONE: "none",
+        LINEAR: "linear",
+        CLIFF: "cliff",
+        MONTHLY: "monthly"
+    },
 
-        SOCIAL:
-            "social"
+    ALLOCATION: {
+        PUBLIC: "public",
+        PRIVATE: "private",
+        TEAM: "team",
+        ADVISORS: "advisors",
+        TREASURY: "treasury",
+        ECOSYSTEM: "ecosystem"
+    },
 
-    }),
+    WALLET: {
+        CONNECTED: "connected",
+        DISCONNECTED: "disconnected"
+    },
 
-    INVESTMENT: Object.freeze({
+    GOVERNANCE: {
+        OPEN: "open",
+        CLOSED: "closed"
+    },
 
-        MIN:
-            1,
+    EVENTS: {
+        READY: "ready",
+        LOAD: "load",
+        REFRESH: "refresh",
+        CREATE: "create",
+        UPDATE: "update",
+        DELETE: "delete"
+    }
+};
 
-        MAX:
-            1000000000
+// Validate before exposing the constants.
+validateLaunchpadConstants(LaunchpadConstants);
 
-    }),
+// Prevent mutation of the constants and nested groups.
+freezeLaunchpadConstants(LaunchpadConstants);
 
-    VESTING: Object.freeze({
+// Browser export.
+if (typeof window !== "undefined") {
+    window.LaunchpadConstants = LaunchpadConstants;
+}
 
-        NONE:
-            "none",
-
-        LINEAR:
-            "linear",
-
-        CLIFF:
-            "cliff",
-
-        MONTHLY:
-            "monthly"
-
-    }),
-
-    ALLOCATION: Object.freeze({
-
-        PUBLIC:
-            "public",
-
-        PRIVATE:
-            "private",
-
-        TEAM:
-            "team",
-
-        ADVISORS:
-            "advisors",
-
-        TREASURY:
-            "treasury",
-
-        ECOSYSTEM:
-            "ecosystem"
-
-    }),
-
-    WALLET: Object.freeze({
-
-        CONNECTED:
-            "connected",
-
-        DISCONNECTED:
-            "disconnected"
-
-    }),
-
-    GOVERNANCE: Object.freeze({
-
-        OPEN:
-            "open",
-
-        CLOSED:
-            "closed"
-
-    }),
-
-    EVENTS: Object.freeze({
-
-        READY:
-            "ready",
-
-        LOAD:
-            "load",
-
-        REFRESH:
-            "refresh",
-
-        CREATE:
-            "create",
-
-        UPDATE:
-            "update",
-
-        DELETE:
-            "delete"
-
-    })
-
-});
-
-window.LaunchpadConstants = LaunchpadConstants;
+// CommonJS export.
+if (typeof module !== "undefined" && module.exports) {
+    module.exports = LaunchpadConstants;
+}
