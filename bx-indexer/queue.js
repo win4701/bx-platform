@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 QUEUE ENGINE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -14,54 +15,108 @@ const crypto = require("crypto");
 class QueueEngine extends EventEmitter {
 
     constructor(options = {}) {
-
         super();
 
-        this.config =
-            options.config || {};
+        this.config = options.config || {};
+
+        const queueConfig =
+            this.config.QUEUE || {};
 
         this.workers =
-            options.workers || 4;
+            options.workers ??
+            queueConfig.WORKERS ??
+            4;
 
         this.maxRetries =
-            options.maxRetries || 5;
+            options.maxRetries ??
+            queueConfig.MAX_RETRIES ??
+            5;
 
         this.maxQueueSize =
-            options.maxQueueSize || 100000;
+            options.maxQueueSize ??
+            queueConfig.MAX_SIZE ??
+            100000;
 
-        this.processing =
-            false;
+        this.retryDelay =
+            options.retryDelay ??
+            queueConfig.RETRY_DELAY ??
+            2000;
 
-        this.paused =
-            false;
+        this.jobTimeout =
+            options.jobTimeout ??
+            queueConfig.JOB_TIMEOUT ??
+            30000;
+
+        this.processing = false;
+        this.paused = false;
+        this.stopping = false;
 
         this.queue = [];
+        this.activeJobs = new Map();
 
-        this.activeJobs =
-            new Map();
+        this.workerPromises = [];
 
-        this.completedJobs =
-            0;
+        this.completedJobs = 0;
+        this.failedJobs = 0;
 
-        this.failedJobs =
-            0;
+        this.sequence = 0;
 
         this.metrics = {
-
             pushed: 0,
-
             processed: 0,
-
             failed: 0,
-
             retried: 0,
-
             dropped: 0,
 
-            startedAt: null
-
+            startedAt: null,
+            stoppedAt: null
         };
 
+        this.validateConfiguration();
+    }
+
+    /*
+    ==========================================
+    CONFIGURATION
+    ==========================================
+    */
+
+    validateConfiguration() {
+        const positiveInteger = value =>
+            Number.isSafeInteger(value) && value > 0;
+
+        const nonNegativeInteger = value =>
+            Number.isSafeInteger(value) && value >= 0;
+
+        if (!positiveInteger(this.workers)) {
+            throw new Error(
+                "Queue workers must be a positive integer."
+            );
+        }
+
+        if (!positiveInteger(this.maxQueueSize)) {
+            throw new Error(
+                "Queue maxQueueSize must be a positive integer."
+            );
+        }
+
+        if (!nonNegativeInteger(this.maxRetries)) {
+            throw new Error(
+                "Queue maxRetries must be a non-negative integer."
+            );
+        }
+
+        if (!nonNegativeInteger(this.retryDelay)) {
+            throw new Error(
+                "Queue retryDelay must be a non-negative integer."
+            );
+        }
+
+        if (!positiveInteger(this.jobTimeout)) {
+            throw new Error(
+                "Queue jobTimeout must be a positive integer."
+            );
+        }
     }
 
     /*
@@ -71,26 +126,39 @@ class QueueEngine extends EventEmitter {
     */
 
     async start() {
-
         if (this.processing) {
-
             return true;
+        }
 
+        if (this.stopping) {
+            throw new Error(
+                "Queue is currently stopping."
+            );
         }
 
         this.processing = true;
+        this.paused = false;
 
-        this.metrics.startedAt =
-            Date.now();
+        this.metrics.startedAt = Date.now();
+        this.metrics.stoppedAt = null;
 
-        this.emit(
-            "queue.started"
-        );
+        this.emit("queue.started", {
+            timestamp: this.metrics.startedAt
+        });
 
-        this.runWorkers();
+        this.workerPromises = [];
+
+        for (
+            let workerId = 0;
+            workerId < this.workers;
+            workerId++
+        ) {
+            this.workerPromises.push(
+                this.workerLoop(workerId)
+            );
+        }
 
         return true;
-
     }
 
     /*
@@ -100,15 +168,35 @@ class QueueEngine extends EventEmitter {
     */
 
     async stop() {
+        if (!this.processing && !this.stopping) {
+            return true;
+        }
 
+        this.stopping = true;
         this.processing = false;
 
-        this.emit(
-            "queue.stopped"
+        /*
+         * Workers finish their active jobs.
+         * Pending jobs remain queued for a later start.
+         */
+
+        await Promise.allSettled(
+            this.workerPromises
         );
 
-        return true;
+        this.workerPromises = [];
 
+        this.stopping = false;
+        this.paused = false;
+
+        this.metrics.stoppedAt = Date.now();
+
+        this.emit("queue.stopped", {
+            timestamp: this.metrics.stoppedAt,
+            pending: this.queue.length
+        });
+
+        return true;
     }
 
     /*
@@ -118,15 +206,17 @@ class QueueEngine extends EventEmitter {
     */
 
     pause() {
+        if (!this.processing || this.paused) {
+            return false;
+        }
 
         this.paused = true;
 
-        this.emit(
-            "queue.paused"
-        );
+        this.emit("queue.paused", {
+            timestamp: Date.now()
+        });
 
         return true;
-
     }
 
     /*
@@ -136,15 +226,40 @@ class QueueEngine extends EventEmitter {
     */
 
     resume() {
+        if (!this.processing || !this.paused) {
+            return false;
+        }
 
         this.paused = false;
 
-        this.emit(
-            "queue.resumed"
-        );
+        this.emit("queue.resumed", {
+            timestamp: Date.now()
+        });
 
         return true;
+    }
 
+    /*
+    ==========================================
+    PRIORITY
+    ==========================================
+    */
+
+    normalizePriority(priority) {
+        if (priority === undefined || priority === null) {
+            return 0;
+        }
+
+        if (
+            typeof priority !== "number" ||
+            !Number.isFinite(priority)
+        ) {
+            throw new Error(
+                "Job priority must be a finite number."
+            );
+        }
+
+        return priority;
     }
 
     /*
@@ -154,72 +269,83 @@ class QueueEngine extends EventEmitter {
     */
 
     async push(job = {}) {
-
         if (
-
-            this.queue.length >=
-            this.maxQueueSize
-
+            !job ||
+            typeof job !== "object" ||
+            Array.isArray(job)
         ) {
-
-            this.metrics.dropped++;
-
-            throw new Error(
-                "Queue full"
-            );
-
+            throw new Error("Invalid job object.");
         }
 
-        const item = {
+        if (this.queue.length >= this.maxQueueSize) {
+            this.metrics.dropped++;
 
-            id:
-                crypto.randomUUID(),
+            throw new Error("Queue full");
+        }
+
+        const priority =
+            this.normalizePriority(job.priority);
+
+        const item = {
+            id: crypto.randomUUID(),
 
             type:
-                job.type ||
-
-                "UNKNOWN",
+                typeof job.type === "string" && job.type
+                    ? job.type
+                    : "UNKNOWN",
 
             payload:
-                job.payload ||
+                job.payload !== undefined
+                    ? job.payload
+                    : job,
 
-                job,
-
-            priority:
-                job.priority || 0,
+            priority,
 
             retries: 0,
 
-            createdAt:
-                Date.now(),
+            createdAt: Date.now(),
 
-            status:
-                "PENDING"
+            startedAt: null,
+            completedAt: null,
 
+            workerId: null,
+
+            status: "PENDING",
+
+            error: null,
+
+            sequence: this.sequence++
         };
 
-        this.queue.push(
-            item
-        );
-
-        this.queue.sort(
-
-            (a, b) =>
-
-                b.priority -
-                a.priority
-
-        );
+        this.insertJob(item);
 
         this.metrics.pushed++;
 
-        this.emit(
-            "job.queued",
-            item
-        );
+        this.emit("job.queued", {
+            ...item
+        });
 
-        return item;
+        return {
+            ...item
+        };
+    }
 
+    /*
+    ==========================================
+    INSERT JOB
+    ==========================================
+    */
+
+    insertJob(job) {
+        this.queue.push(job);
+
+        this.queue.sort((a, b) => {
+            if (a.priority !== b.priority) {
+                return b.priority - a.priority;
+            }
+
+            return a.sequence - b.sequence;
+        });
     }
 
     /*
@@ -229,19 +355,11 @@ class QueueEngine extends EventEmitter {
     */
 
     pop() {
-
-        if (
-
-            this.queue.length === 0
-
-        ) {
-
+        if (this.queue.length === 0) {
             return null;
-
         }
 
         return this.queue.shift();
-
     }
 
     /*
@@ -251,22 +369,23 @@ class QueueEngine extends EventEmitter {
     */
 
     async runWorkers() {
+        if (!this.processing || this.workerPromises.length > 0) {
+            return false;
+        }
+
+        this.workerPromises = [];
 
         for (
-
-            let i = 0;
-
-            i < this.workers;
-
-            i++
-
+            let workerId = 0;
+            workerId < this.workers;
+            workerId++
         ) {
-
-            this.workerLoop(
-                i
+            this.workerPromises.push(
+                this.workerLoop(workerId)
             );
         }
 
+        return true;
     }
 
     /*
@@ -275,40 +394,18 @@ class QueueEngine extends EventEmitter {
     ==========================================
     */
 
-    async workerLoop(
-        workerId
-    ) {
-
-        while (
-
-            this.processing
-
-        ) {
-
+    async workerLoop(workerId) {
+        while (this.processing) {
             try {
-
-                if (
-
-                    this.paused
-
-                ) {
-
-                    await this.sleep(
-                        1000
-                    );
-
+                if (this.paused) {
+                    await this.sleep(100);
                     continue;
                 }
 
-                const job =
-                    this.pop();
+                const job = this.pop();
 
                 if (!job) {
-
-                    await this.sleep(
-                        100
-                    );
-
+                    await this.sleep(100);
                     continue;
                 }
 
@@ -317,21 +414,14 @@ class QueueEngine extends EventEmitter {
                     workerId
                 );
 
+            } catch (error) {
+                this.emit("worker.error", {
+                    workerId,
+                    message: error.message,
+                    timestamp: Date.now()
+                });
             }
-
-            catch (error) {
-
-                this.metrics.failed++;
-
-                this.emit(
-                    "worker.error",
-                    error
-                );
-
-            }
-
         }
-
     }
 
     /*
@@ -340,110 +430,105 @@ class QueueEngine extends EventEmitter {
     ==========================================
     */
 
-    async executeJob(
-        job,
-        workerId
-    ) {
-
-        job.status =
-            "PROCESSING";
-
-        job.startedAt =
-            Date.now();
-
-        job.workerId =
-            workerId;
+    async executeJob(job, workerId) {
+        job.status = "PROCESSING";
+        job.startedAt = Date.now();
+        job.workerId = workerId;
 
         this.activeJobs.set(
             job.id,
             job
         );
 
+        this.emit("job.started", {
+            ...job
+        });
+
         try {
-
             if (
-
-                typeof job.payload
-                    ?.execute ===
-                "function"
-
+                typeof job.payload?.execute === "function"
             ) {
-
                 await job.payload.execute();
-
             }
 
-            job.status =
-                "COMPLETED";
-
-            job.completedAt =
-                Date.now();
+            job.status = "COMPLETED";
+            job.completedAt = Date.now();
+            job.error = null;
 
             this.completedJobs++;
-
             this.metrics.processed++;
 
-            this.emit(
-                "job.completed",
-                job
+            this.emit("job.completed", {
+                ...job
+            });
+
+        } catch (error) {
+            await this.handleJobFailure(
+                job,
+                error
             );
 
+        } finally {
+            this.activeJobs.delete(job.id);
         }
+    }
 
-        catch (error) {
+    /*
+    ==========================================
+    FAILURE / RETRY
+    ==========================================
+    */
 
-            job.retries++;
+    async handleJobFailure(job, error) {
+        job.retries++;
 
-            job.error =
-                error.message;
+        job.error =
+            error && error.message
+                ? error.message
+                : String(error);
 
-            if (
+        if (job.retries <= this.maxRetries) {
+            job.status = "RETRY";
 
-                job.retries <=
-                this.maxRetries
+            this.metrics.retried++;
 
-            ) {
+            this.emit("job.retry", {
+                ...job
+            });
 
-                job.status =
-                    "RETRY";
-
-                this.metrics.retried++;
-
-                this.queue.push(
-                    job
-                );
-
+            if (this.retryDelay > 0) {
+                await this.sleep(this.retryDelay);
             }
 
-            else {
+            /*
+             * A stopped queue retains retryable jobs.
+             */
 
-                job.status =
-                    "FAILED";
-
-                this.failedJobs++;
-
-                this.metrics.failed++;
-
-                this.emit(
-                    "job.failed",
-                    {
-                        job,
-                        error
-                    }
-                );
-
+            if (!this.processing || this.stopping) {
+                job.status = "PENDING";
+                this.insertJob(job);
+                return;
             }
 
+            this.insertJob(job);
+
+            this.emit("job.requeued", {
+                ...job
+            });
+
+            return;
         }
 
-        finally {
+        job.status = "FAILED";
+        job.completedAt = Date.now();
 
-            this.activeJobs.delete(
-                job.id
-            );
+        this.failedJobs++;
+        this.metrics.failed++;
 
-        }
-
+        this.emit("job.failed", {
+            job: { ...job },
+            error
+        });
     }
 
     /*
@@ -453,14 +538,16 @@ class QueueEngine extends EventEmitter {
     */
 
     flush() {
-
-        const count =
-            this.queue.length;
+        const count = this.queue.length;
 
         this.queue = [];
 
-        return count;
+        this.emit("queue.flushed", {
+            count,
+            timestamp: Date.now()
+        });
 
+        return count;
     }
 
     /*
@@ -469,18 +556,22 @@ class QueueEngine extends EventEmitter {
     ==========================================
     */
 
-    getJob(
-        jobId
-    ) {
+    getJob(jobId) {
+        const active =
+            this.activeJobs.get(jobId);
 
-        return (
+        if (active) {
+            return { ...active };
+        }
 
-            this.activeJobs.get(
-                jobId
-            ) || null
+        const pending =
+            this.queue.find(
+                job => job.id === jobId
+            );
 
-        );
-
+        return pending
+            ? { ...pending }
+            : null;
     }
 
     /*
@@ -490,9 +581,7 @@ class QueueEngine extends EventEmitter {
     */
 
     size() {
-
         return this.queue.length;
-
     }
 
     /*
@@ -502,13 +591,10 @@ class QueueEngine extends EventEmitter {
     */
 
     active() {
-
         return Array.from(
-
-            this.activeJobs.values()
-
+            this.activeJobs.values(),
+            job => ({ ...job })
         );
-
     }
 
     /*
@@ -518,23 +604,22 @@ class QueueEngine extends EventEmitter {
     */
 
     pending() {
-
-        return this.queue;
-
+        return this.queue.map(
+            job => ({ ...job })
+        );
     }
 
     /*
     ==========================================
-    CLEAR FAILED
+    CLEAR FAILED COUNTER
     ==========================================
     */
 
     clearFailed() {
-
         this.failedJobs = 0;
+        this.metrics.failed = 0;
 
         return true;
-
     }
 
     /*
@@ -543,21 +628,10 @@ class QueueEngine extends EventEmitter {
     ==========================================
     */
 
-    sleep(
-        ms
-    ) {
-
-        return new Promise(
-
-            resolve =>
-
-                setTimeout(
-                    resolve,
-                    ms
-                )
-
-        );
-
+    sleep(ms) {
+        return new Promise(resolve => {
+            setTimeout(resolve, ms);
+        });
     }
 
     /*
@@ -567,47 +641,39 @@ class QueueEngine extends EventEmitter {
     */
 
     statistics() {
-
         return {
+            workers: this.workers,
 
-            workers:
-                this.workers,
+            running: this.processing,
+            paused: this.paused,
+            stopping: this.stopping,
 
-            queueSize:
-                this.queue.length,
+            queueSize: this.queue.length,
+            activeJobs: this.activeJobs.size,
 
-            activeJobs:
-                this.activeJobs.size,
+            completed: this.completedJobs,
+            failed: this.failedJobs,
 
-            completed:
-                this.completedJobs,
+            pushed: this.metrics.pushed,
+            processed: this.metrics.processed,
 
-            failed:
-                this.failedJobs,
+            retried: this.metrics.retried,
+            dropped: this.metrics.dropped,
 
-            pushed:
-                this.metrics.pushed,
-
-            processed:
-                this.metrics.processed,
-
-            retried:
-                this.metrics.retried,
-
-            dropped:
-                this.metrics.dropped,
+            startedAt: this.metrics.startedAt,
+            stoppedAt: this.metrics.stoppedAt,
 
             uptime:
-
                 this.metrics.startedAt
-
-                    ? Date.now() -
-                      this.metrics.startedAt
-
+                    ? Math.max(
+                        0,
+                        (
+                            this.metrics.stoppedAt ||
+                            Date.now()
+                        ) - this.metrics.startedAt
+                    )
                     : 0
-
         };
-
     }
 
     /*
@@ -617,34 +683,21 @@ class QueueEngine extends EventEmitter {
     */
 
     health() {
-
         return {
+            online: this.processing,
 
-            online:
-                this.processing,
+            paused: this.paused,
+            stopping: this.stopping,
 
-            paused:
-                this.paused,
+            queueSize: this.queue.length,
+            activeWorkers: this.activeJobs.size,
 
-            queueSize:
-                this.queue.length,
+            completed: this.completedJobs,
+            failed: this.failedJobs,
 
-            activeWorkers:
-                this.activeJobs.size,
-
-            completed:
-                this.completedJobs,
-
-            failed:
-                this.failedJobs,
-
-            timestamp:
-                Date.now()
-
+            timestamp: Date.now()
         };
-
     }
-
 }
 
 module.exports = QueueEngine;
