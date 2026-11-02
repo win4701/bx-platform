@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 TRANSACTION INDEX ENGINE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -14,99 +15,112 @@ class TransactionsIndex {
 
     constructor(options = {}) {
 
-        this.storage =
-            options.storage;
+        this.storage = options.storage || null;
+        this.cache = options.cache || null;
+        this.config = options.config || {};
 
-        this.cache =
-            options.cache;
+        this.byHash = new Map();
+        this.byBlock = new Map();
+        this.byAddress = new Map();
+        this.byStatus = new Map();
 
-        this.config =
-            options.config || {};
-
-        this.byHash =
-            new Map();
-
-        this.byBlock =
-            new Map();
-
-        this.byAddress =
-            new Map();
-
-        this.byStatus =
-            new Map();
-
-        this.pending =
-            new Map();
-
-        this.latest =
-            [];
+        this.pending = new Map();
+        this.latest = [];
 
         this.metrics = {
-
             indexed: 0,
-
             pending: 0,
-
             confirmed: 0,
-
             failed: 0,
-
             totalFees: 0n,
-
             totalAmount: 0n
-
         };
-
     }
 
     /*
     ==========================================
-    INDEX
+    CLONE
     ==========================================
     */
 
-    async index(
-        tx,
-        block = null
-    ) {
+    clone(value) {
 
-        const record =
-            this.normalize(
-                tx,
-                block
+        if (typeof structuredClone === "function") {
+            return structuredClone(value);
+        }
+
+        return JSON.parse(
+            JSON.stringify(value)
+        );
+    }
+
+    /*
+    ==========================================
+    VALIDATION
+    ==========================================
+    */
+
+    validateString(value, field) {
+
+        if (
+            typeof value !== "string" ||
+            !value.trim()
+        ) {
+            throw new Error(
+                `Invalid transaction ${field}`
             );
+        }
 
-        this.byHash.set(
-            record.hash,
-            record
-        );
+        return value;
+    }
 
-        await this.indexBlock(
-            record
-        );
+    toAmount(value, field) {
 
-        await this.indexAddresses(
-            record
-        );
+        try {
 
-        await this.indexStatus(
-            record
-        );
+            if (
+                typeof value !== "bigint" &&
+                typeof value !== "string" &&
+                typeof value !== "number"
+            ) {
+                throw new Error();
+            }
 
-        await this.updateLatest(
-            record
-        );
+            if (
+                typeof value === "number" &&
+                !Number.isSafeInteger(value)
+            ) {
+                throw new Error();
+            }
 
-        await this.updateMetrics(
-            record
-        );
+            const input = String(value);
 
-        await this.persist(
-            record
-        );
+            if (!/^\d+$/.test(input)) {
+                throw new Error();
+            }
 
-        return true;
+            return BigInt(input);
 
+        } catch (error) {
+
+            throw new Error(
+                `Invalid transaction ${field}`
+            );
+        }
+    }
+
+    validateTimestamp(value) {
+
+        if (
+            !Number.isSafeInteger(value) ||
+            value < 0
+        ) {
+            throw new Error(
+                "Invalid transaction timestamp"
+            );
+        }
+
+        return value;
     }
 
     /*
@@ -115,78 +129,218 @@ class TransactionsIndex {
     ==========================================
     */
 
-    normalize(
-        tx,
-        block
-    ) {
+    normalize(tx, block = null) {
+
+        if (
+            !tx ||
+            typeof tx !== "object" ||
+            Array.isArray(tx)
+        ) {
+            throw new Error(
+                "Invalid transaction"
+            );
+        }
+
+        const hash =
+            this.validateString(
+                tx.hash,
+                "hash"
+            );
+
+        const from =
+            tx.from === null ||
+            tx.from === undefined
+                ? null
+                : this.validateString(
+                    tx.from,
+                    "sender"
+                );
+
+        const to =
+            tx.to === null ||
+            tx.to === undefined
+                ? null
+                : this.validateString(
+                    tx.to,
+                    "receiver"
+                );
+
+        const amount =
+            this.toAmount(
+                tx.amount ?? 0,
+                "amount"
+            );
+
+        const fee =
+            this.toAmount(
+                tx.fee ?? 0,
+                "fee"
+            );
+
+        const timestamp =
+            this.validateTimestamp(
+                tx.timestamp ?? Date.now()
+            );
+
+        const status =
+            tx.status ??
+            (block ? "CONFIRMED" : "PENDING");
+
+        const allowedStatuses = [
+            "PENDING",
+            "CONFIRMED",
+            "FAILED"
+        ];
+
+        if (!allowedStatuses.includes(status)) {
+            throw new Error(
+                "Invalid transaction status"
+            );
+        }
+
+        let blockHeight = null;
+        let blockHash = null;
+        let validator = null;
+
+        if (block) {
+
+            if (
+                typeof block !== "object" ||
+                Array.isArray(block)
+            ) {
+                throw new Error(
+                    "Invalid transaction block"
+                );
+            }
+
+            if (
+                !Number.isSafeInteger(block.height) ||
+                block.height < 1
+            ) {
+                throw new Error(
+                    "Invalid block height"
+                );
+            }
+
+            blockHeight = block.height;
+
+            blockHash =
+                this.validateString(
+                    block.hash,
+                    "block hash"
+                );
+
+            validator =
+                block.validator ?? null;
+
+        }
 
         return {
 
-            hash:
-                tx.hash,
-
-            from:
-                tx.from,
-
-            to:
-                tx.to,
+            hash,
+            from,
+            to,
 
             amount:
-                String(
-                    tx.amount || 0
-                ),
+                amount.toString(),
 
             fee:
-                String(
-                    tx.fee || 0
-                ),
+                fee.toString(),
 
             nonce:
-                tx.nonce,
+                tx.nonce ?? null,
 
             type:
                 tx.type || "TRANSFER",
 
-            status:
+            status,
 
-                tx.status ||
-
-                (
-                    block
-                        ? "CONFIRMED"
-                        : "PENDING"
-                ),
-
-            timestamp:
-
-                tx.timestamp ||
-                Date.now(),
+            timestamp,
 
             signature:
-                tx.signature,
+                tx.signature ?? null,
 
             memo:
-                tx.memo || "",
+                tx.memo ?? "",
 
-            blockHeight:
-
-                block
-                    ? block.height
-                    : null,
-
-            blockHash:
-
-                block
-                    ? block.hash
-                    : null,
-
-            validator:
-
-                block
-                    ? block.validator
-                    : null
-
+            blockHeight,
+            blockHash,
+            validator
         };
+    }
+
+    /*
+    ==========================================
+    INDEX
+    ==========================================
+    */
+
+    async index(tx, block = null) {
+
+        const record =
+            this.normalize(tx, block);
+
+        const previous =
+            this.byHash.get(record.hash);
+
+        /*
+         * Persist before modifying memory.
+         */
+
+        await this.persist(record);
+
+        /*
+         * Remove old index references when
+         * replacing an existing transaction.
+         */
+
+        if (previous) {
+            this.removeFromIndexes(previous);
+        }
+
+        this.byHash.set(
+            record.hash,
+            record
+        );
+
+        this.addToIndexes(record);
+
+        this.rebuildMetrics();
+
+        this.updateLatest();
+
+        return true;
+    }
+
+    /*
+    ==========================================
+    ADD INDEX REFERENCES
+    ==========================================
+    */
+
+    addToIndexes(tx) {
+
+        this.indexBlock(tx);
+
+        this.indexAddresses(tx);
+
+        this.indexStatus(tx);
+
+    }
+
+    /*
+    ==========================================
+    REMOVE INDEX REFERENCES
+    ==========================================
+    */
+
+    removeFromIndexes(tx) {
+
+        this.removeBlockIndex(tx);
+
+        this.removeAddressIndex(tx);
+
+        this.removeStatusIndex(tx);
 
     }
 
@@ -196,45 +350,46 @@ class TransactionsIndex {
     ==========================================
     */
 
-    async indexBlock(
-        tx
-    ) {
+    indexBlock(tx) {
 
-        if (
-
-            tx.blockHeight === null
-
-        ) {
-
+        if (tx.blockHeight === null) {
             return;
         }
 
-        if (
+        let hashes =
+            this.byBlock.get(tx.blockHeight);
 
-            !this.byBlock.has(
-                tx.blockHeight
-            )
+        if (!hashes) {
 
-        ) {
+            hashes = new Set();
 
             this.byBlock.set(
-
                 tx.blockHeight,
-
-                []
-
+                hashes
             );
-
         }
 
-        this.byBlock
-            .get(
-                tx.blockHeight
-            )
-            .push(
-                tx.hash
-            );
+        hashes.add(tx.hash);
+    }
 
+    removeBlockIndex(tx) {
+
+        if (tx.blockHeight === null) {
+            return;
+        }
+
+        const hashes =
+            this.byBlock.get(tx.blockHeight);
+
+        if (!hashes) {
+            return;
+        }
+
+        hashes.delete(tx.hash);
+
+        if (hashes.size === 0) {
+            this.byBlock.delete(tx.blockHeight);
+        }
     }
 
     /*
@@ -243,54 +398,62 @@ class TransactionsIndex {
     ==========================================
     */
 
-    async indexAddresses(
-        tx
-    ) {
+    indexAddresses(tx) {
 
-        for (
+        const addresses = new Set([
+            tx.from,
+            tx.to
+        ]);
 
-            const address of [
-
-                tx.from,
-
-                tx.to
-
-            ]
-
-        ) {
+        for (const address of addresses) {
 
             if (!address) {
-
                 continue;
-
             }
 
-            if (
+            let hashes =
+                this.byAddress.get(address);
 
-                !this.byAddress.has(
-                    address
-                )
+            if (!hashes) {
 
-            ) {
+                hashes = new Set();
 
                 this.byAddress.set(
-
                     address,
-
-                    []
-
+                    hashes
                 );
-
             }
 
-            this.byAddress
-                .get(address)
-                .push(
-                    tx.hash
-                );
-
+            hashes.add(tx.hash);
         }
+    }
 
+    removeAddressIndex(tx) {
+
+        const addresses = new Set([
+            tx.from,
+            tx.to
+        ]);
+
+        for (const address of addresses) {
+
+            if (!address) {
+                continue;
+            }
+
+            const hashes =
+                this.byAddress.get(address);
+
+            if (!hashes) {
+                continue;
+            }
+
+            hashes.delete(tx.hash);
+
+            if (hashes.size === 0) {
+                this.byAddress.delete(address);
+            }
+        }
     }
 
     /*
@@ -299,56 +462,51 @@ class TransactionsIndex {
     ==========================================
     */
 
-    async indexStatus(
-        tx
-    ) {
+    indexStatus(tx) {
 
-        if (
+        let hashes =
+            this.byStatus.get(tx.status);
 
-            !this.byStatus.has(
-                tx.status
-            )
+        if (!hashes) {
 
-        ) {
+            hashes = new Set();
 
             this.byStatus.set(
-
                 tx.status,
-
-                []
-
+                hashes
             );
-
         }
 
-        this.byStatus
-            .get(tx.status)
-            .push(
-                tx.hash
-            );
+        hashes.add(tx.hash);
 
-        if (
-
-            tx.status ===
-            "PENDING"
-
-        ) {
+        if (tx.status === "PENDING") {
 
             this.pending.set(
                 tx.hash,
                 tx
             );
 
+        } else {
+
+            this.pending.delete(tx.hash);
+        }
+    }
+
+    removeStatusIndex(tx) {
+
+        const hashes =
+            this.byStatus.get(tx.status);
+
+        if (hashes) {
+
+            hashes.delete(tx.hash);
+
+            if (hashes.size === 0) {
+                this.byStatus.delete(tx.status);
+            }
         }
 
-        else {
-
-            this.pending.delete(
-                tx.hash
-            );
-
-        }
-
+        this.pending.delete(tx.hash);
     }
 
     /*
@@ -357,33 +515,37 @@ class TransactionsIndex {
     ==========================================
     */
 
-    async updateLatest(
-        tx
-    ) {
+    updateLatest() {
 
-        this.latest.unshift(
-            tx
-        );
+        const configuredLimit =
+            this.config?.INDEXER?.LATEST_TRANSACTIONS;
 
         const limit =
-
-            this.config
-                ?.INDEXER
-                ?.LATEST_TRANSACTIONS ||
-
-            100;
+            configuredLimit === undefined
+                ? 100
+                : configuredLimit;
 
         if (
-
-            this.latest.length >
-            limit
-
+            !Number.isSafeInteger(limit) ||
+            limit < 0
         ) {
-
-            this.latest.pop();
-
+            throw new Error(
+                "Invalid LATEST_TRANSACTIONS configuration"
+            );
         }
 
+        this.latest = Array.from(
+            this.byHash.values()
+        )
+        .sort((a, b) => {
+
+            if (b.timestamp !== a.timestamp) {
+                return b.timestamp - a.timestamp;
+            }
+
+            return a.hash.localeCompare(b.hash);
+        })
+        .slice(0, limit);
     }
 
     /*
@@ -392,48 +554,42 @@ class TransactionsIndex {
     ==========================================
     */
 
-    async updateMetrics(
-        tx
-    ) {
+    rebuildMetrics() {
 
-        this.metrics.indexed++;
+        const metrics = {
+            indexed: this.byHash.size,
+            pending: 0,
+            confirmed: 0,
+            failed: 0,
+            totalFees: 0n,
+            totalAmount: 0n
+        };
 
-        this.metrics.totalFees +=
+        for (const tx of this.byHash.values()) {
 
-            BigInt(tx.fee);
+            metrics.totalFees +=
+                BigInt(tx.fee);
 
-        this.metrics.totalAmount +=
+            metrics.totalAmount +=
+                BigInt(tx.amount);
 
-            BigInt(
-                tx.amount
-            );
+            switch (tx.status) {
 
-        switch (
+                case "PENDING":
+                    metrics.pending++;
+                    break;
 
-            tx.status
+                case "CONFIRMED":
+                    metrics.confirmed++;
+                    break;
 
-        ) {
-
-            case "PENDING":
-
-                this.metrics.pending++;
-
-                break;
-
-            case "CONFIRMED":
-
-                this.metrics.confirmed++;
-
-                break;
-
-            case "FAILED":
-
-                this.metrics.failed++;
-
-                break;
-
+                case "FAILED":
+                    metrics.failed++;
+                    break;
+            }
         }
 
+        this.metrics = metrics;
     }
 
     /*
@@ -442,25 +598,18 @@ class TransactionsIndex {
     ==========================================
     */
 
-    async persist(
-        tx
-    ) {
+    async persist(tx) {
 
-        if (
-            !this.storage
-        ) {
-
-            return;
+        if (!this.storage) {
+            return false;
         }
 
         await this.storage.set(
-
             `tx:${tx.hash}`,
-
-            tx
-
+            this.clone(tx)
         );
 
+        return true;
     }
 
     /*
@@ -469,86 +618,76 @@ class TransactionsIndex {
     ==========================================
     */
 
-    get(
-        hash
-    ) {
+    get(hash) {
 
-        return this.byHash.get(
-            hash
-        ) || null;
+        const tx =
+            this.byHash.get(hash);
 
+        return tx
+            ? this.clone(tx)
+            : null;
     }
 
-    exists(
-        hash
-    ) {
+    exists(hash) {
 
-        return this.byHash.has(
-            hash
-        );
-
+        return this.byHash.has(hash);
     }
 
     /*
     ==========================================
-    BLOCK TXS
+    BLOCK TRANSACTIONS
     ==========================================
     */
 
-    blockTransactions(
-        height
-    ) {
+    blockTransactions(height) {
 
         const hashes =
+            this.byBlock.get(height) ||
+            new Set();
 
-            this.byBlock.get(
-                height
-            ) || [];
-
-        return hashes.map(
-
-            hash =>
-
-                this.get(hash)
-
-        );
-
+        return Array.from(hashes)
+            .map(hash => this.get(hash))
+            .filter(Boolean);
     }
 
     /*
     ==========================================
-    ADDRESS TXS
+    ADDRESS TRANSACTIONS
     ==========================================
     */
 
-    addressTransactions(
+    addressTransactions(address, limit = 100) {
 
-        address,
-
-        limit = 100
-
-    ) {
-
-        const hashes =
-
-            this.byAddress.get(
-                address
-            ) || [];
-
-        return hashes
-
-            .slice(-limit)
-
-            .reverse()
-
-            .map(
-
-                hash =>
-
-                    this.get(hash)
-
+        if (
+            !Number.isSafeInteger(limit) ||
+            limit < 0
+        ) {
+            throw new Error(
+                "Invalid address transaction limit"
             );
+        }
 
+        const hashes =
+            this.byAddress.get(address) ||
+            new Set();
+
+        return Array.from(hashes)
+
+            .map(hash =>
+                this.byHash.get(hash)
+            )
+
+            .filter(Boolean)
+
+            .sort((a, b) =>
+                b.timestamp - a.timestamp
+            )
+
+            .slice(0, limit)
+
+            .map(tx =>
+                this.clone(tx)
+            );
     }
 
     /*
@@ -557,45 +696,46 @@ class TransactionsIndex {
     ==========================================
     */
 
-    transactionsByStatus(
-        status
-    ) {
+    transactionsByStatus(status) {
 
         const hashes =
+            this.byStatus.get(status) ||
+            new Set();
 
-            this.byStatus.get(
-                status
-            ) || [];
-
-        return hashes.map(
-
-            hash =>
-
-                this.get(hash)
-
-        );
-
+        return Array.from(hashes)
+            .map(hash => this.get(hash))
+            .filter(Boolean);
     }
 
     pendingTransactions() {
 
         return Array.from(
-
             this.pending.values()
-
+        ).map(tx =>
+            this.clone(tx)
         );
-
     }
 
-    latestTransactions(
-        limit = 20
-    ) {
+    /*
+    ==========================================
+    LATEST TRANSACTIONS
+    ==========================================
+    */
 
-        return this.latest.slice(
-            0,
-            limit
-        );
+    latestTransactions(limit = 20) {
 
+        if (
+            !Number.isSafeInteger(limit) ||
+            limit < 0
+        ) {
+            throw new Error(
+                "Invalid latest transaction limit"
+            );
+        }
+
+        return this.latest
+            .slice(0, limit)
+            .map(tx => this.clone(tx));
     }
 
     /*
@@ -604,39 +744,33 @@ class TransactionsIndex {
     ==========================================
     */
 
-    search(
-        keyword
-    ) {
+    search(keyword) {
 
         const value =
-
-            String(keyword)
+            String(keyword ?? "")
+                .trim()
                 .toLowerCase();
 
+        if (!value) {
+            return [];
+        }
+
         return Array.from(
-
             this.byHash.values()
+        )
+        .filter(tx => {
 
-        ).filter(tx =>
+            return (
+                tx.hash.toLowerCase().includes(value) ||
 
-            tx.hash
-                .toLowerCase()
-                .includes(value)
+                tx.from?.toLowerCase().includes(value) ||
 
-            ||
-
-            tx.from
-                ?.toLowerCase()
-                .includes(value)
-
-            ||
-
-            tx.to
-                ?.toLowerCase()
-                .includes(value)
-
+                tx.to?.toLowerCase().includes(value)
+            );
+        })
+        .map(tx =>
+            this.clone(tx)
         );
-
     }
 
     /*
@@ -645,29 +779,24 @@ class TransactionsIndex {
     ==========================================
     */
 
-    remove(
-        hash
-    ) {
+    remove(hash) {
 
         const tx =
-            this.get(hash);
+            this.byHash.get(hash);
 
         if (!tx) {
-
             return false;
-
         }
 
-        this.byHash.delete(
-            hash
-        );
+        this.removeFromIndexes(tx);
 
-        this.pending.delete(
-            hash
-        );
+        this.byHash.delete(hash);
+
+        this.rebuildMetrics();
+
+        this.updateLatest();
 
         return true;
-
     }
 
     /*
@@ -678,31 +807,26 @@ class TransactionsIndex {
 
     async warmCache() {
 
-        if (
-            !this.cache
-        ) {
-
-            return;
+        if (!this.cache) {
+            return false;
         }
 
         await this.cache.set(
-
             "transactions.latest",
-
-            this.latestTransactions(
-                100
-            )
-
+            this.latestTransactions(100)
         );
 
         await this.cache.set(
-
             "transactions.pending",
-
             this.pendingTransactions()
-
         );
 
+        await this.cache.set(
+            "transactions.statistics",
+            this.statistics()
+        );
+
+        return true;
     }
 
     /*
@@ -711,24 +835,21 @@ class TransactionsIndex {
     ==========================================
     */
 
-    calculateHash(
-        tx
-    ) {
+    calculateHash(tx) {
+
+        if (
+            !tx ||
+            typeof tx !== "object"
+        ) {
+            throw new Error(
+                "Invalid transaction hash input"
+            );
+        }
 
         return crypto
-
-            .createHash(
-                "sha256"
-            )
-
-            .update(
-
-                JSON.stringify(tx)
-
-            )
-
+            .createHash("sha256")
+            .update(JSON.stringify(tx))
             .digest("hex");
-
     }
 
     /*
@@ -741,36 +862,24 @@ class TransactionsIndex {
 
         return {
 
-            indexed:
-                this.metrics.indexed,
+            indexed: this.metrics.indexed,
 
-            pending:
-                this.pending.size,
+            pending: this.metrics.pending,
 
-            confirmed:
-                this.metrics.confirmed,
+            confirmed: this.metrics.confirmed,
 
-            failed:
-                this.metrics.failed,
+            failed: this.metrics.failed,
 
             totalFees:
-                this.metrics
-                    .totalFees
-                    .toString(),
+                this.metrics.totalFees.toString(),
 
             totalTransferred:
-                this.metrics
-                    .totalAmount
-                    .toString(),
+                this.metrics.totalAmount.toString(),
 
-            addresses:
-                this.byAddress.size,
+            addresses: this.byAddress.size,
 
-            indexedBlocks:
-                this.byBlock.size
-
+            indexedBlocks: this.byBlock.size
         };
-
     }
 
     /*
@@ -785,22 +894,15 @@ class TransactionsIndex {
 
             online: true,
 
-            indexed:
-                this.metrics.indexed,
+            indexed: this.metrics.indexed,
 
-            pending:
-                this.pending.size,
+            pending: this.metrics.pending,
 
-            latest:
-                this.latest.length,
+            latest: this.latest.length,
 
-            timestamp:
-                Date.now()
-
+            timestamp: Date.now()
         };
-
     }
-
 }
 
 module.exports = TransactionsIndex;
