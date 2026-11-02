@@ -1,10 +1,11 @@
+
 'use strict';
 
 /*
 =====================================================
 BXS NETWORK
 MEMPOOL METRICS ENGINE
-Version: 3.0.0
+Version: 4.2.0
 =====================================================
 
 Responsibilities:
@@ -19,7 +20,7 @@ Responsibilities:
 - Dashboard reporting
 
 Compatibility:
-- Preserves V2 public method names
+- Preserves public method names
 - Preserves singleton CommonJS export
 
 =====================================================
@@ -31,9 +32,20 @@ class BXMempoolMetrics {
 
     constructor(options = {}) {
 
+        if (
+            !options ||
+            typeof options !== 'object' ||
+            Array.isArray(options)
+        ) {
+            throw new TypeError(
+                'INVALID_METRICS_OPTIONS'
+            );
+        }
+
         this.config = {
             maxHistory: options.maxHistory ?? 1000,
-            maxHealthPenalty: options.maxHealthPenalty ?? 100
+            maxHealthPenalty:
+                options.maxHealthPenalty ?? 100
         };
 
         this.startedAt = Date.now();
@@ -58,7 +70,6 @@ class BXMempoolMetrics {
         this.history = [];
 
         this.validateConfig();
-
     }
 
     /* =====================================================
@@ -86,6 +97,7 @@ class BXMempoolMetrics {
             );
         }
 
+        return true;
     }
 
     /* =====================================================
@@ -114,10 +126,18 @@ class BXMempoolMetrics {
             );
         }
 
-        this.metrics[metric] += amount;
+        const nextValue =
+            this.metrics[metric] + amount;
 
-        return this.metrics[metric];
+        if (!Number.isSafeInteger(nextValue)) {
+            throw new RangeError(
+                `Metric counter overflow: ${metric}`
+            );
+        }
 
+        this.metrics[metric] = nextValue;
+
+        return nextValue;
     }
 
     /* =====================================================
@@ -135,15 +155,27 @@ class BXMempoolMetrics {
             );
         }
 
+        if (
+            !data ||
+            typeof data !== 'object' ||
+            Array.isArray(data)
+        ) {
+            throw new TypeError(
+                'Event data must be an object'
+            );
+        }
+
         if (this.config.maxHistory === 0) {
             return false;
         }
 
-        this.history.push({
+        const event = {
             type,
             data: { ...data },
             timestamp: Date.now()
-        });
+        };
+
+        this.history.push(event);
 
         if (
             this.history.length >
@@ -157,7 +189,6 @@ class BXMempoolMetrics {
         }
 
         return true;
-
     }
 
     getHistory(limit = this.config.maxHistory) {
@@ -171,13 +202,16 @@ class BXMempoolMetrics {
             );
         }
 
+        if (limit === 0) {
+            return [];
+        }
+
         return this.history
             .slice(-limit)
             .map(event => ({
                 ...event,
                 data: { ...event.data }
             }));
-
     }
 
     /* =====================================================
@@ -188,8 +222,11 @@ class BXMempoolMetrics {
 
         this.increment('receivedTransactions');
 
-        this.recordEvent('transaction:received');
+        this.recordEvent(
+            'transaction:received'
+        );
 
+        return true;
     }
 
     transactionAccepted(fee = 0) {
@@ -204,26 +241,40 @@ class BXMempoolMetrics {
             );
         }
 
+        const nextTotal =
+            this.metrics.totalFees + fee;
+
+        if (!Number.isFinite(nextTotal)) {
+            throw new RangeError(
+                'Total fee counter overflow'
+            );
+        }
+
+        // Validate the counter before changing fee totals.
         this.increment('acceptedTransactions');
 
-        this.metrics.totalFees += fee;
+        this.metrics.totalFees = nextTotal;
 
-        this.recordEvent('transaction:accepted', {
-            fee
-        });
+        this.recordEvent(
+            'transaction:accepted',
+            { fee }
+        );
 
         return true;
-
     }
 
     transactionRejected(reason = 'UNKNOWN') {
 
         this.increment('rejectedTransactions');
 
-        this.recordEvent('transaction:rejected', {
-            reason: String(reason)
-        });
+        this.recordEvent(
+            'transaction:rejected',
+            {
+                reason: String(reason)
+            }
+        );
 
+        return true;
     }
 
     transactionFinalized(count = 1) {
@@ -233,10 +284,12 @@ class BXMempoolMetrics {
             count
         );
 
-        this.recordEvent('transaction:finalized', {
-            count
-        });
+        this.recordEvent(
+            'transaction:finalized',
+            { count }
+        );
 
+        return true;
     }
 
     /* =====================================================
@@ -250,10 +303,12 @@ class BXMempoolMetrics {
             count
         );
 
-        this.recordEvent('spam:detected', {
-            count
-        });
+        this.recordEvent(
+            'spam:detected',
+            { count }
+        );
 
+        return true;
     }
 
     /* =====================================================
@@ -267,10 +322,12 @@ class BXMempoolMetrics {
             count
         );
 
-        this.recordEvent('transaction:expired', {
-            count
-        });
+        this.recordEvent(
+            'transaction:expired',
+            { count }
+        );
 
+        return true;
     }
 
     transactionEvicted(count = 1) {
@@ -280,10 +337,12 @@ class BXMempoolMetrics {
             count
         );
 
-        this.recordEvent('transaction:evicted', {
-            count
-        });
+        this.recordEvent(
+            'transaction:evicted',
+            { count }
+        );
 
+        return true;
     }
 
     /* =====================================================
@@ -308,14 +367,13 @@ class BXMempoolMetrics {
 
             this.metrics.peakMempoolSize = size;
 
-            this.recordEvent('mempool:peak', {
-                size
-            });
-
+            this.recordEvent(
+                'mempool:peak',
+                { size }
+            );
         }
 
         return this.metrics.peakMempoolSize;
-
     }
 
     /* =====================================================
@@ -324,11 +382,17 @@ class BXMempoolMetrics {
 
     totalProcessed() {
 
-        return (
+        const total =
             this.metrics.acceptedTransactions +
-            this.metrics.rejectedTransactions
-        );
+            this.metrics.rejectedTransactions;
 
+        if (!Number.isSafeInteger(total)) {
+            throw new RangeError(
+                'Processed transaction counter overflow'
+            );
+        }
+
+        return total;
     }
 
     /* =====================================================
@@ -340,7 +404,10 @@ class BXMempoolMetrics {
         const uptime =
             (Date.now() - this.startedAt) / 1000;
 
-        if (uptime <= 0) {
+        if (
+            !Number.isFinite(uptime) ||
+            uptime <= 0
+        ) {
             return 0;
         }
 
@@ -350,7 +417,6 @@ class BXMempoolMetrics {
                 uptime
             ).toFixed(2)
         );
-
     }
 
     /* =====================================================
@@ -372,7 +438,6 @@ class BXMempoolMetrics {
                 100
             ).toFixed(2)
         );
-
     }
 
     /* =====================================================
@@ -394,7 +459,6 @@ class BXMempoolMetrics {
                 100
             ).toFixed(2)
         );
-
     }
 
     /* =====================================================
@@ -403,30 +467,33 @@ class BXMempoolMetrics {
 
     memoryUsage() {
 
+        if (
+            typeof process === 'undefined' ||
+            typeof process.memoryUsage !== 'function'
+        ) {
+            return null;
+        }
+
         const usage = process.memoryUsage();
 
+        const toMB = value =>
+            Number(
+                (value / 1024 / 1024).toFixed(2)
+            );
+
         return {
-            rssMB: Number(
-                (usage.rss / 1024 / 1024).toFixed(2)
-            ),
+            rssMB: toMB(usage.rss),
 
-            heapUsedMB: Number(
-                (usage.heapUsed / 1024 / 1024).toFixed(2)
-            ),
+            heapUsedMB: toMB(usage.heapUsed),
 
-            heapTotalMB: Number(
-                (usage.heapTotal / 1024 / 1024).toFixed(2)
-            ),
+            heapTotalMB: toMB(usage.heapTotal),
 
-            externalMB: Number(
-                (usage.external / 1024 / 1024).toFixed(2)
-            ),
+            externalMB: toMB(usage.external ?? 0),
 
-            arrayBuffersMB: Number(
-                (usage.arrayBuffers / 1024 / 1024).toFixed(2)
+            arrayBuffersMB: toMB(
+                usage.arrayBuffers ?? 0
             )
         };
-
     }
 
     /* =====================================================
@@ -437,13 +504,25 @@ class BXMempoolMetrics {
 
         const load = os.loadavg();
 
-        return {
-            oneMinute: Number(load[0].toFixed(2)),
-            fiveMinutes: Number(load[1].toFixed(2)),
-            fifteenMinutes: Number(load[2].toFixed(2)),
-            cpuCount: os.cpus().length
-        };
+        const cpus = os.cpus();
 
+        return {
+            oneMinute: Number(
+                (load[0] ?? 0).toFixed(2)
+            ),
+
+            fiveMinutes: Number(
+                (load[1] ?? 0).toFixed(2)
+            ),
+
+            fifteenMinutes: Number(
+                (load[2] ?? 0).toFixed(2)
+            ),
+
+            cpuCount: Array.isArray(cpus)
+                ? cpus.length
+                : 0
+        };
     }
 
     /* =====================================================
@@ -458,7 +537,6 @@ class BXMempoolMetrics {
                 (Date.now() - this.startedAt) / 1000
             )
         );
-
     }
 
     /* =====================================================
@@ -486,7 +564,6 @@ class BXMempoolMetrics {
 
             acceptedTransactions: accepted
         };
-
     }
 
     /* =====================================================
@@ -506,7 +583,6 @@ class BXMempoolMetrics {
             evicted,
             totalRemoved: expired + evicted
         };
-
     }
 
     /* =====================================================
@@ -538,7 +614,6 @@ class BXMempoolMetrics {
                 100 - totalPenalty
             ).toFixed(2)
         );
-
     }
 
     /* =====================================================
@@ -562,7 +637,6 @@ class BXMempoolMetrics {
         }
 
         return 'CRITICAL';
-
     }
 
     /* =====================================================
@@ -574,7 +648,7 @@ class BXMempoolMetrics {
         this.updatePeakSize(currentMempoolSize);
 
         return {
-            version: '3.0.0',
+            version: '4.2.0',
 
             uptime: this.uptime(),
 
@@ -616,7 +690,6 @@ class BXMempoolMetrics {
 
             fees: this.feeStatistics()
         };
-
     }
 
     /* =====================================================
@@ -626,7 +699,7 @@ class BXMempoolMetrics {
     export() {
 
         return {
-            version: '3.0.0',
+            version: '4.2.0',
 
             ...this.metrics,
 
@@ -648,7 +721,6 @@ class BXMempoolMetrics {
 
             exportedAt: Date.now()
         };
-
     }
 
     /* =====================================================
@@ -666,7 +738,38 @@ class BXMempoolMetrics {
         this.history = [];
 
         return true;
+    }
 
+    /* =====================================================
+       HEALTH
+    ===================================================== */
+
+    health() {
+
+        return {
+            version: '4.2.0',
+
+            healthy: true,
+
+            uptime: this.uptime(),
+
+            historySize: this.history.length,
+
+            maxHistory: this.config.maxHistory,
+
+            healthScore: this.healthScore(),
+
+            healthStatus: this.healthStatus(),
+
+            receivedTransactions:
+                this.metrics.receivedTransactions,
+
+            acceptedTransactions:
+                this.metrics.acceptedTransactions,
+
+            rejectedTransactions:
+                this.metrics.rejectedTransactions
+        };
     }
 
 }
