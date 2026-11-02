@@ -18,7 +18,8 @@ Responsibilities:
 - Lifecycle and health monitoring
 
 Compatibility:
-- Preserves V3 public methods
+- Preserves V4.2.0 public methods
+- Preserves existing API routes
 - Supports browser and CommonJS
 - Does not assume monetary units or decimals
 ====================================================
@@ -51,34 +52,72 @@ Compatibility:
             );
         }
 
-        function clone(value) {
-            if (Array.isArray(value)) {
-                return value.map(clone);
+        function clone(value, seen = new WeakMap()) {
+            if (
+                value === null ||
+                typeof value !== "object"
+            ) {
+                return value;
             }
 
-            if (isObject(value)) {
-                const result = {};
+            if (seen.has(value)) {
+                throw new TypeError(
+                    "Circular references cannot be cloned"
+                );
+            }
 
-                for (const [key, item] of Object.entries(value)) {
-                    if (
-                        key === "__proto__" ||
-                        key === "constructor" ||
-                        key === "prototype"
-                    ) {
-                        continue;
-                    }
+            if (Array.isArray(value)) {
+                seen.set(value, true);
 
-                    result[key] = clone(item);
-                }
+                const result = value.map(item =>
+                    clone(item, seen)
+                );
+
+                seen.delete(value);
 
                 return result;
             }
 
-            return value;
+            if (!isObject(value)) {
+                return value;
+            }
+
+            const prototype = Object.getPrototypeOf(value);
+
+            if (
+                prototype !== Object.prototype &&
+                prototype !== null
+            ) {
+                return value;
+            }
+
+            seen.set(value, true);
+
+            const result = {};
+
+            for (const [key, item] of Object.entries(value)) {
+                if (
+                    key === "__proto__" ||
+                    key === "constructor" ||
+                    key === "prototype"
+                ) {
+                    continue;
+                }
+
+                result[key] = clone(item, seen);
+            }
+
+            seen.delete(value);
+
+            return result;
         }
 
         class GovernanceTreasuryError extends Error {
-            constructor(message, code = "TREASURY_ERROR", details = null) {
+            constructor(
+                message,
+                code = "TREASURY_ERROR",
+                details = null
+            ) {
                 super(message);
 
                 this.name = "GovernanceTreasuryError";
@@ -101,9 +140,13 @@ Compatibility:
                 this.api = options.api || null;
 
                 this.config = {
-                    strictResponses: options.strictResponses !== false,
+                    strictResponses:
+                        options.strictResponses !== false,
+
                     maxCollectionSize:
-                        Number.isSafeInteger(options.maxCollectionSize) &&
+                        Number.isSafeInteger(
+                            options.maxCollectionSize
+                        ) &&
                         options.maxCollectionSize > 0
                             ? options.maxCollectionSize
                             : 10000
@@ -125,7 +168,11 @@ Compatibility:
 
                 this.started = false;
                 this.destroyed = false;
+
                 this.inFlight = new Map();
+
+                // Invalidates state updates from old requests.
+                this.generation = 0;
             }
 
             /*
@@ -158,20 +205,21 @@ Compatibility:
                     try {
                         const imported = require("./api");
 
-                        this.api =
+                        let resolved =
                             imported && imported.default
                                 ? imported.default
                                 : imported;
 
-                        if (this.api && this.api.API) {
-                            this.api = this.api.API;
+                        if (resolved && resolved.API) {
+                            resolved = resolved.API;
                         }
 
-                        if (this.api) {
-                            return this.api;
+                        if (resolved) {
+                            this.api = resolved;
+                            return resolved;
                         }
                     } catch (error) {
-                        // Fall through to browser global.
+                        // Continue with browser global fallback.
                     }
                 }
 
@@ -180,6 +228,7 @@ Compatibility:
                     globalThis.GovernanceAPI
                 ) {
                     this.api = globalThis.GovernanceAPI;
+
                     return this.api;
                 }
 
@@ -190,7 +239,10 @@ Compatibility:
             }
 
             _assertMethod(api, method) {
-                if (!api || typeof api[method] !== "function") {
+                if (
+                    !api ||
+                    typeof api[method] !== "function"
+                ) {
                     throw new GovernanceTreasuryError(
                         `GovernanceAPI.${method} is not available`,
                         "API_METHOD_UNAVAILABLE",
@@ -213,15 +265,23 @@ Compatibility:
             }
 
             _recordError(error, operation) {
+                const normalized =
+                    error instanceof Error
+                        ? error
+                        : new Error(String(error));
+
                 this.metrics.errors += 1;
+
                 this.metrics.lastError = {
-                    message: error?.message || String(error),
-                    code: error?.code || "UNKNOWN_ERROR",
+                    message: normalized.message,
+                    code:
+                        normalized.code ||
+                        "UNKNOWN_ERROR",
                     operation,
                     timestamp: new Date().toISOString()
                 };
 
-                throw error;
+                throw normalized;
             }
 
             async _run(operation, callback) {
@@ -230,12 +290,22 @@ Compatibility:
                 try {
                     const result = await callback();
 
+                    this._assertActive();
+
                     this.metrics.lastOperation = operation;
                     this.metrics.lastError = null;
 
                     return result;
                 } catch (error) {
-                    return this._recordError(error, operation);
+                    // Do not mutate metrics after destruction.
+                    if (this.destroyed) {
+                        throw error;
+                    }
+
+                    return this._recordError(
+                        error,
+                        operation
+                    );
                 }
             }
 
@@ -300,7 +370,10 @@ Compatibility:
                     );
                 }
 
-                if (data.length > this.config.maxCollectionSize) {
+                if (
+                    data.length >
+                    this.config.maxCollectionSize
+                ) {
                     throw new GovernanceTreasuryError(
                         `${key} exceeds the configured collection limit`,
                         "COLLECTION_LIMIT_EXCEEDED",
@@ -308,6 +381,33 @@ Compatibility:
                             key,
                             limit: this.config.maxCollectionSize
                         }
+                    );
+                }
+
+                return clone(data);
+            }
+
+            _normalizeStatistics(response) {
+                if (response === undefined || response === null) {
+                    throw new GovernanceTreasuryError(
+                        "Treasury statistics response is empty",
+                        "INVALID_STATISTICS_RESPONSE"
+                    );
+                }
+
+                let data = response;
+
+                if (
+                    isObject(data) &&
+                    hasOwn(data, "data")
+                ) {
+                    data = data.data;
+                }
+
+                if (!isObject(data)) {
+                    throw new GovernanceTreasuryError(
+                        "Invalid treasury statistics response",
+                        "INVALID_STATISTICS_RESPONSE"
                     );
                 }
 
@@ -331,14 +431,21 @@ Compatibility:
             }
 
             _singleFlight(key, callback) {
+                this._assertActive();
+
                 if (this.inFlight.has(key)) {
                     return this.inFlight.get(key);
                 }
 
                 const promise = Promise.resolve()
-                    .then(callback)
+                    .then(() => {
+                        this._assertActive();
+                        return callback();
+                    })
                     .finally(() => {
-                        if (this.inFlight.get(key) === promise) {
+                        if (
+                            this.inFlight.get(key) === promise
+                        ) {
                             this.inFlight.delete(key);
                         }
                     });
@@ -346,6 +453,23 @@ Compatibility:
                 this.inFlight.set(key, promise);
 
                 return promise;
+            }
+
+            _captureGeneration() {
+                this._assertActive();
+
+                return this.generation;
+            }
+
+            _assertGeneration(generation) {
+                this._assertActive();
+
+                if (generation !== this.generation) {
+                    throw new GovernanceTreasuryError(
+                        "Treasury operation was invalidated",
+                        "OPERATION_INVALIDATED"
+                    );
+                }
             }
 
             /*
@@ -381,6 +505,9 @@ Compatibility:
             async load(options = {}) {
                 return this._singleFlight("load", () =>
                     this._run("load", async () => {
+                        const generation =
+                            this._captureGeneration();
+
                         const response = await this._request(
                             "GET",
                             "/treasury",
@@ -388,8 +515,14 @@ Compatibility:
                             options
                         );
 
-                        this.treasury =
+                        this._assertGeneration(generation);
+
+                        const treasury =
                             this._normalizeTreasury(response);
+
+                        this._assertGeneration(generation);
+
+                        this.treasury = treasury;
 
                         this.metrics.loads += 1;
 
@@ -408,6 +541,9 @@ Compatibility:
 
             async refresh(options = {}) {
                 return this._run("refresh", async () => {
+                    const generation =
+                        this._captureGeneration();
+
                     const response = await this._request(
                         "GET",
                         "/treasury",
@@ -415,8 +551,14 @@ Compatibility:
                         options
                     );
 
-                    this.treasury =
+                    this._assertGeneration(generation);
+
+                    const treasury =
                         this._normalizeTreasury(response);
+
+                    this._assertGeneration(generation);
+
+                    this.treasury = treasury;
 
                     this.metrics.refreshes += 1;
 
@@ -454,8 +596,8 @@ Compatibility:
                     return 0;
                 }
 
-                // Preserve the original value and its precision.
-                // Do not convert monetary values to floating point.
+                // Preserve original representation and precision.
+                // No floating-point conversion is performed.
                 return this.treasury.balance;
             }
 
@@ -482,6 +624,7 @@ Compatibility:
                     );
 
                     this.metrics.deposits += 1;
+
                     this._updateTimestamp();
 
                     return this._normalizeResult(response);
@@ -511,6 +654,7 @@ Compatibility:
                     );
 
                     this.metrics.withdrawals += 1;
+
                     this._updateTimestamp();
 
                     return this._normalizeResult(response);
@@ -532,12 +676,15 @@ Compatibility:
                         options
                     );
 
-                    const result = this._normalizeCollection(
-                        response,
-                        "transactions"
-                    );
+                    const result =
+                        this._normalizeCollection(
+                            response,
+                            "transactions"
+                        );
 
                     this.metrics.transactions += 1;
+
+                    this._updateTimestamp();
 
                     return result;
                 });
@@ -558,12 +705,15 @@ Compatibility:
                         options
                     );
 
-                    const result = this._normalizeCollection(
-                        response,
-                        "assets"
-                    );
+                    const result =
+                        this._normalizeCollection(
+                            response,
+                            "assets"
+                        );
 
                     this.metrics.assets += 1;
+
+                    this._updateTimestamp();
 
                     return result;
                 });
@@ -584,16 +734,14 @@ Compatibility:
                         options
                     );
 
-                    if (!isObject(response)) {
-                        throw new GovernanceTreasuryError(
-                            "Invalid treasury statistics response",
-                            "INVALID_STATISTICS_RESPONSE"
-                        );
-                    }
+                    const result =
+                        this._normalizeStatistics(response);
 
                     this.metrics.statistics += 1;
 
-                    return clone(response);
+                    this._updateTimestamp();
+
+                    return result;
                 });
             }
 
@@ -605,6 +753,9 @@ Compatibility:
 
             reset() {
                 this._assertActive();
+
+                // Invalidate pending state-changing operations.
+                this.generation += 1;
 
                 this.treasury = {};
 
@@ -660,7 +811,10 @@ Compatibility:
                 }
 
                 if (hasOwn(options, "strictResponses")) {
-                    if (typeof options.strictResponses !== "boolean") {
+                    if (
+                        typeof options.strictResponses !==
+                        "boolean"
+                    ) {
                         throw new TypeError(
                             "strictResponses must be boolean"
                         );
@@ -672,7 +826,9 @@ Compatibility:
 
                 if (hasOwn(options, "maxCollectionSize")) {
                     if (
-                        !Number.isSafeInteger(options.maxCollectionSize) ||
+                        !Number.isSafeInteger(
+                            options.maxCollectionSize
+                        ) ||
                         options.maxCollectionSize <= 0
                     ) {
                         throw new TypeError(
@@ -711,16 +867,26 @@ Compatibility:
             */
 
             health() {
+                const destroyed = this.destroyed;
+
                 return {
                     module: "treasury",
                     version: VERSION,
-                    online: !this.destroyed,
-                    healthy: !this.destroyed,
+                    online: !destroyed,
+                    healthy: !destroyed,
                     started: this.started,
-                    loaded: Object.keys(this.treasury).length,
+                    loaded: destroyed
+                        ? 0
+                        : Object.keys(this.treasury).length,
                     inFlight: this.inFlight.size,
                     timestamp: new Date().toISOString(),
-                    metrics: this.getStats()
+
+                    metrics: {
+                        ...clone(this.metrics),
+                        inFlight: this.inFlight.size,
+                        started: this.started,
+                        destroyed
+                    }
                 };
             }
 
@@ -737,8 +903,11 @@ Compatibility:
 
                 this.started = false;
 
-                // Existing requests are not forcibly cancelled.
-                // The API layer should handle request cancellation.
+                // Invalidate pending requests before clearing state.
+                this.generation += 1;
+
+                // Requests are not forcibly cancelled here.
+                // Their results cannot update treasury state.
                 this.inFlight.clear();
 
                 this.treasury = {};
@@ -750,10 +919,20 @@ Compatibility:
             }
         }
 
+        /*
+        ==============================================
+        DEFAULT INSTANCE
+        ==============================================
+        */
+
         const instance = new GovernanceTreasury();
 
-        instance.GovernanceTreasury = GovernanceTreasury;
-        instance.GovernanceTreasuryError = GovernanceTreasuryError;
+        instance.GovernanceTreasury =
+            GovernanceTreasury;
+
+        instance.GovernanceTreasuryError =
+            GovernanceTreasuryError;
+
         instance.VERSION = VERSION;
 
         return instance;
