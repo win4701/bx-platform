@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 LAUNCHPAD SALE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,71 @@ class LaunchpadSale {
 
     constructor() {
 
-        this.sales =
-            [];
+        this.sales = [];
+
+        this.version = "4.2.0";
+
+    }
+
+    /*
+    ==========================================
+    INTERNAL VALIDATION
+    ==========================================
+    */
+
+    validateAPI() {
+
+        if (
+            typeof LaunchpadAPI === "undefined" ||
+            !LaunchpadAPI ||
+            typeof LaunchpadAPI.request !== "function"
+        ) {
+
+            throw new Error(
+                "LaunchpadAPI is not available"
+            );
+
+        }
+
+        return true;
+
+    }
+
+    validateId(id) {
+
+        if (
+            id === undefined ||
+            id === null ||
+            String(id).trim() === ""
+        ) {
+
+            throw new TypeError(
+                "Sale ID is required"
+            );
+
+        }
+
+        return encodeURIComponent(
+            String(id)
+        );
+
+    }
+
+    validateData(data) {
+
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+
+            throw new TypeError(
+                "Sale data must be a valid object"
+            );
+
+        }
+
+        return data;
 
     }
 
@@ -25,8 +89,9 @@ class LaunchpadSale {
 
     async load() {
 
-        this.sales =
+        this.validateAPI();
 
+        const result =
             await LaunchpadAPI.request(
 
                 "GET",
@@ -34,6 +99,16 @@ class LaunchpadSale {
                 "/sales"
 
             );
+
+        if (!Array.isArray(result)) {
+
+            throw new TypeError(
+                "Invalid sales response: expected an array"
+            );
+
+        }
+
+        this.sales = result;
 
         return this.sales;
 
@@ -47,11 +122,16 @@ class LaunchpadSale {
 
     async get(id) {
 
+        this.validateAPI();
+
+        const saleId =
+            this.validateId(id);
+
         return LaunchpadAPI.request(
 
             "GET",
 
-            `/sales/${id}`
+            `/sales/${saleId}`
 
         );
 
@@ -65,13 +145,18 @@ class LaunchpadSale {
 
     async create(data = {}) {
 
+        this.validateAPI();
+
+        const saleData =
+            this.validateData(data);
+
         return LaunchpadAPI.request(
 
             "POST",
 
             "/sales",
 
-            data
+            saleData
 
         );
 
@@ -85,13 +170,21 @@ class LaunchpadSale {
 
     async update(id, data = {}) {
 
+        this.validateAPI();
+
+        const saleId =
+            this.validateId(id);
+
+        const saleData =
+            this.validateData(data);
+
         return LaunchpadAPI.request(
 
             "PUT",
 
-            `/sales/${id}`,
+            `/sales/${saleId}`,
 
-            data
+            saleData
 
         );
 
@@ -105,11 +198,16 @@ class LaunchpadSale {
 
     async delete(id) {
 
+        this.validateAPI();
+
+        const saleId =
+            this.validateId(id);
+
         return LaunchpadAPI.request(
 
             "DELETE",
 
-            `/sales/${id}`
+            `/sales/${saleId}`
 
         );
 
@@ -123,11 +221,16 @@ class LaunchpadSale {
 
     async start(id) {
 
+        this.validateAPI();
+
+        const saleId =
+            this.validateId(id);
+
         return LaunchpadAPI.request(
 
             "POST",
 
-            `/sales/${id}/start`
+            `/sales/${saleId}/start`
 
         );
 
@@ -141,11 +244,16 @@ class LaunchpadSale {
 
     async stop(id) {
 
+        this.validateAPI();
+
+        const saleId =
+            this.validateId(id);
+
         return LaunchpadAPI.request(
 
             "POST",
 
-            `/sales/${id}/stop`
+            `/sales/${saleId}/stop`
 
         );
 
@@ -158,6 +266,8 @@ class LaunchpadSale {
     */
 
     async active() {
+
+        this.validateAPI();
 
         return LaunchpadAPI.request(
 
@@ -177,6 +287,8 @@ class LaunchpadSale {
 
     async statistics() {
 
+        this.validateAPI();
+
         return LaunchpadAPI.request(
 
             "GET",
@@ -195,7 +307,9 @@ class LaunchpadSale {
 
     count() {
 
-        return this.sales.length;
+        return Array.isArray(this.sales)
+            ? this.sales.length
+            : 0;
 
     }
 
@@ -209,13 +323,16 @@ class LaunchpadSale {
 
         return {
 
-            module:
+            module: "sale",
 
-                "sale",
+            version: this.version,
 
-            sales:
+            sales: this.count(),
 
-                this.count()
+            apiAvailable:
+                typeof LaunchpadAPI !== "undefined" &&
+                !!LaunchpadAPI &&
+                typeof LaunchpadAPI.request === "function"
 
         };
 
@@ -223,4 +340,31 @@ class LaunchpadSale {
 
 }
 
-window.LaunchpadSale = new LaunchpadSale();
+/*
+====================================================
+GLOBAL INSTANCE
+====================================================
+*/
+
+const launchpadSale =
+    new LaunchpadSale();
+
+if (typeof window !== "undefined") {
+
+    window.LaunchpadSale =
+        launchpadSale;
+
+}
+
+/*
+====================================================
+COMMONJS EXPORT
+====================================================
+*/
+
+if (typeof module !== "undefined" && module.exports) {
+
+    module.exports =
+        launchpadSale;
+
+}
