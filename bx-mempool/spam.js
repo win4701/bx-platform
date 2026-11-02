@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 =====================================================
 BXS NETWORK
 ANTI SPAM ENGINE
-Version: 3.0.0
+Version: 4.2.0
 =====================================================
 
 Features:
@@ -16,6 +17,7 @@ Features:
 - Temporary wallet bans
 - Temporary IP bans
 - Automatic cleanup scheduling
+- Safe registration
 - Statistics and health reporting
 =====================================================
 */
@@ -23,6 +25,14 @@ Features:
 class BXSpamProtection {
 
     constructor(config = {}) {
+
+        if (
+            !config ||
+            typeof config !== "object" ||
+            Array.isArray(config)
+        ) {
+            throw new Error("INVALID_CONFIG");
+        }
 
         this.wallets = new Map();
         this.ips = new Map();
@@ -76,11 +86,16 @@ class BXSpamProtection {
 
         for (const key of numericSettings) {
 
+            const value = this.config[key];
+
             if (
-                !Number.isFinite(this.config[key]) ||
-                this.config[key] < 0
+                typeof value !== "number" ||
+                !Number.isFinite(value) ||
+                value < 0
             ) {
-                throw new Error(`INVALID_CONFIG_${key.toUpperCase()}`);
+                throw new Error(
+                    `INVALID_CONFIG_${key.toUpperCase()}`
+                );
             }
 
         }
@@ -95,8 +110,14 @@ class BXSpamProtection {
 
         for (const key of integerSettings) {
 
-            if (!Number.isSafeInteger(this.config[key])) {
-                throw new Error(`INVALID_CONFIG_${key.toUpperCase()}`);
+            if (
+                !Number.isSafeInteger(
+                    this.config[key]
+                )
+            ) {
+                throw new Error(
+                    `INVALID_CONFIG_${key.toUpperCase()}`
+                );
             }
 
         }
@@ -110,6 +131,60 @@ class BXSpamProtection {
         ) {
             throw new Error("INVALID_SPAM_CONFIG");
         }
+
+        return true;
+
+    }
+
+    getConfig() {
+
+        return {
+            ...this.config
+        };
+
+    }
+
+    /* =====================================================
+       SAFE HELPERS
+    ===================================================== */
+
+    incrementStat(name, amount = 1) {
+
+        if (
+            !Object.prototype.hasOwnProperty.call(
+                this.stats,
+                name
+            )
+        ) {
+            return false;
+        }
+
+        if (
+            !Number.isSafeInteger(amount) ||
+            amount < 0
+        ) {
+            return false;
+        }
+
+        const next = this.stats[name] + amount;
+
+        if (!Number.isSafeInteger(next)) {
+            return false;
+        }
+
+        this.stats[name] = next;
+
+        return true;
+
+    }
+
+    isValidTimestamp(timestamp) {
+
+        return (
+            typeof timestamp === "number" &&
+            Number.isSafeInteger(timestamp) &&
+            timestamp >= 0
+        );
 
     }
 
@@ -145,21 +220,24 @@ class BXSpamProtection {
             return false;
         }
 
+        if (
+            ip !== undefined &&
+            ip !== null &&
+            !this.isValidIP(ip)
+        ) {
+            return false;
+        }
+
         const now = Date.now();
 
+        // Validate everything before modifying state.
         this.trackWallet(wallet, now);
 
         if (ip !== undefined && ip !== null) {
-
-            if (!this.isValidIP(ip)) {
-                return false;
-            }
-
             this.trackIP(ip, now);
-
         }
 
-        this.stats.registered++;
+        this.incrementStat("registered");
 
         return true;
 
@@ -170,6 +248,14 @@ class BXSpamProtection {
     ===================================================== */
 
     trackWallet(wallet, now = Date.now()) {
+
+        if (!this.isValidWallet(wallet)) {
+            return false;
+        }
+
+        if (!this.isValidTimestamp(now)) {
+            return false;
+        }
 
         if (!this.wallets.has(wallet)) {
 
@@ -194,6 +280,14 @@ class BXSpamProtection {
 
     trackIP(ip, now = Date.now()) {
 
+        if (!this.isValidIP(ip)) {
+            return false;
+        }
+
+        if (!this.isValidTimestamp(now)) {
+            return false;
+        }
+
         if (!this.ips.has(ip)) {
 
             this.ips.set(ip, {
@@ -215,13 +309,32 @@ class BXSpamProtection {
        WINDOW COUNTS
     ===================================================== */
 
-    countRecent(timestamps, windowMs, now = Date.now()) {
+    countRecent(
+        timestamps,
+        windowMs,
+        now = Date.now()
+    ) {
+
+        if (
+            !Array.isArray(timestamps) ||
+            !Number.isFinite(windowMs) ||
+            windowMs < 0 ||
+            !this.isValidTimestamp(now)
+        ) {
+            return 0;
+        }
 
         const cutoff = now - windowMs;
 
-        return timestamps.filter(
-            timestamp => timestamp > cutoff
-        ).length;
+        return timestamps.filter(timestamp => {
+
+            return (
+                this.isValidTimestamp(timestamp) &&
+                timestamp > cutoff &&
+                timestamp <= now
+            );
+
+        }).length;
 
     }
 
@@ -275,7 +388,10 @@ class BXSpamProtection {
             now
         );
 
-        if (minuteCount >= this.config.maxTxPerMinute) {
+        if (
+            minuteCount >=
+            this.config.maxTxPerMinute
+        ) {
 
             this.banWallet(wallet);
 
@@ -286,7 +402,10 @@ class BXSpamProtection {
 
         }
 
-        if (hourCount >= this.config.maxTxPerHour) {
+        if (
+            hourCount >=
+            this.config.maxTxPerHour
+        ) {
 
             this.banWallet(wallet);
 
@@ -348,7 +467,10 @@ class BXSpamProtection {
             now
         );
 
-        if (count >= this.config.maxTxPerMinute * 5) {
+        const ipLimit =
+            this.config.maxTxPerMinute * 5;
+
+        if (count >= ipLimit) {
 
             this.banIP(ip);
 
@@ -397,7 +519,25 @@ class BXSpamProtection {
 
     detectLowFeeSpam(tx) {
 
-        if (!tx || typeof tx !== "object") {
+        if (
+            !tx ||
+            typeof tx !== "object" ||
+            Array.isArray(tx)
+        ) {
+            return true;
+        }
+
+        if (
+            typeof tx.fee !== "number" &&
+            typeof tx.fee !== "string"
+        ) {
+            return true;
+        }
+
+        if (
+            typeof tx.fee === "string" &&
+            !tx.fee.trim()
+        ) {
             return true;
         }
 
@@ -466,12 +606,20 @@ class BXSpamProtection {
             return false;
         }
 
-        if (data.bannedUntil <= Date.now()) {
-            this.stats.walletBans++;
+        const now = Date.now();
+
+        if (data.bannedUntil <= now) {
+            this.incrementStat("walletBans");
         }
 
-        data.bannedUntil =
-            Date.now() + this.config.banDuration;
+        const bannedUntil =
+            now + this.config.banDuration;
+
+        if (!Number.isSafeInteger(bannedUntil)) {
+            return false;
+        }
+
+        data.bannedUntil = bannedUntil;
 
         return true;
 
@@ -489,12 +637,20 @@ class BXSpamProtection {
             return false;
         }
 
-        if (data.bannedUntil <= Date.now()) {
-            this.stats.ipBans++;
+        const now = Date.now();
+
+        if (data.bannedUntil <= now) {
+            this.incrementStat("ipBans");
         }
 
-        data.bannedUntil =
-            Date.now() + this.config.banDuration;
+        const bannedUntil =
+            now + this.config.banDuration;
+
+        if (!Number.isSafeInteger(bannedUntil)) {
+            return false;
+        }
+
+        data.bannedUntil = bannedUntil;
 
         return true;
 
@@ -505,6 +661,10 @@ class BXSpamProtection {
     ===================================================== */
 
     unbanWallet(wallet) {
+
+        if (!this.isValidWallet(wallet)) {
+            return false;
+        }
 
         const data = this.wallets.get(wallet);
 
@@ -519,6 +679,10 @@ class BXSpamProtection {
     }
 
     unbanIP(ip) {
+
+        if (!this.isValidIP(ip)) {
+            return false;
+        }
 
         const data = this.ips.get(ip);
 
@@ -544,7 +708,7 @@ class BXSpamProtection {
             Array.isArray(tx)
         ) {
 
-            this.stats.rejected++;
+            this.incrementStat("rejected");
 
             return {
                 valid: false,
@@ -559,7 +723,7 @@ class BXSpamProtection {
             Array.isArray(meta)
         ) {
 
-            this.stats.rejected++;
+            this.incrementStat("rejected");
 
             return {
                 valid: false,
@@ -573,7 +737,7 @@ class BXSpamProtection {
 
         if (!this.isValidWallet(wallet)) {
 
-            this.stats.rejected++;
+            this.incrementStat("rejected");
 
             return {
                 valid: false,
@@ -584,8 +748,8 @@ class BXSpamProtection {
 
         if (this.isBlacklisted(wallet)) {
 
-            this.stats.blacklistRejected++;
-            this.stats.rejected++;
+            this.incrementStat("blacklistRejected");
+            this.incrementStat("rejected");
 
             return {
                 valid: false,
@@ -594,11 +758,27 @@ class BXSpamProtection {
 
         }
 
+        // Validate IP before performing any registration.
+        if (
+            ip !== undefined &&
+            ip !== null &&
+            !this.isValidIP(ip)
+        ) {
+
+            this.incrementStat("rejected");
+
+            return {
+                valid: false,
+                code: "INVALID_IP"
+            };
+
+        }
+
         const walletCheck = this.checkWallet(wallet);
 
         if (!walletCheck.valid) {
 
-            this.stats.rejected++;
+            this.incrementStat("rejected");
 
             return walletCheck;
 
@@ -606,22 +786,11 @@ class BXSpamProtection {
 
         if (ip !== undefined && ip !== null) {
 
-            if (!this.isValidIP(ip)) {
-
-                this.stats.rejected++;
-
-                return {
-                    valid: false,
-                    code: "INVALID_IP"
-                };
-
-            }
-
             const ipCheck = this.checkIP(ip);
 
             if (!ipCheck.valid) {
 
-                this.stats.rejected++;
+                this.incrementStat("rejected");
 
                 return ipCheck;
 
@@ -631,8 +800,8 @@ class BXSpamProtection {
 
         if (this.detectBurst(wallet)) {
 
-            this.stats.burstDetected++;
-            this.stats.rejected++;
+            this.incrementStat("burstDetected");
+            this.incrementStat("rejected");
 
             return {
                 valid: false,
@@ -643,8 +812,8 @@ class BXSpamProtection {
 
         if (this.detectLowFeeSpam(tx)) {
 
-            this.stats.lowFeeRejected++;
-            this.stats.rejected++;
+            this.incrementStat("lowFeeRejected");
+            this.incrementStat("rejected");
 
             return {
                 valid: false,
@@ -653,10 +822,10 @@ class BXSpamProtection {
 
         }
 
-        // Register only after all checks pass.
+        // Register only after every validation succeeds.
         if (!this.register(wallet, ip)) {
 
-            this.stats.rejected++;
+            this.incrementStat("rejected");
 
             return {
                 valid: false,
@@ -665,7 +834,7 @@ class BXSpamProtection {
 
         }
 
-        this.stats.accepted++;
+        this.incrementStat("accepted");
 
         return {
             valid: true,
@@ -686,7 +855,10 @@ class BXSpamProtection {
         for (const [wallet, data] of this.wallets) {
 
             data.timestamps = data.timestamps.filter(
-                timestamp => timestamp > hourAgo
+                timestamp =>
+                    this.isValidTimestamp(timestamp) &&
+                    timestamp > hourAgo &&
+                    timestamp <= now
             );
 
             if (
@@ -701,7 +873,10 @@ class BXSpamProtection {
         for (const [ip, data] of this.ips) {
 
             data.timestamps = data.timestamps.filter(
-                timestamp => timestamp > hourAgo
+                timestamp =>
+                    this.isValidTimestamp(timestamp) &&
+                    timestamp > hourAgo &&
+                    timestamp <= now
             );
 
             if (
@@ -713,7 +888,7 @@ class BXSpamProtection {
 
         }
 
-        this.stats.cleanupRuns++;
+        this.incrementStat("cleanupRuns");
 
         return true;
 
@@ -731,16 +906,20 @@ class BXSpamProtection {
 
         this.cleanupTimer = setInterval(
             () => {
+
                 try {
                     this.cleanup();
                 } catch (error) {
                     // Cleanup failure must not crash the process.
                 }
+
             },
             this.config.cleanupInterval
         );
 
-        if (typeof this.cleanupTimer.unref === "function") {
+        if (
+            typeof this.cleanupTimer.unref === "function"
+        ) {
             this.cleanupTimer.unref();
         }
 
@@ -769,10 +948,27 @@ class BXSpamProtection {
     getStats() {
 
         return {
+
             trackedWallets: this.wallets.size,
+
             trackedIPs: this.ips.size,
+
             blacklist: this.blacklist.size,
+
+            activeWalletBans: Array.from(
+                this.wallets.values()
+            ).filter(
+                item => item.bannedUntil > Date.now()
+            ).length,
+
+            activeIPBans: Array.from(
+                this.ips.values()
+            ).filter(
+                item => item.bannedUntil > Date.now()
+            ).length,
+
             ...this.stats
+
         };
 
     }
@@ -783,24 +979,30 @@ class BXSpamProtection {
 
     health() {
 
+        const stats = this.getStats();
+
         return {
+
             status: "healthy",
-            cleanupRunning: this.cleanupTimer !== null,
-            trackedWallets: this.wallets.size,
-            trackedIPs: this.ips.size,
-            blacklistSize: this.blacklist.size
-        };
 
-    }
+            cleanupRunning:
+                this.cleanupTimer !== null,
 
-    /* =====================================================
-       CONFIG
-    ===================================================== */
+            trackedWallets:
+                stats.trackedWallets,
 
-    getConfig() {
+            trackedIPs:
+                stats.trackedIPs,
 
-        return {
-            ...this.config
+            blacklistSize:
+                stats.blacklist,
+
+            activeWalletBans:
+                stats.activeWalletBans,
+
+            activeIPBans:
+                stats.activeIPBans
+
         };
 
     }
@@ -812,11 +1014,15 @@ class BXSpamProtection {
     reset() {
 
         this.wallets.clear();
+
         this.ips.clear();
+
         this.blacklist.clear();
 
         for (const key of Object.keys(this.stats)) {
+
             this.stats[key] = 0;
+
         }
 
         return true;
