@@ -1,10 +1,11 @@
+
 'use strict';
 
 /*
 =====================================================
 BXS NETWORK
 MEMPOOL ENGINE
-Version: 3.0.0
+Version: 4.2.0
 =====================================================
 
 Responsibilities:
@@ -20,7 +21,7 @@ Responsibilities:
 - Statistics and health monitoring
 
 Compatibility:
-- Preserves V2 public method names
+- Preserves public method names
 - Preserves singleton CommonJS export
 - Exposes BXMempool constructor
 
@@ -35,6 +36,14 @@ class BXMempool extends EventEmitter {
     constructor(options = {}) {
 
         super();
+
+        if (
+            !options ||
+            typeof options !== 'object' ||
+            Array.isArray(options)
+        ) {
+            throw new TypeError('INVALID_MEMPOOL_OPTIONS');
+        }
 
         this.config = {
             maxSize: options.maxSize ?? 50000,
@@ -64,8 +73,9 @@ class BXMempool extends EventEmitter {
 
         this.createdAt = Date.now();
 
-        this.validateConfig();
+        this.lastEventError = null;
 
+        this.validateConfig();
     }
 
     /* =====================================================
@@ -83,15 +93,16 @@ class BXMempool extends EventEmitter {
 
         for (const field of positiveIntegers) {
 
+            const value = this.config[field];
+
             if (
-                !Number.isSafeInteger(this.config[field]) ||
-                this.config[field] <= 0
+                !Number.isSafeInteger(value) ||
+                value <= 0
             ) {
                 throw new RangeError(
                     `${field} must be a positive safe integer`
                 );
             }
-
         }
 
         if (
@@ -115,6 +126,82 @@ class BXMempool extends EventEmitter {
             );
         }
 
+        return true;
+    }
+
+    /* =====================================================
+       SAFE EVENT EMISSION
+    ===================================================== */
+
+    emitSafe(event, payload) {
+
+        try {
+
+            return super.emit(event, payload);
+
+        } catch (error) {
+
+            this.lastEventError = {
+                event,
+                message: error?.message || 'EVENT_LISTENER_ERROR',
+                timestamp: Date.now()
+            };
+
+            return false;
+        }
+    }
+
+    /* =====================================================
+       TRANSACTION SERIALIZATION
+    ===================================================== */
+
+    serializeTransaction(tx) {
+
+        if (
+            !tx ||
+            typeof tx !== 'object' ||
+            Array.isArray(tx)
+        ) {
+            throw new TypeError(
+                'Invalid transaction'
+            );
+        }
+
+        let serialized;
+
+        try {
+
+            serialized = JSON.stringify(tx);
+
+        } catch (error) {
+
+            throw new TypeError(
+                `Transaction serialization failed: ${error.message}`
+            );
+        }
+
+        if (typeof serialized !== 'string') {
+            throw new TypeError(
+                'Transaction cannot be serialized'
+            );
+        }
+
+        return serialized;
+    }
+
+    /* =====================================================
+       TRANSACTION SIZE
+    ===================================================== */
+
+    getTransactionSize(tx) {
+
+        const serialized =
+            this.serializeTransaction(tx);
+
+        return Buffer.byteLength(
+            serialized,
+            'utf8'
+        );
     }
 
     /* =====================================================
@@ -142,9 +229,7 @@ class BXMempool extends EventEmitter {
             );
         }
 
-        if (
-            tx.hash.length > 256
-        ) {
+        if (tx.hash.length > 256) {
             throw new Error(
                 'Transaction hash is too long'
             );
@@ -175,19 +260,39 @@ class BXMempool extends EventEmitter {
             );
         }
 
-        const size = Buffer.byteLength(
-            JSON.stringify(tx),
-            'utf8'
-        );
+        if (
+            tx.from !== undefined &&
+            tx.from !== null &&
+            typeof tx.from !== 'string'
+        ) {
+            throw new Error(
+                'Invalid transaction sender'
+            );
+        }
 
-        if (size > this.config.maxTransactionSize) {
+        if (
+            tx.priority !== undefined &&
+            (
+                typeof tx.priority !== 'number' ||
+                !Number.isFinite(tx.priority)
+            )
+        ) {
+            throw new Error(
+                'Invalid transaction priority'
+            );
+        }
+
+        const size = this.getTransactionSize(tx);
+
+        if (
+            size > this.config.maxTransactionSize
+        ) {
             throw new Error(
                 'Transaction exceeds maximum size'
             );
         }
 
         return true;
-
     }
 
     /* =====================================================
@@ -218,8 +323,11 @@ class BXMempool extends EventEmitter {
                 ? explicitPriority
                 : 0;
 
-        return safeFee + safePriority;
+        const result = safeFee + safePriority;
 
+        return Number.isFinite(result)
+            ? result
+            : 0;
     }
 
     /* =====================================================
@@ -228,7 +336,16 @@ class BXMempool extends EventEmitter {
 
     getTransactionAge(tx, now = Date.now()) {
 
-        const timestamp = Number(tx.timestamp);
+        if (
+            !Number.isFinite(now) ||
+            now < 0
+        ) {
+            throw new RangeError(
+                'Invalid current timestamp'
+            );
+        }
+
+        const timestamp = Number(tx?.timestamp);
 
         if (
             !Number.isFinite(timestamp) ||
@@ -241,7 +358,6 @@ class BXMempool extends EventEmitter {
             0,
             now - timestamp
         );
-
     }
 
     /* =====================================================
@@ -254,16 +370,21 @@ class BXMempool extends EventEmitter {
             this.calculatePriority(b) -
             this.calculatePriority(a);
 
-        if (difference !== 0) {
+        if (
+            Number.isFinite(difference) &&
+            difference !== 0
+        ) {
             return difference;
         }
 
-        // Older transactions come first when priorities tie.
-        return (
-            Number(a.timestamp || 0) -
-            Number(b.timestamp || 0)
-        );
+        const timestampA =
+            Number(a?.timestamp ?? 0);
 
+        const timestampB =
+            Number(b?.timestamp ?? 0);
+
+        // Older transactions come first when priorities tie.
+        return timestampA - timestampB;
     }
 
     /* =====================================================
@@ -286,11 +407,9 @@ class BXMempool extends EventEmitter {
             if (tx.from === address) {
                 count++;
             }
-
         }
 
         return count;
-
     }
 
     /* =====================================================
@@ -310,7 +429,34 @@ class BXMempool extends EventEmitter {
             this.countByAddress(address) >=
             this.config.maxPerAddress
         );
+    }
 
+    /* =====================================================
+       REJECTION HANDLER
+    ===================================================== */
+
+    rejectTransaction(hash, reason, category = null) {
+
+        this.stats.rejected++;
+
+        if (category === 'duplicate') {
+            this.stats.duplicates++;
+        }
+
+        if (category === 'spam') {
+            this.stats.spamRejected++;
+        }
+
+        if (category === 'capacity') {
+            this.stats.capacityRejected++;
+        }
+
+        this.emitSafe('transaction:rejected', {
+            hash: hash ?? null,
+            reason
+        });
+
+        return false;
     }
 
     /* =====================================================
@@ -319,22 +465,19 @@ class BXMempool extends EventEmitter {
 
     add(tx) {
 
+        let transaction;
+
         try {
 
             this.validateTransaction(tx);
 
             if (this.transactions.has(tx.hash)) {
 
-                this.stats.rejected++;
-                this.stats.duplicates++;
-
-                this.emit('transaction:rejected', {
-                    hash: tx.hash,
-                    reason: 'DUPLICATE_TRANSACTION'
-                });
-
-                return false;
-
+                return this.rejectTransaction(
+                    tx.hash,
+                    'DUPLICATE_TRANSACTION',
+                    'duplicate'
+                );
             }
 
             if (
@@ -343,21 +486,16 @@ class BXMempool extends EventEmitter {
                 this.isSpam(tx.from)
             ) {
 
-                this.stats.rejected++;
-                this.stats.spamRejected++;
-
-                this.emit('transaction:rejected', {
-                    hash: tx.hash,
-                    reason: 'ADDRESS_LIMIT_REACHED'
-                });
-
-                return false;
-
+                return this.rejectTransaction(
+                    tx.hash,
+                    'ADDRESS_LIMIT_REACHED',
+                    'spam'
+                );
             }
 
             const now = Date.now();
 
-            const transaction = {
+            transaction = {
                 ...tx,
                 timestamp: tx.timestamp ?? now
             };
@@ -366,30 +504,62 @@ class BXMempool extends EventEmitter {
                 this.calculatePriority(transaction);
 
             if (
-                this.transactions.size >=
-                this.config.maxSize
+                !Number.isFinite(transaction.priority)
             ) {
-
-                this.evictLowPriority();
-
+                throw new Error(
+                    'INVALID_TRANSACTION_PRIORITY'
+                );
             }
 
-            // Never exceed the configured pool capacity.
+            // Do not evict existing transactions until the
+            // incoming transaction has been evaluated.
             if (
                 this.transactions.size >=
                 this.config.maxSize
             ) {
 
-                this.stats.rejected++;
-                this.stats.capacityRejected++;
+                const candidates = [
+                    ...this.transactions.values(),
+                    transaction
+                ];
 
-                this.emit('transaction:rejected', {
-                    hash: transaction.hash,
-                    reason: 'MEMPOOL_FULL'
-                });
+                const retained = this.selectHighestPriority(
+                    candidates,
+                    this.config.maxSize
+                );
 
-                return false;
+                const retainedHashes = new Set(
+                    retained.map(item => item.hash)
+                );
 
+                if (!retainedHashes.has(transaction.hash)) {
+
+                    return this.rejectTransaction(
+                        transaction.hash,
+                        'MEMPOOL_FULL',
+                        'capacity'
+                    );
+                }
+
+                for (const existing of this.transactions.values()) {
+
+                    if (
+                        !retainedHashes.has(existing.hash)
+                    ) {
+                        this.transactions.delete(existing.hash);
+
+                        this.stats.removed++;
+                        this.stats.evicted++;
+
+                        this.emitSafe(
+                            'transaction:removed',
+                            {
+                                transaction: { ...existing },
+                                reason: 'LOW_PRIORITY_EVICTION'
+                            }
+                        );
+                    }
+                }
             }
 
             this.transactions.set(
@@ -400,7 +570,7 @@ class BXMempool extends EventEmitter {
             this.stats.accepted++;
             this.stats.totalTransactions++;
 
-            this.emit(
+            this.emitSafe(
                 'transaction:added',
                 { ...transaction }
             );
@@ -409,17 +579,11 @@ class BXMempool extends EventEmitter {
 
         } catch (error) {
 
-            this.stats.rejected++;
-
-            this.emit('transaction:rejected', {
-                hash: tx?.hash ?? null,
-                reason: error.message
-            });
-
-            return false;
-
+            return this.rejectTransaction(
+                tx?.hash,
+                error.message
+            );
         }
-
     }
 
     /* =====================================================
@@ -427,6 +591,13 @@ class BXMempool extends EventEmitter {
     ===================================================== */
 
     remove(hash, reason = 'MANUAL') {
+
+        if (
+            typeof hash !== 'string' ||
+            hash.trim() === ''
+        ) {
+            return false;
+        }
 
         const tx = this.transactions.get(hash);
 
@@ -438,13 +609,12 @@ class BXMempool extends EventEmitter {
 
         this.stats.removed++;
 
-        this.emit('transaction:removed', {
+        this.emitSafe('transaction:removed', {
             transaction: { ...tx },
             reason
         });
 
         return true;
-
     }
 
     /* =====================================================
@@ -458,7 +628,6 @@ class BXMempool extends EventEmitter {
         return tx
             ? { ...tx }
             : undefined;
-
     }
 
     /* =====================================================
@@ -468,7 +637,34 @@ class BXMempool extends EventEmitter {
     has(hash) {
 
         return this.transactions.has(hash);
+    }
 
+    /* =====================================================
+       SELECT HIGHEST PRIORITY
+    ===================================================== */
+
+    selectHighestPriority(transactions, limit) {
+
+        if (!Array.isArray(transactions)) {
+            throw new TypeError(
+                'transactions must be an array'
+            );
+        }
+
+        if (
+            !Number.isSafeInteger(limit) ||
+            limit < 0
+        ) {
+            throw new RangeError(
+                'Invalid transaction limit'
+            );
+        }
+
+        return [...transactions]
+            .sort((a, b) =>
+                this.comparePriority(a, b)
+            )
+            .slice(0, limit);
     }
 
     /* =====================================================
@@ -486,13 +682,10 @@ class BXMempool extends EventEmitter {
             );
         }
 
-        return [...this.transactions.values()]
-            .sort((a, b) =>
-                this.comparePriority(a, b)
-            )
-            .slice(0, limit)
-            .map(tx => ({ ...tx }));
-
+        return this.selectHighestPriority(
+            [...this.transactions.values()],
+            limit
+        ).map(tx => ({ ...tx }));
     }
 
     /* =====================================================
@@ -511,7 +704,6 @@ class BXMempool extends EventEmitter {
         }
 
         return this.getPending(maxTx);
-
     }
 
     /* =====================================================
@@ -549,23 +741,20 @@ class BXMempool extends EventEmitter {
                 this.stats.removed++;
                 this.stats.expired++;
 
-                this.emit('transaction:removed', {
+                this.emitSafe('transaction:removed', {
                     transaction: { ...tx },
                     reason: 'EXPIRED'
                 });
-
             }
-
         }
 
-        this.emit('cleanup:completed', {
+        this.emitSafe('cleanup:completed', {
             removed,
             remaining: this.transactions.size,
             timestamp: now
         });
 
         return removed;
-
     }
 
     /* =====================================================
@@ -592,9 +781,6 @@ class BXMempool extends EventEmitter {
             )
         );
 
-        let removed = 0;
-
-        // The lowest-priority transactions are at the end.
         const candidates = transactions.slice(
             -Math.min(
                 removeCount,
@@ -602,33 +788,30 @@ class BXMempool extends EventEmitter {
             )
         );
 
+        let removed = 0;
+
         for (const tx of candidates) {
 
-            if (
-                this.transactions.delete(tx.hash)
-            ) {
+            if (this.transactions.delete(tx.hash)) {
 
                 removed++;
 
                 this.stats.removed++;
                 this.stats.evicted++;
 
-                this.emit('transaction:removed', {
+                this.emitSafe('transaction:removed', {
                     transaction: { ...tx },
                     reason: 'LOW_PRIORITY_EVICTION'
                 });
-
             }
-
         }
 
-        this.emit('eviction:completed', {
+        this.emitSafe('eviction:completed', {
             removed,
             remaining: this.transactions.size
         });
 
         return removed;
-
     }
 
     /* =====================================================
@@ -639,7 +822,6 @@ class BXMempool extends EventEmitter {
 
         return [...this.transactions.values()]
             .map(tx => ({ ...tx }));
-
     }
 
     /* =====================================================
@@ -658,7 +840,7 @@ class BXMempool extends EventEmitter {
         }
 
         return {
-            version: '3.0.0',
+            version: '4.2.0',
 
             size: this.transactions.size,
 
@@ -688,9 +870,12 @@ class BXMempool extends EventEmitter {
             totalTransactions:
                 this.stats.totalTransactions,
 
-            memory
-        };
+            memory,
 
+            lastEventError: this.lastEventError
+                ? { ...this.lastEventError }
+                : null
+        };
     }
 
     /* =====================================================
@@ -706,9 +891,9 @@ class BXMempool extends EventEmitter {
         ) * 100;
 
         return {
-            version: '3.0.0',
+            version: '4.2.0',
 
-            healthy: size < this.config.maxSize,
+            healthy: size <= this.config.maxSize,
 
             size,
 
@@ -718,13 +903,15 @@ class BXMempool extends EventEmitter {
                 usage.toFixed(2)
             ),
 
-            remainingCapacity:
-                Math.max(
-                    0,
-                    this.config.maxSize - size
-                )
-        };
+            remainingCapacity: Math.max(
+                0,
+                this.config.maxSize - size
+            ),
 
+            eventListenerError: Boolean(
+                this.lastEventError
+            )
+        };
     }
 
     /* =====================================================
@@ -739,13 +926,12 @@ class BXMempool extends EventEmitter {
 
         this.stats.removed += removed;
 
-        this.emit('mempool:cleared', {
+        this.emitSafe('mempool:cleared', {
             removed,
             timestamp: Date.now()
         });
 
         return removed;
-
     }
 
     /* =====================================================
@@ -758,8 +944,9 @@ class BXMempool extends EventEmitter {
             this.stats[key] = 0;
         }
 
-        return true;
+        this.lastEventError = null;
 
+        return true;
     }
 
     /* =====================================================
@@ -786,7 +973,6 @@ class BXMempool extends EventEmitter {
             .createHash('sha256')
             .update(serialized, 'utf8')
             .digest('hex');
-
     }
 
     /* =====================================================
@@ -798,7 +984,6 @@ class BXMempool extends EventEmitter {
         return {
             ...this.config
         };
-
     }
 
     /* =====================================================
@@ -812,9 +997,7 @@ class BXMempool extends EventEmitter {
         this.removeAllListeners();
 
         return true;
-
     }
-
 }
 
 /* =====================================================
