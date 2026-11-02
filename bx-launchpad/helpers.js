@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 LAUNCHPAD HELPERS
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -18,16 +19,19 @@ class LaunchpadHelpers {
 
     clone(value) {
 
-        return JSON.parse(
+        if (value === undefined) {
+            return undefined;
+        }
 
-            JSON.stringify(
-
-                value
-
-            )
-
-        );
-
+        try {
+            return JSON.parse(
+                JSON.stringify(value)
+            );
+        } catch (error) {
+            throw new TypeError(
+                `Launchpad clone failed: ${error.message}`
+            );
+        }
     }
 
     /*
@@ -38,14 +42,45 @@ class LaunchpadHelpers {
 
     merge(...objects) {
 
-        return Object.assign(
+        const result = {};
 
-            {},
+        for (const object of objects) {
 
-            ...objects
+            if (
+                object === null ||
+                object === undefined
+            ) {
+                continue;
+            }
 
-        );
+            if (
+                typeof object !== "object" ||
+                Array.isArray(object)
+            ) {
+                throw new TypeError(
+                    "Merge arguments must be objects."
+                );
+            }
 
+            Object.assign(result, object);
+        }
+
+        return result;
+    }
+
+    /*
+    ==========================================
+    NUMBER NORMALIZATION
+    ==========================================
+    */
+
+    normalizeNumber(value, fallback = 0) {
+
+        const number = Number(value);
+
+        return Number.isFinite(number)
+            ? number
+            : fallback;
     }
 
     /*
@@ -54,18 +89,11 @@ class LaunchpadHelpers {
     ==========================================
     */
 
-    bx(value = 0) {
+    bx(value = 0, locale) {
 
-        return `${
+        const number = this.normalizeNumber(value);
 
-            Number(
-
-                value
-
-            ).toLocaleString()
-
-        } BX`;
-
+        return `${number.toLocaleString(locale)} BX`;
     }
 
     /*
@@ -74,18 +102,11 @@ class LaunchpadHelpers {
     ==========================================
     */
 
-    usdc(value = 0) {
+    usdc(value = 0, locale) {
 
-        return `${
+        const number = this.normalizeNumber(value);
 
-            Number(
-
-                value
-
-            ).toLocaleString()
-
-        } USDC`;
-
+        return `${number.toLocaleString(locale)} USDC`;
     }
 
     /*
@@ -94,18 +115,21 @@ class LaunchpadHelpers {
     ==========================================
     */
 
-    percent(value = 0) {
+    percent(value = 0, digits = 2) {
 
-        return `${
+        const number = this.normalizeNumber(value);
 
-            Number(
+        if (
+            !Number.isInteger(digits) ||
+            digits < 0 ||
+            digits > 20
+        ) {
+            throw new RangeError(
+                "Percent digits must be an integer between 0 and 20."
+            );
+        }
 
-                value
-
-            ).toFixed(2)
-
-        }%`;
-
+        return `${number.toFixed(digits)}%`;
     }
 
     /*
@@ -114,14 +138,15 @@ class LaunchpadHelpers {
     ==========================================
     */
 
-    date(value) {
+    date(value, locale) {
 
-        return new Date(
+        const date = new Date(value);
 
-            value
+        if (Number.isNaN(date.getTime())) {
+            return "";
+        }
 
-        ).toLocaleDateString();
-
+        return date.toLocaleDateString(locale);
     }
 
     /*
@@ -130,14 +155,15 @@ class LaunchpadHelpers {
     ==========================================
     */
 
-    datetime(value) {
+    datetime(value, locale) {
 
-        return new Date(
+        const date = new Date(value);
 
-            value
+        if (Number.isNaN(date.getTime())) {
+            return "";
+        }
 
-        ).toLocaleString();
-
+        return date.toLocaleString(locale);
     }
 
     /*
@@ -148,18 +174,26 @@ class LaunchpadHelpers {
 
     id(length = 16) {
 
-        return Math.random()
-
-            .toString(36)
-
-            .slice(
-
-                2,
-
-                2 + length
-
+        if (
+            !Number.isInteger(length) ||
+            length < 1 ||
+            length > 128
+        ) {
+            throw new RangeError(
+                "ID length must be an integer between 1 and 128."
             );
+        }
 
+        let result = "";
+
+        while (result.length < length) {
+
+            result += Math.random()
+                .toString(36)
+                .slice(2);
+        }
+
+        return result.slice(0, length);
     }
 
     /*
@@ -170,20 +204,20 @@ class LaunchpadHelpers {
 
     delay(ms = 0) {
 
-        return new Promise(
-
-            resolve =>
-
-                setTimeout(
-
-                    resolve,
-
-                    ms
-
+        if (
+            !Number.isFinite(ms) ||
+            ms < 0
+        ) {
+            return Promise.reject(
+                new RangeError(
+                    "Delay must be a non-negative finite number."
                 )
+            );
+        }
 
-        );
-
+        return new Promise(resolve => {
+            setTimeout(resolve, ms);
+        });
     }
 
     /*
@@ -194,12 +228,18 @@ class LaunchpadHelpers {
 
     element(id) {
 
-        return document.getElementById(
+        if (typeof document === "undefined") {
+            return null;
+        }
 
-            id
+        if (
+            typeof id !== "string" ||
+            id.trim() === ""
+        ) {
+            return null;
+        }
 
-        );
-
+        return document.getElementById(id);
     }
 
     /*
@@ -210,12 +250,22 @@ class LaunchpadHelpers {
 
     query(selector) {
 
-        return document.querySelector(
+        if (typeof document === "undefined") {
+            return null;
+        }
 
-            selector
+        if (
+            typeof selector !== "string" ||
+            selector.trim() === ""
+        ) {
+            return null;
+        }
 
-        );
-
+        try {
+            return document.querySelector(selector);
+        } catch (error) {
+            return null;
+        }
     }
 
     /*
@@ -226,16 +276,24 @@ class LaunchpadHelpers {
 
     queryAll(selector) {
 
-        return [
+        if (typeof document === "undefined") {
+            return [];
+        }
 
-            ...document.querySelectorAll(
+        if (
+            typeof selector !== "string" ||
+            selector.trim() === ""
+        ) {
+            return [];
+        }
 
-                selector
-
-            )
-
-        ];
-
+        try {
+            return Array.from(
+                document.querySelectorAll(selector)
+            );
+        } catch (error) {
+            return [];
+        }
     }
 
     /*
@@ -247,19 +305,26 @@ class LaunchpadHelpers {
     health() {
 
         return {
-
-            module:
-
-                "helpers",
-
-            status:
-
-                "ready"
-
+            module: "helpers",
+            version: "4.2.0",
+            status: "ready"
         };
-
     }
 
 }
 
-window.LaunchpadHelpers = new LaunchpadHelpers();
+/*
+====================================================
+EXPORTS
+====================================================
+*/
+
+const launchpadHelpers = new LaunchpadHelpers();
+
+if (typeof window !== "undefined") {
+    window.LaunchpadHelpers = launchpadHelpers;
+}
+
+if (typeof module !== "undefined" && module.exports) {
+    module.exports = launchpadHelpers;
+}
