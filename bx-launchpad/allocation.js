@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 LAUNCHPAD ALLOCATION
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,71 @@ class LaunchpadAllocation {
 
     constructor() {
 
-        this.allocations =
-            [];
+        this.allocations = [];
+
+        this.version = "4.2.0";
+
+    }
+
+    /*
+    ==========================================
+    INTERNAL VALIDATION
+    ==========================================
+    */
+
+    validateAPI() {
+
+        if (
+            typeof LaunchpadAPI === "undefined" ||
+            !LaunchpadAPI ||
+            typeof LaunchpadAPI.request !== "function"
+        ) {
+
+            throw new Error(
+                "LaunchpadAPI is not available"
+            );
+
+        }
+
+        return true;
+
+    }
+
+    validateId(id) {
+
+        if (
+            id === undefined ||
+            id === null ||
+            String(id).trim() === ""
+        ) {
+
+            throw new TypeError(
+                "Allocation ID is required"
+            );
+
+        }
+
+        return encodeURIComponent(
+            String(id)
+        );
+
+    }
+
+    validateData(data) {
+
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+
+            throw new TypeError(
+                "Allocation data must be a valid object"
+            );
+
+        }
+
+        return data;
 
     }
 
@@ -25,8 +89,9 @@ class LaunchpadAllocation {
 
     async load() {
 
-        this.allocations =
+        this.validateAPI();
 
+        const result =
             await LaunchpadAPI.request(
 
                 "GET",
@@ -34,6 +99,16 @@ class LaunchpadAllocation {
                 "/allocations"
 
             );
+
+        if (!Array.isArray(result)) {
+
+            throw new TypeError(
+                "Invalid allocations response: expected an array"
+            );
+
+        }
+
+        this.allocations = result;
 
         return this.allocations;
 
@@ -47,11 +122,16 @@ class LaunchpadAllocation {
 
     async get(id) {
 
+        this.validateAPI();
+
+        const allocationId =
+            this.validateId(id);
+
         return LaunchpadAPI.request(
 
             "GET",
 
-            `/allocations/${id}`
+            `/allocations/${allocationId}`
 
         );
 
@@ -65,13 +145,18 @@ class LaunchpadAllocation {
 
     async create(data = {}) {
 
+        this.validateAPI();
+
+        const allocationData =
+            this.validateData(data);
+
         return LaunchpadAPI.request(
 
             "POST",
 
             "/allocations",
 
-            data
+            allocationData
 
         );
 
@@ -85,13 +170,21 @@ class LaunchpadAllocation {
 
     async update(id, data = {}) {
 
+        this.validateAPI();
+
+        const allocationId =
+            this.validateId(id);
+
+        const allocationData =
+            this.validateData(data);
+
         return LaunchpadAPI.request(
 
             "PUT",
 
-            `/allocations/${id}`,
+            `/allocations/${allocationId}`,
 
-            data
+            allocationData
 
         );
 
@@ -105,11 +198,16 @@ class LaunchpadAllocation {
 
     async delete(id) {
 
+        this.validateAPI();
+
+        const allocationId =
+            this.validateId(id);
+
         return LaunchpadAPI.request(
 
             "DELETE",
 
-            `/allocations/${id}`
+            `/allocations/${allocationId}`
 
         );
 
@@ -123,11 +221,16 @@ class LaunchpadAllocation {
 
     async distribute(id) {
 
+        this.validateAPI();
+
+        const allocationId =
+            this.validateId(id);
+
         return LaunchpadAPI.request(
 
             "POST",
 
-            `/allocations/${id}/distribute`
+            `/allocations/${allocationId}/distribute`
 
         );
 
@@ -141,11 +244,16 @@ class LaunchpadAllocation {
 
     async beneficiaries(id) {
 
+        this.validateAPI();
+
+        const allocationId =
+            this.validateId(id);
+
         return LaunchpadAPI.request(
 
             "GET",
 
-            `/allocations/${id}/beneficiaries`
+            `/allocations/${allocationId}/beneficiaries`
 
         );
 
@@ -158,6 +266,8 @@ class LaunchpadAllocation {
     */
 
     async statistics() {
+
+        this.validateAPI();
 
         return LaunchpadAPI.request(
 
@@ -177,7 +287,9 @@ class LaunchpadAllocation {
 
     count() {
 
-        return this.allocations.length;
+        return Array.isArray(this.allocations)
+            ? this.allocations.length
+            : 0;
 
     }
 
@@ -191,13 +303,16 @@ class LaunchpadAllocation {
 
         return {
 
-            module:
+            module: "allocation",
 
-                "allocation",
+            version: this.version,
 
-            allocations:
+            allocations: this.count(),
 
-                this.count()
+            apiAvailable:
+                typeof LaunchpadAPI !== "undefined" &&
+                !!LaunchpadAPI &&
+                typeof LaunchpadAPI.request === "function"
 
         };
 
@@ -205,4 +320,31 @@ class LaunchpadAllocation {
 
 }
 
-window.LaunchpadAllocation = new LaunchpadAllocation();
+/*
+====================================================
+GLOBAL INSTANCE
+====================================================
+*/
+
+const launchpadAllocation =
+    new LaunchpadAllocation();
+
+if (typeof window !== "undefined") {
+
+    window.LaunchpadAllocation =
+        launchpadAllocation;
+
+}
+
+/*
+====================================================
+COMMONJS EXPORT
+====================================================
+*/
+
+if (typeof module !== "undefined" && module.exports) {
+
+    module.exports =
+        launchpadAllocation;
+
+}
