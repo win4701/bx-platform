@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 LAUNCHPAD WHITELIST
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,90 @@ class LaunchpadWhitelist {
 
     constructor() {
 
-        this.whitelist =
-            [];
+        this.whitelist = [];
+
+        this.version = "4.2.0";
+
+    }
+
+    /*
+    ==========================================
+    INTERNAL VALIDATION
+    ==========================================
+    */
+
+    validateAPI() {
+
+        if (
+            typeof LaunchpadAPI === "undefined" ||
+            !LaunchpadAPI ||
+            typeof LaunchpadAPI.request !== "function"
+        ) {
+
+            throw new Error(
+                "LaunchpadAPI is not available"
+            );
+
+        }
+
+        return true;
+
+    }
+
+    validateId(id) {
+
+        if (
+            id === undefined ||
+            id === null ||
+            String(id).trim() === ""
+        ) {
+
+            throw new TypeError(
+                "Whitelist ID is required"
+            );
+
+        }
+
+        return encodeURIComponent(
+            String(id)
+        );
+
+    }
+
+    validateAddress(address) {
+
+        if (
+            typeof address !== "string" ||
+            address.trim() === ""
+        ) {
+
+            throw new TypeError(
+                "Wallet address is required"
+            );
+
+        }
+
+        return encodeURIComponent(
+            address.trim()
+        );
+
+    }
+
+    validateData(data) {
+
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+
+            throw new TypeError(
+                "Whitelist data must be a valid object"
+            );
+
+        }
+
+        return data;
 
     }
 
@@ -25,8 +108,9 @@ class LaunchpadWhitelist {
 
     async load() {
 
-        this.whitelist =
+        this.validateAPI();
 
+        const result =
             await LaunchpadAPI.request(
 
                 "GET",
@@ -34,6 +118,16 @@ class LaunchpadWhitelist {
                 "/whitelist"
 
             );
+
+        if (!Array.isArray(result)) {
+
+            throw new TypeError(
+                "Invalid whitelist response: expected an array"
+            );
+
+        }
+
+        this.whitelist = result;
 
         return this.whitelist;
 
@@ -47,11 +141,16 @@ class LaunchpadWhitelist {
 
     async get(id) {
 
+        this.validateAPI();
+
+        const whitelistId =
+            this.validateId(id);
+
         return LaunchpadAPI.request(
 
             "GET",
 
-            `/whitelist/${id}`
+            `/whitelist/${whitelistId}`
 
         );
 
@@ -65,13 +164,18 @@ class LaunchpadWhitelist {
 
     async add(data = {}) {
 
+        this.validateAPI();
+
+        const whitelistData =
+            this.validateData(data);
+
         return LaunchpadAPI.request(
 
             "POST",
 
             "/whitelist",
 
-            data
+            whitelistData
 
         );
 
@@ -85,13 +189,21 @@ class LaunchpadWhitelist {
 
     async update(id, data = {}) {
 
+        this.validateAPI();
+
+        const whitelistId =
+            this.validateId(id);
+
+        const whitelistData =
+            this.validateData(data);
+
         return LaunchpadAPI.request(
 
             "PUT",
 
-            `/whitelist/${id}`,
+            `/whitelist/${whitelistId}`,
 
-            data
+            whitelistData
 
         );
 
@@ -105,11 +217,16 @@ class LaunchpadWhitelist {
 
     async remove(id) {
 
+        this.validateAPI();
+
+        const whitelistId =
+            this.validateId(id);
+
         return LaunchpadAPI.request(
 
             "DELETE",
 
-            `/whitelist/${id}`
+            `/whitelist/${whitelistId}`
 
         );
 
@@ -123,11 +240,16 @@ class LaunchpadWhitelist {
 
     async verify(address) {
 
+        this.validateAPI();
+
+        const walletAddress =
+            this.validateAddress(address);
+
         return LaunchpadAPI.request(
 
             "GET",
 
-            `/whitelist/verify/${address}`
+            `/whitelist/verify/${walletAddress}`
 
         );
 
@@ -141,13 +263,18 @@ class LaunchpadWhitelist {
 
     async import(data = {}) {
 
+        this.validateAPI();
+
+        const importData =
+            this.validateData(data);
+
         return LaunchpadAPI.request(
 
             "POST",
 
             "/whitelist/import",
 
-            data
+            importData
 
         );
 
@@ -160,6 +287,8 @@ class LaunchpadWhitelist {
     */
 
     async export() {
+
+        this.validateAPI();
 
         return LaunchpadAPI.request(
 
@@ -179,6 +308,8 @@ class LaunchpadWhitelist {
 
     async statistics() {
 
+        this.validateAPI();
+
         return LaunchpadAPI.request(
 
             "GET",
@@ -197,7 +328,9 @@ class LaunchpadWhitelist {
 
     count() {
 
-        return this.whitelist.length;
+        return Array.isArray(this.whitelist)
+            ? this.whitelist.length
+            : 0;
 
     }
 
@@ -211,13 +344,16 @@ class LaunchpadWhitelist {
 
         return {
 
-            module:
+            module: "whitelist",
 
-                "whitelist",
+            version: this.version,
 
-            entries:
+            entries: this.count(),
 
-                this.count()
+            apiAvailable:
+                typeof LaunchpadAPI !== "undefined" &&
+                !!LaunchpadAPI &&
+                typeof LaunchpadAPI.request === "function"
 
         };
 
@@ -225,4 +361,31 @@ class LaunchpadWhitelist {
 
 }
 
-window.LaunchpadWhitelist = new LaunchpadWhitelist();
+/*
+====================================================
+GLOBAL INSTANCE
+====================================================
+*/
+
+const launchpadWhitelist =
+    new LaunchpadWhitelist();
+
+if (typeof window !== "undefined") {
+
+    window.LaunchpadWhitelist =
+        launchpadWhitelist;
+
+}
+
+/*
+====================================================
+COMMONJS EXPORT
+====================================================
+*/
+
+if (typeof module !== "undefined" && module.exports) {
+
+    module.exports =
+        launchpadWhitelist;
+
+}
