@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 LAUNCHPAD NOTIFICATION
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,85 @@ class LaunchpadNotification {
 
     constructor() {
 
-        this.notifications =
-            [];
+        this.version = "4.2.0";
+
+        this.notifications = [];
+
+    }
+
+    /*
+    ==========================================
+    VALIDATION
+    ==========================================
+    */
+
+    validateAPI() {
+
+        if (
+            typeof LaunchpadAPI === "undefined" ||
+            !LaunchpadAPI ||
+            typeof LaunchpadAPI.request !== "function"
+        ) {
+
+            throw new Error(
+                "LaunchpadAPI is not available"
+            );
+
+        }
+
+        return true;
+
+    }
+
+    validateList(data) {
+
+        if (!Array.isArray(data)) {
+
+            throw new TypeError(
+                "Notifications response must be an array"
+            );
+
+        }
+
+        return true;
+
+    }
+
+    validateData(data) {
+
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+
+            throw new TypeError(
+                "Notification data must be an object"
+            );
+
+        }
+
+        return true;
+
+    }
+
+    validateId(id) {
+
+        if (
+            id === undefined ||
+            id === null ||
+            !String(id).trim()
+        ) {
+
+            throw new TypeError(
+                "Notification ID is required"
+            );
+
+        }
+
+        return encodeURIComponent(
+            String(id)
+        );
 
     }
 
@@ -25,17 +103,18 @@ class LaunchpadNotification {
 
     async load() {
 
-        this.notifications =
+        this.validateAPI();
 
-            await LaunchpadAPI.request(
+        const data = await LaunchpadAPI.request(
+            "GET",
+            "/notifications"
+        );
 
-                "GET",
+        this.validateList(data);
 
-                "/notifications"
+        this.notifications = data.slice();
 
-            );
-
-        return this.notifications;
+        return this.list();
 
     }
 
@@ -59,7 +138,7 @@ class LaunchpadNotification {
 
     list() {
 
-        return this.notifications;
+        return this.notifications.slice();
 
     }
 
@@ -69,15 +148,31 @@ class LaunchpadNotification {
     ==========================================
     */
 
-    async get(id) {
+    get(id) {
 
-        return LaunchpadAPI.request(
+        const notificationId = String(id);
 
-            "GET",
+        return this.notifications.find(
+            notification =>
+                notification &&
+                String(notification.id) === notificationId
+        ) || null;
 
-            `/notifications/${id}`
+    }
 
-        );
+    /*
+    ==========================================
+    SET
+    ==========================================
+    */
+
+    set(notifications) {
+
+        this.validateList(notifications);
+
+        this.notifications = notifications.slice();
+
+        return this.list();
 
     }
 
@@ -89,14 +184,14 @@ class LaunchpadNotification {
 
     async create(data = {}) {
 
+        this.validateAPI();
+
+        this.validateData(data);
+
         return LaunchpadAPI.request(
-
             "POST",
-
             "/notifications",
-
             data
-
         );
 
     }
@@ -109,12 +204,13 @@ class LaunchpadNotification {
 
     async read(id) {
 
+        this.validateAPI();
+
+        const notificationId = this.validateId(id);
+
         return LaunchpadAPI.request(
-
             "POST",
-
-            `/notifications/${id}/read`
-
+            `/notifications/${notificationId}/read`
         );
 
     }
@@ -127,12 +223,11 @@ class LaunchpadNotification {
 
     async readAll() {
 
+        this.validateAPI();
+
         return LaunchpadAPI.request(
-
             "POST",
-
             "/notifications/read-all"
-
         );
 
     }
@@ -145,12 +240,13 @@ class LaunchpadNotification {
 
     async delete(id) {
 
+        this.validateAPI();
+
+        const notificationId = this.validateId(id);
+
         return LaunchpadAPI.request(
-
             "DELETE",
-
-            `/notifications/${id}`
-
+            `/notifications/${notificationId}`
         );
 
     }
@@ -163,13 +259,16 @@ class LaunchpadNotification {
 
     async clear() {
 
-        return LaunchpadAPI.request(
+        this.validateAPI();
 
+        const result = await LaunchpadAPI.request(
             "DELETE",
-
             "/notifications"
-
         );
+
+        this.notifications = [];
+
+        return result;
 
     }
 
@@ -182,11 +281,9 @@ class LaunchpadNotification {
     unread() {
 
         return this.notifications.filter(
-
             notification =>
-
+                notification &&
                 !notification.read
-
         );
 
     }
@@ -205,25 +302,53 @@ class LaunchpadNotification {
 
     /*
     ==========================================
+    RESET
+    ==========================================
+    */
+
+    reset() {
+
+        this.notifications = [];
+
+        return true;
+
+    }
+
+    /*
+    ==========================================
     HEALTH
     ==========================================
     */
 
     health() {
 
+        let apiAvailable = false;
+
+        try {
+
+            apiAvailable = (
+                typeof LaunchpadAPI !== "undefined" &&
+                !!LaunchpadAPI &&
+                typeof LaunchpadAPI.request === "function"
+            );
+
+        } catch (error) {
+
+            apiAvailable = false;
+
+        }
+
         return {
 
-            module:
+            module: "notification",
 
-                "notification",
+            version: this.version,
 
-            notifications:
+            notifications: this.count(),
 
-                this.count(),
+            unread: this.unread().length,
 
-            unread:
-
-                this.unread().length
+            apiAvailable
 
         };
 
@@ -231,4 +356,30 @@ class LaunchpadNotification {
 
 }
 
-window.LaunchpadNotification = new LaunchpadNotification();
+/*
+====================================================
+GLOBAL INSTANCE
+====================================================
+*/
+
+const launchpadNotification =
+    new LaunchpadNotification();
+
+if (typeof window !== "undefined") {
+
+    window.LaunchpadNotification =
+        launchpadNotification;
+
+}
+
+/*
+====================================================
+COMMONJS EXPORT
+====================================================
+*/
+
+if (typeof module !== "undefined" && module.exports) {
+
+    module.exports = launchpadNotification;
+
+}
