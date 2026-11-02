@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 LAUNCHPAD STORAGE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,9 +13,59 @@ class LaunchpadStorage {
 
     constructor(namespace = "bx-launchpad") {
 
-        this.namespace =
-            namespace;
+        if (
+            typeof namespace !== "string" ||
+            namespace.trim() === ""
+        ) {
+            throw new TypeError(
+                "Storage namespace must be a non-empty string."
+            );
+        }
 
+        this.namespace = namespace.trim();
+    }
+
+    /*
+    ==========================================
+    STORAGE ACCESS
+    ==========================================
+    */
+
+    getStorage() {
+
+        if (typeof globalThis === "undefined") {
+            throw new Error(
+                "Storage environment is unavailable."
+            );
+        }
+
+        if (!globalThis.localStorage) {
+            throw new Error(
+                "localStorage is not supported."
+            );
+        }
+
+        return globalThis.localStorage;
+    }
+
+    /*
+    ==========================================
+    VALIDATE KEY
+    ==========================================
+    */
+
+    validateName(name) {
+
+        if (
+            typeof name !== "string" ||
+            name.trim() === ""
+        ) {
+            throw new TypeError(
+                "Storage key must be a non-empty string."
+            );
+        }
+
+        return name;
     }
 
     /*
@@ -25,16 +76,7 @@ class LaunchpadStorage {
 
     key(name) {
 
-        return `${
-
-            this.namespace
-
-        }:${
-
-            name
-
-        }`;
-
+        return `${this.namespace}:${this.validateName(name)}`;
     }
 
     /*
@@ -45,24 +87,43 @@ class LaunchpadStorage {
 
     set(name, value) {
 
-        localStorage.setItem(
+        const storage = this.getStorage();
+        const storageKey = this.key(name);
 
-            this.key(
+        let serialized;
 
-                name
+        try {
 
-            ),
+            serialized = JSON.stringify(value);
 
-            JSON.stringify(
+            if (serialized === undefined) {
+                throw new TypeError(
+                    "Value cannot be serialized to JSON."
+                );
+            }
 
-                value
+        } catch (error) {
 
-            )
+            throw new TypeError(
+                `Storage serialization failed: ${error.message}`
+            );
+        }
 
-        );
+        try {
+
+            storage.setItem(
+                storageKey,
+                serialized
+            );
+
+        } catch (error) {
+
+            throw new Error(
+                `Storage write failed: ${error.message}`
+            );
+        }
 
         return value;
-
     }
 
     /*
@@ -73,46 +134,34 @@ class LaunchpadStorage {
 
     get(name, fallback = null) {
 
-        const value =
+        const storage = this.getStorage();
+        const storageKey = this.key(name);
 
-            localStorage.getItem(
+        let value;
 
-                this.key(
+        try {
 
-                    name
+            value = storage.getItem(storageKey);
 
-                )
+        } catch (error) {
 
+            throw new Error(
+                `Storage read failed: ${error.message}`
             );
+        }
 
-        if (
-
-            value ===
-
-            null
-
-        ) {
-
+        if (value === null) {
             return fallback;
-
         }
 
         try {
 
-            return JSON.parse(
+            return JSON.parse(value);
 
-                value
-
-            );
-
-        }
-
-        catch {
+        } catch {
 
             return fallback;
-
         }
-
     }
 
     /*
@@ -123,16 +172,11 @@ class LaunchpadStorage {
 
     has(name) {
 
-        return localStorage.getItem(
-
-            this.key(
-
-                name
-
-            )
-
-        ) !== null;
-
+        return (
+            this.getStorage().getItem(
+                this.key(name)
+            ) !== null
+        );
     }
 
     /*
@@ -143,18 +187,11 @@ class LaunchpadStorage {
 
     remove(name) {
 
-        localStorage.removeItem(
-
-            this.key(
-
-                name
-
-            )
-
+        this.getStorage().removeItem(
+            this.key(name)
         );
 
         return true;
-
     }
 
     /*
@@ -165,48 +202,31 @@ class LaunchpadStorage {
 
     clear() {
 
-        const prefix =
-
-            `${
-
-                this.namespace
-
-            }:`;
+        const storage = this.getStorage();
+        const prefix = `${this.namespace}:`;
+        const keys = [];
 
         for (
-
-            const key
-
-            of Object.keys(
-
-                localStorage
-
-            )
-
+            let index = 0;
+            index < storage.length;
+            index++
         ) {
 
+            const key = storage.key(index);
+
             if (
-
-                key.startsWith(
-
-                    prefix
-
-                )
-
+                typeof key === "string" &&
+                key.startsWith(prefix)
             ) {
-
-                localStorage.removeItem(
-
-                    key
-
-                );
-
+                keys.push(key);
             }
+        }
 
+        for (const key of keys) {
+            storage.removeItem(key);
         }
 
         return true;
-
     }
 
     /*
@@ -217,30 +237,27 @@ class LaunchpadStorage {
 
     keys() {
 
-        const prefix =
+        const storage = this.getStorage();
+        const prefix = `${this.namespace}:`;
+        const result = [];
 
-            `${
+        for (
+            let index = 0;
+            index < storage.length;
+            index++
+        ) {
 
-                this.namespace
+            const key = storage.key(index);
 
-            }:`;
+            if (
+                typeof key === "string" &&
+                key.startsWith(prefix)
+            ) {
+                result.push(key);
+            }
+        }
 
-        return Object.keys(
-
-            localStorage
-
-        ).filter(
-
-            key =>
-
-                key.startsWith(
-
-                    prefix
-
-                )
-
-        );
-
+        return result;
     }
 
     /*
@@ -251,10 +268,7 @@ class LaunchpadStorage {
 
     count() {
 
-        return this.keys()
-
-            .length;
-
+        return this.keys().length;
     }
 
     /*
@@ -265,24 +279,48 @@ class LaunchpadStorage {
 
     health() {
 
-        return {
+        try {
 
-            module:
+            const storage = this.getStorage();
 
-                "storage",
+            return {
+                module: "storage",
+                version: "4.2.0",
+                namespace: this.namespace,
+                status: "ready",
+                available: true,
+                entries: this.count(),
+                storageLength: storage.length
+            };
 
-            namespace:
+        } catch (error) {
 
-                this.namespace,
-
-            entries:
-
-                this.count()
-
-        };
-
+            return {
+                module: "storage",
+                version: "4.2.0",
+                namespace: this.namespace,
+                status: "unavailable",
+                available: false,
+                entries: 0,
+                error: error.message
+            };
+        }
     }
 
 }
 
-window.LaunchpadStorage = new LaunchpadStorage();
+/*
+====================================================
+EXPORTS
+====================================================
+*/
+
+const launchpadStorage = new LaunchpadStorage();
+
+if (typeof window !== "undefined") {
+    window.LaunchpadStorage = launchpadStorage;
+}
+
+if (typeof module !== "undefined" && module.exports) {
+    module.exports = launchpadStorage;
+}
