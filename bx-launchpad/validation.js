@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 LAUNCHPAD VALIDATION
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -18,20 +19,15 @@ class LaunchpadValidation {
 
     required(value) {
 
-        return (
+        if (value === undefined || value === null) {
+            return false;
+        }
 
-            value !==
+        if (typeof value === "string") {
+            return value.trim().length > 0;
+        }
 
-            undefined &&
-
-            value !==
-
-            null &&
-
-            value !== ""
-
-        );
-
+        return true;
     }
 
     /*
@@ -42,10 +38,7 @@ class LaunchpadValidation {
 
     string(value) {
 
-        return typeof value ===
-
-            "string";
-
+        return typeof value === "string";
     }
 
     /*
@@ -56,16 +49,10 @@ class LaunchpadValidation {
 
     number(value) {
 
-        return typeof value ===
-
-            "number" &&
-
-            !Number.isNaN(
-
-                value
-
-            );
-
+        return (
+            typeof value === "number" &&
+            Number.isFinite(value)
+        );
     }
 
     /*
@@ -76,10 +63,7 @@ class LaunchpadValidation {
 
     boolean(value) {
 
-        return typeof value ===
-
-            "boolean";
-
+        return typeof value === "boolean";
     }
 
     /*
@@ -90,12 +74,7 @@ class LaunchpadValidation {
 
     array(value) {
 
-        return Array.isArray(
-
-            value
-
-        );
-
+        return Array.isArray(value);
     }
 
     /*
@@ -107,39 +86,56 @@ class LaunchpadValidation {
     object(value) {
 
         return (
-
-            value &&
-
-            typeof value ===
-
-            "object" &&
-
-            !Array.isArray(
-
-                value
-
-            )
-
+            value !== null &&
+            typeof value === "object" &&
+            !Array.isArray(value)
         );
-
     }
 
     /*
     ==========================================
-    ADDRESS
+    WALLET ADDRESS
+    Format prefix: bx
     ==========================================
     */
 
     address(value) {
 
-        return /^bx[a-zA-Z0-9]{32,64}$/
+        if (typeof value !== "string") {
+            return false;
+        }
 
-            .test(
+        return /^bx[a-zA-Z0-9]+$/.test(value);
+    }
 
-                value
+    /*
+    ==========================================
+    SMART CONTRACT ADDRESS
+    Format prefix: xb
+    ==========================================
+    */
 
-            );
+    contractAddress(value) {
 
+        if (typeof value !== "string") {
+            return false;
+        }
+
+        return /^xb[a-zA-Z0-9]+$/.test(value);
+    }
+
+    /*
+    ==========================================
+    BX ADDRESS TYPE
+    ==========================================
+    */
+
+    bxAddress(value) {
+
+        return (
+            this.address(value) ||
+            this.contractAddress(value)
+        );
     }
 
     /*
@@ -150,14 +146,10 @@ class LaunchpadValidation {
 
     symbol(value) {
 
-        return /^[A-Z0-9]{2,12}$/
-
-            .test(
-
-                value
-
-            );
-
+        return (
+            typeof value === "string" &&
+            /^[A-Z0-9]{2,12}$/.test(value)
+        );
     }
 
     /*
@@ -168,14 +160,35 @@ class LaunchpadValidation {
 
     amount(value) {
 
-        return this.number(
+        return (
+            this.number(value) &&
+            value >= 0
+        );
+    }
 
-            value
+    /*
+    ==========================================
+    POSITIVE AMOUNT
+    ==========================================
+    */
 
-        ) &&
+    positiveAmount(value) {
 
-        value >= 0;
+        return (
+            this.number(value) &&
+            value > 0
+        );
+    }
 
+    /*
+    ==========================================
+    INTEGER
+    ==========================================
+    */
+
+    integer(value) {
+
+        return Number.isSafeInteger(value);
     }
 
     /*
@@ -186,24 +199,26 @@ class LaunchpadValidation {
 
     url(value) {
 
+        if (
+            typeof value !== "string" ||
+            value.trim() === ""
+        ) {
+            return false;
+        }
+
         try {
 
-            new URL(
+            const parsed = new URL(value);
 
-                value
-
+            return (
+                parsed.protocol === "http:" ||
+                parsed.protocol === "https:"
             );
 
-            return true;
-
-        }
-
-        catch {
+        } catch {
 
             return false;
-
         }
-
     }
 
     /*
@@ -214,14 +229,75 @@ class LaunchpadValidation {
 
     email(value) {
 
-        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+        if (typeof value !== "string") {
+            return false;
+        }
 
-            .test(
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+    }
 
-                value
+    /*
+    ==========================================
+    ENUM
+    ==========================================
+    */
 
-            );
+    oneOf(value, allowedValues) {
 
+        return (
+            Array.isArray(allowedValues) &&
+            allowedValues.includes(value)
+        );
+    }
+
+    /*
+    ==========================================
+    MINIMUM LENGTH
+    ==========================================
+    */
+
+    minLength(value, minimum) {
+
+        return (
+            typeof value === "string" &&
+            Number.isInteger(minimum) &&
+            minimum >= 0 &&
+            value.length >= minimum
+        );
+    }
+
+    /*
+    ==========================================
+    MAXIMUM LENGTH
+    ==========================================
+    */
+
+    maxLength(value, maximum) {
+
+        return (
+            typeof value === "string" &&
+            Number.isInteger(maximum) &&
+            maximum >= 0 &&
+            value.length <= maximum
+        );
+    }
+
+    /*
+    ==========================================
+    RANGE
+    ==========================================
+    */
+
+    range(value, minimum, maximum) {
+
+        return (
+            this.number(value) &&
+            this.number(minimum) &&
+            this.number(maximum) &&
+            minimum <= maximum &&
+            value >= minimum &&
+            value <= maximum
+        );
     }
 
     /*
@@ -233,19 +309,26 @@ class LaunchpadValidation {
     health() {
 
         return {
-
-            module:
-
-                "validation",
-
-            status:
-
-                "ready"
-
+            module: "validation",
+            version: "4.2.0",
+            status: "ready"
         };
-
     }
 
 }
 
-window.LaunchpadValidation = new LaunchpadValidation();
+/*
+====================================================
+EXPORTS
+====================================================
+*/
+
+const launchpadValidation = new LaunchpadValidation();
+
+if (typeof window !== "undefined") {
+    window.LaunchpadValidation = launchpadValidation;
+}
+
+if (typeof module !== "undefined" && module.exports) {
+    module.exports = launchpadValidation;
+}
