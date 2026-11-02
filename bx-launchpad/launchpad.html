@@ -1,397 +1,551 @@
+
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
 
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
-<meta name="description" content="BX Launchpad">
+    <meta charset="UTF-8">
 
-<title>BX Launchpad</title>
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
 
-<link rel="stylesheet" href="launchpad.css">
+    <meta
+        name="description"
+        content="BX Launchpad - Discover, invest and launch projects on BX Chain."
+    >
+
+    <meta name="theme-color" content="#101827">
+
+    <title>BX Launchpad | BXS Network</title>
+
+    <link rel="stylesheet" href="launchpad.css">
 
 </head>
+
 <body>
 
-<header class="launchpad-header">
+    <!-- HEADER -->
 
-<div class="launchpad-brand">
+    <header class="launchpad-header">
 
-<h1>BX Launchpad</h1>
+        <div class="launchpad-brand">
 
-<span>
-Fund. Launch. Scale.
-</span>
+            <h1>BX Launchpad</h1>
 
-</div>
+            <span>
+                Fund. Launch. Scale.
+            </span>
 
-<nav class="launchpad-nav">
+        </div>
 
-<a href="#overview">Overview</a>
-<a href="#projects">Projects</a>
-<a href="#invest">Invest</a>
-<a href="#launches">Launches</a>
-<a href="#portfolio">Portfolio</a>
-<a href="#activity">Activity</a>
+        <nav
+            class="launchpad-nav"
+            aria-label="Main navigation"
+        >
 
-</nav>
+            <a href="#overview">Overview</a>
 
-<div class="launchpad-actions">
+            <a href="#projects">Projects</a>
 
-<button id="refreshLaunchpadBtn">
-Refresh
-</button>
+            <a href="#invest">Invest</a>
 
-</div>
+            <a href="#launches">Launches</a>
 
-</header>
+            <a href="#portfolio">Portfolio</a>
 
-<main class="launchpad-main">
+            <a href="#activity">Activity</a>
 
-<section class="launchpad-hero">
+        </nav>
 
-<div class="hero-content">
+        <div class="launchpad-actions">
 
-<h2>
-BX Launchpad
-</h2>
+            <button
+                id="refreshLaunchpadBtn"
+                type="button"
+            >
+                Refresh
+            </button>
 
-<p>
-Discover, invest and launch projects on BX Chain.
-Access ecosystem launches, token sales, governance fundraising
-and startup financing from one platform.
-</p>
+        </div>
 
-</div>
+    </header>
 
-<div class="hero-stats">
+    <!-- MAIN -->
 
-<div class="hero-card">
+    <main class="launchpad-main">
 
-<span>Total Raised</span>
+        <!-- HERO -->
 
-<h3 id="totalRaised">
-0 BX
-</h3>
+        <section
+            class="launchpad-hero"
+            aria-labelledby="heroTitle"
+        >
 
-</div>
+            <div class="hero-content">
 
-<div class="hero-card">
+                <h2 id="heroTitle">
+                    BX Launchpad
+                </h2>
 
-<span>Active Launches</span>
+                <p>
+                    Discover, invest and launch projects on BX Chain.
+                    Access ecosystem launches, token sales, governance fundraising
+                    and startup financing from one platform.
+                </p>
 
-<h3 id="activeLaunches">
-0
-</h3>
+            </div>
 
-</div>
+            <div class="hero-stats">
 
-</div>
+                <div class="hero-card">
 
-</section>
+                    <span>Total Raised</span>
 
-<section
-id="overview"
-class="stats-grid"
->
+                    <h3 id="totalRaised">
+                        0 BX
+                    </h3>
 
-<div class="stat-card">
-<span>Projects</span>
-<h3 id="projectCount">0</h3>
-</div>
+                </div>
 
-<div class="stat-card">
-<span>Investors</span>
-<h3 id="investorCount">0</h3>
-</div>
+                <div class="hero-card">
 
-<div class="stat-card">
-<span>Launches</span>
-<h3 id="launchCount">0</h3>
-</div>
+                    <span>Active Launches</span>
 
-<div class="stat-card">
-<span>Raised</span>
-<h3 id="raisedAmount">0 BX</h3>
-</div>
+                    <h3 id="activeLaunches">
+                        0
+                    </h3>
 
-<div class="stat-card">
-<span>Success Rate</span>
-<h3 id="successRate">0%</h3>
-</div>
+                </div>
 
-<div class="stat-card">
-<span>Status</span>
-<h3 id="launchpadStatus">ONLINE</h3>
-</div>
+            </div>
 
-</section>
+        </section>
 
-<section
-id="projects"
-class="panel"
->
+        <!-- OVERVIEW -->
 
-<div class="panel-header">
+        <section
+            id="overview"
+            class="stats-grid"
+            aria-label="Launchpad overview"
+        >
 
-<h2>
-Featured Projects
-</h2>
+            <div class="stat-card">
 
-</div>
+                <span>Projects</span>
 
-<div
-id="projectGrid"
-class="project-grid"
-></div>
+                <h3 id="projectCount">0</h3>
 
-</section>
+            </div>
 
-<section class="panel">
+            <div class="stat-card">
 
-<div class="panel-header">
+                <span>Investors</span>
 
-<h2>
-Launch Categories
-</h2>
+                <h3 id="investorCount">0</h3>
 
-</div>
+            </div>
 
-<div class="categories-grid">
+            <div class="stat-card">
 
-<div class="category-card">Ecosystem</div>
-<div class="category-card">AI</div>
-<div class="category-card">Game</div>
-<div class="category-card">Meme</div>
-<div class="category-card">DeFi</div>
-<div class="category-card">Infrastructure</div>
-<div class="category-card">NFT</div>
-<div class="category-card">Social</div>
+                <span>Launches</span>
 
-</div>
+                <h3 id="launchCount">0</h3>
 
-</section>
+            </div>
 
-<section
-id="invest"
-class="panel"
->
+            <div class="stat-card">
 
-<div class="panel-header">
+                <span>Raised</span>
 
-<h2>
-Invest In Project
-</h2>
+                <h3 id="raisedAmount">0 BX</h3>
 
-</div>
+            </div>
 
-<form id="investForm">
+            <div class="stat-card">
 
-<select id="projectSelect">
+                <span>Success Rate</span>
 
-<option value="">
-Select Project
-</option>
+                <h3 id="successRate">0%</h3>
 
-</select>
+            </div>
 
-<input
-type="number"
-id="investAmount"
-placeholder="Amount BX"
-required
->
+            <div class="stat-card">
 
-<button type="submit">
-Invest BX
-</button>
+                <span>Status</span>
 
-</form>
+                <h3 id="launchpadStatus">ONLINE</h3>
 
-</section>
+            </div>
 
-<section
-id="launches"
-class="panel"
->
+        </section>
 
-<div class="panel-header">
+        <!-- PROJECTS -->
 
-<h2>
-Active Launches
-</h2>
+        <section
+            id="projects"
+            class="panel"
+            aria-labelledby="projectsTitle"
+        >
 
-</div>
+            <div class="panel-header">
 
-<table>
+                <h2 id="projectsTitle">
+                    Featured Projects
+                </h2>
 
-<thead>
+            </div>
 
-<tr>
-<th>Project</th>
-<th>Category</th>
-<th>Raised</th>
-<th>Target</th>
-<th>Progress</th>
-<th>Status</th>
-</tr>
+            <div
+                id="projectGrid"
+                class="project-grid"
+                aria-live="polite"
+            ></div>
 
-</thead>
+        </section>
 
-<tbody id="launchesTable"></tbody>
+        <!-- CATEGORIES -->
 
-</table>
+        <section
+            class="panel"
+            aria-labelledby="categoriesTitle"
+        >
 
-</section>
+            <div class="panel-header">
 
-<section class="panel">
+                <h2 id="categoriesTitle">
+                    Launch Categories
+                </h2>
 
-<div class="panel-header">
+            </div>
 
-<h2>
-Upcoming Launches
-</h2>
+            <div class="categories-grid">
 
-</div>
+                <div class="category-card">Ecosystem</div>
 
-<table>
+                <div class="category-card">AI</div>
 
-<thead>
+                <div class="category-card">Game</div>
 
-<tr>
-<th>Project</th>
-<th>Date</th>
-<th>Category</th>
-<th>Target</th>
-</tr>
+                <div class="category-card">Meme</div>
 
-</thead>
+                <div class="category-card">DeFi</div>
 
-<tbody id="upcomingTable"></tbody>
+                <div class="category-card">Infrastructure</div>
 
-</table>
+                <div class="category-card">NFT</div>
 
-</section>
+                <div class="category-card">Social</div>
 
-<section
-id="portfolio"
-class="panel"
->
+            </div>
 
-<div class="panel-header">
+        </section>
 
-<h2>
-Investment Portfolio
-</h2>
+        <!-- INVESTMENT FORM -->
 
-</div>
+        <section
+            id="invest"
+            class="panel"
+            aria-labelledby="investTitle"
+        >
 
-<table>
+            <div class="panel-header">
 
-<thead>
+                <h2 id="investTitle">
+                    Invest In Project
+                </h2>
 
-<tr>
-<th>Project</th>
-<th>Invested</th>
-<th>Allocation</th>
-<th>Status</th>
-</tr>
+            </div>
 
-</thead>
+            <form id="investForm">
 
-<tbody id="portfolioTable"></tbody>
+                <label for="projectSelect">
+                    Select Project
+                </label>
 
-</table>
+                <select
+                    id="projectSelect"
+                    name="projectSelect"
+                    required
+                >
 
-</section>
+                    <option value="">
+                        Select Project
+                    </option>
 
-<section class="panel">
+                </select>
 
-<div class="panel-header">
+                <label for="investAmount">
+                    Investment Amount (BX)
+                </label>
 
-<h2>
-Launchpad Statistics
-</h2>
+                <input
+                    type="number"
+                    id="investAmount"
+                    name="investAmount"
+                    placeholder="Amount BX"
+                    min="1"
+                    step="any"
+                    required
+                >
 
-</div>
+                <button type="submit">
+                    Invest BX
+                </button>
 
-<div class="info-grid">
+            </form>
 
-<div class="info-card">
-<label>Completed Launches</label>
-<p id="completedLaunches">0</p>
-</div>
+        </section>
 
-<div class="info-card">
-<label>Total Investors</label>
-<p id="totalInvestors">0</p>
-</div>
+        <!-- ACTIVE LAUNCHES -->
 
-<div class="info-card">
-<label>Total Projects</label>
-<p id="totalProjects">0</p>
-</div>
+        <section
+            id="launches"
+            class="panel"
+            aria-labelledby="launchesTitle"
+        >
 
-<div class="info-card">
-<label>Total Volume</label>
-<p id="totalVolume">0 BX</p>
-</div>
+            <div class="panel-header">
 
-</div>
+                <h2 id="launchesTitle">
+                    Active Launches
+                </h2>
 
-</section>
+            </div>
 
-<section class="panel">
+            <div class="table-wrapper">
 
-<div class="panel-header">
+                <table>
 
-<h2>
-Launchpad Activity
-</h2>
+                    <thead>
 
-</div>
+                        <tr>
 
-<div
-id="launchpadLogs"
-class="launchpad-logs"
->
+                            <th scope="col">Project</th>
 
-<div class="log-item">
-Launchpad Ready
-</div>
+                            <th scope="col">Category</th>
 
-</div>
+                            <th scope="col">Raised</th>
 
-</section>
+                            <th scope="col">Target</th>
 
-</main>
+                            <th scope="col">Progress</th>
 
-<footer class="launchpad-footer">
+                            <th scope="col">Status</th>
 
-<div>
-BX Launchpad
-</div>
+                        </tr>
 
-<div>
-BX Chain
-</div>
+                    </thead>
 
-<div>
-Startup Funding
-</div>
+                    <tbody id="launchesTable"></tbody>
 
-<div>
-Powered By BXS Network
-</div>
+                </table>
 
-</footer>
+            </div>
 
-<script src="../core/app.js"></script>
-<script src="../core/language.js"></script>
-<script src="../core/translator.js"></script>
-<script src="../core/rtl.js"></script>
+        </section>
 
-<script src="launchpad.js"></script>
+        <!-- UPCOMING LAUNCHES -->
+
+        <section
+            class="panel"
+            aria-labelledby="upcomingTitle"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="upcomingTitle">
+                    Upcoming Launches
+                </h2>
+
+            </div>
+
+            <div class="table-wrapper">
+
+                <table>
+
+                    <thead>
+
+                        <tr>
+
+                            <th scope="col">Project</th>
+
+                            <th scope="col">Date</th>
+
+                            <th scope="col">Category</th>
+
+                            <th scope="col">Target</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody id="upcomingTable"></tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        <!-- PORTFOLIO -->
+
+        <section
+            id="portfolio"
+            class="panel"
+            aria-labelledby="portfolioTitle"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="portfolioTitle">
+                    Investment Portfolio
+                </h2>
+
+            </div>
+
+            <div class="table-wrapper">
+
+                <table>
+
+                    <thead>
+
+                        <tr>
+
+                            <th scope="col">Project</th>
+
+                            <th scope="col">Invested</th>
+
+                            <th scope="col">Allocation</th>
+
+                            <th scope="col">Status</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody id="portfolioTable"></tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        <!-- STATISTICS -->
+
+        <section
+            class="panel"
+            aria-labelledby="statisticsTitle"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="statisticsTitle">
+                    Launchpad Statistics
+                </h2>
+
+            </div>
+
+            <div class="info-grid">
+
+                <div class="info-card">
+
+                    <label>Completed Launches</label>
+
+                    <p id="completedLaunches">0</p>
+
+                </div>
+
+                <div class="info-card">
+
+                    <label>Total Investors</label>
+
+                    <p id="totalInvestors">0</p>
+
+                </div>
+
+                <div class="info-card">
+
+                    <label>Total Projects</label>
+
+                    <p id="totalProjects">0</p>
+
+                </div>
+
+                <div class="info-card">
+
+                    <label>Total Volume</label>
+
+                    <p id="totalVolume">0 BX</p>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ACTIVITY -->
+
+        <section
+            id="activity"
+            class="panel"
+            aria-labelledby="activityTitle"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="activityTitle">
+                    Launchpad Activity
+                </h2>
+
+            </div>
+
+            <div
+                id="launchpadLogs"
+                class="launchpad-logs"
+                aria-live="polite"
+            >
+
+                <div class="log-item">
+                    Launchpad Ready
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+
+    <footer class="launchpad-footer">
+
+        <div>
+            BX Launchpad
+        </div>
+
+        <div>
+            BX Chain
+        </div>
+
+        <div>
+            Startup Funding
+        </div>
+
+        <div>
+            Powered By BXS Network
+        </div>
+
+    </footer>
+
+    <!-- APPLICATION SCRIPTS -->
+
+    <script src="api.js"></script>
+
+    <script src="launchpad.js"></script>
 
 </body>
+
 </html>
