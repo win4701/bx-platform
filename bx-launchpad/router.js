@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 LAUNCHPAD ROUTER
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,12 +13,46 @@ class LaunchpadRouter {
 
     constructor() {
 
-        this.routes =
-            new Map();
+        this.routes = new Map();
 
-        this.current =
-            null;
+        this.current = null;
+    }
 
+    /*
+    ==========================================
+    VALIDATE PATH
+    ==========================================
+    */
+
+    validatePath(path) {
+
+        if (
+            typeof path !== "string" ||
+            path.trim() === ""
+        ) {
+            throw new TypeError(
+                "Route path must be a non-empty string."
+            );
+        }
+
+        return path;
+    }
+
+    /*
+    ==========================================
+    VALIDATE HANDLER
+    ==========================================
+    */
+
+    validateHandler(handler) {
+
+        if (typeof handler !== "function") {
+            throw new TypeError(
+                "Route handler must be a function."
+            );
+        }
+
+        return handler;
     }
 
     /*
@@ -28,16 +63,13 @@ class LaunchpadRouter {
 
     register(path, handler) {
 
-        this.routes.set(
+        path = this.validatePath(path);
 
-            path,
+        handler = this.validateHandler(handler);
 
-            handler
-
-        );
+        this.routes.set(path, handler);
 
         return this;
-
     }
 
     /*
@@ -48,33 +80,31 @@ class LaunchpadRouter {
 
     navigate(path, ...args) {
 
-        if (
+        path = this.validatePath(path);
 
-            !this.routes.has(
-
-                path
-
-            )
-
-        ) {
-
+        if (!this.routes.has(path)) {
             return false;
-
         }
 
-        this.current =
-            path;
+        const handler = this.routes.get(path);
+        const previous = this.current;
 
-        this.routes
+        this.current = path;
 
-            .get(path)(
+        try {
 
-                ...args
+            handler(...args);
 
-            );
+        } catch (error) {
+
+            // Restore the previous route if synchronous
+            // route execution fails.
+            this.current = previous;
+
+            throw error;
+        }
 
         return true;
-
     }
 
     /*
@@ -86,7 +116,6 @@ class LaunchpadRouter {
     currentRoute() {
 
         return this.current;
-
     }
 
     /*
@@ -97,12 +126,9 @@ class LaunchpadRouter {
 
     exists(path) {
 
-        return this.routes.has(
+        path = this.validatePath(path);
 
-            path
-
-        );
-
+        return this.routes.has(path);
     }
 
     /*
@@ -113,12 +139,18 @@ class LaunchpadRouter {
 
     remove(path) {
 
-        return this.routes.delete(
+        path = this.validatePath(path);
 
-            path
+        const removed = this.routes.delete(path);
 
-        );
+        if (
+            removed &&
+            this.current === path
+        ) {
+            this.current = null;
+        }
 
+        return removed;
     }
 
     /*
@@ -131,11 +163,9 @@ class LaunchpadRouter {
 
         this.routes.clear();
 
-        this.current =
-            null;
+        this.current = null;
 
         return true;
-
     }
 
     /*
@@ -146,12 +176,7 @@ class LaunchpadRouter {
 
     list() {
 
-        return [
-
-            ...this.routes.keys()
-
-        ];
-
+        return Array.from(this.routes.keys());
     }
 
     /*
@@ -163,7 +188,27 @@ class LaunchpadRouter {
     count() {
 
         return this.routes.size;
+    }
 
+    /*
+    ==========================================
+    ROUTE DETAILS
+    ==========================================
+    */
+
+    details(path) {
+
+        path = this.validatePath(path);
+
+        if (!this.routes.has(path)) {
+            return null;
+        }
+
+        return {
+            path,
+            current: this.current === path,
+            registered: true
+        };
     }
 
     /*
@@ -175,23 +220,28 @@ class LaunchpadRouter {
     health() {
 
         return {
-
-            module:
-
-                "router",
-
-            routes:
-
-                this.count(),
-
-            current:
-
-                this.current
-
+            module: "router",
+            version: "4.2.0",
+            status: "ready",
+            routes: this.count(),
+            current: this.current
         };
-
     }
 
 }
 
-window.LaunchpadRouter = new LaunchpadRouter();
+/*
+====================================================
+EXPORTS
+====================================================
+*/
+
+const launchpadRouter = new LaunchpadRouter();
+
+if (typeof window !== "undefined") {
+    window.LaunchpadRouter = launchpadRouter;
+}
+
+if (typeof module !== "undefined" && module.exports) {
+    module.exports = launchpadRouter;
+}
