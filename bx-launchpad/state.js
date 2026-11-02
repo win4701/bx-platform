@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 LAUNCHPAD STATE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,58 @@ class LaunchpadState {
 
     constructor() {
 
-        this.state = {};
+        this.state = Object.create(null);
+    }
 
+    /*
+    ==========================================
+    VALIDATE KEY
+    ==========================================
+    */
+
+    validateKey(key) {
+
+        if (
+            typeof key !== "string" ||
+            key.trim() === ""
+        ) {
+            throw new TypeError(
+                "State key must be a non-empty string."
+            );
+        }
+
+        if (
+            key === "__proto__" ||
+            key === "prototype" ||
+            key === "constructor"
+        ) {
+            throw new TypeError(
+                "Unsafe state key."
+            );
+        }
+
+        return key;
+    }
+
+    /*
+    ==========================================
+    VALIDATE VALUES
+    ==========================================
+    */
+
+    validateValues(values) {
+
+        if (
+            values === null ||
+            typeof values !== "object" ||
+            Array.isArray(values)
+        ) {
+            throw new TypeError(
+                "State update requires an object."
+            );
+        }
+
+        return values;
     }
 
     /*
@@ -24,12 +75,20 @@ class LaunchpadState {
 
     set(key, value) {
 
-        this.state[
-            key
-        ] = value;
+        key = this.validateKey(key);
+
+        Object.defineProperty(
+            this.state,
+            key,
+            {
+                value,
+                writable: true,
+                enumerable: true,
+                configurable: true
+            }
+        );
 
         return value;
-
     }
 
     /*
@@ -40,12 +99,14 @@ class LaunchpadState {
 
     get(key, fallback = null) {
 
-        return key in this.state
+        key = this.validateKey(key);
 
+        return Object.prototype.hasOwnProperty.call(
+            this.state,
+            key
+        )
             ? this.state[key]
-
             : fallback;
-
     }
 
     /*
@@ -56,8 +117,12 @@ class LaunchpadState {
 
     has(key) {
 
-        return key in this.state;
+        key = this.validateKey(key);
 
+        return Object.prototype.hasOwnProperty.call(
+            this.state,
+            key
+        );
     }
 
     /*
@@ -68,12 +133,11 @@ class LaunchpadState {
 
     remove(key) {
 
-        delete this.state[
-            key
-        ];
+        key = this.validateKey(key);
+
+        delete this.state[key];
 
         return true;
-
     }
 
     /*
@@ -84,16 +148,17 @@ class LaunchpadState {
 
     update(values = {}) {
 
-        Object.assign(
+        this.validateValues(values);
 
-            this.state,
+        for (const key of Object.keys(values)) {
 
-            values
+            this.set(
+                key,
+                values[key]
+            );
+        }
 
-        );
-
-        return this.state;
-
+        return this.all();
     }
 
     /*
@@ -104,10 +169,9 @@ class LaunchpadState {
 
     reset() {
 
-        this.state = {};
+        this.state = Object.create(null);
 
         return true;
-
     }
 
     /*
@@ -118,12 +182,10 @@ class LaunchpadState {
 
     all() {
 
-        return {
-
-            ...this.state
-
-        };
-
+        return Object.assign(
+            Object.create(null),
+            this.state
+        );
     }
 
     /*
@@ -134,12 +196,7 @@ class LaunchpadState {
 
     keys() {
 
-        return Object.keys(
-
-            this.state
-
-        );
-
+        return Object.keys(this.state);
     }
 
     /*
@@ -150,10 +207,7 @@ class LaunchpadState {
 
     count() {
 
-        return this.keys()
-
-            .length;
-
+        return this.keys().length;
     }
 
     /*
@@ -165,19 +219,27 @@ class LaunchpadState {
     health() {
 
         return {
-
-            module:
-
-                "state",
-
-            entries:
-
-                this.count()
-
+            module: "state",
+            version: "4.2.0",
+            status: "ready",
+            entries: this.count()
         };
-
     }
 
 }
 
-window.LaunchpadState = new LaunchpadState();
+/*
+====================================================
+EXPORTS
+====================================================
+*/
+
+const launchpadState = new LaunchpadState();
+
+if (typeof window !== "undefined") {
+    window.LaunchpadState = launchpadState;
+}
+
+if (typeof module !== "undefined" && module.exports) {
+    module.exports = launchpadState;
+}
