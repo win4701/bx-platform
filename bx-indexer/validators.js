@@ -1,10 +1,27 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 VALIDATOR INDEX ENGINE
-Version: 3.0.0
+Version: 4.2.0
+====================================================
+
+Responsibilities:
+- Validator indexing
+- Stake tracking
+- Reward tracking
+- Block production statistics
+- Missed block tracking
+- Jail management
+- Validator ranking
+- Persistence and cache
+
+Note:
+This module indexes validator information.
+It does NOT verify consensus signatures,
+execute slashing, or enforce consensus rules.
 ====================================================
 */
 
@@ -12,95 +29,200 @@ class ValidatorsIndex {
 
     constructor(options = {}) {
 
-        this.storage =
-            options.storage;
+        this.storage = options.storage || null;
+        this.cache = options.cache || null;
+        this.config = options.config || {};
 
-        this.cache =
-            options.cache;
-
-        this.config =
-            options.config || {};
-
-        this.validators =
-            new Map();
+        this.validators = new Map();
 
         this.ranking = [];
 
+        this.locks = new Map();
+
+        this.destroyed = false;
+
         this.metrics = {
-
             indexed: 0,
-
             active: 0,
-
             jailed: 0,
-
             totalStake: 0n,
-
             totalRewards: 0n,
-
             totalBlocks: 0
-
         };
 
     }
 
     /*
     ==========================================
-    INDEX
+    VALIDATION
     ==========================================
     */
 
-    async index(
-        address,
-        block = null
-    ) {
+    assertActive() {
 
-        if (!address) {
-
-            return false;
-
+        if (this.destroyed) {
+            throw new Error(
+                "ValidatorsIndex has been destroyed"
+            );
         }
 
-        let validator =
-            this.validators.get(
-                address
+    }
+
+    validateAddress(address) {
+
+        if (
+            typeof address !== "string" ||
+            !address.trim()
+        ) {
+            throw new TypeError(
+                "Invalid validator address"
             );
+        }
 
-        if (!validator) {
+        return address.trim();
 
-            validator =
-                this.createValidator(
-                    address
+    }
+
+    toAmount(value, field = "amount") {
+
+        try {
+
+            if (
+                typeof value === "number" &&
+                !Number.isSafeInteger(value)
+            ) {
+                throw new Error(
+                    "Unsafe numeric value"
                 );
+            }
 
-            this.validators.set(
-                address,
-                validator
+            if (
+                typeof value !== "string" &&
+                typeof value !== "number" &&
+                typeof value !== "bigint"
+            ) {
+                throw new Error(
+                    "Unsupported amount type"
+                );
+            }
+
+            const input = String(value);
+
+            if (!/^\d+$/.test(input)) {
+                throw new Error(
+                    "Amount must be a non-negative integer"
+                );
+            }
+
+            return BigInt(input).toString();
+
+        } catch (error) {
+
+            throw new TypeError(
+                `Invalid ${field}: ${error.message}`
             );
-
-            this.metrics.indexed++;
 
         }
 
-        if (block) {
+    }
 
-            this.applyBlock(
-                validator,
-                block
+    validateCounter(value, field) {
+
+        if (
+            !Number.isSafeInteger(value) ||
+            value < 0
+        ) {
+            throw new TypeError(
+                `Invalid ${field}`
             );
-
         }
 
-        validator.updatedAt =
-            Date.now();
+        return value;
 
-        await this.persist(
-            validator
-        );
+    }
 
-        await this.updateRanking();
+    validatePercentage(value, field) {
 
-        return validator;
+        if (
+            typeof value !== "number" ||
+            !Number.isFinite(value) ||
+            value < 0 ||
+            value > 100
+        ) {
+            throw new RangeError(
+                `${field} must be between 0 and 100`
+            );
+        }
+
+        return value;
+
+    }
+
+    clone(value) {
+
+        if (typeof structuredClone === "function") {
+            return structuredClone(value);
+        }
+
+        if (
+            value === null ||
+            typeof value !== "object"
+        ) {
+            return value;
+        }
+
+        if (Array.isArray(value)) {
+            return value.map(
+                item => this.clone(item)
+            );
+        }
+
+        const result = {};
+
+        for (const [key, item] of Object.entries(value)) {
+            result[key] = this.clone(item);
+        }
+
+        return result;
+
+    }
+
+    /*
+    ==========================================
+    CONCURRENCY
+    ==========================================
+    */
+
+    async withLock(key, operation) {
+
+        const previous =
+            this.locks.get(key) || Promise.resolve();
+
+        let release;
+
+        const current = new Promise(resolve => {
+            release = resolve;
+        });
+
+        this.locks.set(key, current);
+
+        await previous;
+
+        try {
+
+            this.assertActive();
+
+            return await operation();
+
+        } finally {
+
+            release();
+
+            if (this.locks.get(key) === current) {
+                this.locks.delete(key);
+            }
+
+        }
 
     }
 
@@ -110,9 +232,11 @@ class ValidatorsIndex {
     ==========================================
     */
 
-    createValidator(
-        address
-    ) {
+    createValidator(address) {
+
+        address = this.validateAddress(address);
+
+        const now = Date.now();
 
         return {
 
@@ -120,26 +244,19 @@ class ValidatorsIndex {
 
             name: null,
 
-            status:
-                "ACTIVE",
+            status: "ACTIVE",
 
-            stake:
-                "0",
+            stake: "0",
 
-            selfStake:
-                "0",
+            selfStake: "0",
 
-            delegatedStake:
-                "0",
+            delegatedStake: "0",
 
-            votingPower:
-                0,
+            votingPower: "0",
 
-            commission:
-                0,
+            commission: 0,
 
-            rewards:
-                "0",
+            rewards: "0",
 
             producedBlocks: 0,
 
@@ -153,13 +270,222 @@ class ValidatorsIndex {
 
             lastBlock: null,
 
-            createdAt:
-                Date.now(),
+            createdAt: now,
 
-            updatedAt:
-                Date.now()
+            updatedAt: now
 
         };
+
+    }
+
+    /*
+    ==========================================
+    NORMALIZATION
+    ==========================================
+    */
+
+    normalizeValidator(validator) {
+
+        if (
+            !validator ||
+            typeof validator !== "object"
+        ) {
+            throw new TypeError(
+                "Invalid validator"
+            );
+        }
+
+        const address = this.validateAddress(
+            validator.address
+        );
+
+        const record = {
+
+            ...this.createValidator(address),
+
+            ...this.clone(validator),
+
+            address
+
+        };
+
+        record.stake = this.toAmount(
+            record.stake,
+            "stake"
+        );
+
+        record.selfStake = this.toAmount(
+            record.selfStake,
+            "selfStake"
+        );
+
+        record.delegatedStake = this.toAmount(
+            record.delegatedStake,
+            "delegatedStake"
+        );
+
+        record.rewards = this.toAmount(
+            record.rewards,
+            "rewards"
+        );
+
+        // Keep voting power exact.
+        record.votingPower = this.toAmount(
+            record.votingPower,
+            "votingPower"
+        );
+
+        record.producedBlocks =
+            this.validateCounter(
+                record.producedBlocks,
+                "producedBlocks"
+            );
+
+        record.missedBlocks =
+            this.validateCounter(
+                record.missedBlocks,
+                "missedBlocks"
+            );
+
+        record.slashes =
+            this.validateCounter(
+                record.slashes,
+                "slashes"
+            );
+
+        record.commission =
+            this.validatePercentage(
+                record.commission,
+                "commission"
+            );
+
+        record.uptime =
+            this.validatePercentage(
+                record.uptime,
+                "uptime"
+            );
+
+        if (typeof record.jailed !== "boolean") {
+            throw new TypeError(
+                "Validator jailed must be boolean"
+            );
+        }
+
+        if (
+            typeof record.status !== "string" ||
+            !record.status.trim()
+        ) {
+            throw new TypeError(
+                "Invalid validator status"
+            );
+        }
+
+        if (
+            record.name !== null &&
+            typeof record.name !== "string"
+        ) {
+            throw new TypeError(
+                "Invalid validator name"
+            );
+        }
+
+        if (
+            record.lastBlock !== null &&
+            (
+                !Number.isSafeInteger(record.lastBlock) ||
+                record.lastBlock < 0
+            )
+        ) {
+            throw new TypeError(
+                "Invalid lastBlock"
+            );
+        }
+
+        if (
+            !Number.isSafeInteger(record.createdAt) ||
+            record.createdAt < 0
+        ) {
+            throw new TypeError(
+                "Invalid createdAt"
+            );
+        }
+
+        if (
+            !Number.isSafeInteger(record.updatedAt) ||
+            record.updatedAt < 0
+        ) {
+            throw new TypeError(
+                "Invalid updatedAt"
+            );
+        }
+
+        return record;
+
+    }
+
+    /*
+    ==========================================
+    INDEX
+    ==========================================
+    */
+
+    async index(address, block = null) {
+
+        this.assertActive();
+
+        address = this.validateAddress(address);
+
+        return this.withLock(
+            address,
+            async () => {
+
+                let validator =
+                    this.validators.get(address);
+
+                const isNew = !validator;
+
+                if (!validator) {
+
+                    validator =
+                        this.createValidator(address);
+
+                } else {
+
+                    validator =
+                        this.clone(validator);
+
+                }
+
+                if (block !== null) {
+                    this.applyBlock(
+                        validator,
+                        block
+                    );
+                }
+
+                validator.updatedAt = Date.now();
+
+                validator = this.normalizeValidator(
+                    validator
+                );
+
+                await this.persist(validator);
+
+                this.validators.set(
+                    address,
+                    validator
+                );
+
+                if (isNew) {
+                    this.metrics.indexed++;
+                }
+
+                this.recalculate();
+
+                return this.clone(validator);
+
+            }
+        );
 
     }
 
@@ -169,20 +495,75 @@ class ValidatorsIndex {
     ==========================================
     */
 
-    applyBlock(
-        validator,
-        block
-    ) {
+    applyBlock(validator, block) {
+
+        if (
+            !block ||
+            typeof block !== "object"
+        ) {
+            throw new TypeError(
+                "Invalid block"
+            );
+        }
+
+        if (
+            !Number.isSafeInteger(block.height) ||
+            block.height < 0
+        ) {
+            throw new TypeError(
+                "Invalid block height"
+            );
+        }
+
+        if (
+            validator.lastBlock !== null &&
+            block.height <= validator.lastBlock
+        ) {
+            throw new Error(
+                "Block height must be greater than lastBlock"
+            );
+        }
+
+        if (
+            validator.producedBlocks >=
+            Number.MAX_SAFE_INTEGER
+        ) {
+            throw new RangeError(
+                "Produced block counter overflow"
+            );
+        }
 
         validator.producedBlocks++;
 
-        validator.lastBlock =
-            block.height;
+        validator.lastBlock = block.height;
 
-        validator.updatedAt =
-            Date.now();
+        validator.updatedAt = Date.now();
 
-        this.metrics.totalBlocks++;
+        this.updateUptime(validator);
+
+    }
+
+    /*
+    ==========================================
+    UPTIME
+    ==========================================
+    */
+
+    updateUptime(validator) {
+
+        const total =
+            validator.producedBlocks +
+            validator.missedBlocks;
+
+        validator.uptime = total === 0
+            ? 100
+            : Number(
+                (
+                    validator.producedBlocks *
+                    100 /
+                    total
+                ).toFixed(2)
+            );
 
     }
 
@@ -192,27 +573,32 @@ class ValidatorsIndex {
     ==========================================
     */
 
-    updateStake(
-        address,
-        amount
-    ) {
+    updateStake(address, amount) {
+
+        this.assertActive();
+
+        address = this.validateAddress(address);
 
         const validator =
-            this.get(
-                address
-            );
+            this.validators.get(address);
 
         if (!validator) {
-
             return false;
-
         }
 
-        validator.stake =
-            String(amount);
+        const stake = this.toAmount(
+            amount,
+            "stake"
+        );
 
-        validator.votingPower =
-            Number(amount);
+        validator.stake = stake;
+
+        // Avoid Number conversion for large token values.
+        validator.votingPower = stake;
+
+        validator.updatedAt = Date.now();
+
+        this.recalculate();
 
         return true;
 
@@ -224,39 +610,30 @@ class ValidatorsIndex {
     ==========================================
     */
 
-    addReward(
-        address,
-        reward
-    ) {
+    addReward(address, reward) {
+
+        this.assertActive();
+
+        address = this.validateAddress(address);
 
         const validator =
-            this.get(
-                address
-            );
+            this.validators.get(address);
 
         if (!validator) {
-
             return false;
-
         }
 
+        const amount = BigInt(
+            this.toAmount(reward, "reward")
+        );
+
         validator.rewards = (
-
-            BigInt(
-                validator.rewards
-            ) +
-
-            BigInt(
-                reward
-            )
-
+            BigInt(validator.rewards) + amount
         ).toString();
 
-        this.metrics.totalRewards +=
+        validator.updatedAt = Date.now();
 
-            BigInt(
-                reward
-            );
+        this.recalculate();
 
         return true;
 
@@ -268,48 +645,35 @@ class ValidatorsIndex {
     ==========================================
     */
 
-    missedBlock(
-        address
-    ) {
+    missedBlock(address) {
+
+        this.assertActive();
+
+        address = this.validateAddress(address);
 
         const validator =
-            this.get(
-                address
-            );
+            this.validators.get(address);
 
         if (!validator) {
-
             return false;
+        }
 
+        if (
+            validator.missedBlocks >=
+            Number.MAX_SAFE_INTEGER
+        ) {
+            throw new RangeError(
+                "Missed block counter overflow"
+            );
         }
 
         validator.missedBlocks++;
 
-        const total =
+        validator.updatedAt = Date.now();
 
-            validator.producedBlocks +
+        this.updateUptime(validator);
 
-            validator.missedBlocks;
-
-        validator.uptime =
-
-            total === 0
-
-                ? 100
-
-                : Number(
-
-                    (
-
-                        validator.producedBlocks *
-
-                        100 /
-
-                        total
-
-                    ).toFixed(2)
-
-                );
+        this.recalculate();
 
         return true;
 
@@ -321,22 +685,33 @@ class ValidatorsIndex {
     ==========================================
     */
 
-    slash(
-        address
-    ) {
+    slash(address) {
+
+        this.assertActive();
+
+        address = this.validateAddress(address);
 
         const validator =
-            this.get(
-                address
-            );
+            this.validators.get(address);
 
         if (!validator) {
-
             return false;
+        }
 
+        if (
+            validator.slashes >=
+            Number.MAX_SAFE_INTEGER
+        ) {
+            throw new RangeError(
+                "Slash counter overflow"
+            );
         }
 
         validator.slashes++;
+
+        validator.updatedAt = Date.now();
+
+        this.recalculate();
 
         return true;
 
@@ -348,28 +723,28 @@ class ValidatorsIndex {
     ==========================================
     */
 
-    jail(
-        address
-    ) {
+    jail(address) {
+
+        this.assertActive();
+
+        address = this.validateAddress(address);
 
         const validator =
-            this.get(
-                address
-            );
+            this.validators.get(address);
 
         if (!validator) {
-
             return false;
-
         }
 
-        validator.jailed =
-            true;
+        if (validator.jailed) {
+            return true;
+        }
 
-        validator.status =
-            "JAILED";
+        validator.jailed = true;
+        validator.status = "JAILED";
+        validator.updatedAt = Date.now();
 
-        this.metrics.jailed++;
+        this.recalculate();
 
         return true;
 
@@ -381,36 +756,28 @@ class ValidatorsIndex {
     ==========================================
     */
 
-    unjail(
-        address
-    ) {
+    unjail(address) {
+
+        this.assertActive();
+
+        address = this.validateAddress(address);
 
         const validator =
-            this.get(
-                address
-            );
+            this.validators.get(address);
 
         if (!validator) {
-
             return false;
-
         }
 
-        validator.jailed =
-            false;
-
-        validator.status =
-            "ACTIVE";
-
-        if (
-
-            this.metrics.jailed > 0
-
-        ) {
-
-            this.metrics.jailed--;
-
+        if (!validator.jailed) {
+            return true;
         }
+
+        validator.jailed = false;
+        validator.status = "ACTIVE";
+        validator.updatedAt = Date.now();
+
+        this.recalculate();
 
         return true;
 
@@ -422,23 +789,28 @@ class ValidatorsIndex {
     ==========================================
     */
 
-    get(
-        address
-    ) {
+    get(address) {
 
-        return this.validators.get(
-            address
-        ) || null;
+        this.assertActive();
+
+        if (typeof address !== "string") {
+            return null;
+        }
+
+        const validator =
+            this.validators.get(address);
+
+        return validator
+            ? this.clone(validator)
+            : null;
 
     }
 
-    exists(
-        address
-    ) {
+    exists(address) {
 
-        return this.validators.has(
-            address
-        );
+        this.assertActive();
+
+        return this.validators.has(address);
 
     }
 
@@ -450,87 +822,96 @@ class ValidatorsIndex {
 
     async updateRanking() {
 
-        this.ranking =
+        this.assertActive();
 
-            Array.from(
+        this.ranking = Array.from(
+            this.validators.values()
+        )
+        .sort((a, b) => {
 
-                this.validators.values()
+            const stakeA = BigInt(a.stake);
+            const stakeB = BigInt(b.stake);
 
-            )
+            if (stakeA > stakeB) {
+                return -1;
+            }
 
-            .sort(
+            if (stakeA < stakeB) {
+                return 1;
+            }
 
-                (a, b) =>
-
-                    BigInt(
-                        b.stake
-                    ) >
-
-                    BigInt(
-                        a.stake
-                    )
-
-                        ? 1
-
-                        : -1
-
+            return a.address.localeCompare(
+                b.address
             );
+
+        });
+
+        return this.topValidators(
+            this.ranking.length
+        );
 
     }
 
-    topValidators(
-        limit = 100
-    ) {
+    topValidators(limit = 100) {
 
-        return this.ranking.slice(
-            0,
-            limit
+        this.assertActive();
+
+        if (
+            !Number.isSafeInteger(limit) ||
+            limit < 0
+        ) {
+            throw new RangeError(
+                "Invalid ranking limit"
+            );
+        }
+
+        return this.clone(
+            this.ranking.slice(0, limit)
         );
 
     }
 
     activeValidators() {
 
-        return Array.from(
+        this.assertActive();
 
-            this.validators.values()
-
-        )
-
-        .filter(
-
-            validator =>
-
-                !validator.jailed
-
+        return this.clone(
+            Array.from(this.validators.values())
+                .filter(
+                    validator =>
+                        !validator.jailed &&
+                        validator.status === "ACTIVE"
+                )
         );
 
     }
 
     /*
     ==========================================
-    STORAGE
+    PERSISTENCE
     ==========================================
     */
 
-    async persist(
-        validator
-    ) {
+    async persist(validator) {
+
+        if (!this.storage) {
+            return false;
+        }
 
         if (
-            !this.storage
+            typeof this.storage.set !== "function"
         ) {
-
-            return;
+            throw new TypeError(
+                "Storage adapter must implement set()"
+            );
         }
 
         await this.storage.set(
-
             `validator:${validator.address}`,
-
-            validator
-
+            this.clone(validator)
         );
+
+        return true;
 
     }
 
@@ -542,28 +923,38 @@ class ValidatorsIndex {
 
     async warmCache() {
 
-        if (
-            !this.cache
-        ) {
+        this.assertActive();
 
-            return;
+        if (!this.cache) {
+            return false;
         }
 
-        await this.cache.set(
+        if (
+            typeof this.cache.set !== "function"
+        ) {
+            throw new TypeError(
+                "Cache adapter must implement set()"
+            );
+        }
 
+        await this.updateRanking();
+
+        await this.cache.set(
             "validators.top",
-
             this.topValidators()
-
         );
 
         await this.cache.set(
-
             "validators.active",
-
             this.activeValidators()
-
         );
+
+        await this.cache.set(
+            "validators.statistics",
+            this.statistics()
+        );
+
+        return true;
 
     }
 
@@ -573,47 +964,40 @@ class ValidatorsIndex {
     ==========================================
     */
 
-    search(
-        keyword
-    ) {
+    search(keyword) {
 
-        keyword =
-            keyword.toLowerCase();
+        this.assertActive();
 
-        return Array.from(
+        if (typeof keyword !== "string") {
+            throw new TypeError(
+                "Search keyword must be a string"
+            );
+        }
 
-            this.validators.values()
+        const term = keyword
+            .trim()
+            .toLowerCase();
 
-        )
+        if (!term) {
+            return [];
+        }
 
-        .filter(
+        return this.clone(
+            Array.from(this.validators.values())
+                .filter(validator => {
 
-            validator =>
+                    return (
+                        validator.address
+                            .toLowerCase()
+                            .includes(term)
+                    ) || (
+                        validator.name &&
+                        validator.name
+                            .toLowerCase()
+                            .includes(term)
+                    );
 
-                validator.address
-
-                    .toLowerCase()
-
-                    .includes(
-                        keyword
-                    )
-
-                ||
-
-                (
-
-                    validator.name &&
-
-                    validator.name
-
-                        .toLowerCase()
-
-                        .includes(
-                            keyword
-                        )
-
-                )
-
+                })
         );
 
     }
@@ -624,13 +1008,95 @@ class ValidatorsIndex {
     ==========================================
     */
 
-    remove(
-        address
-    ) {
+    remove(address) {
 
-        return this.validators.delete(
-            address
-        );
+        this.assertActive();
+
+        address = this.validateAddress(address);
+
+        const removed =
+            this.validators.delete(address);
+
+        if (!removed) {
+            return false;
+        }
+
+        this.recalculate();
+
+        return true;
+
+    }
+
+    /*
+    ==========================================
+    METRICS
+    ==========================================
+    */
+
+    recalculate() {
+
+        let totalStake = 0n;
+        let totalRewards = 0n;
+        let totalBlocks = 0;
+
+        let active = 0;
+        let jailed = 0;
+
+        for (const validator of this.validators.values()) {
+
+            totalStake += BigInt(validator.stake);
+
+            totalRewards += BigInt(validator.rewards);
+
+            totalBlocks += validator.producedBlocks;
+
+            if (validator.jailed) {
+                jailed++;
+            }
+
+            if (
+                !validator.jailed &&
+                validator.status === "ACTIVE"
+            ) {
+                active++;
+            }
+
+        }
+
+        this.metrics = {
+
+            indexed: this.validators.size,
+
+            active,
+
+            jailed,
+
+            totalStake,
+
+            totalRewards,
+
+            totalBlocks
+
+        };
+
+        this.ranking = Array.from(
+            this.validators.values()
+        )
+        .sort((a, b) => {
+
+            const stakeA = BigInt(a.stake);
+            const stakeB = BigInt(b.stake);
+
+            if (stakeA > stakeB) return -1;
+            if (stakeA < stakeB) return 1;
+
+            return a.address.localeCompare(
+                b.address
+            );
+
+        });
+
+        return this.metrics;
 
     }
 
@@ -642,28 +1108,9 @@ class ValidatorsIndex {
 
     statistics() {
 
-        let totalStake = 0n;
+        this.assertActive();
 
-        for (
-
-            const validator
-
-            of
-
-            this.validators.values()
-
-        ) {
-
-            totalStake +=
-
-                BigInt(
-                    validator.stake
-                );
-
-        }
-
-        this.metrics.totalStake =
-            totalStake;
+        this.recalculate();
 
         return {
 
@@ -671,24 +1118,19 @@ class ValidatorsIndex {
                 this.validators.size,
 
             active:
-
-                this.activeValidators()
-                    .length,
+                this.metrics.active,
 
             jailed:
                 this.metrics.jailed,
 
             totalStake:
-                totalStake.toString(),
+                this.metrics.totalStake.toString(),
 
             totalRewards:
-                this.metrics
-                    .totalRewards
-                    .toString(),
+                this.metrics.totalRewards.toString(),
 
             producedBlocks:
-                this.metrics
-                    .totalBlocks
+                this.metrics.totalBlocks
 
         };
 
@@ -702,6 +1144,10 @@ class ValidatorsIndex {
 
     health() {
 
+        this.assertActive();
+
+        this.recalculate();
+
         return {
 
             online: true,
@@ -710,17 +1156,46 @@ class ValidatorsIndex {
                 this.validators.size,
 
             active:
-
-                this.activeValidators()
-                    .length,
+                this.metrics.active,
 
             jailed:
                 this.metrics.jailed,
 
-            timestamp:
-                Date.now()
+            timestamp: Date.now()
 
         };
+
+    }
+
+    /*
+    ==========================================
+    DESTROY
+    ==========================================
+    */
+
+    async destroy() {
+
+        if (this.destroyed) {
+            return false;
+        }
+
+        while (this.locks.size > 0) {
+
+            await Promise.all(
+                Array.from(this.locks.values())
+            );
+
+        }
+
+        this.validators.clear();
+        this.ranking = [];
+        this.locks.clear();
+
+        this.recalculate();
+
+        this.destroyed = true;
+
+        return true;
 
     }
 
