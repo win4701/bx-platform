@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 TOKEN INDEX ENGINE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,42 +13,123 @@ class TokensIndex {
 
     constructor(options = {}) {
 
-        this.storage =
-            options.storage;
+        this.storage = options.storage || null;
+        this.cache = options.cache || null;
+        this.config = options.config || {};
 
-        this.cache =
-            options.cache;
+        this.tokens = new Map();
+        this.holders = new Map();
+        this.transfers = new Map();
 
-        this.config =
-            options.config || {};
+        this.bySymbol = new Map();
+        this.byOwner = new Map();
 
-        this.tokens =
-            new Map();
-
-        this.holders =
-            new Map();
-
-        this.transfers =
-            new Map();
-
-        this.bySymbol =
-            new Map();
-
-        this.byOwner =
-            new Map();
+        this.transferIdsByToken = new Map();
+        this.holderIdsByToken = new Map();
 
         this.metrics = {
-
             indexed: 0,
-
             holders: 0,
-
             transfers: 0,
-
             totalSupply: 0n
-
         };
+    }
 
+    /*
+    ==========================================
+    CLONE
+    ==========================================
+    */
+
+    clone(value) {
+
+        if (typeof structuredClone === "function") {
+            return structuredClone(value);
+        }
+
+        return JSON.parse(
+            JSON.stringify(value)
+        );
+    }
+
+    /*
+    ==========================================
+    VALIDATION
+    ==========================================
+    */
+
+    validateAddress(address, field = "address") {
+
+        if (
+            typeof address !== "string" ||
+            !address.trim()
+        ) {
+            throw new Error(
+                `Invalid ${field}`
+            );
+        }
+
+        return address;
+    }
+
+    toAmount(value, field = "amount") {
+
+        let amount;
+
+        try {
+
+            if (
+                typeof value === "number" &&
+                !Number.isSafeInteger(value)
+            ) {
+                throw new Error();
+            }
+
+            if (
+                typeof value !== "bigint" &&
+                typeof value !== "number" &&
+                typeof value !== "string"
+            ) {
+                throw new Error();
+            }
+
+            const input = String(value);
+
+            if (!/^\d+$/.test(input)) {
+                throw new Error();
+            }
+
+            amount = BigInt(input);
+
+        } catch (error) {
+
+            throw new Error(
+                `Invalid ${field}`
+            );
+        }
+
+        if (amount < 0n) {
+            throw new Error(
+                `${field} cannot be negative`
+            );
+        }
+
+        return amount;
+    }
+
+    validateDecimals(value) {
+
+        if (
+            !Number.isSafeInteger(value) ||
+            value < 0 ||
+            value > 255
+        ) {
+            throw new Error(
+                "Invalid token decimals"
+            );
+        }
+
+        return value;
     }
 
     /*
@@ -58,88 +140,180 @@ class TokensIndex {
 
     async index(token) {
 
-        if (!token?.address) {
-
-            return false;
-
+        if (
+            !token ||
+            typeof token !== "object" ||
+            Array.isArray(token)
+        ) {
+            throw new Error(
+                "Invalid token"
+            );
         }
+
+        const address =
+            this.validateAddress(token.address);
+
+        if (
+            typeof token.name !== "string" ||
+            !token.name.trim()
+        ) {
+            throw new Error(
+                "Invalid token name"
+            );
+        }
+
+        if (
+            typeof token.symbol !== "string" ||
+            !token.symbol.trim()
+        ) {
+            throw new Error(
+                "Invalid token symbol"
+            );
+        }
+
+        const decimals =
+            this.validateDecimals(token.decimals);
+
+        const totalSupply =
+            this.toAmount(
+                token.totalSupply ?? 0,
+                "totalSupply"
+            );
+
+        const circulatingSupply =
+            this.toAmount(
+                token.circulatingSupply ?? totalSupply,
+                "circulatingSupply"
+            );
+
+        const owner =
+            token.owner === undefined ||
+            token.owner === null
+                ? null
+                : this.validateAddress(
+                    token.owner,
+                    "owner"
+                );
+
+        const metadata =
+            token.metadata ?? {};
+
+        if (
+            typeof metadata !== "object" ||
+            metadata === null ||
+            Array.isArray(metadata)
+        ) {
+            throw new Error(
+                "Invalid token metadata"
+            );
+        }
+
+        const createdBlock =
+            token.createdBlock ?? 0;
+
+        if (
+            !Number.isSafeInteger(createdBlock) ||
+            createdBlock < 0
+        ) {
+            throw new Error(
+                "Invalid token createdBlock"
+            );
+        }
+
+        const previous =
+            this.tokens.get(address);
 
         const record = {
 
-            address:
-                token.address,
-
-            name:
-                token.name,
-
-            symbol:
-                token.symbol,
-
-            decimals:
-                token.decimals,
-
-            owner:
-                token.owner,
+            address,
+            name: token.name,
+            symbol: token.symbol,
+            decimals,
+            owner,
 
             totalSupply:
-                String(
-                    token.totalSupply || 0
-                ),
+                totalSupply.toString(),
 
             circulatingSupply:
-                String(
-                    token.circulatingSupply ||
-                    token.totalSupply ||
-                    0
-                ),
+                circulatingSupply.toString(),
 
             holders:
-                0,
+                previous?.holders ?? 0,
 
             transfers:
-                0,
+                previous?.transfers ?? 0,
 
-            createdBlock:
-                token.createdBlock || 0,
+            createdBlock,
 
             createdAt:
-                token.createdAt || Date.now(),
+                previous?.createdAt ??
+                token.createdAt ??
+                Date.now(),
 
             metadata:
-                token.metadata || {}
-
+                this.clone(metadata)
         };
 
-        this.tokens.set(
-            record.address,
-            record
-        );
+        /*
+         * Persist before modifying memory.
+         */
+
+        if (this.storage) {
+
+            await this.storage.set(
+                `token:${address}`,
+                this.clone(record)
+            );
+        }
+
+        /*
+         * Remove previous symbol/owner mappings
+         * only when they still point to this token.
+         */
+
+        if (
+            previous &&
+            this.bySymbol.get(previous.symbol) === address
+        ) {
+            this.bySymbol.delete(previous.symbol);
+        }
+
+        if (
+            previous?.owner &&
+            this.byOwner.get(previous.owner) === address
+        ) {
+            this.byOwner.delete(previous.owner);
+        }
+
+        if (previous) {
+
+            this.metrics.totalSupply -=
+                BigInt(previous.totalSupply);
+        }
+
+        this.tokens.set(address, record);
 
         this.bySymbol.set(
             record.symbol,
-            record.address
+            address
         );
 
         if (record.owner) {
 
             this.byOwner.set(
                 record.owner,
-                record.address
+                address
             );
-
         }
 
-        this.metrics.indexed++;
-
         this.metrics.totalSupply +=
-            BigInt(record.totalSupply);
+            totalSupply;
 
-        await this.persistToken(
-            record
-        );
+        if (!previous) {
+            this.metrics.indexed++;
+        }
 
-        return record;
-
+        return this.clone(record);
     }
 
     /*
@@ -149,55 +323,79 @@ class TokensIndex {
     */
 
     async updateHolder(
-
         token,
-
         address,
-
         balance
-
     ) {
 
-        const key =
-            `${token}:${address}`;
-
-        this.holders.set(
-
-            key,
-
-            {
-
-                token,
-
-                address,
-
-                balance:
-                    String(balance),
-
-                updatedAt:
-                    Date.now()
-
-            }
-
-        );
+        this.validateAddress(token, "token");
+        this.validateAddress(address, "holder address");
 
         const tokenInfo =
             this.tokens.get(token);
 
-        if (tokenInfo) {
-
-            tokenInfo.holders =
-                this.countHolders(
-                    token
-                );
-
+        if (!tokenInfo) {
+            throw new Error(
+                "Token not found"
+            );
         }
+
+        const amount =
+            this.toAmount(
+                balance,
+                "holder balance"
+            );
+
+        const key =
+            `${token}:${address}`;
+
+        const record = {
+
+            token,
+            address,
+
+            balance:
+                amount.toString(),
+
+            updatedAt:
+                Date.now()
+        };
+
+        if (this.storage) {
+
+            await this.storage.set(
+                `token-holder:${key}`,
+                this.clone(record)
+            );
+        }
+
+        this.holders.set(
+            key,
+            record
+        );
+
+        let ids =
+            this.holderIdsByToken.get(token);
+
+        if (!ids) {
+
+            ids = new Set();
+
+            this.holderIdsByToken.set(
+                token,
+                ids
+            );
+        }
+
+        ids.add(key);
+
+        tokenInfo.holders =
+            this.countHolders(token);
 
         this.metrics.holders =
             this.holders.size;
 
         return true;
-
     }
 
     /*
@@ -206,60 +404,140 @@ class TokensIndex {
     ==========================================
     */
 
-    async indexTransfer(
-        transfer
-    ) {
+    async indexTransfer(transfer) {
 
-        this.transfers.set(
-
-            transfer.hash,
-
-            {
-
-                hash:
-                    transfer.hash,
-
-                token:
-                    transfer.token,
-
-                from:
-                    transfer.from,
-
-                to:
-                    transfer.to,
-
-                amount:
-                    String(
-                        transfer.amount
-                    ),
-
-                block:
-                    transfer.block,
-
-                timestamp:
-
-                    transfer.timestamp ||
-                    Date.now()
-
-            }
-
-        );
-
-        const token =
-            this.tokens.get(
-                transfer.token
+        if (
+            !transfer ||
+            typeof transfer !== "object" ||
+            Array.isArray(transfer)
+        ) {
+            throw new Error(
+                "Invalid transfer"
             );
-
-        if (token) {
-
-            token.transfers++;
-
         }
 
-        this.metrics.transfers++;
+        const hash =
+            this.validateAddress(
+                transfer.hash,
+                "transfer hash"
+            );
+
+        const tokenAddress =
+            this.validateAddress(
+                transfer.token,
+                "transfer token"
+            );
+
+        const token =
+            this.tokens.get(tokenAddress);
+
+        if (!token) {
+            throw new Error(
+                "Transfer token not found"
+            );
+        }
+
+        const from =
+            this.validateAddress(
+                transfer.from,
+                "transfer sender"
+            );
+
+        const to =
+            this.validateAddress(
+                transfer.to,
+                "transfer receiver"
+            );
+
+        const amount =
+            this.toAmount(
+                transfer.amount,
+                "transfer amount"
+            );
+
+        const block =
+            this.validateHeight(
+                transfer.block,
+                "transfer block"
+            );
+
+        const timestamp =
+            transfer.timestamp ?? Date.now();
+
+        if (
+            !Number.isSafeInteger(timestamp) ||
+            timestamp < 0
+        ) {
+            throw new Error(
+                "Invalid transfer timestamp"
+            );
+        }
+
+        const previous =
+            this.transfers.get(hash);
+
+        const record = {
+
+            hash,
+            token: tokenAddress,
+            from,
+            to,
+
+            amount:
+                amount.toString(),
+
+            block,
+            timestamp
+        };
+
+        if (this.storage) {
+
+            await this.storage.set(
+                `token-transfer:${hash}`,
+                this.clone(record)
+            );
+        }
+
+        this.transfers.set(
+            hash,
+            record
+        );
+
+        let ids =
+            this.transferIdsByToken.get(tokenAddress);
+
+        if (!ids) {
+
+            ids = new Set();
+
+            this.transferIdsByToken.set(
+                tokenAddress,
+                ids
+            );
+        }
+
+        ids.add(hash);
+
+        if (!previous) {
+            token.transfers++;
+            this.metrics.transfers++;
+        }
 
         return true;
+    }
 
+    validateHeight(value, field) {
+
+        if (
+            !Number.isSafeInteger(value) ||
+            value < 0
+        ) {
+            throw new Error(
+                `Invalid ${field}`
+            );
+        }
+
+        return value;
     }
 
     /*
@@ -270,26 +548,32 @@ class TokensIndex {
 
     get(address) {
 
-        return this.tokens.get(
-            address
-        ) || null;
+        const token =
+            this.tokens.get(address);
 
+        return token
+            ? this.clone(token)
+            : null;
     }
 
     getBySymbol(symbol) {
 
         const address =
-
-            this.bySymbol.get(
-                symbol
-            );
+            this.bySymbol.get(symbol);
 
         return address
-
             ? this.get(address)
-
             : null;
+    }
 
+    getByOwner(owner) {
+
+        const address =
+            this.byOwner.get(owner);
+
+        return address
+            ? this.get(address)
+            : null;
     }
 
     /*
@@ -298,65 +582,79 @@ class TokensIndex {
     ==========================================
     */
 
-    holder(
-        token,
-        address
-    ) {
+    holder(token, address) {
 
-        return this.holders.get(
+        const record =
+            this.holders.get(
+                `${token}:${address}`
+            );
 
-            `${token}:${address}`
-
-        ) || null;
-
+        return record
+            ? this.clone(record)
+            : null;
     }
 
-    holdersList(
-        token
-    ) {
+    holdersList(token) {
 
-        return Array.from(
+        const ids =
+            this.holderIdsByToken.get(token) ||
+            new Set();
 
-            this.holders.values()
+        return Array.from(ids)
 
-        )
+            .map(id =>
+                this.holders.get(id)
+            )
 
-        .filter(
+            .filter(Boolean)
 
-            holder =>
+            .sort((a, b) => {
 
-                holder.token === token
+                const left =
+                    BigInt(a.balance);
 
-        )
+                const right =
+                    BigInt(b.balance);
 
-        .sort(
+                if (left === right) {
+                    return a.address.localeCompare(
+                        b.address
+                    );
+                }
 
-            (a, b) =>
+                return left > right ? -1 : 1;
+            })
 
-                BigInt(
-                    b.balance
-                ) >
-
-                BigInt(
-                    a.balance
-                )
-
-                    ? 1
-
-                    : -1
-
-        );
-
+            .map(holder =>
+                this.clone(holder)
+            );
     }
 
-    countHolders(
-        token
-    ) {
+    countHolders(token) {
 
-        return this.holdersList(
-            token
-        ).length;
+        const ids =
+            this.holderIdsByToken.get(token);
 
+        if (!ids) {
+            return 0;
+        }
+
+        let count = 0;
+
+        for (const id of ids) {
+
+            const holder =
+                this.holders.get(id);
+
+            if (
+                holder &&
+                BigInt(holder.balance) > 0n
+            ) {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     /*
@@ -365,29 +663,43 @@ class TokensIndex {
     ==========================================
     */
 
-    transfersList(
-        token,
-        limit = 100
-    ) {
+    transfersList(token, limit = 100) {
 
-        return Array.from(
+        if (
+            !Number.isSafeInteger(limit) ||
+            limit < 0
+        ) {
+            throw new Error(
+                "Invalid transfer limit"
+            );
+        }
 
-            this.transfers.values()
+        const ids =
+            this.transferIdsByToken.get(token) ||
+            new Set();
 
-        )
+        return Array.from(ids)
 
-        .filter(
+            .map(id =>
+                this.transfers.get(id)
+            )
 
-            tx =>
+            .filter(Boolean)
 
-                tx.token === token
+            .sort((a, b) => {
 
-        )
+                if (b.block !== a.block) {
+                    return b.block - a.block;
+                }
 
-        .slice(-limit)
+                return b.timestamp - a.timestamp;
+            })
 
-        .reverse();
+            .slice(0, limit)
 
+            .map(transfer =>
+                this.clone(transfer)
+            );
     }
 
     /*
@@ -396,41 +708,25 @@ class TokensIndex {
     ==========================================
     */
 
-    search(
-        keyword
-    ) {
+    search(keyword) {
 
-        keyword =
-            keyword.toLowerCase();
+        const query =
+            String(keyword ?? "")
+                .trim()
+                .toLowerCase();
 
-        return Array.from(
+        if (!query) {
+            return [];
+        }
 
-            this.tokens.values()
+        return this.list().filter(token => {
 
-        )
-
-        .filter(
-
-            token =>
-
-                token.address
-                    .toLowerCase()
-                    .includes(keyword)
-
-                ||
-
-                token.symbol
-                    .toLowerCase()
-                    .includes(keyword)
-
-                ||
-
-                token.name
-                    .toLowerCase()
-                    .includes(keyword)
-
-        );
-
+            return (
+                token.address.toLowerCase().includes(query) ||
+                token.symbol.toLowerCase().includes(query) ||
+                token.name.toLowerCase().includes(query)
+            );
+        });
     }
 
     /*
@@ -439,23 +735,18 @@ class TokensIndex {
     ==========================================
     */
 
-    async persistToken(
-        token
-    ) {
+    async persistToken(token) {
 
         if (!this.storage) {
-
-            return;
+            return false;
         }
 
         await this.storage.set(
-
             `token:${token.address}`,
-
-            token
-
+            this.clone(token)
         );
 
+        return true;
     }
 
     /*
@@ -467,26 +758,20 @@ class TokensIndex {
     async warmCache() {
 
         if (!this.cache) {
-
-            return;
+            return false;
         }
 
         await this.cache.set(
-
             "tokens.list",
-
             this.list()
-
         );
 
         await this.cache.set(
-
             "tokens.stats",
-
             this.statistics()
-
         );
 
+        return true;
     }
 
     /*
@@ -498,11 +783,10 @@ class TokensIndex {
     list() {
 
         return Array.from(
-
             this.tokens.values()
-
+        ).map(token =>
+            this.clone(token)
         );
-
     }
 
     /*
@@ -511,14 +795,60 @@ class TokensIndex {
     ==========================================
     */
 
-    remove(
-        address
-    ) {
+    remove(address) {
 
-        return this.tokens.delete(
-            address
-        );
+        const token =
+            this.tokens.get(address);
 
+        if (!token) {
+            return false;
+        }
+
+        this.tokens.delete(address);
+
+        if (
+            this.bySymbol.get(token.symbol) === address
+        ) {
+            this.bySymbol.delete(token.symbol);
+        }
+
+        if (
+            token.owner &&
+            this.byOwner.get(token.owner) === address
+        ) {
+            this.byOwner.delete(token.owner);
+        }
+
+        this.metrics.totalSupply -=
+            BigInt(token.totalSupply);
+
+        const holderIds =
+            this.holderIdsByToken.get(address) ||
+            new Set();
+
+        for (const id of holderIds) {
+            this.holders.delete(id);
+        }
+
+        this.holderIdsByToken.delete(address);
+
+        const transferIds =
+            this.transferIdsByToken.get(address) ||
+            new Set();
+
+        for (const id of transferIds) {
+            this.transfers.delete(id);
+        }
+
+        this.transferIdsByToken.delete(address);
+
+        this.metrics.holders =
+            this.holders.size;
+
+        this.metrics.transfers =
+            this.transfers.size;
+
+        return true;
     }
 
     /*
@@ -531,22 +861,15 @@ class TokensIndex {
 
         return {
 
-            tokens:
-                this.tokens.size,
+            tokens: this.tokens.size,
 
-            holders:
-                this.holders.size,
+            holders: this.metrics.holders,
 
-            transfers:
-                this.transfers.size,
+            transfers: this.metrics.transfers,
 
             totalSupply:
-                this.metrics
-                    .totalSupply
-                    .toString()
-
+                this.metrics.totalSupply.toString()
         };
-
     }
 
     /*
@@ -561,22 +884,15 @@ class TokensIndex {
 
             online: true,
 
-            indexedTokens:
-                this.tokens.size,
+            indexedTokens: this.tokens.size,
 
-            holders:
-                this.holders.size,
+            holders: this.holders.size,
 
-            transfers:
-                this.transfers.size,
+            transfers: this.transfers.size,
 
-            timestamp:
-                Date.now()
-
+            timestamp: Date.now()
         };
-
     }
-
 }
 
 module.exports = TokensIndex;
