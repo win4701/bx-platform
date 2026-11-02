@@ -1,22 +1,23 @@
+
 "use strict";
 
 /*
 =====================================================
 BXS NETWORK
 TRANSACTION PRIORITY QUEUE
-Version: 3.0.0
+Version: 4.2.0
 =====================================================
 
 Features:
-- Priority-based transaction ordering
+- Dynamic priority-based transaction ordering
 - Maximum queue size
 - Per-address transaction limits
 - Duplicate transaction protection
 - Fee-based transaction replacement
 - Block transaction selection
 - Expired transaction cleanup
-- Queue statistics
 - Safe transaction handling
+- Configuration and statistics
 =====================================================
 */
 
@@ -24,12 +25,18 @@ class BXPriorityQueue {
 
     constructor(options = {}) {
 
-        this.queue = [];
+        if (
+            !options ||
+            typeof options !== "object" ||
+            Array.isArray(options)
+        ) {
+            throw new Error("INVALID_OPTIONS");
+        }
 
         this.maxSize = options.maxSize ?? 100000;
         this.maxPerAddress = options.maxPerAddress ?? 500;
 
-        this.validateConfig();
+        this.queue = [];
 
         this.stats = {
             enqueued: 0,
@@ -40,6 +47,8 @@ class BXPriorityQueue {
             evicted: 0,
             expired: 0
         };
+
+        this.validateConfig();
 
     }
 
@@ -62,6 +71,87 @@ class BXPriorityQueue {
         ) {
             throw new Error("INVALID_MAX_PER_ADDRESS");
         }
+
+        return true;
+
+    }
+
+    getConfig() {
+
+        return {
+            maxSize: this.maxSize,
+            maxPerAddress: this.maxPerAddress
+        };
+
+    }
+
+    /* =====================================================
+       SAFE HELPERS
+    ===================================================== */
+
+    incrementStat(name, amount = 1) {
+
+        if (
+            !Object.prototype.hasOwnProperty.call(
+                this.stats,
+                name
+            )
+        ) {
+            return false;
+        }
+
+        if (
+            !Number.isSafeInteger(amount) ||
+            amount < 0
+        ) {
+            return false;
+        }
+
+        const next = this.stats[name] + amount;
+
+        if (!Number.isSafeInteger(next)) {
+            return false;
+        }
+
+        this.stats[name] = next;
+
+        return true;
+
+    }
+
+    toNumber(value, fallback = 0) {
+
+        if (
+            typeof value !== "number" &&
+            typeof value !== "string"
+        ) {
+            return fallback;
+        }
+
+        if (
+            typeof value === "string" &&
+            !value.trim()
+        ) {
+            return fallback;
+        }
+
+        const result = Number(value);
+
+        return Number.isFinite(result)
+            ? result
+            : fallback;
+
+    }
+
+    cloneTransaction(tx) {
+
+        if (!tx || typeof tx !== "object") {
+            return null;
+        }
+
+        return {
+            ...tx
+        };
 
     }
 
@@ -102,56 +192,96 @@ class BXPriorityQueue {
             };
         }
 
-        if (
-            tx.fee !== undefined &&
-            (
-                !Number.isFinite(Number(tx.fee)) ||
-                Number(tx.fee) < 0
-            )
-        ) {
-            return {
-                valid: false,
-                code: "INVALID_FEE"
-            };
+        if (tx.fee !== undefined) {
+
+            const fee = this.toNumber(tx.fee, NaN);
+
+            if (
+                !Number.isFinite(fee) ||
+                fee < 0
+            ) {
+                return {
+                    valid: false,
+                    code: "INVALID_FEE"
+                };
+            }
+
         }
 
-        if (
-            tx.amount !== undefined &&
-            (
-                !Number.isFinite(Number(tx.amount)) ||
-                Number(tx.amount) < 0
-            )
-        ) {
-            return {
-                valid: false,
-                code: "INVALID_AMOUNT"
-            };
+        if (tx.amount !== undefined) {
+
+            const amount = this.toNumber(
+                tx.amount,
+                NaN
+            );
+
+            if (
+                !Number.isFinite(amount) ||
+                amount < 0
+            ) {
+                return {
+                    valid: false,
+                    code: "INVALID_AMOUNT"
+                };
+            }
+
         }
 
-        if (
-            tx.timestamp !== undefined &&
-            (
-                !Number.isFinite(Number(tx.timestamp)) ||
-                Number(tx.timestamp) < 0
-            )
-        ) {
-            return {
-                valid: false,
-                code: "INVALID_TIMESTAMP"
-            };
+        if (tx.timestamp !== undefined) {
+
+            const timestamp = this.toNumber(
+                tx.timestamp,
+                NaN
+            );
+
+            if (
+                !Number.isFinite(timestamp) ||
+                timestamp < 0
+            ) {
+                return {
+                    valid: false,
+                    code: "INVALID_TIMESTAMP"
+                };
+            }
+
         }
 
-        if (
-            tx.size !== undefined &&
-            (
-                !Number.isFinite(Number(tx.size)) ||
-                Number(tx.size) < 0
-            )
-        ) {
-            return {
-                valid: false,
-                code: "INVALID_SIZE"
-            };
+        if (tx.size !== undefined) {
+
+            const size = this.toNumber(
+                tx.size,
+                NaN
+            );
+
+            if (
+                !Number.isFinite(size) ||
+                size < 0
+            ) {
+                return {
+                    valid: false,
+                    code: "INVALID_SIZE"
+                };
+            }
+
+        }
+
+        if (tx.nonce !== undefined) {
+
+            const nonce = this.toNumber(
+                tx.nonce,
+                NaN
+            );
+
+            if (
+                !Number.isSafeInteger(nonce) ||
+                nonce < 0
+            ) {
+                return {
+                    valid: false,
+                    code: "INVALID_NONCE"
+                };
+            }
+
         }
 
         return {
@@ -167,11 +297,19 @@ class BXPriorityQueue {
 
     calculatePriority(tx) {
 
-        const fee = Number(tx.fee ?? 0);
-        const amount = Number(tx.amount ?? 0);
+        const fee = this.toNumber(
+            tx.fee,
+            0
+        );
 
-        const timestamp = Number(
-            tx.timestamp ?? Date.now()
+        const amount = this.toNumber(
+            tx.amount,
+            0
+        );
+
+        const timestamp = this.toNumber(
+            tx.timestamp,
+            Date.now()
         );
 
         const age = Math.max(
@@ -181,11 +319,14 @@ class BXPriorityQueue {
 
         const ageScore = age / 1000;
 
-        return (
+        const priority =
             fee * 100 +
             amount * 0.00001 +
-            ageScore
-        );
+            ageScore;
+
+        return Number.isFinite(priority)
+            ? priority
+            : Number.MAX_SAFE_INTEGER;
 
     }
 
@@ -195,13 +336,22 @@ class BXPriorityQueue {
 
     reorder() {
 
+        // Recalculate priority so transaction age
+        // remains reflected in the current ordering.
+
+        for (const tx of this.queue) {
+
+            tx.priority = this.calculatePriority(tx);
+
+        }
+
         this.queue.sort((a, b) => {
 
-            const priorityDifference =
+            const difference =
                 b.priority - a.priority;
 
-            if (priorityDifference !== 0) {
-                return priorityDifference;
+            if (difference !== 0) {
+                return difference;
             }
 
             return (
@@ -216,6 +366,24 @@ class BXPriorityQueue {
     }
 
     /* =====================================================
+       DUPLICATE CHECK
+    ===================================================== */
+
+    hasHash(hash, excludedTransaction = null) {
+
+        return this.queue.some(tx => {
+
+            if (tx === excludedTransaction) {
+                return false;
+            }
+
+            return tx.hash === hash;
+
+        });
+
+    }
+
+    /* =====================================================
        ADD
     ===================================================== */
 
@@ -224,30 +392,43 @@ class BXPriorityQueue {
         const validation = this.validateTransaction(tx);
 
         if (!validation.valid) {
-            this.stats.rejected++;
+
+            this.incrementStat("rejected");
+
             return false;
+
         }
 
-        if (this.find(tx.hash)) {
-            this.stats.rejected++;
+        if (this.hasHash(tx.hash)) {
+
+            this.incrementStat("rejected");
+
             return false;
+
         }
 
         if (this.isAddressLimited(tx.from)) {
-            this.stats.rejected++;
+
+            this.incrementStat("rejected");
+
             return false;
+
         }
 
-        // Avoid modifying the caller's transaction object.
         const transaction = {
             ...tx,
-            timestamp: Number(tx.timestamp ?? Date.now())
+            timestamp: this.toNumber(
+                tx.timestamp,
+                Date.now()
+            )
         };
 
         transaction.priority =
             this.calculatePriority(transaction);
 
         if (this.queue.length >= this.maxSize) {
+
+            this.reorder();
 
             const lowest = this.queue[
                 this.queue.length - 1
@@ -257,12 +438,16 @@ class BXPriorityQueue {
                 !lowest ||
                 transaction.priority <= lowest.priority
             ) {
-                this.stats.rejected++;
+
+                this.incrementStat("rejected");
+
                 return false;
+
             }
 
             this.queue.pop();
-            this.stats.evicted++;
+
+            this.incrementStat("evicted");
 
         }
 
@@ -270,7 +455,7 @@ class BXPriorityQueue {
 
         this.reorder();
 
-        this.stats.enqueued++;
+        this.incrementStat("enqueued");
 
         return true;
 
@@ -288,9 +473,9 @@ class BXPriorityQueue {
 
         const transaction = this.queue.shift();
 
-        this.stats.dequeued++;
+        this.incrementStat("dequeued");
 
-        return transaction;
+        return this.cloneTransaction(transaction);
 
     }
 
@@ -306,7 +491,7 @@ class BXPriorityQueue {
 
         this.queue.splice(index, 1);
 
-        this.stats.removed++;
+        this.incrementStat("removed");
 
         return true;
 
@@ -318,7 +503,9 @@ class BXPriorityQueue {
 
     peek() {
 
-        return this.queue[0] || null;
+        return this.cloneTransaction(
+            this.queue[0]
+        );
 
     }
 
@@ -340,7 +527,7 @@ class BXPriorityQueue {
 
         this.queue = [];
 
-        this.stats.removed += removed;
+        this.incrementStat("removed", removed);
 
         return removed;
 
@@ -369,6 +556,8 @@ class BXPriorityQueue {
             throw new Error("INVALID_MAX_BLOCK_BYTES");
         }
 
+        this.reorder();
+
         const selected = [];
 
         let totalBytes = 0;
@@ -379,13 +568,18 @@ class BXPriorityQueue {
                 break;
             }
 
-            const size = Number(tx.size ?? 250);
+            const size = this.toNumber(
+                tx.size,
+                250
+            );
 
             if (totalBytes + size > maxBlockBytes) {
                 continue;
             }
 
-            selected.push(tx);
+            selected.push(
+                this.cloneTransaction(tx)
+            );
 
             totalBytes += size;
 
@@ -401,11 +595,16 @@ class BXPriorityQueue {
 
     replaceTransaction(newTx) {
 
-        const validation = this.validateTransaction(newTx);
+        const validation = this.validateTransaction(
+            newTx
+        );
 
         if (!validation.valid) {
-            this.stats.rejected++;
+
+            this.incrementStat("rejected");
+
             return false;
+
         }
 
         const oldTx = this.queue.find(
@@ -422,18 +621,37 @@ class BXPriorityQueue {
             return false;
         }
 
-        if (
-            Number(newTx.fee ?? 0) <=
-            Number(oldTx.fee ?? 0)
-        ) {
+        // A replacement must not reuse another
+        // transaction's hash.
+
+        if (this.hasHash(newTx.hash, oldTx)) {
+
+            this.incrementStat("rejected");
+
+            return false;
+
+        }
+
+        const oldFee = this.toNumber(
+            oldTx.fee,
+            0
+        );
+
+        const newFee = this.toNumber(
+            newTx.fee,
+            0
+        );
+
+        if (newFee <= oldFee) {
             return false;
         }
 
-        // Build the replacement without removing the old
-        // transaction until all checks have passed.
         const replacement = {
             ...newTx,
-            timestamp: Number(newTx.timestamp ?? Date.now())
+            timestamp: this.toNumber(
+                newTx.timestamp,
+                Date.now()
+            )
         };
 
         replacement.priority =
@@ -441,11 +659,15 @@ class BXPriorityQueue {
 
         const index = this.queue.indexOf(oldTx);
 
+        if (index === -1) {
+            return false;
+        }
+
         this.queue[index] = replacement;
 
         this.reorder();
 
-        this.stats.replaced++;
+        this.incrementStat("replaced");
 
         return true;
 
@@ -486,9 +708,9 @@ class BXPriorityQueue {
 
         const removed = this.queue.pop();
 
-        this.stats.evicted++;
+        this.incrementStat("evicted");
 
-        return removed;
+        return this.cloneTransaction(removed);
 
     }
 
@@ -511,7 +733,10 @@ class BXPriorityQueue {
 
         this.queue = this.queue.filter(tx => {
 
-            const timestamp = Number(tx.timestamp);
+            const timestamp = this.toNumber(
+                tx.timestamp,
+                NaN
+            );
 
             if (!Number.isFinite(timestamp)) {
                 return false;
@@ -526,7 +751,7 @@ class BXPriorityQueue {
         const removed =
             originalSize - this.queue.length;
 
-        this.stats.expired += removed;
+        this.incrementStat("expired", removed);
 
         return removed;
 
@@ -538,19 +763,23 @@ class BXPriorityQueue {
 
     find(hash) {
 
-        return this.queue.find(
+        const transaction = this.queue.find(
             tx => tx.hash === hash
-        ) || null;
+        );
+
+        return this.cloneTransaction(transaction);
 
     }
 
     findByNonce(address, nonce) {
 
-        return this.queue.find(
+        const transaction = this.queue.find(
             tx =>
                 tx.from === address &&
                 tx.nonce === nonce
-        ) || null;
+        );
+
+        return this.cloneTransaction(transaction);
 
     }
 
@@ -560,7 +789,9 @@ class BXPriorityQueue {
 
     getAll() {
 
-        return [...this.queue];
+        return this.queue.map(
+            tx => this.cloneTransaction(tx)
+        );
 
     }
 
@@ -571,22 +802,54 @@ class BXPriorityQueue {
     getStats() {
 
         const totalFees = this.queue.reduce(
-            (sum, tx) =>
-                sum + Number(tx.fee ?? 0),
+            (sum, tx) => {
+
+                return sum + this.toNumber(
+                    tx.fee,
+                    0
+                );
+
+            },
             0
         );
 
         return {
+
             size: this.queue.length,
+
             maxSize: this.maxSize,
+
             maxPerAddress: this.maxPerAddress,
+
             totalFees,
+
             highestPriority:
                 this.queue[0]?.priority ?? 0,
+
             lowestPriority:
-                this.queue[this.queue.length - 1]?.priority ?? 0,
+                this.queue[
+                    this.queue.length - 1
+                ]?.priority ?? 0,
+
             ...this.stats
+
         };
+
+    }
+
+    /* =====================================================
+       RESET STATS
+    ===================================================== */
+
+    resetStats() {
+
+        for (const key of Object.keys(this.stats)) {
+
+            this.stats[key] = 0;
+
+        }
+
+        return true;
 
     }
 
@@ -598,17 +861,30 @@ class BXPriorityQueue {
 
         const stats = this.getStats();
 
+        const capacity = Number(
+            (
+                stats.size /
+                this.maxSize *
+                100
+            ).toFixed(2)
+        );
+
         return {
+
             status:
                 stats.size <= this.maxSize
                     ? "healthy"
                     : "degraded",
+
             size: stats.size,
+
             maxSize: this.maxSize,
-            capacity:
-                Number(
-                    (stats.size / this.maxSize * 100).toFixed(2)
-                )
+
+            capacity,
+
+            isFull:
+                stats.size >= this.maxSize
+
         };
 
     }
