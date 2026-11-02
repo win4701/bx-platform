@@ -1,480 +1,588 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
-SYNC ENGINE
-Version: 3.0.0
+SNAPSHOT ENGINE
+Version: 4.2.0
 ====================================================
 */
 
-const EventEmitter = require("events");
+const crypto = require("crypto");
 
-class SyncEngine extends EventEmitter {
+class SnapshotsIndex {
 
     constructor(options = {}) {
 
-        super();
+        this.storage = options.storage || null;
+        this.cache = options.cache || null;
+        this.config = options.config || {};
 
-        this.chain =
-            options.chain;
+        this.snapshots = new Map();
+        this.byHeight = new Map();
+        this.byHash = new Map();
 
-        this.indexer =
-            options.indexer;
-
-        this.storage =
-            options.storage;
-
-        this.cache =
-            options.cache;
-
-        this.queue =
-            options.queue;
-
-        this.config =
-            options.config || {};
-
-        this.running = false;
-
-        this.syncing = false;
-
-        this.currentHeight = 0;
-
-        this.networkHeight = 0;
-
-        this.lastHash = null;
+        this.latest = null;
 
         this.metrics = {
+            created: 0,
+            restored: 0,
+            verified: 0,
+            failed: 0,
+            deleted: 0
+        };
+    }
 
-            syncCycles: 0,
+    /*
+    ==========================================
+    VALIDATION
+    ==========================================
+    */
 
-            syncedBlocks: 0,
+    validateHeight(height) {
 
-            reorgs: 0,
+        const value = Number(height);
 
-            errors: 0,
+        if (
+            !Number.isSafeInteger(value) ||
+            value < 0
+        ) {
+            throw new Error(
+                "Invalid snapshot height"
+            );
+        }
 
-            startedAt: null,
+        return value;
+    }
 
-            lastSyncAt: null
+    validateRoot(value, field) {
 
+        if (
+            value !== null &&
+            value !== undefined &&
+            typeof value !== "string"
+        ) {
+            throw new Error(
+                `Invalid snapshot field: ${field}`
+            );
+        }
+
+        return value || null;
+    }
+
+    clone(value) {
+
+        if (typeof structuredClone === "function") {
+            return structuredClone(value);
+        }
+
+        return JSON.parse(
+            JSON.stringify(value)
+        );
+    }
+
+    /*
+    ==========================================
+    CANONICAL SERIALIZATION
+    ==========================================
+    */
+
+    canonicalize(value) {
+
+        if (
+            value === null ||
+            typeof value === "string" ||
+            typeof value === "boolean"
+        ) {
+            return JSON.stringify(value);
+        }
+
+        if (typeof value === "number") {
+
+            if (!Number.isFinite(value)) {
+                throw new Error(
+                    "Snapshot contains a non-finite number"
+                );
+            }
+
+            return JSON.stringify(value);
+        }
+
+        if (Array.isArray(value)) {
+
+            return (
+                "[" +
+                value.map(item =>
+                    this.canonicalize(item)
+                ).join(",") +
+                "]"
+            );
+        }
+
+        if (
+            typeof value !== "object" ||
+            Object.getPrototypeOf(value) !== Object.prototype
+        ) {
+            throw new Error(
+                "Snapshot contains unsupported data"
+            );
+        }
+
+        const keys = Object.keys(value).sort();
+
+        return (
+            "{" +
+            keys.map(key => {
+
+                const item = value[key];
+
+                if (item === undefined) {
+                    throw new Error(
+                        "Snapshot contains undefined values"
+                    );
+                }
+
+                return (
+                    JSON.stringify(key) +
+                    ":" +
+                    this.canonicalize(item)
+                );
+
+            }).join(",") +
+            "}"
+        );
+    }
+
+    /*
+    ==========================================
+    HASH
+    ==========================================
+    */
+
+    calculateHash(snapshot) {
+
+        if (
+            !snapshot ||
+            typeof snapshot !== "object" ||
+            Array.isArray(snapshot)
+        ) {
+            throw new Error(
+                "Invalid snapshot data"
+            );
+        }
+
+        const copy = { ...snapshot };
+
+        delete copy.hash;
+
+        const serialized =
+            this.canonicalize(copy);
+
+        return crypto
+            .createHash("sha256")
+            .update(serialized)
+            .digest("hex");
+    }
+
+    /*
+    ==========================================
+    NORMALIZE
+    ==========================================
+    */
+
+    normalizeSnapshot(state = {}) {
+
+        if (
+            !state ||
+            typeof state !== "object" ||
+            Array.isArray(state)
+        ) {
+            throw new Error(
+                "Snapshot state must be an object"
+            );
+        }
+
+        const metadata =
+            state.metadata === undefined
+                ? {}
+                : state.metadata;
+
+        if (
+            !metadata ||
+            typeof metadata !== "object" ||
+            Array.isArray(metadata)
+        ) {
+            throw new Error(
+                "Snapshot metadata must be an object"
+            );
+        }
+
+        const snapshot = {
+
+            id: crypto.randomUUID(),
+
+            height: this.validateHeight(
+                state.height ?? 0
+            ),
+
+            blockHash:
+                this.validateRoot(
+                    state.blockHash,
+                    "blockHash"
+                ),
+
+            stateRoot:
+                this.validateRoot(
+                    state.stateRoot,
+                    "stateRoot"
+                ),
+
+            validatorRoot:
+                this.validateRoot(
+                    state.validatorRoot,
+                    "validatorRoot"
+                ),
+
+            accountRoot:
+                this.validateRoot(
+                    state.accountRoot,
+                    "accountRoot"
+                ),
+
+            transactionRoot:
+                this.validateRoot(
+                    state.transactionRoot,
+                    "transactionRoot"
+                ),
+
+            treasuryRoot:
+                this.validateRoot(
+                    state.treasuryRoot,
+                    "treasuryRoot"
+                ),
+
+            governanceRoot:
+                this.validateRoot(
+                    state.governanceRoot,
+                    "governanceRoot"
+                ),
+
+            tokenRoot:
+                this.validateRoot(
+                    state.tokenRoot,
+                    "tokenRoot"
+                ),
+
+            metadata: this.clone(metadata),
+
+            createdAt: Date.now()
         };
 
+        snapshot.hash =
+            this.calculateHash(snapshot);
+
+        return snapshot;
     }
 
     /*
     ==========================================
-    START
+    CREATE
     ==========================================
     */
 
-    async start() {
+    async create(state = {}) {
 
-        if (this.running) {
+        const snapshot =
+            this.normalizeSnapshot(state);
 
-            return true;
-
-        }
-
-        this.running = true;
-
-        this.metrics.startedAt =
-            Date.now();
-
-        await this.loadState();
-
-        this.emit(
-            "sync.started"
-        );
-
-        return true;
-
-    }
-
-    /*
-    ==========================================
-    STOP
-    ==========================================
-    */
-
-    async stop() {
-
-        this.running = false;
-
-        this.emit(
-            "sync.stopped"
-        );
-
-        return true;
-
-    }
-
-    /*
-    ==========================================
-    LOAD STATE
-    ==========================================
-    */
-
-    async loadState() {
-
-        if (!this.storage) {
-
-            return;
-        }
-
-        const state =
-
-            await this.storage.get(
-                "sync.state"
+        if (
+            this.byHeight.has(snapshot.height)
+        ) {
+            throw new Error(
+                "A snapshot already exists at this height"
             );
-
-        if (!state) {
-
-            return;
         }
 
-        this.currentHeight =
-            state.height || 0;
+        /*
+         * Persist before modifying memory.
+         */
 
-        this.lastHash =
-            state.hash || null;
+        await this.persist(snapshot);
 
+        this.snapshots.set(
+            snapshot.id,
+            snapshot
+        );
+
+        this.byHeight.set(
+            snapshot.height,
+            snapshot.id
+        );
+
+        this.byHash.set(
+            snapshot.hash,
+            snapshot.id
+        );
+
+        this.updateLatest();
+
+        this.metrics.created++;
+
+        return this.clone(snapshot);
     }
 
     /*
     ==========================================
-    SAVE STATE
+    RESTORE
     ==========================================
     */
 
-    async saveState() {
+    async restore(id) {
+
+        const snapshot = this.get(id);
+
+        if (!snapshot) {
+
+            this.metrics.failed++;
+
+            return null;
+        }
+
+        if (!this.verify(id)) {
+            return null;
+        }
+
+        this.metrics.restored++;
+
+        return this.clone(snapshot);
+    }
+
+    /*
+    ==========================================
+    VERIFY
+    ==========================================
+    */
+
+    verify(id) {
+
+        const snapshot = this.get(id);
+
+        if (!snapshot) {
+            return false;
+        }
+
+        try {
+
+            const calculated =
+                this.calculateHash(snapshot);
+
+            const valid =
+                calculated === snapshot.hash;
+
+            if (valid) {
+
+                this.metrics.verified++;
+
+                return true;
+            }
+
+            this.metrics.failed++;
+
+            return false;
+
+        } catch (error) {
+
+            this.metrics.failed++;
+
+            return false;
+        }
+    }
+
+    /*
+    ==========================================
+    LOOKUPS
+    ==========================================
+    */
+
+    get(id) {
+
+        const snapshot =
+            this.snapshots.get(id);
+
+        return snapshot
+            ? this.clone(snapshot)
+            : null;
+    }
+
+    byBlockHeight(height) {
+
+        const normalized =
+            Number(height);
+
+        const id =
+            this.byHeight.get(normalized);
+
+        return id
+            ? this.get(id)
+            : null;
+    }
+
+    bySnapshotHash(hash) {
+
+        const id =
+            this.byHash.get(hash);
+
+        return id
+            ? this.get(id)
+            : null;
+    }
+
+    latestSnapshot() {
+
+        return this.latest
+            ? this.clone(this.latest)
+            : null;
+    }
+
+    /*
+    ==========================================
+    LATEST SNAPSHOT
+    ==========================================
+    */
+
+    updateLatest() {
+
+        let latest = null;
+
+        for (const snapshot of this.snapshots.values()) {
+
+            if (
+                !latest ||
+                snapshot.height > latest.height
+            ) {
+                latest = snapshot;
+            }
+        }
+
+        this.latest = latest;
+    }
+
+    /*
+    ==========================================
+    LIST
+    ==========================================
+    */
+
+    list() {
+
+        return Array.from(
+            this.snapshots.values()
+        )
+        .sort((a, b) => {
+
+            if (b.height !== a.height) {
+                return b.height - a.height;
+            }
+
+            return b.createdAt - a.createdAt;
+
+        })
+        .map(snapshot =>
+            this.clone(snapshot)
+        );
+    }
+
+    /*
+    ==========================================
+    DELETE
+    ==========================================
+    */
+
+    delete(id) {
+
+        const snapshot =
+            this.snapshots.get(id);
+
+        if (!snapshot) {
+            return false;
+        }
+
+        this.snapshots.delete(id);
+
+        if (
+            this.byHeight.get(snapshot.height) === id
+        ) {
+            this.byHeight.delete(snapshot.height);
+        }
+
+        if (
+            this.byHash.get(snapshot.hash) === id
+        ) {
+            this.byHash.delete(snapshot.hash);
+        }
+
+        this.updateLatest();
+
+        this.metrics.deleted++;
+
+        return true;
+    }
+
+    /*
+    ==========================================
+    CLEANUP
+    ==========================================
+    */
+
+    cleanup(keep = 100) {
+
+        if (
+            !Number.isSafeInteger(keep) ||
+            keep < 0
+        ) {
+            throw new Error(
+                "Invalid snapshot retention count"
+            );
+        }
+
+        const snapshots = this.list();
+
+        if (snapshots.length <= keep) {
+            return 0;
+        }
+
+        const remove =
+            snapshots.slice(keep);
+
+        for (const snapshot of remove) {
+
+            this.delete(snapshot.id);
+        }
+
+        return remove.length;
+    }
+
+    /*
+    ==========================================
+    STORAGE
+    ==========================================
+    */
+
+    async persist(snapshot) {
 
         if (!this.storage) {
-
-            return;
+            return false;
         }
 
         await this.storage.set(
 
-            "sync.state",
+            `snapshot:${snapshot.height}`,
 
-            {
-
-                height:
-                    this.currentHeight,
-
-                hash:
-                    this.lastHash,
-
-                updatedAt:
-                    Date.now()
-
-            }
-
-        );
-
-    }
-
-    /*
-    ==========================================
-    NETWORK HEIGHT
-    ==========================================
-    */
-
-    async updateNetworkHeight() {
-
-        this.networkHeight =
-
-            await this.chain.height();
-
-        return this.networkHeight;
-
-    }
-
-    /*
-    ==========================================
-    CATCH UP
-    ==========================================
-    */
-
-    async catchUp() {
-
-        await this.updateNetworkHeight();
-
-        if (
-
-            this.currentHeight >=
-            this.networkHeight
-
-        ) {
-
-            return 0;
-        }
-
-        let processed = 0;
-
-        for (
-
-            let height =
-                this.currentHeight + 1;
-
-            height <= this.networkHeight;
-
-            height++
-
-        ) {
-
-            const block =
-
-                await this.chain.getBlock(
-                    height
-                );
-
-            if (!block) {
-
-                continue;
-            }
-
-            await this.processBlock(
-                block
-            );
-
-            processed++;
-
-        }
-
-        return processed;
-
-    }
-
-    /*
-    ==========================================
-    PROCESS BLOCK
-    ==========================================
-    */
-
-    async processBlock(
-        block
-    ) {
-
-        await this.detectReorg(
-            block
-        );
-
-        if (this.queue) {
-
-            await this.queue.push({
-
-                type:
-                    "INDEX_BLOCK",
-
-                block
-
-            });
-
-        }
-
-        else {
-
-            await this.indexer.indexBlock(
-                block
-            );
-
-        }
-
-        this.currentHeight =
-            block.height;
-
-        this.lastHash =
-            block.hash;
-
-        this.metrics.syncedBlocks++;
-
-        this.metrics.lastSyncAt =
-            Date.now();
-
-        await this.saveState();
-
-        this.emit(
-            "block.synced",
-            {
-                height:
-                    block.height,
-
-                hash:
-                    block.hash
-            }
+            this.clone(snapshot)
         );
 
         return true;
-
-    }
-
-    /*
-    ==========================================
-    REORG DETECTION
-    ==========================================
-    */
-
-    async detectReorg(
-        block
-    ) {
-
-        if (
-
-            !this.lastHash
-
-        ) {
-
-            return false;
-        }
-
-        if (
-
-            block.previousHash !==
-            this.lastHash
-
-        ) {
-
-            this.metrics.reorgs++;
-
-            this.emit(
-                "chain.reorg",
-                {
-                    expected:
-                        this.lastHash,
-
-                    received:
-                        block.previousHash,
-
-                    height:
-                        block.height
-                }
-            );
-
-            await this.handleReorg(
-                block
-            );
-
-            return true;
-        }
-
-        return false;
-
-    }
-
-    /*
-    ==========================================
-    HANDLE REORG
-    ==========================================
-    */
-
-    async handleReorg(
-        block
-    ) {
-
-        const rollbackDepth =
-
-            this.config
-                ?.INDEXER
-                ?.REORG_DEPTH ||
-
-            20;
-
-        this.currentHeight =
-
-            Math.max(
-                0,
-                block.height -
-                rollbackDepth
-            );
-
-        this.lastHash = null;
-
-        await this.saveState();
-
-        this.emit(
-            "reorg.rollback",
-            {
-                rollbackDepth,
-                newHeight:
-                    this.currentHeight
-            }
-        );
-
-        return true;
-
-    }
-
-    /*
-    ==========================================
-    FULL RESYNC
-    ==========================================
-    */
-
-    async fullResync() {
-
-        this.currentHeight = 0;
-
-        this.lastHash = null;
-
-        await this.saveState();
-
-        await this.catchUp();
-
-        return true;
-
-    }
-
-    /*
-    ==========================================
-    SYNC LOOP
-    ==========================================
-    */
-
-    async sync() {
-
-        if (
-
-            !this.running ||
-            this.syncing
-
-        ) {
-
-            return false;
-        }
-
-        this.syncing = true;
-
-        try {
-
-            this.metrics.syncCycles++;
-
-            await this.catchUp();
-
-            await this.updateCache();
-
-        }
-
-        catch (error) {
-
-            this.metrics.errors++;
-
-            this.emit(
-                "sync.error",
-                error
-            );
-
-        }
-
-        finally {
-
-            this.syncing = false;
-
-        }
-
-        return true;
-
     }
 
     /*
@@ -483,61 +591,156 @@ class SyncEngine extends EventEmitter {
     ==========================================
     */
 
-    async updateCache() {
+    async warmCache() {
 
         if (!this.cache) {
-
-            return;
+            return false;
         }
 
         await this.cache.set(
-
-            "sync.status",
-
-            this.status()
-
+            "snapshots.latest",
+            this.latestSnapshot()
         );
 
+        await this.cache.set(
+            "snapshots.statistics",
+            this.statistics()
+        );
+
+        return true;
     }
 
     /*
     ==========================================
-    STATUS
+    SEARCH
     ==========================================
     */
 
-    status() {
+    search(keyword) {
 
-        return {
+        const query =
+            String(keyword ?? "")
+                .trim()
+                .toLowerCase();
 
-            running:
-                this.running,
+        if (!query) {
+            return [];
+        }
 
-            syncing:
-                this.syncing,
+        return this.list().filter(snapshot => {
 
-            currentHeight:
-                this.currentHeight,
+            return (
+                snapshot.hash.toLowerCase().includes(query) ||
+                String(snapshot.height).includes(query) ||
+                snapshot.id.toLowerCase().includes(query)
+            );
+        });
+    }
 
-            networkHeight:
-                this.networkHeight,
+    /*
+    ==========================================
+    EXPORT
+    ==========================================
+    */
 
-            behind:
+    export() {
 
-                Math.max(
+        return JSON.stringify(
+            this.list(),
+            null,
+            2
+        );
+    }
 
-                    0,
+    /*
+    ==========================================
+    IMPORT
+    ==========================================
+    */
 
-                    this.networkHeight -
-                    this.currentHeight
+    import(data) {
 
-                ),
+        const imported =
+            typeof data === "string"
+                ? JSON.parse(data)
+                : data;
 
-            lastHash:
-                this.lastHash
+        if (!Array.isArray(imported)) {
+            throw new Error(
+                "Snapshot import must be an array"
+            );
+        }
 
-        };
+        const nextSnapshots = new Map();
+        const nextByHeight = new Map();
+        const nextByHash = new Map();
 
+        for (const snapshot of imported) {
+
+            if (
+                !snapshot ||
+                typeof snapshot !== "object" ||
+                typeof snapshot.id !== "string" ||
+                typeof snapshot.hash !== "string"
+            ) {
+                throw new Error(
+                    "Invalid imported snapshot"
+                );
+            }
+
+            const height =
+                this.validateHeight(snapshot.height);
+
+            const calculatedHash =
+                this.calculateHash(snapshot);
+
+            if (calculatedHash !== snapshot.hash) {
+                throw new Error(
+                    `Snapshot integrity check failed: ${snapshot.id}`
+                );
+            }
+
+            if (
+                nextSnapshots.has(snapshot.id) ||
+                nextByHeight.has(height) ||
+                nextByHash.has(snapshot.hash)
+            ) {
+                throw new Error(
+                    "Duplicate snapshot in import data"
+                );
+            }
+
+            const safeSnapshot =
+                this.clone(snapshot);
+
+            nextSnapshots.set(
+                safeSnapshot.id,
+                safeSnapshot
+            );
+
+            nextByHeight.set(
+                height,
+                safeSnapshot.id
+            );
+
+            nextByHash.set(
+                safeSnapshot.hash,
+                safeSnapshot.id
+            );
+        }
+
+        /*
+         * Replace current state only after
+         * every imported snapshot is validated.
+         */
+
+        this.snapshots = nextSnapshots;
+        this.byHeight = nextByHeight;
+        this.byHash = nextByHash;
+
+        this.updateLatest();
+
+        return true;
     }
 
     /*
@@ -550,35 +753,21 @@ class SyncEngine extends EventEmitter {
 
         return {
 
-            syncCycles:
-                this.metrics.syncCycles,
+            snapshots: this.snapshots.size,
 
-            syncedBlocks:
-                this.metrics.syncedBlocks,
+            latestHeight:
+                this.latest?.height ?? 0,
 
-            reorgs:
-                this.metrics.reorgs,
+            created: this.metrics.created,
 
-            errors:
-                this.metrics.errors,
+            restored: this.metrics.restored,
 
-            currentHeight:
-                this.currentHeight,
+            verified: this.metrics.verified,
 
-            networkHeight:
-                this.networkHeight,
+            deleted: this.metrics.deleted,
 
-            uptime:
-
-                this.metrics.startedAt
-
-                    ? Date.now() -
-                      this.metrics.startedAt
-
-                    : 0
-
+            failed: this.metrics.failed
         };
-
     }
 
     /*
@@ -591,31 +780,20 @@ class SyncEngine extends EventEmitter {
 
         return {
 
-            online:
-                this.running,
+            online: true,
 
-            syncing:
-                this.syncing,
+            snapshots: this.snapshots.size,
 
-            currentHeight:
-                this.currentHeight,
+            latestHeight:
+                this.latest?.height ?? 0,
 
-            networkHeight:
-                this.networkHeight,
+            verified: this.metrics.verified,
 
-            syncedBlocks:
-                this.metrics.syncedBlocks,
+            failed: this.metrics.failed,
 
-            errors:
-                this.metrics.errors,
-
-            timestamp:
-                Date.now()
-
+            timestamp: Date.now()
         };
-
     }
-
 }
 
-module.exports = SyncEngine;
+module.exports = SnapshotsIndex;
