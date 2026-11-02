@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 SNAPSHOT ENGINE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -14,41 +15,274 @@ class SnapshotsIndex {
 
     constructor(options = {}) {
 
-        this.storage =
-            options.storage;
+        this.storage = options.storage || null;
+        this.cache = options.cache || null;
+        this.config = options.config || {};
 
-        this.cache =
-            options.cache;
+        this.snapshots = new Map();
+        this.byHeight = new Map();
+        this.byHash = new Map();
 
-        this.config =
-            options.config || {};
-
-        this.snapshots =
-            new Map();
-
-        this.byHeight =
-            new Map();
-
-        this.byHash =
-            new Map();
-
-        this.latest =
-            null;
+        this.latest = null;
 
         this.metrics = {
-
             created: 0,
-
             restored: 0,
-
             verified: 0,
-
             failed: 0,
-
             deleted: 0
+        };
+    }
 
+    /*
+    ==========================================
+    VALIDATION
+    ==========================================
+    */
+
+    validateHeight(height) {
+
+        const value = Number(height);
+
+        if (
+            !Number.isSafeInteger(value) ||
+            value < 0
+        ) {
+            throw new Error(
+                "Invalid snapshot height"
+            );
+        }
+
+        return value;
+    }
+
+    validateRoot(value, field) {
+
+        if (
+            value !== null &&
+            value !== undefined &&
+            typeof value !== "string"
+        ) {
+            throw new Error(
+                `Invalid snapshot field: ${field}`
+            );
+        }
+
+        return value || null;
+    }
+
+    clone(value) {
+
+        if (typeof structuredClone === "function") {
+            return structuredClone(value);
+        }
+
+        return JSON.parse(
+            JSON.stringify(value)
+        );
+    }
+
+    /*
+    ==========================================
+    CANONICAL SERIALIZATION
+    ==========================================
+    */
+
+    canonicalize(value) {
+
+        if (
+            value === null ||
+            typeof value === "string" ||
+            typeof value === "boolean"
+        ) {
+            return JSON.stringify(value);
+        }
+
+        if (typeof value === "number") {
+
+            if (!Number.isFinite(value)) {
+                throw new Error(
+                    "Snapshot contains a non-finite number"
+                );
+            }
+
+            return JSON.stringify(value);
+        }
+
+        if (Array.isArray(value)) {
+
+            return (
+                "[" +
+                value.map(item =>
+                    this.canonicalize(item)
+                ).join(",") +
+                "]"
+            );
+        }
+
+        if (
+            typeof value !== "object" ||
+            Object.getPrototypeOf(value) !== Object.prototype
+        ) {
+            throw new Error(
+                "Snapshot contains unsupported data"
+            );
+        }
+
+        const keys = Object.keys(value).sort();
+
+        return (
+            "{" +
+            keys.map(key => {
+
+                const item = value[key];
+
+                if (item === undefined) {
+                    throw new Error(
+                        "Snapshot contains undefined values"
+                    );
+                }
+
+                return (
+                    JSON.stringify(key) +
+                    ":" +
+                    this.canonicalize(item)
+                );
+
+            }).join(",") +
+            "}"
+        );
+    }
+
+    /*
+    ==========================================
+    HASH
+    ==========================================
+    */
+
+    calculateHash(snapshot) {
+
+        if (
+            !snapshot ||
+            typeof snapshot !== "object" ||
+            Array.isArray(snapshot)
+        ) {
+            throw new Error(
+                "Invalid snapshot data"
+            );
+        }
+
+        const copy = { ...snapshot };
+
+        delete copy.hash;
+
+        const serialized =
+            this.canonicalize(copy);
+
+        return crypto
+            .createHash("sha256")
+            .update(serialized)
+            .digest("hex");
+    }
+
+    /*
+    ==========================================
+    NORMALIZE
+    ==========================================
+    */
+
+    normalizeSnapshot(state = {}) {
+
+        if (
+            !state ||
+            typeof state !== "object" ||
+            Array.isArray(state)
+        ) {
+            throw new Error(
+                "Snapshot state must be an object"
+            );
+        }
+
+        const metadata =
+            state.metadata === undefined
+                ? {}
+                : state.metadata;
+
+        if (
+            !metadata ||
+            typeof metadata !== "object" ||
+            Array.isArray(metadata)
+        ) {
+            throw new Error(
+                "Snapshot metadata must be an object"
+            );
+        }
+
+        const snapshot = {
+
+            id: crypto.randomUUID(),
+
+            height: this.validateHeight(
+                state.height ?? 0
+            ),
+
+            blockHash:
+                this.validateRoot(
+                    state.blockHash,
+                    "blockHash"
+                ),
+
+            stateRoot:
+                this.validateRoot(
+                    state.stateRoot,
+                    "stateRoot"
+                ),
+
+            validatorRoot:
+                this.validateRoot(
+                    state.validatorRoot,
+                    "validatorRoot"
+                ),
+
+            accountRoot:
+                this.validateRoot(
+                    state.accountRoot,
+                    "accountRoot"
+                ),
+
+            transactionRoot:
+                this.validateRoot(
+                    state.transactionRoot,
+                    "transactionRoot"
+                ),
+
+            treasuryRoot:
+                this.validateRoot(
+                    state.treasuryRoot,
+                    "treasuryRoot"
+                ),
+
+            governanceRoot:
+                this.validateRoot(
+                    state.governanceRoot,
+                    "governanceRoot"
+                ),
+
+            tokenRoot:
+                this.validateRoot(
+                    state.tokenRoot,
+                    "tokenRoot"
+                ),
+
+            metadata: this.clone(metadata),
+
+            createdAt: Date.now()
         };
 
+        snapshot.hash =
+            this.calculateHash(snapshot);
+
+        return snapshot;
     }
 
     /*
@@ -59,52 +293,22 @@ class SnapshotsIndex {
 
     async create(state = {}) {
 
-        const snapshot = {
+        const snapshot =
+            this.normalizeSnapshot(state);
 
-            id:
-                crypto.randomUUID(),
-
-            height:
-                Number(
-                    state.height || 0
-                ),
-
-            blockHash:
-                state.blockHash || null,
-
-            stateRoot:
-                state.stateRoot || null,
-
-            validatorRoot:
-                state.validatorRoot || null,
-
-            accountRoot:
-                state.accountRoot || null,
-
-            transactionRoot:
-                state.transactionRoot || null,
-
-            treasuryRoot:
-                state.treasuryRoot || null,
-
-            governanceRoot:
-                state.governanceRoot || null,
-
-            tokenRoot:
-                state.tokenRoot || null,
-
-            metadata:
-                state.metadata || {},
-
-            createdAt:
-                Date.now()
-
-        };
-
-        snapshot.hash =
-            this.calculateHash(
-                snapshot
+        if (
+            this.byHeight.has(snapshot.height)
+        ) {
+            throw new Error(
+                "A snapshot already exists at this height"
             );
+        }
+
+        /*
+         * Persist before modifying memory.
+         */
+
+        await this.persist(snapshot);
 
         this.snapshots.set(
             snapshot.id,
@@ -121,17 +325,11 @@ class SnapshotsIndex {
             snapshot.id
         );
 
-        this.latest =
-            snapshot;
+        this.updateLatest();
 
         this.metrics.created++;
 
-        await this.persist(
-            snapshot
-        );
-
-        return snapshot;
-
+        return this.clone(snapshot);
     }
 
     /*
@@ -142,21 +340,22 @@ class SnapshotsIndex {
 
     async restore(id) {
 
-        const snapshot =
-            this.get(id);
+        const snapshot = this.get(id);
 
         if (!snapshot) {
 
             this.metrics.failed++;
 
             return null;
+        }
 
+        if (!this.verify(id)) {
+            return null;
         }
 
         this.metrics.restored++;
 
-        return snapshot;
-
+        return this.clone(snapshot);
     }
 
     /*
@@ -167,41 +366,37 @@ class SnapshotsIndex {
 
     verify(id) {
 
-        const snapshot =
-            this.get(id);
+        const snapshot = this.get(id);
 
         if (!snapshot) {
+            return false;
+        }
+
+        try {
+
+            const calculated =
+                this.calculateHash(snapshot);
+
+            const valid =
+                calculated === snapshot.hash;
+
+            if (valid) {
+
+                this.metrics.verified++;
+
+                return true;
+            }
+
+            this.metrics.failed++;
 
             return false;
 
+        } catch (error) {
+
+            this.metrics.failed++;
+
+            return false;
         }
-
-        const hash =
-            this.calculateHash({
-
-                ...snapshot,
-
-                hash: undefined
-
-            });
-
-        if (
-
-            hash ===
-            snapshot.hash
-
-        ) {
-
-            this.metrics.verified++;
-
-            return true;
-
-        }
-
-        this.metrics.failed++;
-
-        return false;
-
     }
 
     /*
@@ -212,30 +407,28 @@ class SnapshotsIndex {
 
     get(id) {
 
-        return this.snapshots.get(
-            id
-        ) || null;
+        const snapshot =
+            this.snapshots.get(id);
 
+        return snapshot
+            ? this.clone(snapshot)
+            : null;
     }
 
-    byBlockHeight(
-        height
-    ) {
+    byBlockHeight(height) {
+
+        const normalized =
+            Number(height);
 
         const id =
-            this.byHeight.get(
-                Number(height)
-            );
+            this.byHeight.get(normalized);
 
         return id
             ? this.get(id)
             : null;
-
     }
 
-    bySnapshotHash(
-        hash
-    ) {
+    bySnapshotHash(hash) {
 
         const id =
             this.byHash.get(hash);
@@ -243,13 +436,36 @@ class SnapshotsIndex {
         return id
             ? this.get(id)
             : null;
-
     }
 
     latestSnapshot() {
 
-        return this.latest;
+        return this.latest
+            ? this.clone(this.latest)
+            : null;
+    }
 
+    /*
+    ==========================================
+    LATEST SNAPSHOT
+    ==========================================
+    */
+
+    updateLatest() {
+
+        let latest = null;
+
+        for (const snapshot of this.snapshots.values()) {
+
+            if (
+                !latest ||
+                snapshot.height > latest.height
+            ) {
+                latest = snapshot;
+            }
+        }
+
+        this.latest = latest;
     }
 
     /*
@@ -261,20 +477,20 @@ class SnapshotsIndex {
     list() {
 
         return Array.from(
-
             this.snapshots.values()
-
         )
+        .sort((a, b) => {
 
-        .sort(
+            if (b.height !== a.height) {
+                return b.height - a.height;
+            }
 
-            (a, b) =>
+            return b.createdAt - a.createdAt;
 
-                b.height -
-                a.height
-
+        })
+        .map(snapshot =>
+            this.clone(snapshot)
         );
-
     }
 
     /*
@@ -286,28 +502,31 @@ class SnapshotsIndex {
     delete(id) {
 
         const snapshot =
-            this.get(id);
+            this.snapshots.get(id);
 
         if (!snapshot) {
-
             return false;
-
         }
 
-        this.byHeight.delete(
-            snapshot.height
-        );
-
-        this.byHash.delete(
-            snapshot.hash
-        );
-
         this.snapshots.delete(id);
+
+        if (
+            this.byHeight.get(snapshot.height) === id
+        ) {
+            this.byHeight.delete(snapshot.height);
+        }
+
+        if (
+            this.byHash.get(snapshot.hash) === id
+        ) {
+            this.byHash.delete(snapshot.hash);
+        }
+
+        this.updateLatest();
 
         this.metrics.deleted++;
 
         return true;
-
     }
 
     /*
@@ -316,45 +535,32 @@ class SnapshotsIndex {
     ==========================================
     */
 
-    cleanup(
-        keep = 100
-    ) {
-
-        const snapshots =
-            this.list();
+    cleanup(keep = 100) {
 
         if (
-
-            snapshots.length <=
-            keep
-
+            !Number.isSafeInteger(keep) ||
+            keep < 0
         ) {
+            throw new Error(
+                "Invalid snapshot retention count"
+            );
+        }
 
+        const snapshots = this.list();
+
+        if (snapshots.length <= keep) {
             return 0;
-
         }
 
         const remove =
-            snapshots.slice(
-                keep
-            );
+            snapshots.slice(keep);
 
-        for (
+        for (const snapshot of remove) {
 
-            const snapshot
-
-            of remove
-
-        ) {
-
-            this.delete(
-                snapshot.id
-            );
-
+            this.delete(snapshot.id);
         }
 
         return remove.length;
-
     }
 
     /*
@@ -363,23 +569,20 @@ class SnapshotsIndex {
     ==========================================
     */
 
-    async persist(
-        snapshot
-    ) {
+    async persist(snapshot) {
 
         if (!this.storage) {
-
-            return;
+            return false;
         }
 
         await this.storage.set(
 
             `snapshot:${snapshot.height}`,
 
-            snapshot
-
+            this.clone(snapshot)
         );
 
+        return true;
     }
 
     /*
@@ -391,64 +594,20 @@ class SnapshotsIndex {
     async warmCache() {
 
         if (!this.cache) {
-
-            return;
+            return false;
         }
 
         await this.cache.set(
-
             "snapshots.latest",
-
-            this.latest
-
+            this.latestSnapshot()
         );
 
         await this.cache.set(
-
             "snapshots.statistics",
-
             this.statistics()
-
         );
 
-    }
-
-    /*
-    ==========================================
-    HASH
-    ==========================================
-    */
-
-    calculateHash(
-        snapshot
-    ) {
-
-        const copy = {
-
-            ...snapshot
-
-        };
-
-        delete copy.hash;
-
-        return crypto
-
-            .createHash(
-                "sha256"
-            )
-
-            .update(
-
-                JSON.stringify(
-                    copy
-                )
-
-            )
-
-            .digest(
-                "hex"
-            );
-
+        return true;
     }
 
     /*
@@ -457,37 +616,25 @@ class SnapshotsIndex {
     ==========================================
     */
 
-    search(
-        keyword
-    ) {
+    search(keyword) {
 
-        keyword =
-            String(
-                keyword
-            ).toLowerCase();
+        const query =
+            String(keyword ?? "")
+                .trim()
+                .toLowerCase();
 
-        return this.list()
+        if (!query) {
+            return [];
+        }
 
-            .filter(
+        return this.list().filter(snapshot => {
 
-                snapshot =>
-
-                    snapshot.hash
-                        .toLowerCase()
-                        .includes(keyword)
-
-                    ||
-
-                    String(
-                        snapshot.height
-                    )
-
-                    .includes(
-                        keyword
-                    )
-
+            return (
+                snapshot.hash.toLowerCase().includes(query) ||
+                String(snapshot.height).includes(query) ||
+                snapshot.id.toLowerCase().includes(query)
             );
-
+        });
     }
 
     /*
@@ -499,15 +646,10 @@ class SnapshotsIndex {
     export() {
 
         return JSON.stringify(
-
             this.list(),
-
             null,
-
             2
-
         );
-
     }
 
     /*
@@ -518,46 +660,87 @@ class SnapshotsIndex {
 
     import(data) {
 
-        const snapshots =
-            JSON.parse(data);
+        const imported =
+            typeof data === "string"
+                ? JSON.parse(data)
+                : data;
 
-        for (
-
-            const snapshot
-
-            of snapshots
-
-        ) {
-
-            this.snapshots.set(
-                snapshot.id,
-                snapshot
-            );
-
-            this.byHeight.set(
-                snapshot.height,
-                snapshot.id
-            );
-
-            this.byHash.set(
-                snapshot.hash,
-                snapshot.id
+        if (!Array.isArray(imported)) {
+            throw new Error(
+                "Snapshot import must be an array"
             );
         }
 
-        if (
+        const nextSnapshots = new Map();
+        const nextByHeight = new Map();
+        const nextByHash = new Map();
 
-            snapshots.length
+        for (const snapshot of imported) {
 
-        ) {
+            if (
+                !snapshot ||
+                typeof snapshot !== "object" ||
+                typeof snapshot.id !== "string" ||
+                typeof snapshot.hash !== "string"
+            ) {
+                throw new Error(
+                    "Invalid imported snapshot"
+                );
+            }
 
-            this.latest =
-                snapshots[0];
+            const height =
+                this.validateHeight(snapshot.height);
 
+            const calculatedHash =
+                this.calculateHash(snapshot);
+
+            if (calculatedHash !== snapshot.hash) {
+                throw new Error(
+                    `Snapshot integrity check failed: ${snapshot.id}`
+                );
+            }
+
+            if (
+                nextSnapshots.has(snapshot.id) ||
+                nextByHeight.has(height) ||
+                nextByHash.has(snapshot.hash)
+            ) {
+                throw new Error(
+                    "Duplicate snapshot in import data"
+                );
+            }
+
+            const safeSnapshot =
+                this.clone(snapshot);
+
+            nextSnapshots.set(
+                safeSnapshot.id,
+                safeSnapshot
+            );
+
+            nextByHeight.set(
+                height,
+                safeSnapshot.id
+            );
+
+            nextByHash.set(
+                safeSnapshot.hash,
+                safeSnapshot.id
+            );
         }
+
+        /*
+         * Replace current state only after
+         * every imported snapshot is validated.
+         */
+
+        this.snapshots = nextSnapshots;
+        this.byHeight = nextByHeight;
+        this.byHash = nextByHash;
+
+        this.updateLatest();
 
         return true;
-
     }
 
     /*
@@ -570,31 +753,21 @@ class SnapshotsIndex {
 
         return {
 
-            snapshots:
-                this.snapshots.size,
+            snapshots: this.snapshots.size,
 
             latestHeight:
+                this.latest?.height ?? 0,
 
-                this.latest
-                    ?.height || 0,
+            created: this.metrics.created,
 
-            created:
-                this.metrics.created,
+            restored: this.metrics.restored,
 
-            restored:
-                this.metrics.restored,
+            verified: this.metrics.verified,
 
-            verified:
-                this.metrics.verified,
+            deleted: this.metrics.deleted,
 
-            deleted:
-                this.metrics.deleted,
-
-            failed:
-                this.metrics.failed
-
+            failed: this.metrics.failed
         };
-
     }
 
     /*
@@ -609,24 +782,18 @@ class SnapshotsIndex {
 
             online: true,
 
-            snapshots:
-                this.snapshots.size,
+            snapshots: this.snapshots.size,
 
             latestHeight:
+                this.latest?.height ?? 0,
 
-                this.latest
-                    ?.height || 0,
+            verified: this.metrics.verified,
 
-            verified:
-                this.metrics.verified,
+            failed: this.metrics.failed,
 
-            timestamp:
-                Date.now()
-
+            timestamp: Date.now()
         };
-
     }
-
 }
 
 module.exports = SnapshotsIndex;
