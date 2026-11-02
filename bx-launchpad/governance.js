@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 LAUNCHPAD GOVERNANCE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,120 @@ class LaunchpadGovernance {
 
     constructor() {
 
-        this.governance =
-            {};
+        this.version = "4.2.0";
+
+        this.governance = Object.create(null);
+
+    }
+
+    /*
+    ==========================================
+    VALIDATION
+    ==========================================
+    */
+
+    validateAPI() {
+
+        if (
+            typeof LaunchpadAPI === "undefined" ||
+            !LaunchpadAPI ||
+            typeof LaunchpadAPI.request !== "function"
+        ) {
+
+            throw new Error(
+                "LaunchpadAPI is not available"
+            );
+
+        }
+
+        return true;
+
+    }
+
+    validateGovernance(data) {
+
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+
+            throw new TypeError(
+                "Invalid governance response"
+            );
+
+        }
+
+        return true;
+
+    }
+
+    validateData(data) {
+
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+
+            throw new TypeError(
+                "Governance data must be an object"
+            );
+
+        }
+
+        return true;
+
+    }
+
+    validateId(id) {
+
+        if (
+            id === undefined ||
+            id === null ||
+            !String(id).trim()
+        ) {
+
+            throw new TypeError(
+                "Proposal ID is required"
+            );
+
+        }
+
+        return encodeURIComponent(
+            String(id)
+        );
+
+    }
+
+    validateKey(key) {
+
+        if (
+            typeof key !== "string" ||
+            !key.trim()
+        ) {
+
+            throw new TypeError(
+                "Governance key must be a non-empty string"
+            );
+
+        }
+
+        if (
+            [
+                "__proto__",
+                "prototype",
+                "constructor"
+            ].includes(key)
+        ) {
+
+            throw new Error(
+                "Invalid governance key"
+            );
+
+        }
+
+        return key;
 
     }
 
@@ -25,15 +138,19 @@ class LaunchpadGovernance {
 
     async load() {
 
-        this.governance =
+        this.validateAPI();
 
-            await LaunchpadAPI.request(
+        const data = await LaunchpadAPI.request(
+            "GET",
+            "/governance"
+        );
 
-                "GET",
+        this.validateGovernance(data);
 
-                "/governance"
-
-            );
+        this.governance = Object.assign(
+            Object.create(null),
+            data
+        );
 
         return this.governance;
 
@@ -59,7 +176,54 @@ class LaunchpadGovernance {
 
     details() {
 
-        return this.governance;
+        return Object.assign(
+            Object.create(null),
+            this.governance
+        );
+
+    }
+
+    /*
+    ==========================================
+    GET
+    ==========================================
+    */
+
+    get(key, fallback = undefined) {
+
+        this.validateKey(key);
+
+        return Object.prototype.hasOwnProperty.call(
+            this.governance,
+            key
+        )
+            ? this.governance[key]
+            : fallback;
+
+    }
+
+    /*
+    ==========================================
+    SET
+    ==========================================
+    */
+
+    set(key, value) {
+
+        this.validateKey(key);
+
+        Object.defineProperty(
+            this.governance,
+            key,
+            {
+                value,
+                enumerable: true,
+                configurable: true,
+                writable: true
+            }
+        );
+
+        return value;
 
     }
 
@@ -71,12 +235,11 @@ class LaunchpadGovernance {
 
     async proposals() {
 
+        this.validateAPI();
+
         return LaunchpadAPI.request(
-
             "GET",
-
             "/governance/proposals"
-
         );
 
     }
@@ -89,12 +252,13 @@ class LaunchpadGovernance {
 
     async proposal(id) {
 
+        this.validateAPI();
+
+        const proposalId = this.validateId(id);
+
         return LaunchpadAPI.request(
-
             "GET",
-
-            `/governance/proposals/${id}`
-
+            `/governance/proposals/${proposalId}`
         );
 
     }
@@ -107,14 +271,14 @@ class LaunchpadGovernance {
 
     async create(data = {}) {
 
+        this.validateAPI();
+
+        this.validateData(data);
+
         return LaunchpadAPI.request(
-
             "POST",
-
             "/governance/proposals",
-
             data
-
         );
 
     }
@@ -127,14 +291,16 @@ class LaunchpadGovernance {
 
     async vote(id, data = {}) {
 
+        this.validateAPI();
+
+        const proposalId = this.validateId(id);
+
+        this.validateData(data);
+
         return LaunchpadAPI.request(
-
             "POST",
-
-            `/governance/proposals/${id}/vote`,
-
+            `/governance/proposals/${proposalId}/vote`,
             data
-
         );
 
     }
@@ -147,12 +313,11 @@ class LaunchpadGovernance {
 
     async treasury() {
 
+        this.validateAPI();
+
         return LaunchpadAPI.request(
-
             "GET",
-
             "/governance/treasury"
-
         );
 
     }
@@ -165,12 +330,11 @@ class LaunchpadGovernance {
 
     async members() {
 
+        this.validateAPI();
+
         return LaunchpadAPI.request(
-
             "GET",
-
             "/governance/members"
-
         );
 
     }
@@ -183,12 +347,11 @@ class LaunchpadGovernance {
 
     async statistics() {
 
+        this.validateAPI();
+
         return LaunchpadAPI.request(
-
             "GET",
-
             "/governance/statistics"
-
         );
 
     }
@@ -201,8 +364,7 @@ class LaunchpadGovernance {
 
     reset() {
 
-        this.governance =
-            {};
+        this.governance = Object.create(null);
 
         return true;
 
@@ -216,19 +378,33 @@ class LaunchpadGovernance {
 
     health() {
 
+        let apiAvailable = false;
+
+        try {
+
+            apiAvailable = (
+                typeof LaunchpadAPI !== "undefined" &&
+                !!LaunchpadAPI &&
+                typeof LaunchpadAPI.request === "function"
+            );
+
+        } catch (error) {
+
+            apiAvailable = false;
+
+        }
+
         return {
 
-            module:
+            module: "governance",
 
-                "governance",
+            version: this.version,
 
-            loaded:
+            loaded: Object.keys(
+                this.governance
+            ).length,
 
-                Object.keys(
-
-                    this.governance
-
-                ).length
+            apiAvailable
 
         };
 
@@ -236,4 +412,30 @@ class LaunchpadGovernance {
 
 }
 
-window.LaunchpadGovernance = new LaunchpadGovernance();
+/*
+====================================================
+GLOBAL INSTANCE
+====================================================
+*/
+
+const launchpadGovernance =
+    new LaunchpadGovernance();
+
+if (typeof window !== "undefined") {
+
+    window.LaunchpadGovernance =
+        launchpadGovernance;
+
+}
+
+/*
+====================================================
+COMMONJS EXPORT
+====================================================
+*/
+
+if (typeof module !== "undefined" && module.exports) {
+
+    module.exports = launchpadGovernance;
+
+}
