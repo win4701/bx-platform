@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 INDEXER ENGINE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -13,64 +14,129 @@ const EventEmitter = require("events");
 class IndexerEngine extends EventEmitter {
 
     constructor(options = {}) {
-
         super();
 
-        this.blocks =
-            options.blocks;
+        this.blocks = options.blocks || null;
+        this.transactions = options.transactions || null;
+        this.wallets = options.wallets || null;
+        this.validators = options.validators || null;
 
-        this.transactions =
-            options.transactions;
+        this.chain = options.chain || null;
 
-        this.wallets =
-            options.wallets;
+        this.cache = options.cache || null;
+        this.queue = options.queue || null;
+        this.snapshots = options.snapshots || null;
 
-        this.validators =
-            options.validators;
-
-        this.chain =
-            options.chain;
-
-        this.cache =
-            options.cache || null;
-
-        this.queue =
-            options.queue || null;
-
-        this.snapshots =
-            options.snapshots || null;
-
-        this.config =
-            options.config || {};
+        this.config = options.config || {};
 
         this.running = false;
-
         this.syncing = false;
+        this.stopping = false;
+
+        this.syncPromise = null;
 
         this.lastIndexedHeight = 0;
-
         this.lastIndexedHash = null;
 
         this.metrics = {
-
             indexedBlocks: 0,
-
             indexedTransactions: 0,
-
             indexedWallets: 0,
-
             indexedValidators: 0,
 
             reorgs: 0,
-
             errors: 0,
 
             startedAt: null,
-
-            lastIndexedAt: null
-
+            stoppedAt: null,
+            lastIndexedAt: null,
+            lastErrorAt: null
         };
+    }
 
+    /*
+    ==========================================
+    CONFIGURATION
+    ==========================================
+    */
+
+    getConfig(section, key, fallback) {
+        const value =
+            this.config &&
+            this.config[section] &&
+            this.config[section][key];
+
+        return value === undefined || value === null
+            ? fallback
+            : value;
+    }
+
+    isIndexerEnabled() {
+        return this.getConfig(
+            "INDEXER",
+            "ENABLED",
+            true
+        ) !== false;
+    }
+
+    isSyncEnabled() {
+        return this.getConfig(
+            "SYNC",
+            "ENABLED",
+            true
+        ) !== false;
+    }
+
+    /*
+    ==========================================
+    VALIDATION
+    ==========================================
+    */
+
+    requireMethod(target, method, name) {
+        if (
+            !target ||
+            typeof target[method] !== "function"
+        ) {
+            throw new Error(
+                `Indexer requires ${name}.${method}().`
+            );
+        }
+    }
+
+    validateBlock(block) {
+        if (
+            !block ||
+            typeof block !== "object" ||
+            Array.isArray(block)
+        ) {
+            throw new Error("Invalid block object.");
+        }
+
+        if (
+            !Number.isSafeInteger(block.height) ||
+            block.height <= 0
+        ) {
+            throw new Error("Invalid block height.");
+        }
+
+        if (
+            typeof block.hash !== "string" ||
+            block.hash.length === 0
+        ) {
+            throw new Error("Invalid block hash.");
+        }
+
+        if (
+            block.transactions !== undefined &&
+            !Array.isArray(block.transactions)
+        ) {
+            throw new Error(
+                "Block transactions must be an array."
+            );
+        }
+
+        return true;
     }
 
     /*
@@ -80,24 +146,25 @@ class IndexerEngine extends EventEmitter {
     */
 
     async start() {
-
         if (this.running) {
-
             return true;
+        }
 
+        if (!this.isIndexerEnabled()) {
+            throw new Error("Indexer is disabled by configuration.");
         }
 
         this.running = true;
+        this.stopping = false;
 
-        this.metrics.startedAt =
-            Date.now();
+        this.metrics.startedAt = Date.now();
+        this.metrics.stoppedAt = null;
 
-        this.emit(
-            "indexer.started"
-        );
+        this.emit("indexer.started", {
+            timestamp: this.metrics.startedAt
+        });
 
         return true;
-
     }
 
     /*
@@ -107,15 +174,36 @@ class IndexerEngine extends EventEmitter {
     */
 
     async stop() {
+        if (!this.running && !this.syncing) {
+            return true;
+        }
 
+        this.stopping = true;
         this.running = false;
 
-        this.emit(
-            "indexer.stopped"
-        );
+        /*
+         * Wait for an active sync cycle to finish.
+         * The current block is not forcibly interrupted.
+         */
+
+        if (this.syncPromise) {
+            try {
+                await this.syncPromise;
+            } catch (_) {
+                // The original sync error is already emitted.
+            }
+        }
+
+        this.syncing = false;
+        this.stopping = false;
+
+        this.metrics.stoppedAt = Date.now();
+
+        this.emit("indexer.stopped", {
+            timestamp: this.metrics.stoppedAt
+        });
 
         return true;
-
     }
 
     /*
@@ -125,60 +213,126 @@ class IndexerEngine extends EventEmitter {
     */
 
     async sync() {
-
-        if (this.syncing) {
-
-            return false;
-
+        if (!this.running) {
+            throw new Error("Indexer is not running.");
         }
 
-        this.syncing = true;
+        if (this.stopping) {
+            return false;
+        }
+
+        if (!this.isSyncEnabled()) {
+            return false;
+        }
+
+        if (this.syncPromise) {
+            return false;
+        }
+
+        this.requireMethod(
+            this.chain,
+            "height",
+            "chain"
+        );
+
+        this.requireMethod(
+            this.chain,
+            "getBlock",
+            "chain"
+        );
+
+        this.syncPromise = this.executeSync();
 
         try {
+            return await this.syncPromise;
+        } finally {
+            this.syncPromise = null;
+            this.syncing = false;
+        }
+    }
 
+    async executeSync() {
+        this.syncing = true;
+
+        this.emit("sync.started", {
+            height: this.lastIndexedHeight
+        });
+
+        try {
             const chainHeight =
+                await this.chain.height();
 
-                await this.chain
-                    .height();
-
-            for (
-
-                let height =
-                    this.lastIndexedHeight + 1;
-
-                height <= chainHeight;
-
-                height++
-
+            if (
+                !Number.isSafeInteger(chainHeight) ||
+                chainHeight < 0
             ) {
-
-                const block =
-
-                    await this.chain
-                        .getBlock(
-                            height
-                        );
-
-                if (!block) {
-
-                    continue;
-
-                }
-
-                await this.indexBlock(
-                    block
+                throw new Error(
+                    "Chain returned an invalid height."
                 );
-
             }
 
-        } finally {
+            const maxBlocks = this.getConfig(
+                "SYNC",
+                "MAX_BLOCKS_PER_CYCLE",
+                Number.MAX_SAFE_INTEGER
+            );
 
-            this.syncing = false;
+            const endHeight = Math.min(
+                chainHeight,
+                this.lastIndexedHeight + maxBlocks
+            );
 
+            for (
+                let height = this.lastIndexedHeight + 1;
+                height <= endHeight;
+                height++
+            ) {
+                if (this.stopping || !this.running) {
+                    break;
+                }
+
+                const block =
+                    await this.chain.getBlock(height);
+
+                if (!block) {
+                    throw new Error(
+                        `Missing block at height ${height}.`
+                    );
+                }
+
+                this.validateBlock(block);
+
+                if (block.height !== height) {
+                    throw new Error(
+                        `Expected block ${height}, received ${block.height}.`
+                    );
+                }
+
+                await this.indexBlock(block);
+            }
+
+            const result = {
+                success: true,
+                indexedHeight: this.lastIndexedHeight,
+                chainHeight,
+                timestamp: Date.now()
+            };
+
+            this.emit("sync.completed", result);
+
+            return result;
+
+        } catch (error) {
+            this.recordError(error);
+
+            this.emit("sync.failed", {
+                message: error.message,
+                height: this.lastIndexedHeight,
+                timestamp: Date.now()
+            });
+
+            throw error;
         }
-
-        return true;
-
     }
 
     /*
@@ -187,80 +341,109 @@ class IndexerEngine extends EventEmitter {
     ==========================================
     */
 
-    async indexBlock(
-        block
-    ) {
+    async indexBlock(block) {
+        this.validateBlock(block);
 
-        await this.blocks.index(
-            block
+        this.requireMethod(
+            this.blocks,
+            "index",
+            "blocks"
         );
 
-        this.metrics.indexedBlocks++;
+        const expectedHeight =
+            this.lastIndexedHeight + 1;
 
-        this.lastIndexedHeight =
-            block.height;
-
-        this.lastIndexedHash =
-            block.hash;
-
-        this.metrics.lastIndexedAt =
-            Date.now();
-
-        if (
-
-            Array.isArray(
-                block.transactions
-            )
-
-        ) {
-
-            for (
-
-                const tx
-
-                of
-
-                block.transactions
-
-            ) {
-
-                await this.indexTransaction(
-                    tx,
-                    block
-                );
-
-            }
-
+        if (block.height !== expectedHeight) {
+            throw new Error(
+                `Expected block height ${expectedHeight}, received ${block.height}.`
+            );
         }
 
-        if (
+        /*
+         * Detect a possible fork before indexing.
+         * Detection does not perform rollback.
+         */
 
-            block.validator
+        const reorgDetected =
+            await this.detectReorg(block);
 
-        ) {
+        if (reorgDetected) {
+            this.emit("indexer.reorg-detected", {
+                height: block.height,
+                previousHash: block.previousHash,
+                expectedHash: this.lastIndexedHash
+            });
 
+            if (
+                this.getConfig(
+                    "SYNC",
+                    "FORK_RECOVERY",
+                    false
+                )
+            ) {
+                this.emit("indexer.reorg-recovery-required", {
+                    height: block.height,
+                    message: "Automatic rollback is not implemented."
+                });
+            }
+
+            throw new Error(
+                `Chain reorganization detected at height ${block.height}.`
+            );
+        }
+
+        /*
+         * Index block data.
+         */
+
+        await this.blocks.index(block);
+
+        /*
+         * Index transactions.
+         */
+
+        if (Array.isArray(block.transactions)) {
+            for (const tx of block.transactions) {
+                if (this.stopping) {
+                    throw new Error(
+                        "Indexer stopped during block processing."
+                    );
+                }
+
+                await this.indexTransaction(tx, block);
+            }
+        }
+
+        /*
+         * Index block validator.
+         */
+
+        if (block.validator) {
             await this.indexValidator(
                 block.validator,
                 block
             );
-
         }
+
+        /*
+         * Commit local progress only after all indexing
+         * operations for this block have succeeded.
+         */
+
+        this.lastIndexedHeight = block.height;
+        this.lastIndexedHash = block.hash;
+
+        this.metrics.indexedBlocks++;
+        this.metrics.lastIndexedAt = Date.now();
 
         await this.updateStats();
 
-        this.emit(
-            "block.indexed",
-            {
-                height:
-                    block.height,
-
-                hash:
-                    block.hash
-            }
-        );
+        this.emit("block.indexed", {
+            height: block.height,
+            hash: block.hash
+        });
 
         return true;
-
     }
 
     /*
@@ -269,35 +452,35 @@ class IndexerEngine extends EventEmitter {
     ==========================================
     */
 
-    async indexTransaction(
-        tx,
-        block
-    ) {
+    async indexTransaction(tx, block) {
+        if (!tx || typeof tx !== "object") {
+            throw new Error("Invalid transaction object.");
+        }
 
-        await this.transactions.index(
-            tx,
-            block
+        this.requireMethod(
+            this.transactions,
+            "index",
+            "transactions"
         );
+
+        await this.transactions.index(tx, block);
 
         this.metrics.indexedTransactions++;
 
-        await this.indexWallet(
-            tx.from,
-            tx
-        );
+        if (tx.from) {
+            await this.indexWallet(tx.from, tx);
+        }
 
-        await this.indexWallet(
-            tx.to,
-            tx
-        );
+        if (tx.to && tx.to !== tx.from) {
+            await this.indexWallet(tx.to, tx);
+        }
 
-        this.emit(
-            "transaction.indexed",
-            tx.hash
-        );
+        this.emit("transaction.indexed", {
+            hash: tx.hash || null,
+            blockHeight: block.height
+        });
 
         return true;
-
     }
 
     /*
@@ -306,26 +489,22 @@ class IndexerEngine extends EventEmitter {
     ==========================================
     */
 
-    async indexWallet(
-        address,
-        tx = null
-    ) {
-
+    async indexWallet(address, tx = null) {
         if (!address) {
-
             return false;
-
         }
 
-        await this.wallets.index(
-            address,
-            tx
+        this.requireMethod(
+            this.wallets,
+            "index",
+            "wallets"
         );
+
+        await this.wallets.index(address, tx);
 
         this.metrics.indexedWallets++;
 
         return true;
-
     }
 
     /*
@@ -334,20 +513,22 @@ class IndexerEngine extends EventEmitter {
     ==========================================
     */
 
-    async indexValidator(
-        address,
-        block
-    ) {
+    async indexValidator(address, block) {
+        if (!address) {
+            return false;
+        }
 
-        await this.validators.index(
-            address,
-            block
+        this.requireMethod(
+            this.validators,
+            "index",
+            "validators"
         );
+
+        await this.validators.index(address, block);
 
         this.metrics.indexedValidators++;
 
         return true;
-
     }
 
     /*
@@ -356,25 +537,54 @@ class IndexerEngine extends EventEmitter {
     ==========================================
     */
 
-    async reindex(
-        startHeight = 1
-    ) {
+    async reindex(startHeight = 1) {
+        if (!Number.isSafeInteger(startHeight) || startHeight < 1) {
+            throw new Error(
+                "startHeight must be a positive safe integer."
+            );
+        }
 
-        this.lastIndexedHeight =
-            startHeight - 1;
+        if (this.syncing || this.syncPromise) {
+            throw new Error(
+                "Cannot reindex while synchronization is running."
+            );
+        }
 
-        this.lastIndexedHash =
-            null;
+        if (!this.running) {
+            throw new Error(
+                "Indexer must be running before reindex."
+            );
+        }
+
+        this.lastIndexedHeight = startHeight - 1;
+        this.lastIndexedHash = null;
 
         this.metrics.indexedBlocks = 0;
         this.metrics.indexedTransactions = 0;
         this.metrics.indexedWallets = 0;
         this.metrics.indexedValidators = 0;
 
-        await this.sync();
+        this.emit("indexer.reindex-started", {
+            startHeight
+        });
 
-        return true;
+        try {
+            const result = await this.sync();
 
+            this.emit("indexer.reindex-completed", {
+                height: this.lastIndexedHeight
+            });
+
+            return result;
+
+        } catch (error) {
+            this.emit("indexer.reindex-failed", {
+                message: error.message,
+                height: this.lastIndexedHeight
+            });
+
+            throw error;
+        }
     }
 
     /*
@@ -383,37 +593,36 @@ class IndexerEngine extends EventEmitter {
     ==========================================
     */
 
-    async detectReorg(
-        block
-    ) {
+    async detectReorg(block) {
+        if (!this.lastIndexedHash) {
+            return false;
+        }
 
         if (
-
-            this.lastIndexedHash &&
-            block.previousHash !==
-            this.lastIndexedHash
-
+            typeof block.previousHash !== "string" ||
+            block.previousHash.length === 0
         ) {
+            throw new Error(
+                "Block previousHash is required for reorg detection."
+            );
+        }
 
+        if (block.previousHash !== this.lastIndexedHash) {
             this.metrics.reorgs++;
 
-            this.emit(
-                "chain.reorg",
-                {
-                    expected:
-                        this.lastIndexedHash,
+            this.emit("chain.reorg", {
+                height: block.height,
 
-                    received:
-                        block.previousHash
-                }
-            );
+                expected: this.lastIndexedHash,
+                received: block.previousHash,
+
+                timestamp: Date.now()
+            });
 
             return true;
-
         }
 
         return false;
-
     }
 
     /*
@@ -423,28 +632,26 @@ class IndexerEngine extends EventEmitter {
     */
 
     async createSnapshot() {
-
-        if (
-            !this.snapshots
-        ) {
-
+        if (!this.snapshots) {
             return null;
-
         }
 
-        return this.snapshots.create({
+        this.requireMethod(
+            this.snapshots,
+            "create",
+            "snapshots"
+        );
 
-            height:
-                this.lastIndexedHeight,
+        const snapshot = {
+            height: this.lastIndexedHeight,
+            hash: this.lastIndexedHash,
 
-            hash:
-                this.lastIndexedHash,
+            metrics: this.statistics(),
 
-            metrics:
-                this.metrics
+            timestamp: Date.now()
+        };
 
-        });
-
+        return this.snapshots.create(snapshot);
     }
 
     /*
@@ -454,22 +661,41 @@ class IndexerEngine extends EventEmitter {
     */
 
     async updateStats() {
-
-        if (
-            !this.cache
-        ) {
-
-            return;
+        if (!this.cache) {
+            return false;
         }
 
-        await this.cache.set(
-
-            "indexer:stats",
-
-            this.statistics()
-
+        this.requireMethod(
+            this.cache,
+            "set",
+            "cache"
         );
 
+        await this.cache.set(
+            "indexer:stats",
+            this.statistics()
+        );
+
+        return true;
+    }
+
+    /*
+    ==========================================
+    ERROR HANDLING
+    ==========================================
+    */
+
+    recordError(error) {
+        this.metrics.errors++;
+        this.metrics.lastErrorAt = Date.now();
+
+        this.emit("indexer.error", {
+            message: error && error.message
+                ? error.message
+                : String(error),
+
+            timestamp: this.metrics.lastErrorAt
+        });
     }
 
     /*
@@ -479,23 +705,14 @@ class IndexerEngine extends EventEmitter {
     */
 
     status() {
-
         return {
+            running: this.running,
+            syncing: this.syncing,
+            stopping: this.stopping,
 
-            running:
-                this.running,
-
-            syncing:
-                this.syncing,
-
-            height:
-                this.lastIndexedHeight,
-
-            hash:
-                this.lastIndexedHash
-
+            height: this.lastIndexedHeight,
+            hash: this.lastIndexedHash
         };
-
     }
 
     /*
@@ -505,23 +722,20 @@ class IndexerEngine extends EventEmitter {
     */
 
     statistics() {
+        const startedAt = this.metrics.startedAt;
 
         return {
-
             indexedBlocks:
                 this.metrics.indexedBlocks,
 
             indexedTransactions:
-                this.metrics
-                    .indexedTransactions,
+                this.metrics.indexedTransactions,
 
             indexedWallets:
-                this.metrics
-                    .indexedWallets,
+                this.metrics.indexedWallets,
 
             indexedValidators:
-                this.metrics
-                    .indexedValidators,
+                this.metrics.indexedValidators,
 
             reorgs:
                 this.metrics.reorgs,
@@ -535,17 +749,26 @@ class IndexerEngine extends EventEmitter {
             lastIndexedHash:
                 this.lastIndexedHash,
 
+            startedAt,
+
+            stoppedAt:
+                this.metrics.stoppedAt,
+
+            lastIndexedAt:
+                this.metrics.lastIndexedAt,
+
+            lastErrorAt:
+                this.metrics.lastErrorAt,
+
             uptime:
-
-                this.metrics.startedAt
-
-                    ? Date.now() -
-                      this.metrics.startedAt
-
+                startedAt
+                    ? Math.max(
+                        0,
+                        (this.metrics.stoppedAt || Date.now()) -
+                        startedAt
+                    )
                     : 0
-
         };
-
     }
 
     /*
@@ -555,35 +778,33 @@ class IndexerEngine extends EventEmitter {
     */
 
     health() {
-
         return {
+            online: this.running,
 
-            online:
-                this.running,
-
-            syncing:
-                this.syncing,
+            syncing: this.syncing,
+            stopping: this.stopping,
 
             lastIndexedHeight:
                 this.lastIndexedHeight,
+
+            lastIndexedHash:
+                this.lastIndexedHash,
 
             indexedBlocks:
                 this.metrics.indexedBlocks,
 
             indexedTransactions:
-                this.metrics
-                    .indexedTransactions,
+                this.metrics.indexedTransactions,
 
             errors:
                 this.metrics.errors,
 
-            timestamp:
-                Date.now()
+            lastErrorAt:
+                this.metrics.lastErrorAt,
 
+            timestamp: Date.now()
         };
-
     }
-
 }
 
 module.exports = IndexerEngine;
