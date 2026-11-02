@@ -1,10 +1,11 @@
-"use strict";
+
+'use strict';
 
 /*
 =====================================================
 BXS NETWORK
 NONCE MANAGER
-Version: 3.0.0
+Version: 4.2.0
 =====================================================
 
 Features:
@@ -17,12 +18,24 @@ Features:
 - Reorg rollback support
 - Address cleanup
 - Statistics and health reporting
+
+Compatibility:
+- Preserves public method names
+- Preserves singleton CommonJS export
 =====================================================
 */
 
 class BXNonceManager {
 
     constructor(options = {}) {
+
+        if (
+            !options ||
+            typeof options !== 'object' ||
+            Array.isArray(options)
+        ) {
+            throw new TypeError('INVALID_NONCE_OPTIONS');
+        }
 
         this.config = {
             maxGap: 100,
@@ -57,7 +70,7 @@ class BXNonceManager {
             !Number.isSafeInteger(this.config.maxGap) ||
             this.config.maxGap < 1
         ) {
-            throw new Error("INVALID_MAX_GAP");
+            throw new Error('INVALID_MAX_GAP');
         }
 
         if (
@@ -66,9 +79,43 @@ class BXNonceManager {
             ) ||
             this.config.maxPendingPerAddress < 1
         ) {
-            throw new Error("INVALID_MAX_PENDING");
+            throw new Error('INVALID_MAX_PENDING');
         }
 
+        return true;
+    }
+
+    /* =====================================================
+       SAFE COUNTERS
+    ===================================================== */
+
+    incrementStat(name, amount = 1) {
+
+        if (
+            !Object.prototype.hasOwnProperty.call(
+                this.stats,
+                name
+            )
+        ) {
+            throw new Error('UNKNOWN_NONCE_STAT');
+        }
+
+        if (
+            !Number.isSafeInteger(amount) ||
+            amount < 0
+        ) {
+            throw new RangeError('INVALID_STAT_INCREMENT');
+        }
+
+        const next = this.stats[name] + amount;
+
+        if (!Number.isSafeInteger(next)) {
+            throw new RangeError('NONCE_STAT_OVERFLOW');
+        }
+
+        this.stats[name] = next;
+
+        return next;
     }
 
     /* =====================================================
@@ -78,13 +125,27 @@ class BXNonceManager {
     isValidAddress(address) {
 
         return (
-            typeof address === "string" &&
+            typeof address === 'string' &&
             address.trim().length > 0
         );
 
     }
 
     normalizeNonce(nonce) {
+
+        if (
+            typeof nonce !== 'number' &&
+            typeof nonce !== 'string'
+        ) {
+            return null;
+        }
+
+        if (
+            typeof nonce === 'string' &&
+            nonce.trim() === ''
+        ) {
+            return null;
+        }
 
         const value = Number(nonce);
 
@@ -102,23 +163,28 @@ class BXNonceManager {
     validateInput(address, nonce) {
 
         if (!this.isValidAddress(address)) {
+
             return {
                 valid: false,
-                code: "INVALID_ADDRESS"
+                code: 'INVALID_ADDRESS'
             };
+
         }
 
         const normalized = this.normalizeNonce(nonce);
 
         if (normalized === null) {
+
             return {
                 valid: false,
-                code: "INVALID_NONCE"
+                code: 'INVALID_NONCE'
             };
+
         }
 
         return {
             valid: true,
+            address,
             nonce: normalized
         };
 
@@ -139,39 +205,72 @@ class BXNonceManager {
     }
 
     /* =====================================================
+       REMOVE CONFIRMED PENDING NONCES
+    ===================================================== */
+
+    removeConfirmedPending(address, confirmedNonce) {
+
+        const pending = this.pendingNonces.get(address);
+
+        if (!pending) {
+            return 0;
+        }
+
+        let removed = 0;
+
+        for (const value of pending) {
+
+            if (value <= confirmedNonce) {
+
+                pending.delete(value);
+                removed++;
+
+            }
+
+        }
+
+        if (pending.size === 0) {
+            this.pendingNonces.delete(address);
+        }
+
+        if (removed > 0) {
+            this.incrementStat('pendingRemoved', removed);
+        }
+
+        return removed;
+
+    }
+
+    /* =====================================================
        SET CONFIRMED NONCE
     ===================================================== */
 
     setConfirmedNonce(address, nonce) {
 
-        const result = this.validateInput(address, nonce);
+        const result = this.validateInput(
+            address,
+            nonce
+        );
 
         if (!result.valid) {
             return false;
         }
 
+        const current = this.getConfirmedNonce(address);
+
+        if (result.nonce < current) {
+            return false;
+        }
+
         this.confirmedNonces.set(
-            address,
+            result.address,
             result.nonce
         );
 
-        const pending = this.pendingNonces.get(address);
-
-        if (pending) {
-
-            for (const value of pending) {
-
-                if (value <= result.nonce) {
-                    pending.delete(value);
-                }
-
-            }
-
-            if (pending.size === 0) {
-                this.pendingNonces.delete(address);
-            }
-
-        }
+        this.removeConfirmedPending(
+            result.address,
+            result.nonce
+        );
 
         return true;
 
@@ -184,12 +283,14 @@ class BXNonceManager {
     getNextNonce(address) {
 
         if (!this.isValidAddress(address)) {
-            throw new Error("INVALID_ADDRESS");
+            throw new Error('INVALID_ADDRESS');
         }
 
-        const confirmed = this.getConfirmedNonce(address);
+        const confirmed =
+            this.getConfirmedNonce(address);
 
-        const pending = this.getPendingNonces(address);
+        const pending =
+            this.getPendingNonces(address);
 
         let highest = confirmed;
 
@@ -199,6 +300,10 @@ class BXNonceManager {
                 highest = nonce;
             }
 
+        }
+
+        if (highest >= Number.MAX_SAFE_INTEGER) {
+            throw new RangeError('NONCE_OVERFLOW');
         }
 
         return highest + 1;
@@ -211,13 +316,16 @@ class BXNonceManager {
 
     validateNonce(address, nonce) {
 
-        this.stats.validations++;
+        this.incrementStat('validations');
 
-        const input = this.validateInput(address, nonce);
+        const input = this.validateInput(
+            address,
+            nonce
+        );
 
         if (!input.valid) {
 
-            this.stats.rejected++;
+            this.incrementStat('rejected');
 
             return input;
 
@@ -225,15 +333,16 @@ class BXNonceManager {
 
         nonce = input.nonce;
 
-        const confirmed = this.getConfirmedNonce(address);
+        const confirmed =
+            this.getConfirmedNonce(address);
 
         if (nonce <= confirmed) {
 
-            this.stats.rejected++;
+            this.incrementStat('rejected');
 
             return {
                 valid: false,
-                code: "NONCE_ALREADY_USED"
+                code: 'NONCE_ALREADY_USED'
             };
 
         }
@@ -242,24 +351,25 @@ class BXNonceManager {
 
         if (gap > this.config.maxGap) {
 
-            this.stats.rejected++;
+            this.incrementStat('rejected');
 
             return {
                 valid: false,
-                code: "NONCE_TOO_HIGH"
+                code: 'NONCE_TOO_HIGH'
             };
 
         }
 
-        const pending = this.pendingNonces.get(address);
+        const pending =
+            this.pendingNonces.get(address);
 
         if (pending && pending.has(nonce)) {
 
-            this.stats.rejected++;
+            this.incrementStat('rejected');
 
             return {
                 valid: false,
-                code: "NONCE_DUPLICATE"
+                code: 'NONCE_DUPLICATE'
             };
 
         }
@@ -269,20 +379,21 @@ class BXNonceManager {
             pending.size >= this.config.maxPendingPerAddress
         ) {
 
-            this.stats.rejected++;
+            this.incrementStat('rejected');
 
             return {
                 valid: false,
-                code: "TOO_MANY_PENDING_NONCES"
+                code: 'TOO_MANY_PENDING_NONCES'
             };
 
         }
 
-        this.stats.accepted++;
+        this.incrementStat('accepted');
 
         return {
             valid: true,
-            code: "VALID"
+            code: 'VALID',
+            nonce
         };
 
     }
@@ -293,13 +404,16 @@ class BXNonceManager {
 
     addPendingNonce(address, nonce) {
 
-        const validation = this.validateNonce(address, nonce);
+        const validation = this.validateNonce(
+            address,
+            nonce
+        );
 
         if (!validation.valid) {
             return false;
         }
 
-        nonce = Number(nonce);
+        nonce = validation.nonce;
 
         if (!this.pendingNonces.has(address)) {
 
@@ -314,7 +428,7 @@ class BXNonceManager {
             .get(address)
             .add(nonce);
 
-        this.stats.pendingAdded++;
+        this.incrementStat('pendingAdded');
 
         return true;
 
@@ -330,13 +444,15 @@ class BXNonceManager {
             return false;
         }
 
-        const normalized = this.normalizeNonce(nonce);
+        const normalized =
+            this.normalizeNonce(nonce);
 
         if (normalized === null) {
             return false;
         }
 
-        const pending = this.pendingNonces.get(address);
+        const pending =
+            this.pendingNonces.get(address);
 
         if (!pending || !pending.has(normalized)) {
             return false;
@@ -348,7 +464,7 @@ class BXNonceManager {
             this.pendingNonces.delete(address);
         }
 
-        this.stats.pendingRemoved++;
+        this.incrementStat('pendingRemoved');
 
         return true;
 
@@ -360,7 +476,10 @@ class BXNonceManager {
 
     confirmNonce(address, nonce) {
 
-        const input = this.validateInput(address, nonce);
+        const input = this.validateInput(
+            address,
+            nonce
+        );
 
         if (!input.valid) {
             return false;
@@ -368,34 +487,24 @@ class BXNonceManager {
 
         nonce = input.nonce;
 
-        const current = this.getConfirmedNonce(address);
+        const current =
+            this.getConfirmedNonce(address);
 
         if (nonce <= current) {
             return false;
         }
 
-        this.confirmedNonces.set(address, nonce);
+        this.confirmedNonces.set(
+            address,
+            nonce
+        );
 
-        const pending = this.pendingNonces.get(address);
+        this.removeConfirmedPending(
+            address,
+            nonce
+        );
 
-        if (pending) {
-
-            for (const value of pending) {
-
-                if (value <= nonce) {
-                    pending.delete(value);
-                    this.stats.pendingRemoved++;
-                }
-
-            }
-
-            if (pending.size === 0) {
-                this.pendingNonces.delete(address);
-            }
-
-        }
-
-        this.stats.confirmed++;
+        this.incrementStat('confirmed');
 
         return true;
 
@@ -411,15 +520,17 @@ class BXNonceManager {
             return false;
         }
 
-        const normalized = this.normalizeNonce(nonce);
+        const normalized =
+            this.normalizeNonce(nonce);
 
         if (normalized === null) {
             return false;
         }
 
-        const pending = this.pendingNonces.get(address);
+        const pending =
+            this.pendingNonces.get(address);
 
-        return !!(
+        return Boolean(
             pending &&
             pending.has(normalized)
         );
@@ -452,7 +563,21 @@ class BXNonceManager {
             return false;
         }
 
-        this.pendingNonces.delete(address);
+        const pending =
+            this.pendingNonces.get(address);
+
+        if (pending && pending.size > 0) {
+
+            const removed = pending.size;
+
+            this.pendingNonces.delete(address);
+
+            this.incrementStat(
+                'pendingRemoved',
+                removed
+            );
+
+        }
 
         return true;
 
@@ -481,7 +606,10 @@ class BXNonceManager {
 
     rollbackNonce(address, nonce) {
 
-        const input = this.validateInput(address, nonce);
+        const input = this.validateInput(
+            address,
+            nonce
+        );
 
         if (!input.valid) {
             return false;
@@ -489,21 +617,32 @@ class BXNonceManager {
 
         nonce = input.nonce;
 
-        const current = this.getConfirmedNonce(address);
+        const current =
+            this.getConfirmedNonce(address);
 
         if (current !== nonce) {
             return false;
         }
 
-        const previous = Math.max(0, nonce - 1);
+        const previous = Math.max(
+            0,
+            nonce - 1
+        );
 
         if (previous === 0) {
+
             this.confirmedNonces.delete(address);
+
         } else {
-            this.confirmedNonces.set(address, previous);
+
+            this.confirmedNonces.set(
+                address,
+                previous
+            );
+
         }
 
-        this.stats.rolledBack++;
+        this.incrementStat('rolledBack');
 
         return true;
 
@@ -521,9 +660,15 @@ class BXNonceManager {
 
         return {
             address,
-            confirmedNonce: this.getConfirmedNonce(address),
-            pendingNonces: this.getPendingNonces(address),
-            nextNonce: this.getNextNonce(address)
+
+            confirmedNonce:
+                this.getConfirmedNonce(address),
+
+            pendingNonces:
+                this.getPendingNonces(address),
+
+            nextNonce:
+                this.getNextNonce(address)
         };
 
     }
@@ -537,15 +682,28 @@ class BXNonceManager {
         let pendingCount = 0;
 
         for (const pending of this.pendingNonces.values()) {
+
             pendingCount += pending.size;
+
         }
+
+        let addresses = new Set([
+            ...this.confirmedNonces.keys(),
+            ...this.pendingNonces.keys()
+        ]).size;
 
         return {
             ...this.stats,
-            addresses: this.confirmedNonces.size +
-                this.pendingNonces.size,
+
+            addresses,
+
             pendingCount,
-            confirmedAddresses: this.confirmedNonces.size
+
+            confirmedAddresses:
+                this.confirmedNonces.size,
+
+            pendingAddresses:
+                this.pendingNonces.size
         };
 
     }
@@ -559,10 +717,22 @@ class BXNonceManager {
         const stats = this.getStats();
 
         return {
-            status: "healthy",
-            confirmedAddresses: stats.confirmedAddresses,
-            pendingCount: stats.pendingCount,
-            maxGap: this.config.maxGap,
+            version: '4.2.0',
+
+            status: 'healthy',
+
+            confirmedAddresses:
+                stats.confirmedAddresses,
+
+            pendingAddresses:
+                stats.pendingAddresses,
+
+            pendingCount:
+                stats.pendingCount,
+
+            maxGap:
+                this.config.maxGap,
+
             maxPendingPerAddress:
                 this.config.maxPendingPerAddress
         };
@@ -593,10 +763,14 @@ const nonceManager = new BXNonceManager();
    EXPORTS
 ===================================================== */
 
-if (typeof module !== "undefined" && module.exports) {
+if (
+    typeof module !== 'undefined' &&
+    module.exports
+) {
 
     module.exports = nonceManager;
 
-    module.exports.BXNonceManager = BXNonceManager;
+    module.exports.BXNonceManager =
+        BXNonceManager;
 
 }
