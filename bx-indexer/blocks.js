@@ -1,112 +1,136 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 BLOCK INDEX ENGINE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
 const crypto = require("crypto");
 
+class BlocksIndexError extends Error {
+    constructor(message, code = "BLOCK_INDEX_ERROR") {
+        super(message);
+        this.name = "BlocksIndexError";
+        this.code = code;
+    }
+}
+
 class BlocksIndex {
 
     constructor(options = {}) {
+        this.storage = options.storage || null;
+        this.cache = options.cache || null;
+        this.config = options.config || {};
 
-        this.storage =
-            options.storage;
-
-        this.cache =
-            options.cache;
-
-        this.config =
-            options.config || {};
-
-        this.byHeight =
-            new Map();
-
-        this.byHash =
-            new Map();
-
-        this.validatorBlocks =
-            new Map();
-
+        this.byHeight = new Map();
+        this.byHash = new Map();
+        this.validatorBlocks = new Map();
         this.latestBlocks = [];
 
+        this.pending = new Map();
+        this.destroyed = false;
+
         this.metrics = {
-
             indexed: 0,
-
             totalTransactions: 0,
-
             totalFees: 0n,
-
             highestBlock: 0,
-
             genesisHash: null,
-
-            latestHash: null
-
+            latestHash: null,
+            errors: 0,
+            updated: 0
         };
-
     }
 
     /*
     ==========================================
-    INDEX BLOCK
+    INTERNAL HELPERS
     ==========================================
     */
 
-    async index(
-        block
-    ) {
+    assertActive() {
+        if (this.destroyed) {
+            throw new BlocksIndexError(
+                "BlocksIndex has been destroyed",
+                "INDEXER_DESTROYED"
+            );
+        }
+    }
 
-        if (!block) {
-
-            return false;
+    clone(value) {
+        if (value === null || value === undefined) {
+            return value;
         }
 
-        const normalized =
+        if (typeof structuredClone === "function") {
+            return structuredClone(value);
+        }
 
-            this.normalize(
-                block
+        return JSON.parse(JSON.stringify(value));
+    }
+
+    getLatestLimit() {
+        const value =
+            this.config?.BLOCKS?.LATEST_CACHE ??
+            this.config?.INDEXER?.LATEST_BLOCKS ??
+            100;
+
+        const limit = Number(value);
+
+        return Number.isSafeInteger(limit) && limit > 0
+            ? limit
+            : 100;
+    }
+
+    validateHeight(height) {
+        const value = Number(height);
+
+        if (
+            !Number.isSafeInteger(value) ||
+            value < 0
+        ) {
+            throw new BlocksIndexError(
+                "Invalid block height",
+                "INVALID_BLOCK_HEIGHT"
             );
+        }
 
-        this.byHeight.set(
+        return value;
+    }
 
-            normalized.height,
+    validateHash(hash, field = "hash") {
+        if (
+            typeof hash !== "string" ||
+            hash.length === 0
+        ) {
+            throw new BlocksIndexError(
+                `Invalid block ${field}`,
+                "INVALID_BLOCK_HASH"
+            );
+        }
 
-            normalized
+        return hash;
+    }
 
-        );
+    toBigInt(value, field) {
+        try {
+            const result = BigInt(value ?? 0);
 
-        this.byHash.set(
+            if (result < 0n) {
+                throw new Error("Negative value");
+            }
 
-            normalized.hash,
-
-            normalized.height
-
-        );
-
-        await this.indexValidator(
-            normalized
-        );
-
-        await this.updateLatest(
-            normalized
-        );
-
-        await this.updateMetrics(
-            normalized
-        );
-
-        await this.persist(
-            normalized
-        );
-
-        return true;
-
+            return result;
+        } catch {
+            throw new BlocksIndexError(
+                `Invalid ${field}`,
+                "INVALID_BLOCK_AMOUNT"
+            );
+        }
     }
 
     /*
@@ -115,192 +139,89 @@ class BlocksIndex {
     ==========================================
     */
 
-    normalize(
-        block
-    ) {
+    normalize(block) {
+        this.assertActive();
 
-        return {
+        if (!block || typeof block !== "object") {
+            throw new BlocksIndexError(
+                "Block must be an object",
+                "INVALID_BLOCK"
+            );
+        }
 
-            height:
-                Number(
-                    block.height
-                ),
-
-            hash:
-                block.hash,
-
-            previousHash:
-                block.previousHash,
-
-            validator:
-                block.validator,
-
-            timestamp:
-                block.timestamp,
-
-            transactionCount:
-
-                Array.isArray(
-                    block.transactions
-                )
-
-                    ? block.transactions.length
-
-                    : 0,
-
-            transactions:
-
-                block.transactions || [],
-
-            merkleRoot:
-                block.merkleRoot,
-
-            stateRoot:
-                block.stateRoot,
-
-            size:
-                block.size || 0,
-
-            feeTotal:
-
-                block.feeTotal ||
-                "0"
-
-        };
-
-    }
-
-    /*
-    ==========================================
-    VALIDATOR INDEX
-    ==========================================
-    */
-
-    async indexValidator(
-        block
-    ) {
+        const height = this.validateHeight(block.height);
+        const hash = this.validateHash(block.hash);
 
         if (
-
-            !block.validator
-
+            block.previousHash !== undefined &&
+            block.previousHash !== null &&
+            typeof block.previousHash !== "string"
         ) {
-
-            return;
+            throw new BlocksIndexError(
+                "Invalid previousHash",
+                "INVALID_PREVIOUS_HASH"
+            );
         }
 
         if (
-
-            !this.validatorBlocks.has(
-                block.validator
-            )
-
+            block.validator !== undefined &&
+            block.validator !== null &&
+            typeof block.validator !== "string"
         ) {
-
-            this.validatorBlocks.set(
-
-                block.validator,
-
-                []
-
+            throw new BlocksIndexError(
+                "Invalid validator",
+                "INVALID_VALIDATOR"
             );
-
         }
 
-        this.validatorBlocks
-
-            .get(
-                block.validator
+        if (
+            block.timestamp !== undefined &&
+            (
+                !Number.isFinite(Number(block.timestamp)) ||
+                Number(block.timestamp) < 0
             )
-
-            .push(
-                block.height
+        ) {
+            throw new BlocksIndexError(
+                "Invalid block timestamp",
+                "INVALID_BLOCK_TIMESTAMP"
             );
+        }
 
-    }
+        if (
+            block.transactions !== undefined &&
+            !Array.isArray(block.transactions)
+        ) {
+            throw new BlocksIndexError(
+                "Block transactions must be an array",
+                "INVALID_BLOCK_TRANSACTIONS"
+            );
+        }
 
-    /*
-    ==========================================
-    LATEST
-    ==========================================
-    */
-
-    async updateLatest(
-        block
-    ) {
-
-        this.latestBlocks.unshift(
-            block
+        const transactions = this.clone(
+            block.transactions || []
         );
 
-        const limit =
+        const feeTotal = this.toBigInt(
+            block.feeTotal ?? 0,
+            "feeTotal"
+        );
 
-            this.config
-                ?.INDEXER
-                ?.LATEST_BLOCKS ||
+        return {
+            height,
+            hash,
+            previousHash: block.previousHash ?? null,
+            validator: block.validator ?? null,
+            timestamp: Number(block.timestamp ?? Date.now()),
 
-            100;
+            transactionCount: transactions.length,
+            transactions,
 
-        if (
+            merkleRoot: block.merkleRoot ?? null,
+            stateRoot: block.stateRoot ?? null,
 
-            this.latestBlocks.length >
-            limit
-
-        ) {
-
-            this.latestBlocks.pop();
-
-        }
-
-    }
-
-    /*
-    ==========================================
-    METRICS
-    ==========================================
-    */
-
-    async updateMetrics(
-        block
-    ) {
-
-        this.metrics.indexed++;
-
-        this.metrics.totalTransactions +=
-
-            block.transactionCount;
-
-        this.metrics.totalFees +=
-
-            BigInt(
-                block.feeTotal || "0"
-            );
-
-        this.metrics.highestBlock =
-
-            Math.max(
-
-                this.metrics.highestBlock,
-
-                block.height
-
-            );
-
-        this.metrics.latestHash =
-            block.hash;
-
-        if (
-
-            block.height === 0 &&
-            !this.metrics.genesisHash
-
-        ) {
-
-            this.metrics.genesisHash =
-                block.hash;
-
-        }
-
+            size: Number(block.size ?? 0),
+            feeTotal: feeTotal.toString()
+        };
     }
 
     /*
@@ -309,137 +230,199 @@ class BlocksIndex {
     ==========================================
     */
 
-    async persist(
-        block
-    ) {
+    async persist(block) {
+        if (!this.storage) {
+            return true;
+        }
+
+        if (typeof this.storage.set !== "function") {
+            throw new BlocksIndexError(
+                "Storage adapter must implement set()",
+                "INVALID_STORAGE_ADAPTER"
+            );
+        }
+
+        await this.storage.set(
+            `block:${block.height}`,
+            this.clone(block)
+        );
+
+        await this.storage.set(
+            `blockhash:${block.hash}`,
+            block.height
+        );
+
+        return true;
+    }
+
+    /*
+    ==========================================
+    INDEX BLOCK
+    ==========================================
+    */
+
+    async index(block) {
+        this.assertActive();
+
+        const normalized = this.normalize(block);
+
+        const existingHeight = this.byHeight.get(
+            normalized.height
+        );
+
+        const existingHashHeight = this.byHash.get(
+            normalized.hash
+        );
 
         if (
-            !this.storage
+            existingHashHeight !== undefined &&
+            existingHashHeight !== normalized.height
         ) {
+            throw new BlocksIndexError(
+                "Block hash is already assigned to another height",
+                "BLOCK_HASH_CONFLICT"
+            );
+        }
 
+        if (
+            existingHeight &&
+            existingHeight.hash !== normalized.hash
+        ) {
+            throw new BlocksIndexError(
+                "A different block already exists at this height",
+                "BLOCK_HEIGHT_CONFLICT"
+            );
+        }
+
+        const isUpdate = Boolean(existingHeight);
+
+        const previous = existingHeight
+            ? this.clone(existingHeight)
+            : null;
+
+        const previousFee = previous
+            ? this.toBigInt(previous.feeTotal, "previous feeTotal")
+            : 0n;
+
+        const newFee = this.toBigInt(
+            normalized.feeTotal,
+            "feeTotal"
+        );
+
+        const previousValidator = previous?.validator ?? null;
+
+        try {
+            /*
+             * Persist before changing in-memory indexes.
+             */
+            await this.persist(normalized);
+
+            this.byHeight.set(
+                normalized.height,
+                normalized
+            );
+
+            this.byHash.set(
+                normalized.hash,
+                normalized.height
+            );
+
+            this.updateValidatorIndex(
+                normalized,
+                previousValidator
+            );
+
+            this.updateLatest();
+
+            if (!isUpdate) {
+                this.metrics.indexed++;
+                this.metrics.totalTransactions +=
+                    normalized.transactionCount;
+            } else {
+                this.metrics.updated++;
+
+                this.metrics.totalTransactions +=
+                    normalized.transactionCount -
+                    previous.transactionCount;
+            }
+
+            this.metrics.totalFees +=
+                newFee - previousFee;
+
+            this.recalculateChainMetrics();
+
+            return true;
+
+        } catch (error) {
+            this.metrics.errors++;
+
+            throw error;
+        }
+    }
+
+    /*
+    ==========================================
+    VALIDATOR INDEX
+    ==========================================
+    */
+
+    updateValidatorIndex(block, previousValidator = null) {
+        if (
+            previousValidator &&
+            previousValidator !== block.validator
+        ) {
+            const oldBlocks = this.validatorBlocks.get(
+                previousValidator
+            );
+
+            if (oldBlocks) {
+                const filtered = oldBlocks.filter(
+                    height => height !== block.height
+                );
+
+                if (filtered.length) {
+                    this.validatorBlocks.set(
+                        previousValidator,
+                        filtered
+                    );
+                } else {
+                    this.validatorBlocks.delete(
+                        previousValidator
+                    );
+                }
+            }
+        }
+
+        if (!block.validator) {
             return;
         }
 
-        await this.storage.set(
-
-            `block:${block.height}`,
-
-            block
-
-        );
-
-        await this.storage.set(
-
-            `blockhash:${block.hash}`,
-
-            block.height
-
-        );
-
-    }
-
-    /*
-    ==========================================
-    GET BLOCK
-    ==========================================
-    */
-
-    getBlock(
-        height
-    ) {
-
-        return this.byHeight.get(
-            Number(height)
-        ) || null;
-
-    }
-
-    /*
-    ==========================================
-    GET HASH
-    ==========================================
-    */
-
-    getByHash(
-        hash
-    ) {
-
-        const height =
-
-            this.byHash.get(
-                hash
+        if (!this.validatorBlocks.has(block.validator)) {
+            this.validatorBlocks.set(
+                block.validator,
+                []
             );
-
-        if (
-
-            height === undefined
-
-        ) {
-
-            return null;
         }
 
-        return this.getBlock(
-            height
+        const heights = this.validatorBlocks.get(
+            block.validator
         );
 
+        if (!heights.includes(block.height)) {
+            heights.push(block.height);
+            heights.sort((a, b) => a - b);
+        }
     }
 
-    /*
-    ==========================================
-    EXISTS
-    ==========================================
-    */
+    async indexValidator(block) {
+        this.assertActive();
 
-    exists(
-        hash
-    ) {
-
-        return this.byHash.has(
-            hash
-        );
-
-    }
-
-    /*
-    ==========================================
-    RANGE
-    ==========================================
-    */
-
-    range(
-        start,
-        end
-    ) {
-
-        const result = [];
-
-        for (
-
-            let i = start;
-
-            i <= end;
-
-            i++
-
-        ) {
-
-            const block =
-
-                this.getBlock(i);
-
-            if (block) {
-
-                result.push(
-                    block
-                );
-
-            }
-
+        if (!block?.validator) {
+            return false;
         }
 
-        return result;
-
+        this.updateValidatorIndex(block);
+        return true;
     }
 
     /*
@@ -448,15 +431,179 @@ class BlocksIndex {
     ==========================================
     */
 
-    latest(
-        limit = 20
-    ) {
+    updateLatest() {
+        const limit = this.getLatestLimit();
 
-        return this.latestBlocks.slice(
-            0,
-            limit
+        this.latestBlocks = Array.from(
+            this.byHeight.values()
+        )
+            .sort((a, b) => b.height - a.height)
+            .slice(0, limit);
+    }
+
+    async updateLatestBlock(block) {
+        this.assertActive();
+
+        if (!block || !this.byHeight.has(block.height)) {
+            return false;
+        }
+
+        this.updateLatest();
+        return true;
+    }
+
+    /*
+    ==========================================
+    METRICS
+    ==========================================
+    */
+
+    recalculateChainMetrics() {
+        const heights = Array.from(
+            this.byHeight.keys()
         );
 
+        if (!heights.length) {
+            this.metrics.highestBlock = 0;
+            this.metrics.latestHash = null;
+            this.metrics.genesisHash = null;
+            this.metrics.totalTransactions = 0;
+            this.metrics.totalFees = 0n;
+            return;
+        }
+
+        const highest = Math.max(...heights);
+        const latest = this.byHeight.get(highest);
+        const genesis = this.byHeight.get(0);
+
+        this.metrics.highestBlock = highest;
+        this.metrics.latestHash = latest.hash;
+        this.metrics.genesisHash = genesis?.hash ?? null;
+
+        let totalTransactions = 0;
+        let totalFees = 0n;
+
+        for (const block of this.byHeight.values()) {
+            totalTransactions += block.transactionCount;
+            totalFees += this.toBigInt(
+                block.feeTotal,
+                "feeTotal"
+            );
+        }
+
+        this.metrics.totalTransactions = totalTransactions;
+        this.metrics.totalFees = totalFees;
+    }
+
+    async updateMetrics(block) {
+        this.assertActive();
+
+        if (!block || !this.byHeight.has(block.height)) {
+            return false;
+        }
+
+        this.recalculateChainMetrics();
+        return true;
+    }
+
+    /*
+    ==========================================
+    GET BLOCK
+    ==========================================
+    */
+
+    getBlock(height) {
+        this.assertActive();
+
+        const block = this.byHeight.get(
+            Number(height)
+        );
+
+        return block ? this.clone(block) : null;
+    }
+
+    /*
+    ==========================================
+    GET BY HASH
+    ==========================================
+    */
+
+    getByHash(hash) {
+        this.assertActive();
+
+        const height = this.byHash.get(hash);
+
+        if (height === undefined) {
+            return null;
+        }
+
+        return this.getBlock(height);
+    }
+
+    /*
+    ==========================================
+    EXISTS
+    ==========================================
+    */
+
+    exists(hash) {
+        this.assertActive();
+        return this.byHash.has(hash);
+    }
+
+    /*
+    ==========================================
+    RANGE
+    ==========================================
+    */
+
+    range(start, end) {
+        this.assertActive();
+
+        const from = this.validateHeight(start);
+        const to = this.validateHeight(end);
+
+        if (to < from) {
+            return [];
+        }
+
+        const result = [];
+
+        for (let height = from; height <= to; height++) {
+            const block = this.byHeight.get(height);
+
+            if (block) {
+                result.push(this.clone(block));
+            }
+        }
+
+        return result;
+    }
+
+    /*
+    ==========================================
+    LATEST BLOCKS
+    ==========================================
+    */
+
+    latest(limit = 20) {
+        this.assertActive();
+
+        const count = Number(limit);
+
+        if (
+            !Number.isSafeInteger(count) ||
+            count < 0
+        ) {
+            throw new BlocksIndexError(
+                "Invalid latest limit",
+                "INVALID_LIMIT"
+            );
+        }
+
+        return this.latestBlocks
+            .slice(0, count)
+            .map(block => this.clone(block));
     }
 
     /*
@@ -465,33 +612,30 @@ class BlocksIndex {
     ==========================================
     */
 
-    blocksByValidator(
-        validator,
-        limit = 100
-    ) {
+    blocksByValidator(validator, limit = 100) {
+        this.assertActive();
 
-        const heights =
+        const count = Number(limit);
 
-            this.validatorBlocks.get(
-                validator
-            ) || [];
+        if (
+            !Number.isSafeInteger(count) ||
+            count < 0
+        ) {
+            throw new BlocksIndexError(
+                "Invalid validator limit",
+                "INVALID_LIMIT"
+            );
+        }
+
+        const heights = this.validatorBlocks.get(
+            validator
+        ) || [];
 
         return heights
-
-            .slice(-limit)
-
-            .map(
-
-                height =>
-
-                    this.getBlock(
-                        height
-                    )
-
-            )
-
-            .filter(Boolean);
-
+            .slice(-count)
+            .map(height => this.byHeight.get(height))
+            .filter(Boolean)
+            .map(block => this.clone(block));
     }
 
     /*
@@ -501,10 +645,8 @@ class BlocksIndex {
     */
 
     latestHeight() {
-
-        return this.metrics
-            .highestBlock;
-
+        this.assertActive();
+        return this.metrics.highestBlock;
     }
 
     /*
@@ -513,28 +655,18 @@ class BlocksIndex {
     ==========================================
     */
 
-    calculateHash(
-        block
-    ) {
+    calculateHash(block) {
+        if (!block || typeof block !== "object") {
+            throw new BlocksIndexError(
+                "Block must be an object",
+                "INVALID_BLOCK"
+            );
+        }
 
         return crypto
-
-            .createHash(
-                "sha256"
-            )
-
-            .update(
-
-                JSON.stringify(
-                    block
-                )
-
-            )
-
-            .digest(
-                "hex"
-            );
-
+            .createHash("sha256")
+            .update(JSON.stringify(block))
+            .digest("hex");
     }
 
     /*
@@ -543,70 +675,47 @@ class BlocksIndex {
     ==========================================
     */
 
-    estimateTPS(
-        blocks = 100
-    ) {
+    estimateTPS(blocks = 100) {
+        this.assertActive();
 
-        const recent =
-
-            this.latest(
-                blocks
-            );
+        const count = Number(blocks);
 
         if (
-
-            recent.length < 2
-
+            !Number.isSafeInteger(count) ||
+            count < 2
         ) {
-
             return 0;
         }
 
-        const txs =
+        const recent = this.latest(count);
 
-            recent.reduce(
+        if (recent.length < 2) {
+            return 0;
+        }
 
-                (sum, block) =>
-
-                    sum +
-                    block.transactionCount,
-
-                0
-
-            );
-
-        const first =
-            recent[
-                recent.length - 1
-            ];
-
-        const last =
-            recent[0];
-
-        const seconds =
-
-            Math.max(
-
-                1,
-
-                (
-
-                    last.timestamp -
-                    first.timestamp
-
-                ) / 1000
-
-            );
-
-        return Number(
-
-            (
-                txs /
-                seconds
-            ).toFixed(2)
-
+        const totalTransactions = recent.reduce(
+            (sum, block) => sum + block.transactionCount,
+            0
         );
 
+        const first = recent[recent.length - 1];
+        const last = recent[0];
+
+        /*
+         * Timestamps are interpreted as milliseconds,
+         * matching the original V3 implementation.
+         */
+        const seconds = Math.abs(
+            last.timestamp - first.timestamp
+        ) / 1000;
+
+        if (!Number.isFinite(seconds) || seconds <= 0) {
+            return 0;
+        }
+
+        return Number(
+            (totalTransactions / seconds).toFixed(2)
+        );
     }
 
     /*
@@ -616,30 +725,23 @@ class BlocksIndex {
     */
 
     async warmCache() {
+        this.assertActive();
 
-        if (
-            !this.cache
-        ) {
-
-            return;
+        if (!this.cache) {
+            return false;
         }
 
         await this.cache.set(
-
             "blocks.latest",
-
             this.latest(50)
-
         );
 
         await this.cache.set(
-
             "blocks.height",
-
             this.latestHeight()
-
         );
 
+        return true;
     }
 
     /*
@@ -649,35 +751,21 @@ class BlocksIndex {
     */
 
     statistics() {
+        this.assertActive();
 
         return {
-
-            indexedBlocks:
-                this.metrics.indexed,
-
-            highestBlock:
-                this.metrics.highestBlock,
-
-            totalTransactions:
-                this.metrics
-                    .totalTransactions,
-
-            totalFees:
-                this.metrics
-                    .totalFees
-                    .toString(),
-
-            validators:
-                this.validatorBlocks.size,
-
-            estimatedTPS:
-                this.estimateTPS(),
-
-            latestHash:
-                this.metrics.latestHash
-
+            indexedBlocks: this.byHeight.size,
+            indexedOperations: this.metrics.indexed,
+            updatedBlocks: this.metrics.updated,
+            highestBlock: this.metrics.highestBlock,
+            totalTransactions: this.metrics.totalTransactions,
+            totalFees: this.metrics.totalFees.toString(),
+            validators: this.validatorBlocks.size,
+            estimatedTPS: this.estimateTPS(),
+            latestHash: this.metrics.latestHash,
+            genesisHash: this.metrics.genesisHash,
+            errors: this.metrics.errors
         };
-
     }
 
     /*
@@ -687,27 +775,42 @@ class BlocksIndex {
     */
 
     health() {
-
         return {
-
-            online: true,
-
-            indexedBlocks:
-                this.metrics.indexed,
-
-            highestBlock:
-                this.metrics.highestBlock,
-
-            latestHash:
-                this.metrics.latestHash,
-
-            timestamp:
-                Date.now()
-
+            online: !this.destroyed,
+            indexedBlocks: this.byHeight.size,
+            highestBlock: this.metrics.highestBlock,
+            latestHash: this.metrics.latestHash,
+            pendingOperations: this.pending.size,
+            errors: this.metrics.errors,
+            timestamp: Date.now()
         };
+    }
 
+    /*
+    ==========================================
+    DESTROY
+    ==========================================
+    */
+
+    destroy() {
+        if (this.pending.size > 0) {
+            throw new BlocksIndexError(
+                "Cannot destroy while operations are pending",
+                "OPERATIONS_PENDING"
+            );
+        }
+
+        this.byHeight.clear();
+        this.byHash.clear();
+        this.validatorBlocks.clear();
+        this.latestBlocks = [];
+
+        this.destroyed = true;
+
+        return true;
     }
 
 }
 
 module.exports = BlocksIndex;
+module.exports.BlocksIndexError = BlocksIndexError;
