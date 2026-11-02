@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 LAUNCHPAD
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,16 +13,101 @@ class BXLaunchpad {
 
     constructor() {
 
-        this.ready =
-            false;
+        this.version = "4.2.0";
 
-        this.projects =
-            [];
+        this.ready = false;
 
-        this.statistics =
-            {};
+        this.initializing = false;
+
+        this.projects = [];
+
+        this.statistics = Object.create(null);
+
+        this.launches = [];
+
+        this.portfolio = [];
+
+        this.activity = [];
+
+        this.lastError = null;
+
+        this.bound = false;
 
         this.initialize();
+
+    }
+
+    /*
+    ==========================================
+    VALIDATION
+    ==========================================
+    */
+
+    validateAPI() {
+
+        if (
+            typeof LaunchpadAPI === "undefined" ||
+            !LaunchpadAPI ||
+            typeof LaunchpadAPI.request !== "function"
+        ) {
+
+            throw new Error(
+                "LaunchpadAPI is not available"
+            );
+
+        }
+
+        return true;
+
+    }
+
+    validateArray(data, name) {
+
+        if (!Array.isArray(data)) {
+
+            throw new TypeError(
+                `${name} response must be an array`
+            );
+
+        }
+
+        return data;
+
+    }
+
+    validateObject(data, name) {
+
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+
+            throw new TypeError(
+                `${name} response must be an object`
+            );
+
+        }
+
+        return data;
+
+    }
+
+    validateId(id) {
+
+        if (
+            id === undefined ||
+            id === null ||
+            !String(id).trim()
+        ) {
+
+            throw new TypeError(
+                "Project ID is required"
+            );
+
+        }
+
+        return String(id);
 
     }
 
@@ -33,12 +119,44 @@ class BXLaunchpad {
 
     async initialize() {
 
-        this.bind();
+        if (this.initializing) {
 
-        await this.refresh();
+            return false;
 
-        this.ready =
-            true;
+        }
+
+        this.initializing = true;
+
+        try {
+
+            this.bind();
+
+            await this.refresh();
+
+            this.ready = true;
+
+            this.lastError = null;
+
+            return true;
+
+        } catch (error) {
+
+            this.ready = false;
+
+            this.lastError = error;
+
+            console.error(
+                "[BXLaunchpad] Initialization failed:",
+                error
+            );
+
+            return false;
+
+        } finally {
+
+            this.initializing = false;
+
+        }
 
     }
 
@@ -50,45 +168,72 @@ class BXLaunchpad {
 
     bind() {
 
-        document
+        if (
+            this.bound ||
+            typeof document === "undefined"
+        ) {
 
-            .getElementById(
+            return false;
 
+        }
+
+        const refreshButton =
+            document.getElementById(
                 "refreshLaunchpadBtn"
-
-            )
-
-            ?.addEventListener(
-
-                "click",
-
-                () =>
-
-                    this.refresh()
-
             );
 
-        document
-
-            .getElementById(
-
+        const investForm =
+            document.getElementById(
                 "investForm"
-
-            )
-
-            ?.addEventListener(
-
-                "submit",
-
-                event =>
-
-                    this.invest(
-
-                        event
-
-                    )
-
             );
+
+        if (refreshButton) {
+
+            refreshButton.addEventListener(
+                "click",
+                () => {
+
+                    this.refresh().catch(error => {
+
+                        this.lastError = error;
+
+                        console.error(
+                            "[BXLaunchpad] Refresh failed:",
+                            error
+                        );
+
+                    });
+
+                }
+            );
+
+        }
+
+        if (investForm) {
+
+            investForm.addEventListener(
+                "submit",
+                event => {
+
+                    this.invest(event).catch(error => {
+
+                        this.lastError = error;
+
+                        console.error(
+                            "[BXLaunchpad] Investment failed:",
+                            error
+                        );
+
+                    });
+
+                }
+            );
+
+        }
+
+        this.bound = true;
+
+        return true;
 
     }
 
@@ -100,7 +245,7 @@ class BXLaunchpad {
 
     async refresh() {
 
-        await Promise.all([
+        const results = await Promise.allSettled([
 
             this.loadProjects(),
 
@@ -114,6 +259,25 @@ class BXLaunchpad {
 
         ]);
 
+        const errors = results
+            .filter(result => result.status === "rejected")
+            .map(result => result.reason);
+
+        if (errors.length > 0) {
+
+            this.lastError = errors[0];
+
+            throw new AggregateError(
+                errors,
+                "Some Launchpad data could not be refreshed"
+            );
+
+        }
+
+        this.lastError = null;
+
+        return this.status();
+
     }
 
     /*
@@ -124,7 +288,18 @@ class BXLaunchpad {
 
     async loadProjects() {
 
-        return [];
+        this.validateAPI();
+
+        const data = await LaunchpadAPI.projects();
+
+        this.validateArray(
+            data,
+            "Projects"
+        );
+
+        this.projects = data.slice();
+
+        return this.projects;
 
     }
 
@@ -136,7 +311,21 @@ class BXLaunchpad {
 
     async loadStatistics() {
 
-        return {};
+        this.validateAPI();
+
+        const data = await LaunchpadAPI.statistics();
+
+        this.validateObject(
+            data,
+            "Statistics"
+        );
+
+        this.statistics = Object.assign(
+            Object.create(null),
+            data
+        );
+
+        return this.statistics;
 
     }
 
@@ -148,7 +337,18 @@ class BXLaunchpad {
 
     async loadLaunches() {
 
-        return [];
+        this.validateAPI();
+
+        const data = await LaunchpadAPI.launches();
+
+        this.validateArray(
+            data,
+            "Launches"
+        );
+
+        this.launches = data.slice();
+
+        return this.launches;
 
     }
 
@@ -160,7 +360,18 @@ class BXLaunchpad {
 
     async loadPortfolio() {
 
-        return [];
+        this.validateAPI();
+
+        const data = await LaunchpadAPI.portfolio();
+
+        this.validateArray(
+            data,
+            "Portfolio"
+        );
+
+        this.portfolio = data.slice();
+
+        return this.portfolio;
 
     }
 
@@ -172,7 +383,18 @@ class BXLaunchpad {
 
     async loadActivity() {
 
-        return [];
+        this.validateAPI();
+
+        const data = await LaunchpadAPI.activity();
+
+        this.validateArray(
+            data,
+            "Activity"
+        );
+
+        this.activity = data.slice();
+
+        return this.activity;
 
     }
 
@@ -184,9 +406,80 @@ class BXLaunchpad {
 
     async invest(event) {
 
+        if (
+            !event ||
+            typeof event.preventDefault !== "function"
+        ) {
+
+            throw new TypeError(
+                "A valid form submit event is required"
+            );
+
+        }
+
         event.preventDefault();
 
-        return true;
+        this.validateAPI();
+
+        const form = event.currentTarget;
+
+        if (
+            !form ||
+            typeof FormData === "undefined"
+        ) {
+
+            throw new Error(
+                "Investment form is not available"
+            );
+
+        }
+
+        const formData = new FormData(form);
+
+        const data = Object.create(null);
+
+        for (const [key, value] of formData.entries()) {
+
+            if (
+                Object.prototype.hasOwnProperty.call(
+                    data,
+                    key
+                )
+            ) {
+
+                if (!Array.isArray(data[key])) {
+
+                    data[key] = [data[key]];
+
+                }
+
+                data[key].push(value);
+
+            } else {
+
+                data[key] = value;
+
+            }
+
+        }
+
+        if (Object.keys(data).length === 0) {
+
+            throw new Error(
+                "Investment form contains no data"
+            );
+
+        }
+
+        const result = await LaunchpadAPI.invest(data);
+
+        if (typeof form.reset === "function") {
+
+            form.reset();
+
+        }
+
+        return result;
 
     }
 
@@ -198,7 +491,11 @@ class BXLaunchpad {
 
     async project(id) {
 
-        return id;
+        this.validateAPI();
+
+        const projectId = this.validateId(id);
+
+        return LaunchpadAPI.project(projectId);
 
     }
 
@@ -210,7 +507,39 @@ class BXLaunchpad {
 
     async investors(id) {
 
-        return [];
+        this.validateAPI();
+
+        /*
+         * The original file does not define the
+         * expected meaning of this parameter or
+         * the project-investor API response.
+         *
+         * Do not invent an endpoint or response
+         * filtering rule here.
+         */
+
+        if (
+            id !== undefined &&
+            id !== null
+        ) {
+
+            this.validateId(id);
+
+        }
+
+        if (
+            typeof LaunchpadInvestor !== "undefined" &&
+            LaunchpadInvestor &&
+            typeof LaunchpadInvestor.load === "function"
+        ) {
+
+            return LaunchpadInvestor.load();
+
+        }
+
+        throw new Error(
+            "LaunchpadInvestor module is not available"
+        );
 
     }
 
@@ -224,13 +553,17 @@ class BXLaunchpad {
 
         return {
 
-            ready:
+            ready: this.ready,
 
-                this.ready,
+            initializing: this.initializing,
 
-            projects:
+            projects: this.projects.length,
 
-                this.projects.length
+            launches: this.launches.length,
+
+            portfolio: this.portfolio.length,
+
+            activity: this.activity.length
 
         };
 
@@ -244,19 +577,41 @@ class BXLaunchpad {
 
     health() {
 
+        let apiAvailable = false;
+
+        try {
+
+            apiAvailable = (
+                typeof LaunchpadAPI !== "undefined" &&
+                !!LaunchpadAPI &&
+                typeof LaunchpadAPI.request === "function"
+            );
+
+        } catch (error) {
+
+            apiAvailable = false;
+
+        }
+
         return {
 
-            module:
+            module: "launchpad",
 
-                "launchpad",
+            version: this.version,
 
-            status:
+            status: this.ready
+                ? "online"
+                : "not-ready",
 
-                "online",
+            ready: this.ready,
 
-            ready:
+            initializing: this.initializing,
 
-                this.ready
+            apiAvailable,
+
+            lastError: this.lastError
+                ? this.lastError.message
+                : null
 
         };
 
@@ -264,4 +619,29 @@ class BXLaunchpad {
 
 }
 
-window.Launchpad = new BXLaunchpad();
+/*
+====================================================
+GLOBAL INSTANCE
+====================================================
+*/
+
+const bxLaunchpadInstance =
+    new BXLaunchpad();
+
+if (typeof window !== "undefined") {
+
+    window.Launchpad = bxLaunchpadInstance;
+
+}
+
+/*
+====================================================
+COMMONJS EXPORT
+====================================================
+*/
+
+if (typeof module !== "undefined" && module.exports) {
+
+    module.exports = bxLaunchpadInstance;
+
+}
