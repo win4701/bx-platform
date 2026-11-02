@@ -1,10 +1,11 @@
+
 'use strict';
 
 /*
 =====================================================
 BXS NETWORK
 FEE ENGINE
-Version: 3.0.0
+Version: 4.2.0
 =====================================================
 
 Responsibilities:
@@ -18,40 +19,64 @@ Responsibilities:
 - Mempool fee statistics
 
 Compatibility:
-- Preserves V2 public method names
+- Preserves public method names
 - Preserves singleton CommonJS export
 
 =====================================================
 */
 
-const crypto = require('crypto');
-
 class BXFeeEngine {
 
     constructor(config = {}) {
 
+        if (
+            !config ||
+            typeof config !== 'object' ||
+            Array.isArray(config)
+        ) {
+            throw new TypeError('INVALID_FEE_CONFIG');
+        }
+
+        const priorityFees = config.priorityFees ?? {};
+        const withdrawalFees = config.withdrawalFees ?? {};
+
+        if (
+            !priorityFees ||
+            typeof priorityFees !== 'object' ||
+            Array.isArray(priorityFees)
+        ) {
+            throw new TypeError('INVALID_PRIORITY_FEES');
+        }
+
+        if (
+            !withdrawalFees ||
+            typeof withdrawalFees !== 'object' ||
+            Array.isArray(withdrawalFees)
+        ) {
+            throw new TypeError('INVALID_WITHDRAWAL_FEES');
+        }
+
         this.config = {
             minFee: config.minFee ?? 0.0001,
-
             maxFee: config.maxFee ?? 1000,
-
             baseFee: config.baseFee ?? 0.001,
-
             perByteFee: config.perByteFee ?? 0.00001,
 
             congestionMultiplier:
                 config.congestionMultiplier ?? 2,
 
-            treasuryShare: config.treasuryShare ?? 0.30,
+            treasuryShare:
+                config.treasuryShare ?? 0.30,
 
-            validatorShare: config.validatorShare ?? 0.70,
+            validatorShare:
+                config.validatorShare ?? 0.70,
 
             priorityFees: {
                 low: 0,
                 normal: 0.001,
                 high: 0.005,
                 urgent: 0.01,
-                ...(config.priorityFees || {})
+                ...priorityFees
             },
 
             bridgePercentage:
@@ -67,7 +92,7 @@ class BXFeeEngine {
                 DOGE: 1,
                 ETH: 0.001,
                 USDC: 0.5,
-                ...(config.withdrawalFees || {})
+                ...withdrawalFees
             }
         };
 
@@ -104,7 +129,6 @@ class BXFeeEngine {
                     `${field} must be a non-negative finite number`
                 );
             }
-
         }
 
         if (this.config.maxFee < this.config.minFee) {
@@ -123,6 +147,8 @@ class BXFeeEngine {
         const validator = this.config.validatorShare;
 
         if (
+            typeof treasury !== 'number' ||
+            typeof validator !== 'number' ||
             !Number.isFinite(treasury) ||
             !Number.isFinite(validator) ||
             treasury < 0 ||
@@ -139,6 +165,8 @@ class BXFeeEngine {
         )) {
 
             if (
+                typeof priority !== 'string' ||
+                !priority.trim() ||
                 typeof fee !== 'number' ||
                 !Number.isFinite(fee) ||
                 fee < 0
@@ -147,7 +175,17 @@ class BXFeeEngine {
                     `Invalid priority fee: ${priority}`
                 );
             }
+        }
 
+        if (
+            !Object.prototype.hasOwnProperty.call(
+                this.config.priorityFees,
+                'normal'
+            )
+        ) {
+            throw new Error(
+                'NORMAL_PRIORITY_FEE_REQUIRED'
+            );
         }
 
         for (const [network, fee] of Object.entries(
@@ -155,6 +193,8 @@ class BXFeeEngine {
         )) {
 
             if (
+                typeof network !== 'string' ||
+                !network.trim() ||
                 typeof fee !== 'number' ||
                 !Number.isFinite(fee) ||
                 fee < 0
@@ -163,9 +203,9 @@ class BXFeeEngine {
                     `Invalid withdrawal fee: ${network}`
                 );
             }
-
         }
 
+        return true;
     }
 
     /* =====================================================
@@ -179,19 +219,28 @@ class BXFeeEngine {
             Number.isFinite(value) &&
             value >= 0
         );
-
     }
 
     roundFee(value) {
 
-        if (!Number.isFinite(value)) {
+        if (
+            typeof value !== 'number' ||
+            !Number.isFinite(value)
+        ) {
             throw new RangeError(
                 'Fee calculation produced an invalid result'
             );
         }
 
-        return Number(value.toFixed(8));
+        const rounded = Number(value.toFixed(8));
 
+        if (!Number.isFinite(rounded)) {
+            throw new RangeError(
+                'Invalid rounded fee'
+            );
+        }
+
+        return rounded;
     }
 
     /* =====================================================
@@ -210,7 +259,15 @@ class BXFeeEngine {
             );
         }
 
-        const serialized = JSON.stringify(tx);
+        let serialized;
+
+        try {
+            serialized = JSON.stringify(tx);
+        } catch {
+            throw new TypeError(
+                'Transaction cannot be serialized'
+            );
+        }
 
         if (typeof serialized !== 'string') {
             throw new TypeError(
@@ -218,11 +275,19 @@ class BXFeeEngine {
             );
         }
 
+        if (
+            typeof Buffer === 'undefined' ||
+            typeof Buffer.byteLength !== 'function'
+        ) {
+            throw new Error(
+                'BUFFER_BYTE_LENGTH_UNAVAILABLE'
+            );
+        }
+
         return Buffer.byteLength(
             serialized,
             'utf8'
         );
-
     }
 
     /* =====================================================
@@ -238,7 +303,6 @@ class BXFeeEngine {
             (size * this.config.perByteFee);
 
         return this.roundFee(fee);
-
     }
 
     /* =====================================================
@@ -251,6 +315,7 @@ class BXFeeEngine {
     } = {}) {
 
         if (
+            typeof pendingTransactions !== 'number' ||
             !Number.isFinite(pendingTransactions) ||
             pendingTransactions < 0
         ) {
@@ -260,6 +325,7 @@ class BXFeeEngine {
         }
 
         if (
+            typeof maxPoolSize !== 'number' ||
             !Number.isFinite(maxPoolSize) ||
             maxPoolSize <= 0
         ) {
@@ -270,6 +336,12 @@ class BXFeeEngine {
 
         const load =
             pendingTransactions / maxPoolSize;
+
+        if (!Number.isFinite(load)) {
+            throw new RangeError(
+                'Invalid network load'
+            );
+        }
 
         if (load < 0.50) {
             return 1;
@@ -284,7 +356,6 @@ class BXFeeEngine {
         }
 
         return this.config.congestionMultiplier;
-
     }
 
     /* =====================================================
@@ -304,7 +375,6 @@ class BXFeeEngine {
         }
 
         return this.config.priorityFees[priority];
-
     }
 
     /* =====================================================
@@ -312,6 +382,16 @@ class BXFeeEngine {
     ===================================================== */
 
     calculateFee(tx, networkState = {}) {
+
+        if (
+            !networkState ||
+            typeof networkState !== 'object' ||
+            Array.isArray(networkState)
+        ) {
+            throw new TypeError(
+                'Invalid network state'
+            );
+        }
 
         const baseFee = this.calculateBaseFee(tx);
 
@@ -325,6 +405,12 @@ class BXFeeEngine {
             (baseFee * congestion) +
             priorityFee;
 
+        if (!Number.isFinite(total)) {
+            throw new RangeError(
+                'Invalid calculated transaction fee'
+            );
+        }
+
         total = Math.max(
             total,
             this.config.minFee
@@ -336,7 +422,6 @@ class BXFeeEngine {
         );
 
         return this.roundFee(total);
-
     }
 
     /* =====================================================
@@ -379,13 +464,15 @@ class BXFeeEngine {
                 networkState
             );
 
+            const difference = this.roundFee(
+                provided - requiredFee
+            );
+
             return {
                 valid: provided >= requiredFee,
                 provided,
                 required: requiredFee,
-                difference: this.roundFee(
-                    provided - requiredFee
-                ),
+                difference,
                 reason: provided >= requiredFee
                     ? null
                     : 'INSUFFICIENT_FEE'
@@ -397,11 +484,10 @@ class BXFeeEngine {
                 valid: false,
                 provided,
                 required: null,
-                reason: 'FEE_CALCULATION_FAILED'
+                reason: 'FEE_CALCULATION_FAILED',
+                message: error.message
             };
-
         }
-
     }
 
     /* =====================================================
@@ -416,22 +502,21 @@ class BXFeeEngine {
             );
         }
 
-        const treasury =
-            this.roundFee(
-                totalFee * this.config.treasuryShare
-            );
+        const treasury = this.roundFee(
+            totalFee * this.config.treasuryShare
+        );
 
-        const validator =
-            this.roundFee(
-                totalFee - treasury
-            );
+        // Calculate validator share as the remainder
+        // to preserve the rounded total.
+        const validator = this.roundFee(
+            totalFee - treasury
+        );
 
         return {
             totalFee,
             treasuryReward: treasury,
             validatorReward: validator
         };
-
     }
 
     /* =====================================================
@@ -449,7 +534,6 @@ class BXFeeEngine {
         return this.roundFee(
             totalFee * this.config.treasuryShare
         );
-
     }
 
     /* =====================================================
@@ -470,7 +554,6 @@ class BXFeeEngine {
         return this.roundFee(
             totalFee - treasury
         );
-
     }
 
     /* =====================================================
@@ -490,6 +573,7 @@ class BXFeeEngine {
         }
 
         if (
+            typeof percentage !== 'number' ||
             !Number.isFinite(percentage) ||
             percentage < 0
         ) {
@@ -504,13 +588,12 @@ class BXFeeEngine {
             );
         }
 
-        return this.roundFee(
-            Math.max(
-                amount * percentage,
-                min
-            )
+        const fee = Math.max(
+            amount * percentage,
+            min
         );
 
+        return this.roundFee(fee);
     }
 
     /* =====================================================
@@ -551,8 +634,8 @@ class BXFeeEngine {
             return this.config.withdrawalFees[symbol];
         }
 
+        // Preserve the existing fallback behavior.
         return 0.01;
-
     }
 
     /* =====================================================
@@ -576,7 +659,6 @@ class BXFeeEngine {
             validatorReward:
                 distribution.validatorReward
         };
-
     }
 
     /* =====================================================
@@ -601,7 +683,6 @@ class BXFeeEngine {
             )
                 ? fee
                 : 0;
-
         });
 
         if (!fees.length) {
@@ -613,13 +694,18 @@ class BXFeeEngine {
                 lowestFee: 0,
                 totalFees: 0
             };
-
         }
 
         const total = fees.reduce(
             (sum, fee) => sum + fee,
             0
         );
+
+        if (!Number.isFinite(total)) {
+            throw new RangeError(
+                'Fee statistics overflow'
+            );
+        }
 
         return {
             count: fees.length,
@@ -636,7 +722,6 @@ class BXFeeEngine {
             totalFees:
                 this.roundFee(total)
         };
-
     }
 
     /* =====================================================
@@ -647,14 +732,15 @@ class BXFeeEngine {
 
         return {
             ...this.config,
+
             priorityFees: {
                 ...this.config.priorityFees
             },
+
             withdrawalFees: {
                 ...this.config.withdrawalFees
             }
         };
-
     }
 
     /* =====================================================
@@ -664,15 +750,25 @@ class BXFeeEngine {
     health() {
 
         return {
-            version: '3.0.0',
+            version: '4.2.0',
             healthy: true,
+
             minFee: this.config.minFee,
             maxFee: this.config.maxFee,
             baseFee: this.config.baseFee,
-            treasuryShare: this.config.treasuryShare,
-            validatorShare: this.config.validatorShare
-        };
+            perByteFee: this.config.perByteFee,
 
+            treasuryShare: this.config.treasuryShare,
+            validatorShare: this.config.validatorShare,
+
+            priorityLevels: Object.keys(
+                this.config.priorityFees
+            ).length,
+
+            withdrawalNetworks: Object.keys(
+                this.config.withdrawalFees
+            ).length
+        };
     }
 
 }
@@ -684,5 +780,4 @@ class BXFeeEngine {
 const feeEngine = new BXFeeEngine();
 
 module.exports = feeEngine;
-
 module.exports.BXFeeEngine = BXFeeEngine;
