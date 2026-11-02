@@ -1,54 +1,398 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 BRIDGE INDEX ENGINE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
+
+class BridgeIndexError extends Error {
+    constructor(message, code = "BRIDGE_INDEX_ERROR") {
+        super(message);
+        this.name = "BridgeIndexError";
+        this.code = code;
+    }
+}
 
 class BridgeIndex {
 
     constructor(options = {}) {
+        this.storage = options.storage || null;
+        this.cache = options.cache || null;
+        this.config = options.config || {};
 
-        this.storage =
-            options.storage;
+        this.transfers = new Map();
+        this.chains = new Map();
+        this.validators = new Map();
+        this.liquidity = new Map();
 
-        this.cache =
-            options.cache;
-
-        this.config =
-            options.config || {};
-
-        this.transfers =
-            new Map();
-
-        this.chains =
-            new Map();
-
-        this.validators =
-            new Map();
-
-        this.liquidity =
-            new Map();
+        this.pending = new Map();
+        this.destroyed = false;
 
         this.metrics = {
-
             transfers: 0,
-
             completed: 0,
-
             pending: 0,
-
             failed: 0,
-
             liquidity: 0n,
-
-            volume: 0n
-
+            volume: 0n,
+            errors: 0,
+            indexed: 0,
+            updated: 0
         };
+    }
 
+    /*
+    ==========================================
+    CORE
+    ==========================================
+    */
+
+    assertActive() {
+        if (this.destroyed) {
+            throw new BridgeIndexError(
+                "BridgeIndex has been destroyed",
+                "INDEXER_DESTROYED"
+            );
+        }
+    }
+
+    clone(value) {
+        if (value === undefined || value === null) {
+            return value;
+        }
+
+        if (typeof structuredClone === "function") {
+            return structuredClone(value);
+        }
+
+        return JSON.parse(JSON.stringify(value));
+    }
+
+    validateId(value, field = "id") {
+        if (
+            typeof value !== "string" ||
+            !value.trim()
+        ) {
+            throw new BridgeIndexError(
+                `Invalid ${field}`,
+                "INVALID_IDENTIFIER"
+            );
+        }
+
+        return value;
+    }
+
+    validateText(value, field, optional = true) {
+        if (
+            value === undefined ||
+            value === null
+        ) {
+            if (optional) return null;
+
+            throw new BridgeIndexError(
+                `Missing ${field}`,
+                "MISSING_FIELD"
+            );
+        }
+
+        if (typeof value !== "string" || !value.trim()) {
+            throw new BridgeIndexError(
+                `Invalid ${field}`,
+                "INVALID_FIELD"
+            );
+        }
+
+        return value;
+    }
+
+    toBigInt(value, field = "amount") {
+        try {
+            if (
+                typeof value === "number" &&
+                !Number.isSafeInteger(value)
+            ) {
+                throw new Error("Unsafe integer");
+            }
+
+            if (
+                typeof value === "string" &&
+                !/^\d+$/.test(value)
+            ) {
+                throw new Error("Invalid integer string");
+            }
+
+            const result = BigInt(value ?? 0);
+
+            if (result < 0n) {
+                throw new Error("Negative value");
+            }
+
+            return result;
+        } catch {
+            throw new BridgeIndexError(
+                `Invalid ${field}`,
+                "INVALID_AMOUNT"
+            );
+        }
+    }
+
+    validateNumber(value, field, fallback = 0) {
+        const number = Number(value ?? fallback);
+
+        if (!Number.isFinite(number) || number < 0) {
+            throw new BridgeIndexError(
+                `Invalid ${field}`,
+                "INVALID_NUMBER"
+            );
+        }
+
+        return number;
+    }
+
+    /*
+    ==========================================
+    CONCURRENT OPERATIONS
+    ==========================================
+    */
+
+    async runExclusive(key, operation) {
+        this.assertActive();
+
+        if (this.pending.has(key)) {
+            throw new BridgeIndexError(
+                `Operation already pending: ${key}`,
+                "OPERATION_PENDING"
+            );
+        }
+
+        const task = Promise.resolve().then(operation);
+
+        this.pending.set(key, task);
+
+        try {
+            return await task;
+        } finally {
+            if (this.pending.get(key) === task) {
+                this.pending.delete(key);
+            }
+        }
+    }
+
+    /*
+    ==========================================
+    STORAGE
+    ==========================================
+    */
+
+    async persist(type, id, value) {
+        this.assertActive();
+
+        if (!this.storage) {
+            return true;
+        }
+
+        if (typeof this.storage.set !== "function") {
+            throw new BridgeIndexError(
+                "Storage adapter must implement set()",
+                "INVALID_STORAGE_ADAPTER"
+            );
+        }
+
+        await this.storage.set(
+            `bridge:${type}:${id}`,
+            this.clone(value)
+        );
+
+        return true;
+    }
+
+    async persistRecord(type, id, record) {
+        return this.persist(type, id, record);
+    }
+
+    /*
+    ==========================================
+    NORMALIZATION
+    ==========================================
+    */
+
+    normalizeChain(chain) {
+        if (!chain || typeof chain !== "object") {
+            throw new BridgeIndexError(
+                "Invalid chain",
+                "INVALID_CHAIN"
+            );
+        }
+
+        const id = this.validateId(chain.id);
+
+        return {
+            id,
+            name: this.validateText(chain.name, "name"),
+            symbol: this.validateText(chain.symbol, "symbol"),
+            protocol: this.validateText(chain.protocol, "protocol"),
+            status: chain.status || "ONLINE",
+            confirmations: this.validateNumber(
+                chain.confirmations,
+                "confirmations"
+            ),
+            lastBlock: this.validateNumber(
+                chain.lastBlock,
+                "lastBlock"
+            ),
+            updatedAt: Date.now()
+        };
+    }
+
+    normalizeTransfer(transfer) {
+        if (!transfer || typeof transfer !== "object") {
+            throw new BridgeIndexError(
+                "Invalid transfer",
+                "INVALID_TRANSFER"
+            );
+        }
+
+        const id = this.validateId(transfer.id);
+
+        const amount = this.toBigInt(
+            transfer.amount,
+            "transfer amount"
+        );
+
+        const fee = this.toBigInt(
+            transfer.fee ?? 0,
+            "transfer fee"
+        );
+
+        const confirmations = this.validateNumber(
+            transfer.confirmations,
+            "confirmations"
+        );
+
+        const timestamp = this.validateNumber(
+            transfer.timestamp,
+            "timestamp",
+            Date.now()
+        );
+
+        const status = transfer.status || "PENDING";
+
+        if (
+            !["PENDING", "COMPLETED", "FAILED"].includes(status)
+        ) {
+            throw new BridgeIndexError(
+                "Unsupported transfer status",
+                "INVALID_TRANSFER_STATUS"
+            );
+        }
+
+        return {
+            id,
+            hash: this.validateText(transfer.hash, "hash"),
+            sourceChain: this.validateText(
+                transfer.sourceChain,
+                "sourceChain"
+            ),
+            destinationChain: this.validateText(
+                transfer.destinationChain,
+                "destinationChain"
+            ),
+            sender: this.validateText(transfer.sender, "sender"),
+            recipient: this.validateText(
+                transfer.recipient,
+                "recipient"
+            ),
+            token: this.validateText(transfer.token, "token"),
+            amount: amount.toString(),
+            fee: fee.toString(),
+            status,
+            confirmations,
+            timestamp
+        };
+    }
+
+    normalizeValidator(validator) {
+        if (!validator || typeof validator !== "object") {
+            throw new BridgeIndexError(
+                "Invalid validator",
+                "INVALID_VALIDATOR"
+            );
+        }
+
+        const address = this.validateId(
+            validator.address,
+            "validator address"
+        );
+
+        return {
+            address,
+            name: this.validateText(validator.name, "name"),
+            status: validator.status || "ACTIVE",
+            signatures: this.validateNumber(
+                validator.signatures,
+                "signatures"
+            ),
+            uptime: this.validateNumber(
+                validator.uptime,
+                "uptime",
+                100
+            ),
+            updatedAt: Date.now()
+        };
+    }
+
+    normalizeLiquidity(pool) {
+        if (!pool || typeof pool !== "object") {
+            throw new BridgeIndexError(
+                "Invalid liquidity pool",
+                "INVALID_LIQUIDITY_POOL"
+            );
+        }
+
+        const id = this.validateId(pool.id);
+
+        const balance = this.toBigInt(
+            pool.balance ?? 0,
+            "balance"
+        );
+
+        const locked = this.toBigInt(
+            pool.locked ?? 0,
+            "locked"
+        );
+
+        const available = this.toBigInt(
+            pool.available ?? 0,
+            "available"
+        );
+
+        if (locked > balance) {
+            throw new BridgeIndexError(
+                "Locked liquidity exceeds pool balance",
+                "INVALID_LIQUIDITY"
+            );
+        }
+
+        if (available > balance) {
+            throw new BridgeIndexError(
+                "Available liquidity exceeds pool balance",
+                "INVALID_LIQUIDITY"
+            );
+        }
+
+        return {
+            id,
+            token: this.validateText(pool.token, "token"),
+            chain: this.validateText(pool.chain, "chain"),
+            balance: balance.toString(),
+            locked: locked.toString(),
+            available: available.toString(),
+            updatedAt: Date.now()
+        };
     }
 
     /*
@@ -58,191 +402,112 @@ class BridgeIndex {
     */
 
     async indexChain(chain) {
+        this.assertActive();
 
-        if (!chain?.id) {
+        const record = this.normalizeChain(chain);
+        const key = `chain:${record.id}`;
 
-            return false;
+        return this.runExclusive(key, async () => {
+            const exists = this.chains.has(record.id);
 
-        }
+            await this.persistRecord(
+                "chain",
+                record.id,
+                record
+            );
 
-        const record = {
+            this.chains.set(record.id, record);
 
-            id:
-                chain.id,
+            this.updateMetrics();
 
-            name:
-                chain.name,
+            if (exists) {
+                this.metrics.updated++;
+            } else {
+                this.metrics.indexed++;
+            }
 
-            symbol:
-                chain.symbol,
-
-            protocol:
-                chain.protocol,
-
-            status:
-                chain.status ||
-                "ONLINE",
-
-            confirmations:
-                chain.confirmations ||
-                0,
-
-            lastBlock:
-                chain.lastBlock ||
-                0,
-
-            updatedAt:
-                Date.now()
-
-        };
-
-        this.chains.set(
-            record.id,
-            record
-        );
-
-        await this.persist(
-            "chain",
-            record.id,
-            record
-        );
-
-        return record;
-
+            return this.clone(record);
+        }).catch(error => {
+            this.metrics.errors++;
+            throw error;
+        });
     }
 
     /*
     ==========================================
-    TRANSFER
+    TRANSFERS
     ==========================================
     */
 
-    async indexTransfer(
-        transfer
-    ) {
+    async indexTransfer(transfer) {
+        this.assertActive();
 
-        if (!transfer?.id) {
+        const record = this.normalizeTransfer(transfer);
+        const key = `transfer:${record.id}`;
 
-            return false;
+        return this.runExclusive(key, async () => {
+            const exists = this.transfers.has(record.id);
 
-        }
+            await this.persistRecord(
+                "transfer",
+                record.id,
+                record
+            );
 
-        const record = {
+            this.transfers.set(record.id, record);
 
-            id:
-                transfer.id,
+            this.updateMetrics();
 
-            hash:
-                transfer.hash,
+            if (exists) {
+                this.metrics.updated++;
+            } else {
+                this.metrics.indexed++;
+            }
 
-            sourceChain:
-                transfer.sourceChain,
-
-            destinationChain:
-                transfer.destinationChain,
-
-            sender:
-                transfer.sender,
-
-            recipient:
-                transfer.recipient,
-
-            token:
-                transfer.token,
-
-            amount:
-                String(
-                    transfer.amount
-                ),
-
-            fee:
-                String(
-                    transfer.fee || 0
-                ),
-
-            status:
-                transfer.status ||
-                "PENDING",
-
-            confirmations:
-                transfer.confirmations ||
-                0,
-
-            timestamp:
-                transfer.timestamp ||
-                Date.now()
-
-        };
-
-        this.transfers.set(
-            record.id,
-            record
-        );
-
-        await this.persist(
-            "transfer",
-            record.id,
-            record
-        );
-
-        return record;
-
+            return this.clone(record);
+        }).catch(error => {
+            this.metrics.errors++;
+            throw error;
+        });
     }
 
     /*
     ==========================================
-    VALIDATOR
+    VALIDATORS
     ==========================================
     */
 
-    async indexValidator(
-        validator
-    ) {
+    async indexValidator(validator) {
+        this.assertActive();
 
-        if (!validator?.address) {
+        const record = this.normalizeValidator(validator);
+        const key = `validator:${record.address}`;
 
-            return false;
+        return this.runExclusive(key, async () => {
+            const exists = this.validators.has(record.address);
 
-        }
+            await this.persistRecord(
+                "validator",
+                record.address,
+                record
+            );
 
-        const record = {
+            this.validators.set(
+                record.address,
+                record
+            );
 
-            address:
-                validator.address,
+            if (exists) {
+                this.metrics.updated++;
+            } else {
+                this.metrics.indexed++;
+            }
 
-            name:
-                validator.name,
-
-            status:
-                validator.status ||
-                "ACTIVE",
-
-            signatures:
-                validator.signatures ||
-                0,
-
-            uptime:
-                validator.uptime ||
-                100,
-
-            updatedAt:
-                Date.now()
-
-        };
-
-        this.validators.set(
-            record.address,
-            record
-        );
-
-        await this.persist(
-            "validator",
-            record.address,
-            record
-        );
-
-        return record;
-
+            return this.clone(record);
+        }).catch(error => {
+            this.metrics.errors++;
+            throw error;
+        });
     }
 
     /*
@@ -251,60 +516,36 @@ class BridgeIndex {
     ==========================================
     */
 
-    async indexLiquidity(
-        pool
-    ) {
+    async indexLiquidity(pool) {
+        this.assertActive();
 
-        if (!pool?.id) {
+        const record = this.normalizeLiquidity(pool);
+        const key = `liquidity:${record.id}`;
 
-            return false;
+        return this.runExclusive(key, async () => {
+            const exists = this.liquidity.has(record.id);
 
-        }
+            await this.persistRecord(
+                "liquidity",
+                record.id,
+                record
+            );
 
-        const record = {
+            this.liquidity.set(record.id, record);
 
-            id:
-                pool.id,
+            this.updateMetrics();
 
-            token:
-                pool.token,
+            if (exists) {
+                this.metrics.updated++;
+            } else {
+                this.metrics.indexed++;
+            }
 
-            chain:
-                pool.chain,
-
-            balance:
-                String(
-                    pool.balance || 0
-                ),
-
-            locked:
-                String(
-                    pool.locked || 0
-                ),
-
-            available:
-                String(
-                    pool.available || 0
-                ),
-
-            updatedAt:
-                Date.now()
-
-        };
-
-        this.liquidity.set(
-            record.id,
-            record
-        );
-
-        await this.persist(
-            "liquidity",
-            record.id,
-            record
-        );
-
-        return record;
-
+            return this.clone(record);
+        }).catch(error => {
+            this.metrics.errors++;
+            throw error;
+        });
     }
 
     /*
@@ -314,35 +555,35 @@ class BridgeIndex {
     */
 
     transfer(id) {
+        this.assertActive();
 
-        return this.transfers.get(
-            id
-        ) || null;
+        const record = this.transfers.get(id);
 
+        return record ? this.clone(record) : null;
     }
 
     chain(id) {
+        this.assertActive();
 
-        return this.chains.get(
-            id
-        ) || null;
+        const record = this.chains.get(id);
 
+        return record ? this.clone(record) : null;
     }
 
     validator(address) {
+        this.assertActive();
 
-        return this.validators.get(
-            address
-        ) || null;
+        const record = this.validators.get(address);
 
+        return record ? this.clone(record) : null;
     }
 
     liquidityPool(id) {
+        this.assertActive();
 
-        return this.liquidity.get(
-            id
-        ) || null;
+        const record = this.liquidity.get(id);
 
+        return record ? this.clone(record) : null;
     }
 
     /*
@@ -352,35 +593,31 @@ class BridgeIndex {
     */
 
     transfersList() {
+        this.assertActive();
 
-        return Array.from(
-            this.transfers.values()
-        );
-
+        return Array.from(this.transfers.values())
+            .map(record => this.clone(record));
     }
 
     chainsList() {
+        this.assertActive();
 
-        return Array.from(
-            this.chains.values()
-        );
-
+        return Array.from(this.chains.values())
+            .map(record => this.clone(record));
     }
 
     validatorsList() {
+        this.assertActive();
 
-        return Array.from(
-            this.validators.values()
-        );
-
+        return Array.from(this.validators.values())
+            .map(record => this.clone(record));
     }
 
     liquidityList() {
+        this.assertActive();
 
-        return Array.from(
-            this.liquidity.values()
-        );
-
+        return Array.from(this.liquidity.values())
+            .map(record => this.clone(record));
     }
 
     /*
@@ -390,63 +627,35 @@ class BridgeIndex {
     */
 
     pendingTransfers() {
+        this.assertActive();
 
-        return this.transfersList()
-
-            .filter(
-
-                tx =>
-
-                    tx.status ===
-                    "PENDING"
-
-            );
-
+        return this.transfersList().filter(
+            tx => tx.status === "PENDING"
+        );
     }
 
     completedTransfers() {
+        this.assertActive();
 
-        return this.transfersList()
-
-            .filter(
-
-                tx =>
-
-                    tx.status ===
-                    "COMPLETED"
-
-            );
-
+        return this.transfersList().filter(
+            tx => tx.status === "COMPLETED"
+        );
     }
 
     failedTransfers() {
+        this.assertActive();
 
-        return this.transfersList()
-
-            .filter(
-
-                tx =>
-
-                    tx.status ===
-                    "FAILED"
-
-            );
-
+        return this.transfersList().filter(
+            tx => tx.status === "FAILED"
+        );
     }
 
     onlineChains() {
+        this.assertActive();
 
-        return this.chainsList()
-
-            .filter(
-
-                chain =>
-
-                    chain.status ===
-                    "ONLINE"
-
-            );
-
+        return this.chainsList().filter(
+            chain => chain.status === "ONLINE"
+        );
     }
 
     /*
@@ -456,100 +665,38 @@ class BridgeIndex {
     */
 
     search(keyword) {
+        this.assertActive();
 
-        keyword =
-            keyword.toLowerCase();
-
-        return this.transfersList()
-
-            .filter(
-
-                tx =>
-
-                    tx.hash
-                        ?.toLowerCase()
-                        .includes(keyword)
-
-                    ||
-
-                    tx.sender
-                        ?.toLowerCase()
-                        .includes(keyword)
-
-                    ||
-
-                    tx.recipient
-                        ?.toLowerCase()
-                        .includes(keyword)
-
+        if (typeof keyword !== "string") {
+            throw new BridgeIndexError(
+                "Search keyword must be a string",
+                "INVALID_SEARCH"
             );
-
-    }
-
-    /*
-    ==========================================
-    STORAGE
-    ==========================================
-    */
-
-    async persist(
-        type,
-        id,
-        value
-    ) {
-
-        if (!this.storage) {
-
-            return;
         }
 
-        await this.storage.set(
+        const query = keyword.trim().toLowerCase();
 
-            `bridge:${type}:${id}`,
-
-            value
-
-        );
-
-    }
-
-    /*
-    ==========================================
-    CACHE
-    ==========================================
-    */
-
-    async warmCache() {
-
-        if (!this.cache) {
-
-            return;
+        if (!query) {
+            return [];
         }
 
-        await this.cache.set(
+        return this.transfersList().filter(tx => {
+            const fields = [
+                tx.hash,
+                tx.sender,
+                tx.recipient,
+                tx.sourceChain,
+                tx.destinationChain,
+                tx.token,
+                tx.id
+            ];
 
-            "bridge.statistics",
-
-            this.statistics()
-
-        );
-
-        await this.cache.set(
-
-            "bridge.pending",
-
-            this.pendingTransfers()
-
-        );
-
-        await this.cache.set(
-
-            "bridge.chains",
-
-            this.onlineChains()
-
-        );
-
+            return fields.some(
+                value =>
+                    typeof value === "string" &&
+                    value.toLowerCase().includes(query)
+            );
+        });
     }
 
     /*
@@ -559,97 +706,100 @@ class BridgeIndex {
     */
 
     calculate() {
+        this.assertActive();
 
         let liquidity = 0n;
-
         let volume = 0n;
 
         let completed = 0;
-
         let pending = 0;
-
         let failed = 0;
 
-        for (
-
-            const pool
-
-            of
-
-            this.liquidity.values()
-
-        ) {
-
-            liquidity +=
-
-                BigInt(
-                    pool.balance
-                );
-
+        for (const pool of this.liquidity.values()) {
+            liquidity += this.toBigInt(
+                pool.balance,
+                "pool balance"
+            );
         }
 
-        for (
+        for (const tx of this.transfers.values()) {
+            volume += this.toBigInt(
+                tx.amount,
+                "transfer amount"
+            );
 
-            const tx
-
-            of
-
-            this.transfers.values()
-
-        ) {
-
-            volume +=
-
-                BigInt(
-                    tx.amount
-                );
-
-            switch (
-
-                tx.status
-
-            ) {
-
+            switch (tx.status) {
                 case "COMPLETED":
-
                     completed++;
-
                     break;
 
                 case "PENDING":
-
                     pending++;
-
                     break;
 
                 case "FAILED":
-
                     failed++;
-
                     break;
-
             }
-
         }
 
-        this.metrics.transfers =
-            this.transfers.size;
+        this.metrics.transfers = this.transfers.size;
+        this.metrics.completed = completed;
+        this.metrics.pending = pending;
+        this.metrics.failed = failed;
+        this.metrics.volume = volume;
+        this.metrics.liquidity = liquidity;
 
-        this.metrics.completed =
-            completed;
+        return {
+            transfers: this.metrics.transfers,
+            completed,
+            pending,
+            failed,
+            liquidity: liquidity.toString(),
+            volume: volume.toString()
+        };
+    }
 
-        this.metrics.pending =
-            pending;
+    updateMetrics() {
+        return this.calculate();
+    }
 
-        this.metrics.failed =
-            failed;
+    /*
+    ==========================================
+    CACHE
+    ==========================================
+    */
 
-        this.metrics.volume =
-            volume;
+    async warmCache() {
+        this.assertActive();
 
-        this.metrics.liquidity =
-            liquidity;
+        if (!this.cache) {
+            return false;
+        }
 
+        if (typeof this.cache.set !== "function") {
+            throw new BridgeIndexError(
+                "Cache adapter must implement set()",
+                "INVALID_CACHE_ADAPTER"
+            );
+        }
+
+        await this.cache.set(
+            "bridge.statistics",
+            this.statistics()
+        );
+
+        await this.cache.set(
+            "bridge.pending",
+            this.pendingTransfers()
+        );
+
+        await this.cache.set(
+            "bridge.chains",
+            this.onlineChains()
+        );
+
+        return true;
     }
 
     /*
@@ -659,41 +809,24 @@ class BridgeIndex {
     */
 
     statistics() {
+        this.assertActive();
 
         this.calculate();
 
         return {
-
-            chains:
-                this.chains.size,
-
-            validators:
-                this.validators.size,
-
-            transfers:
-                this.metrics.transfers,
-
-            completed:
-                this.metrics.completed,
-
-            pending:
-                this.metrics.pending,
-
-            failed:
-                this.metrics.failed,
-
-            liquidity:
-                this.metrics
-                    .liquidity
-                    .toString(),
-
-            volume:
-                this.metrics
-                    .volume
-                    .toString()
-
+            chains: this.chains.size,
+            validators: this.validators.size,
+            transfers: this.metrics.transfers,
+            completed: this.metrics.completed,
+            pending: this.metrics.pending,
+            failed: this.metrics.failed,
+            liquidity: this.metrics.liquidity.toString(),
+            volume: this.metrics.volume.toString(),
+            indexed: this.metrics.indexed,
+            updated: this.metrics.updated,
+            errors: this.metrics.errors,
+            pendingOperations: this.pending.size
         };
-
     }
 
     /*
@@ -703,27 +836,50 @@ class BridgeIndex {
     */
 
     health() {
-
         return {
-
-            online: true,
-
-            chains:
-                this.chains.size,
-
-            transfers:
-                this.transfers.size,
-
-            pending:
-                this.metrics.pending,
-
-            timestamp:
-                Date.now()
-
+            online: !this.destroyed,
+            chains: this.chains.size,
+            validators: this.validators.size,
+            transfers: this.transfers.size,
+            liquidityPools: this.liquidity.size,
+            pending: this.metrics.pending,
+            pendingOperations: this.pending.size,
+            errors: this.metrics.errors,
+            timestamp: Date.now()
         };
-
     }
 
+    /*
+    ==========================================
+    DESTROY
+    ==========================================
+    */
+
+    destroy() {
+        if (this.pending.size > 0) {
+            throw new BridgeIndexError(
+                "Cannot destroy while operations are pending",
+                "OPERATIONS_PENDING"
+            );
+        }
+
+        this.transfers.clear();
+        this.chains.clear();
+        this.validators.clear();
+        this.liquidity.clear();
+
+        this.metrics.transfers = 0;
+        this.metrics.completed = 0;
+        this.metrics.pending = 0;
+        this.metrics.failed = 0;
+        this.metrics.liquidity = 0n;
+        this.metrics.volume = 0n;
+
+        this.destroyed = true;
+
+        return true;
+    }
 }
 
 module.exports = BridgeIndex;
+module.exports.BridgeIndexError = BridgeIndexError;
