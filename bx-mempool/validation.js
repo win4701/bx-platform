@@ -1,10 +1,27 @@
+
 "use strict";
 
 /*
 =====================================================
 BXS NETWORK
 TRANSACTION VALIDATION ENGINE
-Version: 3.0.0
+Version: 4.2.0
+=====================================================
+
+Features:
+- Transaction structure validation
+- Transaction size limits
+- Hash format validation
+- Timestamp validation
+- Amount and fee validation
+- Nonce validation
+- BXS wallet and contract prefix validation
+- Asset validation
+- Balance validation
+- Blacklist validation
+- Double-spend checks
+- Optional cryptographic signature verification
+- Safe hash generation
 =====================================================
 */
 
@@ -13,6 +30,14 @@ const crypto = require("crypto");
 class BXTransactionValidator {
 
     constructor(options = {}) {
+
+        if (
+            !options ||
+            typeof options !== "object" ||
+            Array.isArray(options)
+        ) {
+            throw new Error("INVALID_OPTIONS");
+        }
 
         this.maxTransactionSize =
             options.maxTransactionSize ?? 65536;
@@ -26,7 +51,13 @@ class BXTransactionValidator {
         this.maxAmount =
             options.maxAmount ?? Number.MAX_SAFE_INTEGER;
 
+        // Preserve compatibility with the original behavior.
+        // Enable this when the caller supplies a real verifier.
+        this.requireSignatureVerification =
+            options.requireSignatureVerification ?? false;
+
         this.validateConfig();
+
     }
 
     /* =====================================================
@@ -35,26 +66,60 @@ class BXTransactionValidator {
 
     validateConfig() {
 
-        const validPositiveNumber = (value) =>
-            Number.isFinite(value) && value > 0;
-
-        if (!validPositiveNumber(this.maxTransactionSize)) {
-            throw new Error("Invalid maxTransactionSize");
+        if (
+            !Number.isSafeInteger(this.maxTransactionSize) ||
+            this.maxTransactionSize < 1
+        ) {
+            throw new Error("INVALID_MAX_TRANSACTION_SIZE");
         }
 
-        if (!validPositiveNumber(this.maxFutureTime)) {
-            throw new Error("Invalid maxFutureTime");
+        if (
+            !Number.isSafeInteger(this.maxFutureTime) ||
+            this.maxFutureTime < 0
+        ) {
+            throw new Error("INVALID_MAX_FUTURE_TIME");
         }
 
-        if (!Number.isFinite(this.minFee) || this.minFee < 0) {
-            throw new Error("Invalid minFee");
+        if (
+            typeof this.minFee !== "number" ||
+            !Number.isFinite(this.minFee) ||
+            this.minFee < 0
+        ) {
+            throw new Error("INVALID_MIN_FEE");
         }
 
-        if (!validPositiveNumber(this.maxAmount)) {
-            throw new Error("Invalid maxAmount");
+        if (
+            typeof this.maxAmount !== "number" ||
+            !Number.isFinite(this.maxAmount) ||
+            this.maxAmount <= 0
+        ) {
+            throw new Error("INVALID_MAX_AMOUNT");
+        }
+
+        if (
+            typeof this.requireSignatureVerification !==
+                "boolean"
+        ) {
+            throw new Error(
+                "INVALID_SIGNATURE_VERIFICATION_OPTION"
+            );
         }
 
         return true;
+
+    }
+
+    getConfig() {
+
+        return {
+            maxTransactionSize: this.maxTransactionSize,
+            maxFutureTime: this.maxFutureTime,
+            minFee: this.minFee,
+            maxAmount: this.maxAmount,
+            requireSignatureVerification:
+                this.requireSignatureVerification
+        };
+
     }
 
     /* =====================================================
@@ -68,6 +133,35 @@ class BXTransactionValidator {
         error.code = code;
 
         return error;
+
+    }
+
+    /* =====================================================
+       NUMERIC HELPER
+    ===================================================== */
+
+    parseNumber(value) {
+
+        if (
+            typeof value !== "number" &&
+            typeof value !== "string"
+        ) {
+            return NaN;
+        }
+
+        if (
+            typeof value === "string" &&
+            !value.trim()
+        ) {
+            return NaN;
+        }
+
+        const result = Number(value);
+
+        return Number.isFinite(result)
+            ? result
+            : NaN;
+
     }
 
     /* =====================================================
@@ -117,9 +211,13 @@ class BXTransactionValidator {
             return {
                 valid: false,
                 code: error.code || "INVALID",
-                message: error.message || "Transaction validation failed"
+                message:
+                    error.message ||
+                    "Transaction validation failed"
             };
+
         }
+
     }
 
     /* =====================================================
@@ -162,9 +260,11 @@ class BXTransactionValidator {
                     "MISSING_FIELD"
                 );
             }
+
         }
 
         return true;
+
     }
 
     /* =====================================================
@@ -176,19 +276,25 @@ class BXTransactionValidator {
         let serialized;
 
         try {
+
             serialized = JSON.stringify(tx);
+
         } catch {
+
             throw this.createError(
                 "Transaction cannot be serialized",
                 "INVALID_STRUCTURE"
             );
+
         }
 
         if (typeof serialized !== "string") {
+
             throw this.createError(
                 "Invalid transaction serialization",
                 "INVALID_STRUCTURE"
             );
+
         }
 
         const bytes = Buffer.byteLength(
@@ -197,13 +303,16 @@ class BXTransactionValidator {
         );
 
         if (bytes > this.maxTransactionSize) {
+
             throw this.createError(
                 "Transaction too large",
                 "TX_TOO_LARGE"
             );
+
         }
 
         return true;
+
     }
 
     /* =====================================================
@@ -223,6 +332,7 @@ class BXTransactionValidator {
         }
 
         return true;
+
     }
 
     /* =====================================================
@@ -244,7 +354,10 @@ class BXTransactionValidator {
 
         const now = Date.now();
 
-        if (tx.timestamp > now + this.maxFutureTime) {
+        if (
+            tx.timestamp >
+            now + this.maxFutureTime
+        ) {
             throw this.createError(
                 "Future timestamp detected",
                 "INVALID_TIMESTAMP"
@@ -252,6 +365,7 @@ class BXTransactionValidator {
         }
 
         return true;
+
     }
 
     /* =====================================================
@@ -260,7 +374,7 @@ class BXTransactionValidator {
 
     validateAmount(tx) {
 
-        const amount = Number(tx.amount);
+        const amount = this.parseNumber(tx.amount);
 
         if (
             !Number.isFinite(amount) ||
@@ -273,13 +387,16 @@ class BXTransactionValidator {
         }
 
         if (amount > this.maxAmount) {
+
             throw this.createError(
                 "Amount exceeds limit",
                 "AMOUNT_LIMIT"
             );
+
         }
 
         return true;
+
     }
 
     /* =====================================================
@@ -288,7 +405,7 @@ class BXTransactionValidator {
 
     validateFee(tx) {
 
-        const fee = Number(tx.fee);
+        const fee = this.parseNumber(tx.fee);
 
         if (
             !Number.isFinite(fee) ||
@@ -301,6 +418,7 @@ class BXTransactionValidator {
         }
 
         return true;
+
     }
 
     /* =====================================================
@@ -320,6 +438,7 @@ class BXTransactionValidator {
         }
 
         return true;
+
     }
 
     /* =====================================================
@@ -328,29 +447,49 @@ class BXTransactionValidator {
 
     validateAddress(tx) {
 
-        const pattern = /^BXS[a-zA-Z0-9]{30,80}$/;
+        /*
+         * BXS address prefixes:
+         * Wallet: bx
+         * Smart contract: xb
+         *
+         * No address length or checksum is assumed here.
+         */
 
         if (
             typeof tx.from !== "string" ||
-            !pattern.test(tx.from)
+            !tx.from.startsWith("bx") ||
+            tx.from.trim() !== tx.from
         ) {
             throw this.createError(
-                "Invalid sender",
+                "Invalid sender wallet prefix",
                 "INVALID_FROM"
             );
         }
 
         if (
             typeof tx.to !== "string" ||
-            !pattern.test(tx.to)
+            tx.to.trim() !== tx.to
         ) {
             throw this.createError(
-                "Invalid receiver",
+                "Invalid receiver address",
                 "INVALID_TO"
             );
         }
 
+        const isWallet = tx.to.startsWith("bx");
+        const isContract = tx.to.startsWith("xb");
+
+        if (!isWallet && !isContract) {
+
+            throw this.createError(
+                "Invalid receiver address prefix",
+                "INVALID_TO"
+            );
+
+        }
+
         return true;
+
     }
 
     /* =====================================================
@@ -364,6 +503,7 @@ class BXTransactionValidator {
         if (
             !Array.isArray(assets) ||
             typeof tx.asset !== "string" ||
+            !tx.asset.trim() ||
             !assets.includes(tx.asset)
         ) {
             throw this.createError(
@@ -373,6 +513,7 @@ class BXTransactionValidator {
         }
 
         return true;
+
     }
 
     /* =====================================================
@@ -385,10 +526,18 @@ class BXTransactionValidator {
             return true;
         }
 
-        const nonce = await context.getNonce(tx.from);
+        const nonce = await context.getNonce(
+            tx.from
+        );
 
-        if (nonce === undefined || nonce === null) {
-            return true;
+        if (
+            nonce === undefined ||
+            nonce === null
+        ) {
+            throw this.createError(
+                "Confirmed nonce is unavailable",
+                "NONCE_STATE_UNAVAILABLE"
+            );
         }
 
         if (
@@ -402,13 +551,16 @@ class BXTransactionValidator {
         }
 
         if (tx.nonce <= nonce) {
+
             throw this.createError(
                 "Invalid nonce",
                 "INVALID_NONCE"
             );
+
         }
 
         return true;
+
     }
 
     /* =====================================================
@@ -426,13 +578,25 @@ class BXTransactionValidator {
             tx.asset
         );
 
-        if (balance === undefined || balance === null) {
-            return true;
+        if (
+            balance === undefined ||
+            balance === null
+        ) {
+            throw this.createError(
+                "Balance is unavailable",
+                "BALANCE_UNAVAILABLE"
+            );
         }
 
-        const numericBalance = Number(balance);
-        const amount = Number(tx.amount);
-        const fee = Number(tx.fee);
+        const numericBalance =
+            this.parseNumber(balance);
+
+        const amount =
+            this.parseNumber(tx.amount);
+
+        const fee =
+            this.parseNumber(tx.fee);
+
         const total = amount + fee;
 
         if (
@@ -456,6 +620,7 @@ class BXTransactionValidator {
         }
 
         return true;
+
     }
 
     /* =====================================================
@@ -472,14 +637,26 @@ class BXTransactionValidator {
             tx.from
         );
 
-        if (blocked) {
+        if (blocked !== false) {
+
+            if (blocked !== true) {
+
+                throw this.createError(
+                    "Blacklist status is unavailable",
+                    "BLACKLIST_CHECK_FAILED"
+                );
+
+            }
+
             throw this.createError(
                 "Wallet blocked",
                 "BLACKLISTED"
             );
+
         }
 
         return true;
+
     }
 
     /* =====================================================
@@ -488,7 +665,9 @@ class BXTransactionValidator {
 
     async validateDoubleSpend(tx, context) {
 
-        if (typeof context.hasPendingNonce !== "function") {
+        if (
+            typeof context.hasPendingNonce !== "function"
+        ) {
             return true;
         }
 
@@ -497,14 +676,26 @@ class BXTransactionValidator {
             tx.nonce
         );
 
-        if (exists) {
+        if (exists !== false) {
+
+            if (exists !== true) {
+
+                throw this.createError(
+                    "Pending nonce status is unavailable",
+                    "DOUBLE_SPEND_CHECK_FAILED"
+                );
+
+            }
+
             throw this.createError(
                 "Double spend attempt",
                 "DOUBLE_SPEND"
             );
+
         }
 
         return true;
+
     }
 
     /* =====================================================
@@ -515,7 +706,7 @@ class BXTransactionValidator {
 
         if (
             typeof tx.signature !== "string" ||
-            tx.signature.length < 64
+            !tx.signature.trim()
         ) {
             throw this.createError(
                 "Invalid signature",
@@ -524,26 +715,42 @@ class BXTransactionValidator {
         }
 
         /*
-         * Optional cryptographic verification.
+         * A non-empty signature string does not prove
+         * cryptographic validity.
          *
-         * The application must provide a real verifier.
-         * This validator does not assume a signature
-         * algorithm or public-key format.
+         * A real verifier must be supplied by the caller.
          */
 
-        if (typeof context.verifySignature === "function") {
+        if (
+            typeof context.verifySignature !== "function"
+        ) {
 
-            const verified = await context.verifySignature(tx);
+            if (this.requireSignatureVerification) {
 
-            if (verified !== true) {
                 throw this.createError(
-                    "Cryptographic signature verification failed",
-                    "INVALID_SIGNATURE"
+                    "Signature verifier is required",
+                    "SIGNATURE_VERIFIER_REQUIRED"
                 );
+
             }
+
+            return true;
+
+        }
+
+        const verified = await context.verifySignature(tx);
+
+        if (verified !== true) {
+
+            throw this.createError(
+                "Cryptographic signature verification failed",
+                "INVALID_SIGNATURE"
+            );
+
         }
 
         return true;
+
     }
 
     /* =====================================================
@@ -564,49 +771,41 @@ class BXTransactionValidator {
         let serialized;
 
         try {
+
             serialized = JSON.stringify(payload);
+
         } catch {
+
             throw new Error(
                 "Payload cannot be serialized"
             );
+
         }
 
         if (typeof serialized !== "string") {
+
             throw new Error(
                 "Invalid hash payload"
             );
+
         }
 
         return crypto
             .createHash("sha256")
             .update(serialized, "utf8")
             .digest("hex");
-    }
 
-    /* =====================================================
-       CONFIGURATION ACCESS
-    ===================================================== */
-
-    getConfig() {
-
-        return {
-            maxTransactionSize: this.maxTransactionSize,
-            maxFutureTime: this.maxFutureTime,
-            minFee: this.minFee,
-            maxAmount: this.maxAmount
-        };
     }
 
 }
 
 /* =====================================================
    EXPORT
-=====================================================
-*/
+===================================================== */
 
 const validator = new BXTransactionValidator();
 
 module.exports = validator;
 
-// Preserve access to the constructor for custom instances.
-module.exports.BXTransactionValidator = BXTransactionValidator;
+module.exports.BXTransactionValidator =
+    BXTransactionValidator;
