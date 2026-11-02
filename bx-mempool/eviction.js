@@ -1,10 +1,11 @@
+
 'use strict';
 
 /*
 =====================================================
 BXS NETWORK
 MEMPOOL EVICTION ENGINE
-Version: 3.0.0
+Version: 4.2.0
 =====================================================
 
 Responsibilities:
@@ -18,7 +19,7 @@ Responsibilities:
 - Cleanup reports and statistics
 
 Compatibility:
-- Preserves V2 public method names
+- Preserves public method names
 - Preserves singleton CommonJS export
 
 IMPORTANT:
@@ -28,25 +29,25 @@ by their respective protocol components.
 =====================================================
 */
 
-const os = require('os');
-
 class BXEvictionEngine {
 
     constructor(config = {}) {
 
+        if (
+            !config ||
+            typeof config !== 'object' ||
+            Array.isArray(config)
+        ) {
+            throw new TypeError('INVALID_EVICTION_CONFIG');
+        }
+
         this.config = {
             maxPoolSize: config.maxPoolSize ?? 100000,
-
             maxMemoryMB: config.maxMemoryMB ?? 512,
-
             transactionTTL: config.transactionTTL ?? 86400000,
-
             lowFeeThreshold: config.lowFeeThreshold ?? 0.0001,
-
             cleanupBatch: config.cleanupBatch ?? 500,
-
             memoryTargetRatio: config.memoryTargetRatio ?? 0.85,
-
             protectedPriority: config.protectedPriority ?? Infinity
         };
 
@@ -66,7 +67,6 @@ class BXEvictionEngine {
         this.lastReport = null;
 
         this.validateConfig();
-
     }
 
     /* =====================================================
@@ -83,15 +83,16 @@ class BXEvictionEngine {
 
         for (const field of positiveIntegerFields) {
 
+            const value = this.config[field];
+
             if (
-                !Number.isSafeInteger(this.config[field]) ||
-                this.config[field] <= 0
+                !Number.isSafeInteger(value) ||
+                value <= 0
             ) {
                 throw new RangeError(
                     `${field} must be a positive safe integer`
                 );
             }
-
         }
 
         if (
@@ -100,7 +101,7 @@ class BXEvictionEngine {
             this.config.maxMemoryMB <= 0
         ) {
             throw new RangeError(
-                'maxMemoryMB must be a positive number'
+                'maxMemoryMB must be a positive finite number'
             );
         }
 
@@ -110,12 +111,13 @@ class BXEvictionEngine {
             this.config.lowFeeThreshold < 0
         ) {
             throw new RangeError(
-                'lowFeeThreshold must be a non-negative number'
+                'lowFeeThreshold must be non-negative'
             );
         }
 
         if (
             typeof this.config.memoryTargetRatio !== 'number' ||
+            !Number.isFinite(this.config.memoryTargetRatio) ||
             this.config.memoryTargetRatio <= 0 ||
             this.config.memoryTargetRatio > 1
         ) {
@@ -129,15 +131,27 @@ class BXEvictionEngine {
             Number.isNaN(this.config.protectedPriority)
         ) {
             throw new RangeError(
-                'protectedPriority must be a number'
+                'protectedPriority must be a valid number'
             );
         }
 
+        return true;
     }
 
     /* =====================================================
-       TRANSACTION HELPERS
+       INPUT HELPERS
     ===================================================== */
+
+    validateTransactions(transactions) {
+
+        if (!Array.isArray(transactions)) {
+            throw new TypeError(
+                'transactions must be an array'
+            );
+        }
+
+        return true;
+    }
 
     getFee(tx) {
 
@@ -146,7 +160,6 @@ class BXEvictionEngine {
         return Number.isFinite(fee) && fee >= 0
             ? fee
             : 0;
-
     }
 
     getPriority(tx) {
@@ -156,13 +169,15 @@ class BXEvictionEngine {
         return Number.isFinite(priority)
             ? priority
             : 0;
-
     }
 
     getTimestamp(tx) {
 
-        return Number(tx?.timestamp);
+        const timestamp = Number(tx?.timestamp);
 
+        return Number.isFinite(timestamp) && timestamp >= 0
+            ? timestamp
+            : NaN;
     }
 
     isValidTransaction(tx) {
@@ -171,9 +186,18 @@ class BXEvictionEngine {
             tx !== null &&
             typeof tx === 'object' &&
             !Array.isArray(tx) &&
-            tx.valid !== false
+            tx.valid !== false &&
+            typeof tx.hash === 'string' &&
+            tx.hash.trim() !== ''
         );
+    }
 
+    isProtected(tx) {
+
+        return (
+            this.getPriority(tx) >=
+            this.config.protectedPriority
+        );
     }
 
     /* =====================================================
@@ -182,9 +206,14 @@ class BXEvictionEngine {
 
     removeExpired(transactions, now = Date.now()) {
 
-        if (!Array.isArray(transactions)) {
-            throw new TypeError(
-                'transactions must be an array'
+        this.validateTransactions(transactions);
+
+        if (
+            !Number.isFinite(now) ||
+            now < 0
+        ) {
+            throw new RangeError(
+                'Invalid cleanup timestamp'
             );
         }
 
@@ -192,10 +221,7 @@ class BXEvictionEngine {
 
             const timestamp = this.getTimestamp(tx);
 
-            if (
-                !Number.isFinite(timestamp) ||
-                timestamp < 0
-            ) {
+            if (!Number.isFinite(timestamp)) {
                 return false;
             }
 
@@ -205,9 +231,7 @@ class BXEvictionEngine {
                 age >= 0 &&
                 age < this.config.transactionTTL
             );
-
         });
-
     }
 
     /* =====================================================
@@ -216,21 +240,19 @@ class BXEvictionEngine {
 
     removeLowFee(transactions) {
 
-        if (!Array.isArray(transactions)) {
-            throw new TypeError(
-                'transactions must be an array'
-            );
-        }
+        this.validateTransactions(transactions);
 
         return transactions.filter(tx => {
+
+            if (this.isProtected(tx)) {
+                return true;
+            }
 
             return (
                 this.getFee(tx) >=
                 this.config.lowFeeThreshold
             );
-
         });
-
     }
 
     /* =====================================================
@@ -239,16 +261,11 @@ class BXEvictionEngine {
 
     removeInvalid(transactions) {
 
-        if (!Array.isArray(transactions)) {
-            throw new TypeError(
-                'transactions must be an array'
-            );
-        }
+        this.validateTransactions(transactions);
 
         return transactions.filter(tx =>
             this.isValidTransaction(tx)
         );
-
     }
 
     /* =====================================================
@@ -257,11 +274,7 @@ class BXEvictionEngine {
 
     removeDuplicates(transactions) {
 
-        if (!Array.isArray(transactions)) {
-            throw new TypeError(
-                'transactions must be an array'
-            );
-        }
+        this.validateTransactions(transactions);
 
         const seen = new Set();
 
@@ -269,8 +282,6 @@ class BXEvictionEngine {
 
             const hash = tx?.hash;
 
-            // Transactions without a hash are handled
-            // by invalid transaction validation.
             if (
                 typeof hash !== 'string' ||
                 hash.trim() === ''
@@ -285,9 +296,7 @@ class BXEvictionEngine {
             seen.add(hash);
 
             return true;
-
         });
-
     }
 
     /* =====================================================
@@ -296,16 +305,11 @@ class BXEvictionEngine {
 
     removeSpam(transactions) {
 
-        if (!Array.isArray(transactions)) {
-            throw new TypeError(
-                'transactions must be an array'
-            );
-        }
+        this.validateTransactions(transactions);
 
         return transactions.filter(tx =>
             tx.spam !== true
         );
-
     }
 
     /* =====================================================
@@ -314,11 +318,7 @@ class BXEvictionEngine {
 
     removeBlacklisted(transactions, blacklist = []) {
 
-        if (!Array.isArray(transactions)) {
-            throw new TypeError(
-                'transactions must be an array'
-            );
-        }
+        this.validateTransactions(transactions);
 
         if (!Array.isArray(blacklist)) {
             throw new TypeError(
@@ -327,7 +327,12 @@ class BXEvictionEngine {
         }
 
         const blocked = new Set(
-            blacklist.map(address => String(address))
+            blacklist
+                .filter(address =>
+                    typeof address === 'string'
+                )
+                .map(address => address.trim())
+                .filter(Boolean)
         );
 
         return transactions.filter(tx => {
@@ -339,10 +344,8 @@ class BXEvictionEngine {
                 return true;
             }
 
-            return !blocked.has(String(tx.from));
-
+            return !blocked.has(String(tx.from).trim());
         });
-
     }
 
     /* =====================================================
@@ -355,7 +358,10 @@ class BXEvictionEngine {
             this.getPriority(b) -
             this.getPriority(a);
 
-        if (priorityDifference !== 0) {
+        if (
+            Number.isFinite(priorityDifference) &&
+            priorityDifference !== 0
+        ) {
             return priorityDifference;
         }
 
@@ -367,11 +373,18 @@ class BXEvictionEngine {
             return feeDifference;
         }
 
-        return (
-            this.getTimestamp(b) -
-            this.getTimestamp(a)
-        );
+        const timestampA = this.getTimestamp(a);
+        const timestampB = this.getTimestamp(b);
 
+        if (!Number.isFinite(timestampA)) {
+            return 1;
+        }
+
+        if (!Number.isFinite(timestampB)) {
+            return -1;
+        }
+
+        return timestampB - timestampA;
     }
 
     /* =====================================================
@@ -380,11 +393,7 @@ class BXEvictionEngine {
 
     feeEviction(transactions) {
 
-        if (!Array.isArray(transactions)) {
-            throw new TypeError(
-                'transactions must be an array'
-            );
-        }
+        this.validateTransactions(transactions);
 
         return [...transactions].sort((a, b) => {
 
@@ -395,11 +404,57 @@ class BXEvictionEngine {
                 return feeDifference;
             }
 
-            return this.getPriority(b) -
-                this.getPriority(a);
-
+            return (
+                this.getPriority(b) -
+                this.getPriority(a)
+            );
         });
+    }
 
+    /* =====================================================
+       PRIORITY-BASED LIMIT
+    ===================================================== */
+
+    selectByPriority(transactions, limit) {
+
+        this.validateTransactions(transactions);
+
+        if (
+            !Number.isSafeInteger(limit) ||
+            limit < 0
+        ) {
+            throw new RangeError(
+                'Invalid transaction limit'
+            );
+        }
+
+        if (transactions.length <= limit) {
+            return [...transactions];
+        }
+
+        const sorted = [...transactions].sort(
+            (a, b) => this.comparePriority(a, b)
+        );
+
+        const protectedTransactions = sorted.filter(
+            tx => this.isProtected(tx)
+        );
+
+        const normalTransactions = sorted.filter(
+            tx => !this.isProtected(tx)
+        );
+
+        if (protectedTransactions.length >= limit) {
+            return protectedTransactions;
+        }
+
+        return [
+            ...protectedTransactions,
+            ...normalTransactions.slice(
+                0,
+                limit - protectedTransactions.length
+            )
+        ];
     }
 
     /* =====================================================
@@ -408,25 +463,12 @@ class BXEvictionEngine {
 
     enforcePoolLimit(transactions) {
 
-        if (!Array.isArray(transactions)) {
-            throw new TypeError(
-                'transactions must be an array'
-            );
-        }
+        this.validateTransactions(transactions);
 
-        if (
-            transactions.length <=
+        return this.selectByPriority(
+            transactions,
             this.config.maxPoolSize
-        ) {
-            return [...transactions];
-        }
-
-        return [...transactions]
-            .sort((a, b) =>
-                this.comparePriority(a, b)
-            )
-            .slice(0, this.config.maxPoolSize);
-
+        );
     }
 
     /* =====================================================
@@ -439,17 +481,12 @@ class BXEvictionEngine {
             typeof process !== 'undefined' &&
             typeof process.memoryUsage === 'function'
         ) {
+            const usage = process.memoryUsage();
 
-            return (
-                process.memoryUsage().heapUsed /
-                1024 /
-                1024
-            );
-
+            return usage.heapUsed / 1024 / 1024;
         }
 
         return 0;
-
     }
 
     /* =====================================================
@@ -458,11 +495,7 @@ class BXEvictionEngine {
 
     enforceMemoryLimit(transactions, memoryUsageMB) {
 
-        if (!Array.isArray(transactions)) {
-            throw new TypeError(
-                'transactions must be an array'
-            );
-        }
+        this.validateTransactions(transactions);
 
         const usage = memoryUsageMB === undefined
             ? this.getMemoryUsageMB()
@@ -481,20 +514,15 @@ class BXEvictionEngine {
             return [...transactions];
         }
 
-        const targetCount = Math.max(
-            0,
-            Math.floor(
-                transactions.length *
-                this.config.memoryTargetRatio
-            )
+        const targetCount = Math.floor(
+            transactions.length *
+            this.config.memoryTargetRatio
         );
 
-        return [...transactions]
-            .sort((a, b) =>
-                this.comparePriority(a, b)
-            )
-            .slice(0, targetCount);
-
+        return this.selectByPriority(
+            transactions,
+            targetCount
+        );
     }
 
     /* =====================================================
@@ -503,9 +531,15 @@ class BXEvictionEngine {
 
     cleanup(transactions, options = {}) {
 
-        if (!Array.isArray(transactions)) {
+        this.validateTransactions(transactions);
+
+        if (
+            !options ||
+            typeof options !== 'object' ||
+            Array.isArray(options)
+        ) {
             throw new TypeError(
-                'transactions must be an array'
+                'Invalid cleanup options'
             );
         }
 
@@ -541,40 +575,39 @@ class BXEvictionEngine {
                 result.length - next.length;
 
             result = next;
-
         };
 
-        // 1. Remove invalid records.
+        // 1. Invalid records.
         applyFilter(
             this.removeInvalid(result),
             'invalid'
         );
 
-        // 2. Remove duplicate hashes.
+        // 2. Duplicate transaction hashes.
         applyFilter(
             this.removeDuplicates(result),
             'duplicate'
         );
 
-        // 3. Remove spam.
+        // 3. Spam records.
         applyFilter(
             this.removeSpam(result),
             'spam'
         );
 
-        // 4. Remove expired transactions.
+        // 4. Expired records.
         applyFilter(
             this.removeExpired(result, now),
             'expired'
         );
 
-        // 5. Remove transactions below fee threshold.
+        // 5. Low-fee records.
         applyFilter(
             this.removeLowFee(result),
             'lowFee'
         );
 
-        // 6. Apply sender blacklist.
+        // 6. Blacklisted senders.
         applyFilter(
             this.removeBlacklisted(
                 result,
@@ -583,7 +616,7 @@ class BXEvictionEngine {
             'blacklisted'
         );
 
-        // 7. Enforce maximum pool size.
+        // 7. Pool capacity.
         const beforePoolLimit = result.length;
 
         result = this.enforcePoolLimit(result);
@@ -591,7 +624,7 @@ class BXEvictionEngine {
         removed.poolLimit +=
             beforePoolLimit - result.length;
 
-        // 8. Enforce memory threshold.
+        // 8. Memory pressure.
         const memoryUsageMB = options.memoryUsageMB;
 
         const beforeMemoryLimit = result.length;
@@ -604,27 +637,74 @@ class BXEvictionEngine {
         removed.memoryLimit +=
             beforeMemoryLimit - result.length;
 
+        // 9. Bounded cleanup batch.
+        const totalRemoved = beforeCount - result.length;
+
+        const batchLimit = this.config.cleanupBatch;
+
+        if (totalRemoved > batchLimit) {
+
+            // Retain the highest-priority records when the
+            // cleanup batch limit is exceeded.
+            const removedCount = totalRemoved - batchLimit;
+
+            const restored = [...transactions]
+                .filter(tx =>
+                    !result.some(item =>
+                        item?.hash === tx?.hash
+                    )
+                )
+                .sort((a, b) =>
+                    this.comparePriority(b, a)
+                )
+                .slice(0, removedCount);
+
+            result = [
+                ...result,
+                ...restored
+            ];
+
+            result.sort((a, b) =>
+                this.comparePriority(a, b)
+            );
+        }
+
         const afterCount = result.length;
 
-        const totalRemoved = beforeCount - afterCount;
+        const actualRemoved = beforeCount - afterCount;
 
-        this.updateStatistics(removed, totalRemoved);
+        // Recalculate report categories if batch limiting
+        // retained transactions.
+        if (actualRemoved !== totalRemoved) {
+
+            const difference = totalRemoved - actualRemoved;
+
+            removed.memoryLimit = Math.max(
+                0,
+                removed.memoryLimit - difference
+            );
+        }
+
+        this.updateStatistics(
+            removed,
+            actualRemoved
+        );
+
+        const measuredMemory = memoryUsageMB === undefined
+            ? this.getMemoryUsageMB()
+            : memoryUsageMB;
 
         this.lastReport = {
-            version: '3.0.0',
+            version: '4.2.0',
             before: beforeCount,
             after: afterCount,
-            removed: totalRemoved,
+            removed: actualRemoved,
             reasons: { ...removed },
-            memoryUsageMB:
-                memoryUsageMB === undefined
-                    ? this.getMemoryUsageMB()
-                    : memoryUsageMB,
+            memoryUsageMB: measuredMemory,
             timestamp: now
         };
 
         return result;
-
     }
 
     /* =====================================================
@@ -656,6 +736,7 @@ class BXEvictionEngine {
         this.stats.memoryLimitRemoved +=
             removed.memoryLimit;
 
+        return true;
     }
 
     /* =====================================================
@@ -676,15 +757,24 @@ class BXEvictionEngine {
             );
         }
 
+        if (
+            !reasons ||
+            typeof reasons !== 'object' ||
+            Array.isArray(reasons)
+        ) {
+            throw new TypeError(
+                'Invalid report reasons'
+            );
+        }
+
         return {
-            version: '3.0.0',
+            version: '4.2.0',
             before: beforeCount,
             after: afterCount,
             removed: beforeCount - afterCount,
             reasons: { ...reasons },
             timestamp: Date.now()
         };
-
     }
 
     /* =====================================================
@@ -693,12 +783,16 @@ class BXEvictionEngine {
 
     getLastReport() {
 
-        return this.lastReport
-            ? { ...this.lastReport,
-                reasons: { ...this.lastReport.reasons }
-              }
-            : null;
+        if (!this.lastReport) {
+            return null;
+        }
 
+        return {
+            ...this.lastReport,
+            reasons: {
+                ...this.lastReport.reasons
+            }
+        };
     }
 
     /* =====================================================
@@ -707,11 +801,7 @@ class BXEvictionEngine {
 
     statistics(transactions) {
 
-        if (!Array.isArray(transactions)) {
-            throw new TypeError(
-                'transactions must be an array'
-            );
-        }
+        this.validateTransactions(transactions);
 
         const fees = transactions.map(tx =>
             this.getFee(tx)
@@ -739,7 +829,6 @@ class BXEvictionEngine {
 
             totalFees: totalFee
         };
-
     }
 
     /* =====================================================
@@ -749,10 +838,9 @@ class BXEvictionEngine {
     getStats() {
 
         return {
-            version: '3.0.0',
+            version: '4.2.0',
             ...this.stats
         };
-
     }
 
     /* =====================================================
@@ -764,7 +852,7 @@ class BXEvictionEngine {
         const memoryUsageMB = this.getMemoryUsageMB();
 
         return {
-            version: '3.0.0',
+            version: '4.2.0',
 
             healthy:
                 memoryUsageMB < this.config.maxMemoryMB,
@@ -783,11 +871,12 @@ class BXEvictionEngine {
 
             maxPoolSize: this.config.maxPoolSize,
 
+            cleanupBatch: this.config.cleanupBatch,
+
             cleanupRuns: this.stats.cleanupRuns,
 
             totalRemoved: this.stats.totalRemoved
         };
-
     }
 
     /* =====================================================
@@ -803,20 +892,14 @@ class BXEvictionEngine {
         this.lastReport = null;
 
         return true;
-
     }
-
 }
 
-/*
-=====================================================
-EXPORT
-=====================================================
-*/
+/* =====================================================
+   SINGLETON EXPORT
+===================================================== */
 
 const evictionEngine = new BXEvictionEngine();
 
 module.exports = evictionEngine;
-
-// Expose the constructor for controlled custom instances.
 module.exports.BXEvictionEngine = BXEvictionEngine;
