@@ -1,163 +1,202 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 ALERT ENGINE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
 const EventEmitter = require("events");
 const crypto = require("crypto");
 
+const VALID_LEVELS = new Set([
+    "INFO",
+    "WARNING",
+    "CRITICAL",
+    "EMERGENCY"
+]);
+
 class AlertsEngine extends EventEmitter {
 
     constructor(options = {}) {
-
         super();
 
-        this.config =
-            options.config || {};
+        this.config = options.config || {};
+        this.storage = options.storage || null;
+        this.cache = options.cache || null;
 
-        this.storage =
-            options.storage || null;
+        const cfg = this.config.ALERTS || {};
 
-        this.cache =
-            options.cache || null;
+        this.maxActive =
+            Number.isSafeInteger(cfg.MAX_ACTIVE) && cfg.MAX_ACTIVE > 0
+                ? cfg.MAX_ACTIVE : 1000;
 
-        this.alerts =
-            new Map();
+        this.retention =
+            Number.isSafeInteger(cfg.RETENTION) && cfg.RETENTION > 0
+                ? cfg.RETENTION : 50000;
 
-        this.active =
-            new Map();
+        this.deduplication =
+            cfg.DEDUPLICATION !== false;
 
-        this.history =
-            [];
-
-        this.handlers =
-            [];
+        this.alerts = new Map();
+        this.active = new Map();
+        this.history = [];
+        this.handlers = [];
+        this.dedupKeys = new Map();
 
         this.thresholds =
-
-            this.config.THRESHOLDS ||
-
-            {};
+            this.config.THRESHOLDS || {};
 
         this.metrics = {
-
             total: 0,
-
             active: 0,
-
             resolved: 0,
-
             dismissed: 0,
-
             critical: 0,
-
             warning: 0,
-
             info: 0,
-
             emergency: 0
-
         };
 
+        this.lastError = null;
     }
 
     /*
     ==========================================
-    RAISE
+    RAISE ALERT
     ==========================================
     */
 
     async raise(data = {}) {
 
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+            throw new TypeError("INVALID_ALERT_DATA");
+        }
+
+        const level =
+            String(data.level || "INFO").toUpperCase();
+
+        if (!VALID_LEVELS.has(level)) {
+            throw new Error("INVALID_ALERT_LEVEL");
+        }
+
+        const type =
+            String(data.type || "SYSTEM").trim();
+
+        const service =
+            String(data.service || "UNKNOWN").trim();
+
+        if (!type || !service) {
+            throw new Error("INVALID_ALERT_FIELDS");
+        }
+
+        const dedupKey =
+            `${level}:${service}:${type}`;
+
+        /*
+        Prevent duplicate active alerts
+        */
+
+        if (this.deduplication) {
+
+            const existingId =
+                this.dedupKeys.get(dedupKey);
+
+            const existing =
+                existingId
+                    ? this.active.get(existingId)
+                    : null;
+
+            if (existing) {
+
+                existing.occurrences++;
+                existing.lastSeenAt = Date.now();
+                existing.updatedAt = Date.now();
+
+                await this.persist(existing);
+                await this.updateCache();
+
+                return {
+                    ...existing,
+                    deduplicated: true
+                };
+            }
+        }
+
+        if (this.active.size >= this.maxActive) {
+            throw new Error("MAX_ACTIVE_ALERTS_REACHED");
+        }
+
+        const now = Date.now();
+
         const alert = {
 
-            id:
-                crypto.randomUUID(),
+            id: crypto.randomUUID(),
 
-            level:
-                data.level ||
+            level,
 
-                "INFO",
+            type,
 
-            type:
-                data.type ||
-
-                "SYSTEM",
-
-            service:
-                data.service ||
-
-                "UNKNOWN",
+            service,
 
             title:
-                data.title ||
-
-                "Alert",
+                String(data.title || "Alert"),
 
             message:
-                data.message ||
-
-                "",
+                String(data.message || ""),
 
             metadata:
-                data.metadata ||
+                data.metadata &&
+                typeof data.metadata === "object" &&
+                !Array.isArray(data.metadata)
+                    ? { ...data.metadata }
+                    : {},
 
-                {},
+            status: "ACTIVE",
 
-            status:
-                "ACTIVE",
+            acknowledged: false,
 
-            acknowledged:
-                false,
+            occurrences: 1,
 
-            createdAt:
-                Date.now(),
+            createdAt: now,
 
-            updatedAt:
-                Date.now()
+            updatedAt: now,
 
+            lastSeenAt: now
         };
 
-        this.alerts.set(
-            alert.id,
-            alert
+        this.alerts.set(alert.id, alert);
+        this.active.set(alert.id, alert);
+        this.history.unshift(alert);
+
+        this.dedupKeys.set(
+            dedupKey,
+            alert.id
         );
 
-        this.active.set(
-            alert.id,
-            alert
-        );
+        this.metrics.total++;
+        this.metrics.active++;
+        this.metrics[level.toLowerCase()]++;
 
-        this.history.unshift(
-            alert
-        );
+        this.trimHistory();
 
-        this.updateMetrics(
-            alert.level
-        );
-
-        await this.persist(
-            alert
-        );
-
+        await this.persist(alert);
         await this.updateCache();
+        await this.notify(alert);
 
-        await this.notify(
-            alert
-        );
-
-        this.emit(
+        this.safeEmit(
             "alert.created",
-            alert
+            { ...alert }
         );
 
-        return alert;
-
+        return { ...alert };
     }
 
     /*
@@ -168,28 +207,32 @@ class AlertsEngine extends EventEmitter {
 
     acknowledge(id) {
 
-        const alert =
-            this.alerts.get(id);
+        const alert = this.alerts.get(id);
 
-        if (!alert) {
-
+        if (
+            !alert ||
+            alert.status !== "ACTIVE"
+        ) {
             return false;
-
         }
 
-        alert.acknowledged =
-            true;
+        if (alert.acknowledged) {
+            return true;
+        }
 
-        alert.updatedAt =
-            Date.now();
+        alert.acknowledged = true;
+        alert.updatedAt = Date.now();
 
-        this.emit(
+        this.safeEmit(
             "alert.acknowledged",
-            alert
+            { ...alert }
+        );
+
+        this.persist(alert).catch(
+            error => this.recordError(error)
         );
 
         return true;
-
     }
 
     /*
@@ -200,36 +243,10 @@ class AlertsEngine extends EventEmitter {
 
     resolve(id) {
 
-        const alert =
-            this.alerts.get(id);
-
-        if (!alert) {
-
-            return false;
-
-        }
-
-        alert.status =
-            "RESOLVED";
-
-        alert.updatedAt =
-            Date.now();
-
-        this.active.delete(
-            id
+        return this.close(
+            id,
+            "RESOLVED"
         );
-
-        this.metrics.active--;
-
-        this.metrics.resolved++;
-
-        this.emit(
-            "alert.resolved",
-            alert
-        );
-
-        return true;
-
     }
 
     /*
@@ -240,36 +257,68 @@ class AlertsEngine extends EventEmitter {
 
     dismiss(id) {
 
-        const alert =
-            this.alerts.get(id);
+        return this.close(
+            id,
+            "DISMISSED"
+        );
+    }
 
-        if (!alert) {
+    /*
+    ==========================================
+    CLOSE ALERT
+    ==========================================
+    */
 
+    close(id, status) {
+
+        const alert = this.alerts.get(id);
+
+        if (
+            !alert ||
+            alert.status !== "ACTIVE"
+        ) {
             return false;
-
         }
 
-        alert.status =
-            "DISMISSED";
+        alert.status = status;
+        alert.updatedAt = Date.now();
 
-        alert.updatedAt =
-            Date.now();
+        this.active.delete(id);
 
-        this.active.delete(
-            id
+        const dedupKey =
+            `${alert.level}:${alert.service}:${alert.type}`;
+
+        if (
+            this.dedupKeys.get(dedupKey) === id
+        ) {
+            this.dedupKeys.delete(dedupKey);
+        }
+
+        this.metrics.active =
+            Math.max(0, this.metrics.active - 1);
+
+        if (status === "RESOLVED") {
+            this.metrics.resolved++;
+        }
+
+        if (status === "DISMISSED") {
+            this.metrics.dismissed++;
+        }
+
+        this.safeEmit(
+            `alert.${status.toLowerCase()}`,
+            { ...alert }
         );
 
-        this.metrics.active--;
+        this.persist(alert).catch(
+            error => this.recordError(error)
+        );
 
-        this.metrics.dismissed++;
-
-        this.emit(
-            "alert.dismissed",
-            alert
+        this.updateCache().catch(
+            error => this.recordError(error)
         );
 
         return true;
-
     }
 
     /*
@@ -280,21 +329,30 @@ class AlertsEngine extends EventEmitter {
 
     register(handler) {
 
-        if (
-
-            typeof handler ===
-            "function"
-
-        ) {
-
-            this.handlers.push(
-                handler
+        if (typeof handler !== "function") {
+            throw new TypeError(
+                "HANDLER_MUST_BE_FUNCTION"
             );
-
         }
 
-        return true;
+        if (!this.handlers.includes(handler)) {
+            this.handlers.push(handler);
+        }
 
+        /*
+        Return unregister function
+        */
+
+        return () => {
+
+            const index =
+                this.handlers.indexOf(handler);
+
+            if (index !== -1) {
+                this.handlers.splice(index, 1);
+            }
+
+        };
     }
 
     /*
@@ -305,28 +363,18 @@ class AlertsEngine extends EventEmitter {
 
     async notify(alert) {
 
-        for (
-
-            const handler
-
-            of
-
-            this.handlers
-
-        ) {
+        for (const handler of this.handlers) {
 
             try {
 
-                await handler(
-                    alert
-                );
+                await handler({ ...alert });
+
+            } catch (error) {
+
+                this.recordError(error);
 
             }
-
-            catch (_) {}
-
         }
-
     }
 
     /*
@@ -335,136 +383,144 @@ class AlertsEngine extends EventEmitter {
     ==========================================
     */
 
-    async check(
-
-        service,
-
-        value
-
-    ) {
+    async check(service, value) {
 
         const limit =
-
-            this.thresholds[
-                service
-            ];
+            this.thresholds[service];
 
         if (
-
-            limit === undefined
-
+            typeof limit !== "number" ||
+            !Number.isFinite(limit)
         ) {
-
             return false;
-
         }
 
         if (
-
-            value >
-
-            limit
-
+            typeof value !== "number" ||
+            !Number.isFinite(value)
         ) {
+            return false;
+        }
+
+        if (value > limit) {
 
             return this.raise({
 
-                level:
-                    "WARNING",
+                level: "WARNING",
 
                 service,
 
-                type:
-                    "THRESHOLD",
+                type: "THRESHOLD",
 
                 title:
                     `${service} threshold exceeded`,
 
                 message:
+                    `${value} > ${limit}`,
 
-                    `${value} > ${limit}`
+                metadata: {
+                    value,
+                    limit
+                }
 
             });
-
         }
 
         return false;
-
     }
 
     /*
     ==========================================
-    LOOKUP
+    GET ALERT
     ==========================================
     */
 
     get(id) {
 
-        return this.alerts.get(
-            id
-        ) || null;
+        const alert = this.alerts.get(id);
 
+        return alert
+            ? this.cloneAlert(alert)
+            : null;
     }
+
+    /*
+    ==========================================
+    ACTIVE ALERTS
+    ==========================================
+    */
 
     activeAlerts() {
 
         return Array.from(
-
-            this.active.values()
-
+            this.active.values(),
+            alert => this.cloneAlert(alert)
         );
-
     }
+
+    /*
+    ==========================================
+    ALL ALERTS
+    ==========================================
+    */
 
     all() {
 
         return Array.from(
-
-            this.alerts.values()
-
+            this.alerts.values(),
+            alert => this.cloneAlert(alert)
         );
-
     }
 
-    historyList(
-        limit = 100
-    ) {
+    /*
+    ==========================================
+    HISTORY
+    ==========================================
+    */
 
-        return this.history.slice(
-            0,
-            limit
-        );
+    historyList(limit = 100) {
 
+        if (
+            !Number.isSafeInteger(limit) ||
+            limit < 0
+        ) {
+            throw new RangeError(
+                "INVALID_HISTORY_LIMIT"
+            );
+        }
+
+        return this.history
+            .slice(0, limit)
+            .map(alert => this.cloneAlert(alert));
     }
+
+    /*
+    ==========================================
+    FILTER BY LEVEL
+    ==========================================
+    */
 
     byLevel(level) {
 
-        return this.all()
+        const normalized =
+            String(level).toUpperCase();
 
-            .filter(
-
-                alert =>
-
-                    alert.level ===
-                    level
-
-            );
-
+        return this.all().filter(
+            alert => alert.level === normalized
+        );
     }
+
+    /*
+    ==========================================
+    FILTER BY SERVICE
+    ==========================================
+    */
 
     byService(service) {
 
-        return this.all()
-
-            .filter(
-
-                alert =>
-
-                    alert.service ===
-                    service
-
-            );
-
+        return this.all().filter(
+            alert => alert.service === service
+        );
     }
 
     /*
@@ -473,90 +529,75 @@ class AlertsEngine extends EventEmitter {
     ==========================================
     */
 
-    search(keyword) {
+    search(keyword = "") {
 
-        keyword =
-            keyword.toLowerCase();
+        const query =
+            String(keyword).toLowerCase();
 
-        return this.all()
+        return this.all().filter(alert => {
 
-            .filter(
-
-                alert =>
-
-                    alert.service
-
-                        .toLowerCase()
-
-                        .includes(
-                            keyword
-                        )
-
-                    ||
-
-                    alert.type
-
-                        .toLowerCase()
-
-                        .includes(
-                            keyword
-                        )
-
-                    ||
-
-                    alert.message
-
-                        .toLowerCase()
-
-                        .includes(
-                            keyword
-                        )
-
+            return [
+                alert.service,
+                alert.type,
+                alert.title,
+                alert.message
+            ].some(value =>
+                String(value)
+                    .toLowerCase()
+                    .includes(query)
             );
 
+        });
     }
 
     /*
     ==========================================
-    CLEAR
+    CLEAR RESOLVED
     ==========================================
     */
 
     clearResolved() {
 
-        for (
-
-            const [
-
-                id,
-
-                alert
-
-            ]
-
-            of
-
-            this.alerts
-
-        ) {
+        for (const [id, alert] of this.alerts) {
 
             if (
-
-                alert.status ===
-                "RESOLVED"
-
+                alert.status === "RESOLVED" ||
+                alert.status === "DISMISSED"
             ) {
-
-                this.alerts.delete(
-                    id
-                );
-
+                this.alerts.delete(id);
             }
-
         }
 
-        return true;
+        this.history =
+            this.history.filter(
+                alert => this.alerts.has(alert.id)
+            );
 
+        return true;
+    }
+
+    /*
+    ==========================================
+    TRIM HISTORY
+    ==========================================
+    */
+
+    trimHistory() {
+
+        while (
+            this.history.length > this.retention
+        ) {
+
+            const removed =
+                this.history.pop();
+
+            if (
+                removed &&
+                removed.status !== "ACTIVE"
+            ) {
+                this.alerts.delete(removed.id);
+            }
+        }
     }
 
     /*
@@ -568,22 +609,18 @@ class AlertsEngine extends EventEmitter {
     async persist(alert) {
 
         if (
-
-            !this.storage
-
+            !this.storage ||
+            typeof this.storage.set !== "function"
         ) {
-
-            return;
+            return false;
         }
 
         await this.storage.set(
-
             `alert:${alert.id}`,
-
-            alert
-
+            this.cloneAlert(alert)
         );
 
+        return true;
     }
 
     /*
@@ -595,72 +632,23 @@ class AlertsEngine extends EventEmitter {
     async updateCache() {
 
         if (
-
-            !this.cache
-
+            !this.cache ||
+            typeof this.cache.set !== "function"
         ) {
-
-            return;
+            return false;
         }
 
         await this.cache.set(
-
             "alerts.active",
-
             this.activeAlerts()
-
         );
 
         await this.cache.set(
-
             "alerts.statistics",
-
             this.statistics()
-
         );
 
-    }
-
-    /*
-    ==========================================
-    METRICS
-    ==========================================
-    */
-
-    updateMetrics(level) {
-
-        this.metrics.total++;
-
-        this.metrics.active++;
-
-        switch (level) {
-
-            case "INFO":
-
-                this.metrics.info++;
-
-                break;
-
-            case "WARNING":
-
-                this.metrics.warning++;
-
-                break;
-
-            case "CRITICAL":
-
-                this.metrics.critical++;
-
-                break;
-
-            case "EMERGENCY":
-
-                this.metrics.emergency++;
-
-                break;
-
-        }
-
+        return true;
     }
 
     /*
@@ -673,32 +661,15 @@ class AlertsEngine extends EventEmitter {
 
         return {
 
-            total:
-                this.metrics.total,
+            ...this.metrics,
 
-            active:
-                this.active.size,
+            active: this.active.size,
 
-            resolved:
-                this.metrics.resolved,
+            stored: this.alerts.size,
 
-            dismissed:
-                this.metrics.dismissed,
-
-            critical:
-                this.metrics.critical,
-
-            warning:
-                this.metrics.warning,
-
-            info:
-                this.metrics.info,
-
-            emergency:
-                this.metrics.emergency
+            history: this.history.length
 
         };
-
     }
 
     /*
@@ -713,19 +684,70 @@ class AlertsEngine extends EventEmitter {
 
             online: true,
 
-            active:
-                this.active.size,
+            active: this.active.size,
 
-            alerts:
-                this.alerts.size,
+            alerts: this.alerts.size,
 
-            timestamp:
-                Date.now()
+            handlers: this.handlers.length,
+
+            lastError: this.lastError,
+
+            timestamp: Date.now()
 
         };
-
     }
 
+    /*
+    ==========================================
+    CLONE ALERT
+    ==========================================
+    */
+
+    cloneAlert(alert) {
+
+        return {
+
+            ...alert,
+
+            metadata: {
+                ...alert.metadata
+            }
+
+        };
+    }
+
+    /*
+    ==========================================
+    SAFE EVENT
+    ==========================================
+    */
+
+    safeEmit(event, data) {
+
+        try {
+
+            this.emit(event, data);
+
+        } catch (error) {
+
+            this.recordError(error);
+
+        }
+    }
+
+    /*
+    ==========================================
+    ERROR TRACKING
+    ==========================================
+    */
+
+    recordError(error) {
+
+        this.lastError =
+            error && error.message
+                ? error.message
+                : String(error);
+    }
 }
 
 module.exports = AlertsEngine;
