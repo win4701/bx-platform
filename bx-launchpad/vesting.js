@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 LAUNCHPAD VESTING
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,71 @@ class LaunchpadVesting {
 
     constructor() {
 
-        this.vestings =
-            [];
+        this.vestings = [];
+
+        this.version = "4.2.0";
+
+    }
+
+    /*
+    ==========================================
+    INTERNAL VALIDATION
+    ==========================================
+    */
+
+    validateAPI() {
+
+        if (
+            typeof LaunchpadAPI === "undefined" ||
+            !LaunchpadAPI ||
+            typeof LaunchpadAPI.request !== "function"
+        ) {
+
+            throw new Error(
+                "LaunchpadAPI is not available"
+            );
+
+        }
+
+        return true;
+
+    }
+
+    validateId(id) {
+
+        if (
+            id === undefined ||
+            id === null ||
+            String(id).trim() === ""
+        ) {
+
+            throw new TypeError(
+                "Vesting ID is required"
+            );
+
+        }
+
+        return encodeURIComponent(
+            String(id)
+        );
+
+    }
+
+    validateData(data) {
+
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+
+            throw new TypeError(
+                "Vesting data must be a valid object"
+            );
+
+        }
+
+        return data;
 
     }
 
@@ -25,8 +89,9 @@ class LaunchpadVesting {
 
     async load() {
 
-        this.vestings =
+        this.validateAPI();
 
+        const result =
             await LaunchpadAPI.request(
 
                 "GET",
@@ -34,6 +99,16 @@ class LaunchpadVesting {
                 "/vestings"
 
             );
+
+        if (!Array.isArray(result)) {
+
+            throw new TypeError(
+                "Invalid vestings response: expected an array"
+            );
+
+        }
+
+        this.vestings = result;
 
         return this.vestings;
 
@@ -47,11 +122,16 @@ class LaunchpadVesting {
 
     async get(id) {
 
+        this.validateAPI();
+
+        const vestingId =
+            this.validateId(id);
+
         return LaunchpadAPI.request(
 
             "GET",
 
-            `/vestings/${id}`
+            `/vestings/${vestingId}`
 
         );
 
@@ -65,13 +145,18 @@ class LaunchpadVesting {
 
     async create(data = {}) {
 
+        this.validateAPI();
+
+        const vestingData =
+            this.validateData(data);
+
         return LaunchpadAPI.request(
 
             "POST",
 
             "/vestings",
 
-            data
+            vestingData
 
         );
 
@@ -85,13 +170,21 @@ class LaunchpadVesting {
 
     async update(id, data = {}) {
 
+        this.validateAPI();
+
+        const vestingId =
+            this.validateId(id);
+
+        const vestingData =
+            this.validateData(data);
+
         return LaunchpadAPI.request(
 
             "PUT",
 
-            `/vestings/${id}`,
+            `/vestings/${vestingId}`,
 
-            data
+            vestingData
 
         );
 
@@ -105,11 +198,16 @@ class LaunchpadVesting {
 
     async delete(id) {
 
+        this.validateAPI();
+
+        const vestingId =
+            this.validateId(id);
+
         return LaunchpadAPI.request(
 
             "DELETE",
 
-            `/vestings/${id}`
+            `/vestings/${vestingId}`
 
         );
 
@@ -123,11 +221,16 @@ class LaunchpadVesting {
 
     async release(id) {
 
+        this.validateAPI();
+
+        const vestingId =
+            this.validateId(id);
+
         return LaunchpadAPI.request(
 
             "POST",
 
-            `/vestings/${id}/release`
+            `/vestings/${vestingId}/release`
 
         );
 
@@ -141,11 +244,16 @@ class LaunchpadVesting {
 
     async schedule(id) {
 
+        this.validateAPI();
+
+        const vestingId =
+            this.validateId(id);
+
         return LaunchpadAPI.request(
 
             "GET",
 
-            `/vestings/${id}/schedule`
+            `/vestings/${vestingId}/schedule`
 
         );
 
@@ -159,11 +267,16 @@ class LaunchpadVesting {
 
     async beneficiaries(id) {
 
+        this.validateAPI();
+
+        const vestingId =
+            this.validateId(id);
+
         return LaunchpadAPI.request(
 
             "GET",
 
-            `/vestings/${id}/beneficiaries`
+            `/vestings/${vestingId}/beneficiaries`
 
         );
 
@@ -176,6 +289,8 @@ class LaunchpadVesting {
     */
 
     async statistics() {
+
+        this.validateAPI();
 
         return LaunchpadAPI.request(
 
@@ -195,7 +310,9 @@ class LaunchpadVesting {
 
     count() {
 
-        return this.vestings.length;
+        return Array.isArray(this.vestings)
+            ? this.vestings.length
+            : 0;
 
     }
 
@@ -209,13 +326,16 @@ class LaunchpadVesting {
 
         return {
 
-            module:
+            module: "vesting",
 
-                "vesting",
+            version: this.version,
 
-            vestings:
+            vestings: this.count(),
 
-                this.count()
+            apiAvailable:
+                typeof LaunchpadAPI !== "undefined" &&
+                !!LaunchpadAPI &&
+                typeof LaunchpadAPI.request === "function"
 
         };
 
@@ -223,4 +343,31 @@ class LaunchpadVesting {
 
 }
 
-window.LaunchpadVesting = new LaunchpadVesting();
+/*
+====================================================
+GLOBAL INSTANCE
+====================================================
+*/
+
+const launchpadVesting =
+    new LaunchpadVesting();
+
+if (typeof window !== "undefined") {
+
+    window.LaunchpadVesting =
+        launchpadVesting;
+
+}
+
+/*
+====================================================
+COMMONJS EXPORT
+====================================================
+*/
+
+if (typeof module !== "undefined" && module.exports) {
+
+    module.exports =
+        launchpadVesting;
+
+}
