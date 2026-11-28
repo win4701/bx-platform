@@ -1,0 +1,16 @@
+/* Optional visual bridge for chart chrome. The chart canvas engine remains untouched. */
+.bx-trade-theme .bx-chart {
+  --bx-bg: #063F4D;
+  --bx-panel: #075665;
+  --bx-text: #D7EAE4;
+  --bx-muted: #A8C7C0;
+  --bx-border: rgba(190,237,207,.2);
+  color: var(--bloxio-text);
+  border-color: var(--bloxio-border);
+  border-radius: var(--bloxio-radius-md);
+  box-shadow: var(--bloxio-shadow);
+}
+.bx-trade-theme .bx-chart .bx-head,
+.bx-trade-theme .bx-chart .bx-foot { border-color: var(--bloxio-border); }
+.bx-trade-theme .bx-chart .bx-tool[aria-pressed="true"],
+.bx-trade-theme .bx-chart .bx-tool.active { color:#173B39; background:var(--bloxio-lime-500); }
