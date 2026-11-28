@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#075C6B">
+  <meta name="description" content="Explore crypto, fan tokens, companies, commodities and FX on Bloxio Trade.">
+  <title>Markets | Bloxio Trade</title>
+  <link rel="stylesheet" href="../../assets/css/trade/ebit-theme.css">
+  <link rel="stylesheet" href="../../assets/css/trade/components.css">
+  <link rel="stylesheet" href="../../assets/css/trade/market.css">
+  <link rel="stylesheet" href="../../assets/css/trade/market-responsive.css">
+  <script defer src="../../bx/trade/core.js"></script>
+  <script defer src="../../bx/trade/market-data.js"></script>
+  <script defer src="../../bx/trade/market-watchlist.js"></script>
+  <script defer src="../../bx/trade/market-filters.js"></script>
+  <script defer src="../../bx/trade/market-search.js"></script>
+  <script defer src="../../bx/trade/market.js"></script>
+</head>
+<body class="bx-market-page" data-page="market">
+  <main class="bx-market-container">
+    <header class="bx-market-header">
+      <a class="bx-market-brand" href="../../../index.html" aria-label="Bloxio home">
+        <span class="bx-market-brand-mark" aria-hidden="true">B</span>
+        <span>BLOXIO <span class="bx-market-brand-accent">TRADE</span></span>
+      </a>
+      <nav class="bx-market-nav" aria-label="Main navigation">
+        <a href="trade.html">Trade</a>
+        <a href="market.html" aria-current="page">Markets</a>
+        <a href="assets.html">Assets</a>
+      </nav>
+      <div class="bx-market-header-actions">
+        <button class="bx-action" type="button" aria-label="Focus market search" onclick="document.querySelector('[data-bx-market-search]')?.focus()">⌕</button>
+        <a class="bx-action" href="trade.html">Open Trade ↗</a>
+      </div>
+    </header>
+
+    <section class="bx-market-hero" aria-labelledby="bx-market-title">
+      <div class="bx-surface bx-market-hero-main">
+        <span class="bx-market-eyebrow">Bloxio financial markets</span>
+        <h1 id="bx-market-title">Explore markets.<br>Move with clarity.</h1>
+        <p>Crypto, fan tokens, companies, commodities and FX — brought together in one market workspace.</p>
+      </div>
+      <aside class="bx-surface bx-market-overview">
+        <small>Market connection</small>
+        <strong>One market workspace</strong>
+        <span class="bx-market-feed" data-bx-market-feed>Market UI ready</span>
+        <small>Prices and order data are supplied by the connected Bloxio market service.</small>
+      </aside>
+    </section>
+
+    <section aria-labelledby="bx-markets-heading">
+      <div class="bx-market-section-head">
+        <div>
+          <h2 id="bx-markets-heading">Market pairs</h2>
+          <p>Select a pair to open it in the existing Bloxio trading engine.</p>
+        </div>
+        <button class="bx-action" type="button" data-bx-favorites-only aria-pressed="false">☆ Favorites only</button>
+      </div>
+
+      <div class="bx-surface">
+        <div class="bx-market-toolbar">
+          <div class="bx-market-tabs" role="tablist" aria-label="Market categories">
+            <button type="button" role="tab" data-bx-market-category="all" aria-selected="true">All</button>
+            <button type="button" role="tab" data-bx-market-category="crypto" aria-selected="false">Crypto</button>
+            <button type="button" role="tab" data-bx-market-category="fan-tokens" aria-selected="false">Fan Tokens</button>
+            <button type="button" role="tab" data-bx-market-category="companies" aria-selected="false">Companies</button>
+            <button type="button" role="tab" data-bx-market-category="commodities" aria-selected="false">Commodities</button>
+            <button type="button" role="tab" data-bx-market-category="fx" aria-selected="false">FX</button>
+          </div>
+          <div class="bx-market-tools">
+            <label class="bx-market-search">
+              <span class="bx-market-search-icon" aria-hidden="true">⌕</span>
+              <input type="search" data-bx-market-search placeholder="Search pair or asset…" autocomplete="off">
+            </label>
+          </div>
+        </div>
+
+        <div class="bx-market-table-wrap">
+          <table class="bx-market-table">
+            <thead>
+              <tr><th scope="col">Asset / Pair</th><th scope="col">Last price</th><th scope="col">24h change</th><th scope="col">24h volume</th></tr>
+            </thead>
+            <tbody data-bx-market-rows>
+              <tr><td colspan="4" class="bx-empty">Loading market catalogue…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="bx-market-status" data-bx-market-status role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <footer class="bx-market-footer">
+      <span>© Bloxio Trade</span>
+      <span>Market quotes are provided by the connected platform feed.</span>
+    </footer>
+  </main>
+</body>
+</html>
