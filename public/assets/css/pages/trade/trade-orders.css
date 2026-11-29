@@ -1,0 +1,587 @@
+/* BLOXIO Trade — extracted stylesheet.
+ * Scope retained from source: body[data-page="trade"].
+ * Original declarations are preserved; no HTML or JS changes.
+ */
+
+/* ==========================================================================
+   13. ORDER ENTRY PANEL
+========================================================================== */
+
+body[data-page="trade"] .bx-trade-order-entry {
+    min-width: 0;
+    overflow: visible;
+}
+
+body[data-page="trade"] .bx-trade-order-entry > .trade-head {
+    margin-bottom: 13px;
+}
+
+body[data-page="trade"] #tradeTitle {
+    margin: 0;
+    color: var(--trade-text);
+
+    font-size: 15px;
+    font-weight: 800;
+}
+
+body[data-page="trade"] #marketPair {
+    color: var(--trade-muted);
+
+    font-size: 10px;
+    font-weight: 700;
+}
+
+/* ==========================================================================
+   14. BUY / SELL TABS
+========================================================================== */
+
+body[data-page="trade"] .trade-tabs {
+    display: grid;
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 4px;
+
+    width: 100%;
+    min-width: 0;
+
+    padding: 4px;
+    margin-bottom: 14px;
+
+    border: 1px solid var(--trade-border);
+    border-radius: 11px;
+
+    background: var(--trade-surface-deep);
+}
+
+body[data-page="trade"] .trade-tabs .trade-tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 7px;
+
+    width: 100%;
+    min-width: 0;
+    min-height: 43px;
+
+    padding: 9px;
+
+    border: 1px solid transparent;
+    border-radius: 8px;
+
+    background: transparent;
+    color: var(--trade-muted);
+
+    font-size: 12px;
+    font-weight: 800;
+
+    transition:
+        background var(--trade-transition),
+        color var(--trade-transition),
+        border-color var(--trade-transition);
+}
+
+body[data-page="trade"] .trade-tabs .trade-tab.active#buyTab {
+    border-color: rgba(14, 203, 129, .22);
+
+    background: rgba(14, 203, 129, .10);
+    color: var(--trade-positive);
+}
+
+body[data-page="trade"] .trade-tabs .trade-tab.active#sellTab {
+    border-color: rgba(246, 70, 93, .22);
+
+    background: rgba(246, 70, 93, .10);
+    color: var(--trade-negative);
+}
+
+body[data-page="trade"] .trade-tab .bx-ui-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 17px;
+    height: 17px;
+}
+
+body[data-page="trade"] .trade-tab .bx-ui-icon svg {
+    display: block;
+
+    width: 17px;
+    height: 17px;
+
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ==========================================================================
+   15. ORDER TYPE / TIME IN FORCE
+========================================================================== */
+
+body[data-page="trade"] .bx-trade-options {
+    display: grid;
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 10px;
+
+    width: 100%;
+    min-width: 0;
+
+    margin: 0 0 14px;
+}
+
+body[data-page="trade"] .bx-trade-options > label {
+    display: flex;
+    flex-direction: column;
+
+    gap: 7px;
+
+    min-width: 0;
+
+    color: var(--trade-muted);
+
+    font-size: 11px;
+    font-weight: 650;
+}
+
+body[data-page="trade"] .bx-trade-options select {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+
+    padding: 0 11px;
+
+    border: 1px solid var(--trade-border);
+    border-radius: 9px;
+
+    background: var(--trade-surface-deep);
+    color: var(--trade-text);
+
+    font-size: 12px;
+    font-weight: 650;
+
+    cursor: pointer;
+}
+
+body[data-page="trade"] .bx-trade-options select:focus {
+    outline: none;
+
+    border-color: var(--trade-gold);
+
+    box-shadow: 0 0 0 3px rgba(212, 175, 55, .10);
+}
+
+
+/* ==========================================================================
+   16. CUSTOM SELECT SYSTEM
+   Native select remains the data source.
+========================================================================== */
+
+body[data-page="trade"] .bx-custom-select {
+    position: relative;
+
+    display: block;
+
+    width: 100%;
+    min-width: 0;
+}
+
+body[data-page="trade"] .bx-custom-select > select {
+    position: absolute !important;
+
+    width: 1px !important;
+    height: 1px !important;
+
+    min-width: 1px !important;
+    min-height: 1px !important;
+
+    padding: 0 !important;
+    margin: 0 !important;
+
+    overflow: hidden !important;
+
+    clip: rect(0, 0, 0, 0) !important;
+    clip-path: inset(50%) !important;
+
+    white-space: nowrap !important;
+
+    border: 0 !important;
+
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+body[data-page="trade"] .bx-custom-select-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 10px;
+
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+
+    padding: 9px 12px;
+
+    border: 1px solid var(--trade-border);
+    border-radius: 10px;
+
+    background: var(--trade-surface-deep);
+    color: var(--trade-text);
+
+    font-size: 12px;
+    font-weight: 700;
+
+    text-align: left;
+
+    transition:
+        border-color var(--trade-transition),
+        background var(--trade-transition);
+}
+
+body[data-page="trade"] .bx-custom-select-trigger:hover,
+body[data-page="trade"] .bx-custom-select.is-open .bx-custom-select-trigger {
+    border-color: var(--trade-border-strong);
+}
+
+body[data-page="trade"] .bx-custom-select-value {
+    display: flex;
+    align-items: center;
+
+    gap: 9px;
+
+    min-width: 0;
+    overflow: hidden;
+}
+
+body[data-page="trade"] .bx-custom-select-value > span:last-child {
+    min-width: 0;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body[data-page="trade"] .bx-custom-select-chevron {
+    flex: 0 0 auto;
+
+    color: var(--trade-muted);
+
+    font-size: 17px;
+    line-height: 1;
+}
+
+body[data-page="trade"] .bx-custom-select-menu {
+    position: absolute;
+
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+
+    z-index: 1000;
+
+    width: 100%;
+    max-height: 260px;
+
+    padding: 5px;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+
+    border: 1px solid var(--trade-border-strong);
+    border-radius: 11px;
+
+    background: #09251F;
+
+    box-shadow: 0 14px 32px rgba(0, 0, 0, .42);
+}
+
+body[data-page="trade"] .bx-custom-select-menu[hidden] {
+    display: none !important;
+}
+
+body[data-page="trade"] .bx-custom-select-option {
+    display: flex;
+    align-items: center;
+
+    gap: 9px;
+
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+
+    padding: 8px 10px;
+
+    border: 0;
+    border-radius: 7px;
+
+    background: transparent;
+    color: var(--trade-muted);
+
+    font-size: 12px;
+    font-weight: 650;
+
+    text-align: left;
+}
+
+body[data-page="trade"] .bx-custom-select-option:hover,
+body[data-page="trade"] .bx-custom-select-option.selected {
+    background: var(--trade-gold-soft);
+    color: var(--trade-gold);
+}
+
+body[data-page="trade"] .bx-custom-select-option img,
+body[data-page="trade"] .bx-select-token-icon {
+    display: block;
+
+    width: 23px;
+    height: 23px;
+
+    min-width: 23px;
+    max-width: 23px;
+
+    min-height: 23px;
+    max-height: 23px;
+
+    flex: 0 0 23px;
+
+    object-fit: contain;
+    object-position: center;
+
+    border-radius: 50%;
+}
+
+/* ==========================================================================
+   17. ORDER FORM
+========================================================================== */
+
+body[data-page="trade"] .bx-trade-form {
+    display: grid;
+
+    gap: 12px;
+
+    width: 100%;
+    min-width: 0;
+}
+
+body[data-page="trade"] .bx-trade-field {
+    display: flex;
+    flex-direction: column;
+
+    gap: 7px;
+
+    width: 100%;
+    min-width: 0;
+
+    color: var(--trade-muted);
+
+    font-size: 11px;
+    font-weight: 650;
+}
+
+body[data-page="trade"] .bx-trade-field > span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 8px;
+
+    min-width: 0;
+}
+
+body[data-page="trade"] .bx-trade-field small {
+    color: var(--trade-gold);
+
+    font-family: var(--font-mono, monospace);
+    font-size: 10px;
+    font-weight: 750;
+
+    letter-spacing: .035em;
+    text-transform: uppercase;
+}
+
+body[data-page="trade"] .bx-trade-field .market-input {
+    display: block;
+
+    width: 100%;
+    min-width: 0;
+    min-height: 48px;
+
+    padding: 0 13px;
+
+    border: 1px solid rgba(140, 163, 157, .20);
+    border-radius: 11px;
+
+    background: #061D17;
+    color: var(--trade-text);
+
+    outline: none;
+
+    font-family: var(--font-mono, monospace);
+    font-size: 14px;
+    font-weight: 650;
+
+    font-variant-numeric: tabular-nums;
+
+    transition:
+        border-color var(--trade-transition),
+        box-shadow var(--trade-transition);
+}
+
+body[data-page="trade"] .bx-trade-field .market-input::placeholder {
+    color: #61786D;
+    opacity: 1;
+}
+
+body[data-page="trade"] .bx-trade-field .market-input:focus {
+    border-color: var(--trade-gold);
+
+    box-shadow: 0 0 0 3px rgba(212, 175, 55, .10);
+}
+
+body[data-page="trade"] .bx-trade-field .market-input:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+body[data-page="trade"] .bx-trade-field .market-input[readonly] {
+    background: #041610;
+    color: var(--trade-gold);
+}
+
+/* ==========================================================================
+   18. PERCENTAGE SLIDER
+========================================================================== */
+
+body[data-page="trade"] .bx-trade-percent {
+    display: grid;
+
+    gap: 8px;
+
+    width: 100%;
+    min-width: 0;
+
+    padding: 2px 0;
+}
+
+body[data-page="trade"] .bx-trade-percent input[type="range"] {
+    display: block;
+
+    width: 100%;
+    min-width: 0;
+    min-height: 28px;
+
+    margin: 0;
+
+    accent-color: var(--trade-gold);
+
+    cursor: pointer;
+    touch-action: pan-y;
+}
+
+body[data-page="trade"] .bx-trade-percent > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 4px;
+
+    color: var(--trade-muted);
+
+    font-family: var(--font-mono, monospace);
+    font-size: 9px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   19. ORDER META AND ACTION
+========================================================================== */
+
+body[data-page="trade"] .bx-trade-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 10px;
+
+    width: 100%;
+    min-width: 0;
+
+    padding: 11px 0;
+
+    border-bottom: 1px solid var(--trade-border);
+
+    color: var(--trade-muted);
+
+    font-size: 11px;
+}
+
+body[data-page="trade"] .bx-trade-meta strong {
+    color: var(--trade-text);
+
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+
+    overflow-wrap: anywhere;
+}
+
+body[data-page="trade"] #actionBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    min-width: 0;
+    min-height: 47px;
+
+    padding: 11px 15px;
+
+    border: 1px solid transparent;
+    border-radius: 10px;
+
+    background: var(--trade-gold);
+    color: #102018;
+
+    font-size: 12px;
+    font-weight: 850;
+
+    letter-spacing: .025em;
+    text-align: center;
+
+    transition:
+        background var(--trade-transition),
+        transform var(--trade-transition);
+}
+
+body[data-page="trade"] #actionBtn:hover:not(:disabled) {
+    background: var(--trade-gold-hover);
+}
+
+body[data-page="trade"] #actionBtn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+body[data-page="trade"] .bx-trade-note {
+    margin: 0;
+
+    color: var(--trade-subtle);
+
+    font-size: 10px;
+    line-height: 1.6;
+}
+
+body[data-page="trade"] #marketStatus {
+    min-height: 0;
+    margin: 0;
+
+    color: var(--trade-muted);
+
+    font-size: 11px;
+    line-height: 1.5;
+}

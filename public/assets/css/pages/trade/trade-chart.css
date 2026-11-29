@@ -1,0 +1,160 @@
+/* BLOXIO Trade — extracted stylesheet.
+ * Scope retained from source: body[data-page="trade"].
+ * Original declarations are preserved; no HTML or JS changes.
+ */
+
+/* ==========================================================================
+   11. ORDER BOOK
+========================================================================== */
+
+body[data-page="trade"] .bx-trade-orderbook {
+    min-height: 280px;
+    overflow: hidden;
+}
+
+body[data-page="trade"] #orderBookGrid {
+    width: 100%;
+    min-width: 0;
+    min-height: 150px;
+
+    overflow-x: auto;
+    overflow-y: auto;
+
+    overscroll-behavior: contain;
+}
+
+body[data-page="trade"] #orderBookGrid .orderbook-heading,
+body[data-page="trade"] #orderBookGrid .orderbook-row {
+    display: grid;
+
+    grid-template-columns:
+        minmax(0, 1fr)
+        minmax(0, .85fr)
+        minmax(0, .9fr);
+
+    align-items: center;
+
+    gap: 7px;
+
+    width: 100%;
+    min-width: 0;
+
+    padding: 8px 5px;
+
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+}
+
+body[data-page="trade"] #orderBookGrid .orderbook-heading {
+    color: var(--trade-muted);
+
+    border-bottom: 1px solid var(--trade-border);
+}
+
+body[data-page="trade"] #orderBookGrid .orderbook-row {
+    border-bottom: 1px solid var(--trade-border-soft);
+}
+
+body[data-page="trade"] #orderBookGrid .orderbook-row span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+body[data-page="trade"] #orderBookGrid .buy,
+body[data-page="trade"] #orderBookGrid .bid {
+    color: var(--trade-positive);
+}
+
+body[data-page="trade"] #orderBookGrid .sell,
+body[data-page="trade"] #orderBookGrid .ask {
+    color: var(--trade-negative);
+}
+
+/* ==========================================================================
+   12. PRICE CHART
+========================================================================== */
+
+body[data-page="trade"] .bx-trade-chart {
+    min-width: 0;
+    min-height: 0;
+}
+
+body[data-page="trade"] .market-chart-toolbar {
+    display: flex;
+    align-items: center;
+
+    gap: 6px;
+
+    width: 100%;
+    min-width: 0;
+
+    margin-bottom: 12px;
+
+    overflow-x: auto;
+    overflow-y: hidden;
+
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+body[data-page="trade"] .market-chart-toolbar::-webkit-scrollbar {
+    display: none;
+}
+
+body[data-page="trade"] .market-chart-toolbar .chart-time {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    flex: 0 0 auto;
+
+    min-width: 48px;
+    min-height: 39px;
+
+    padding: 8px 12px;
+
+    border: 1px solid var(--trade-border);
+    border-radius: 9px;
+
+    background: var(--trade-surface-deep);
+    color: var(--trade-muted);
+
+    font-size: 11px;
+    font-weight: 750;
+
+    transition:
+        background var(--trade-transition),
+        color var(--trade-transition),
+        border-color var(--trade-transition);
+}
+
+body[data-page="trade"] .market-chart-toolbar .chart-time.active,
+body[data-page="trade"] .market-chart-toolbar .chart-time:hover {
+    border-color: var(--trade-border-strong);
+
+    background: var(--trade-gold-soft);
+    color: var(--trade-gold);
+}
+
+body[data-page="trade"] #marketChart {
+    position: relative;
+
+    width: 100%;
+    min-width: 0;
+
+    height: 370px;
+    min-height: 300px;
+
+    overflow: hidden;
+
+    border-radius: 9px;
+}
+
+body[data-page="trade"] #marketChart canvas,
+body[data-page="trade"] #marketChart svg {
+    max-width: 100%;
+}
+
+body[data-page="trade"] #marketTooltip {
+    z-index: 20;
+}

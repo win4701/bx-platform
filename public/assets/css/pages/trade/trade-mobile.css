@@ -1,0 +1,349 @@
+/* BLOXIO Trade — extracted stylesheet.
+ * Scope retained from source: body[data-page="trade"].
+ * Original declarations are preserved; no HTML or JS changes.
+ */
+
+/* ==========================================================================
+   29. TABLET — 769px TO 1100px
+========================================================================== */
+
+@media (min-width: 769px) and (max-width: 1100px) {
+
+    body[data-page="trade"] .bx-trade-market-head {
+        gap: 12px;
+        padding: 13px;
+    }
+
+    body[data-page="trade"] .bx-trade-workspace {
+        grid-template-columns:
+            minmax(190px, .72fr)
+            minmax(0, 1.55fr);
+
+        gap: 11px;
+    }
+
+    body[data-page="trade"] .bx-trade-left-column {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    body[data-page="trade"] .bx-trade-center-column {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+
+    body[data-page="trade"] .bx-trade-right-column {
+        grid-column: 1 / -1;
+        grid-row: 2;
+
+        display: grid;
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+        align-items: start;
+        gap: 11px;
+    }
+
+    body[data-page="trade"] .bx-trade-panel {
+        padding: 12px;
+    }
+
+    body[data-page="trade"] #marketChart {
+        height: 350px;
+        min-height: 300px;
+    }
+}
+
+/* ==========================================================================
+   30. MOBILE — UP TO 768px
+========================================================================== */
+
+@media (max-width: 768px) {
+
+    body[data-page="trade"] .bx-trade-terminal {
+        gap: 11px;
+        padding-bottom: 18px;
+    }
+
+    body[data-page="trade"] .bx-trade-market-head {
+        align-items: stretch;
+        flex-direction: column;
+
+        gap: 13px;
+
+        padding: 13px;
+    }
+
+    body[data-page="trade"] .bx-trade-pair-block {
+        width: 100%;
+    }
+
+    body[data-page="trade"] .bx-trade-pair-select-row {
+        width: 100%;
+    }
+
+    body[data-page="trade"] #tradePairSelect {
+        width: 100%;
+        max-width: none;
+    }
+
+    body[data-page="trade"] .bx-trade-header-actions {
+        display: grid;
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+        gap: 8px;
+
+        width: 100%;
+    }
+
+    body[data-page="trade"] .bx-trade-mode-tabs,
+    body[data-page="trade"] .bx-trade-view-tabs {
+        width: 100%;
+        min-width: 0;
+    }
+
+    body[data-page="trade"] .bx-trade-mode-tabs button,
+    body[data-page="trade"] .bx-trade-view-tabs button {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 40px;
+
+        padding-inline: 7px;
+    }
+
+    body[data-page="trade"] .bx-trade-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    body[data-page="trade"] .bx-trade-summary > div {
+        min-height: 67px;
+        padding: 10px 12px;
+    }
+
+    body[data-page="trade"] .bx-trade-workspace {
+        display: flex;
+        flex-direction: column;
+
+        gap: 11px;
+
+        width: 100%;
+    }
+
+    body[data-page="trade"] .bx-trade-left-column,
+    body[data-page="trade"] .bx-trade-center-column,
+    body[data-page="trade"] .bx-trade-right-column {
+        width: 100%;
+        min-width: 0;
+    }
+
+    body[data-page="trade"] .bx-trade-center-column {
+        gap: 11px;
+    }
+
+    body[data-page="trade"] .bx-trade-mobile-tabs {
+        display: grid;
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+        gap: 7px;
+
+        width: 100%;
+        min-width: 0;
+    }
+
+    body[data-page="trade"] .bx-trade-mobile-tabs button {
+        min-width: 0;
+        min-height: 42px;
+
+        padding: 8px;
+
+        border: 1px solid var(--trade-border);
+        border-radius: 9px;
+
+        background: var(--trade-surface);
+        color: var(--trade-muted);
+
+        font-size: 11px;
+        font-weight: 750;
+    }
+
+    body[data-page="trade"] .bx-trade-mobile-tabs button.active {
+        border-color: var(--trade-border-strong);
+
+        background: var(--trade-gold-soft);
+        color: var(--trade-gold);
+    }
+
+    body[data-page="trade"] .bx-trade-orderbook {
+        min-height: 230px;
+    }
+
+    body[data-page="trade"] .bx-trade-right-column {
+        display: flex;
+        flex-direction: column;
+    }
+
+    body[data-page="trade"] .bx-trade-watchlist,
+    body[data-page="trade"] .bx-trade-recent {
+        width: 100%;
+    }
+
+    body[data-page="trade"] #marketChart {
+        height: 340px;
+        min-height: 290px;
+    }
+
+    body[data-page="trade"] .bx-trade-positions {
+        padding: 13px;
+    }
+}
+
+/* ==========================================================================
+   31. SMALL MOBILE — UP TO 480px
+========================================================================== */
+
+@media (max-width: 480px) {
+
+    body[data-page="trade"] .bx-trade-market-head {
+        padding: 12px;
+        border-radius: 13px;
+    }
+
+    body[data-page="trade"] #tradeBaseIcon {
+        width: 32px;
+        height: 32px;
+
+        min-width: 32px;
+        max-width: 32px;
+
+        min-height: 32px;
+        max-height: 32px;
+
+        flex-basis: 32px;
+    }
+
+    body[data-page="trade"] .bx-trade-pair-block > strong {
+        font-size: 17px;
+    }
+
+    body[data-page="trade"] .bx-trade-summary > div {
+        min-height: 63px;
+        padding: 9px 10px;
+    }
+
+    body[data-page="trade"] .bx-trade-summary span {
+        font-size: 10px;
+    }
+
+    body[data-page="trade"] .bx-trade-summary strong {
+        font-size: 12px;
+    }
+
+    body[data-page="trade"] .bx-trade-panel,
+    body[data-page="trade"] .bx-trade-positions {
+        padding: 11px;
+        border-radius: 12px;
+    }
+
+    body[data-page="trade"] .bx-trade-options {
+        gap: 8px;
+    }
+
+    body[data-page="trade"] .bx-custom-select-trigger {
+        min-height: 42px;
+        padding: 8px 9px;
+        font-size: 11px;
+    }
+
+    body[data-page="trade"] .bx-trade-field .market-input {
+        min-height: 46px;
+        font-size: 13px;
+    }
+
+    body[data-page="trade"] .bx-trade-quick-pairs button {
+        min-width: 108px;
+        min-height: 42px;
+
+        padding: 7px 10px;
+
+        font-size: 10px;
+    }
+
+    body[data-page="trade"] .bx-trade-quick-pairs img {
+        width: 23px;
+        height: 23px;
+
+        min-width: 23px;
+        max-width: 23px;
+
+        min-height: 23px;
+        max-height: 23px;
+
+        flex-basis: 23px;
+    }
+
+    body[data-page="trade"] #marketChart {
+        height: 300px;
+        min-height: 270px;
+    }
+
+    body[data-page="trade"] .market-chart-toolbar .chart-time {
+        min-width: 43px;
+        min-height: 36px;
+
+        padding: 7px 9px;
+
+        font-size: 10px;
+    }
+
+    body[data-page="trade"] .bx-trade-position-tabs {
+        gap: 15px;
+    }
+}
+
+/* ==========================================================================
+   32. EXTRA SMALL MOBILE — UP TO 360px
+========================================================================== */
+
+@media (max-width: 360px) {
+
+    body[data-page="trade"] .bx-trade-header-actions {
+        gap: 6px;
+    }
+
+    body[data-page="trade"] .bx-trade-mode-tabs button,
+    body[data-page="trade"] .bx-trade-view-tabs button {
+        font-size: 10px;
+    }
+
+    body[data-page="trade"] .bx-trade-summary > div {
+        padding: 8px;
+    }
+
+    body[data-page="trade"] .bx-trade-summary strong {
+        font-size: 11px;
+    }
+
+    body[data-page="trade"] .bx-trade-options {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body[data-page="trade"] .bx-trade-panel {
+        padding: 10px;
+    }
+
+    body[data-page="trade"] .bx-trade-quick-pairs button {
+        min-width: 102px;
+        padding: 7px 8px;
+    }
+
+    body[data-page="trade"] #marketChart {
+        height: 270px;
+        min-height: 250px;
+    }
+
+    body[data-page="trade"] .bx-trade-position-tabs {
+        gap: 12px;
+    }
+}
