@@ -1,0 +1,75 @@
+/* Airdrop page rules extracted from the supplied project CSS. */
+#wallet,
+#market,
+#casino,
+#mining,
+#airdrop,
+#settings {
+display: none;
+}
+
+#wallet.active,
+#market.active,
+#casino.active,
+#mining.active,
+#airdrop.active,
+#settings.active {
+display: block;
+}
+
+/* ==========================================================================
+   15. AIRDROP
+   ========================================================================== */
+.airdrop-shell {
+display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+}
+
+.airdrop-top {
+display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 15px;
+}
+
+.airdrop-hero {
+display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 18px;
+    flex: 1;
+    padding: 22px;
+    border: 1px solid var(--gold-border);
+    border-radius: var(--radius-lg);
+    background: radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--gold-solid) 12.0%, transparent), transparent 50%), var(--bg-card);
+}
+
+#claimAirdropBtn {
+align-self: stretch;
+    min-width: 155px;
+}
+
+.airdrop-layout {
+display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(260px, .8fr);
+    align-items: start;
+    gap: 15px;
+    min-width: 0;
+}
+
+.airdrop-main,
+.airdrop-side {
+display: grid;
+    gap: 14px;
+    min-width: 0;
+}
+
+.airdrop-side input {
+margin-bottom: 9px;
+}
+
+.airdrop-side .btn {
+width: 100%;
+}
