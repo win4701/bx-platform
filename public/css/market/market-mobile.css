@@ -1,0 +1,259 @@
+/* =========================================================
+   BLOXIO MARKET — RESPONSIVE LAYER
+   Mobile and tablet adaptations for the Market page.
+   Load after market-base.css, market-layout.css and market-list.css.
+   No global :root overrides; all rules are page-scoped.
+========================================================= */
+
+@media (max-width: 1100px) {
+  body[data-page="market"] .market-shell {
+    min-width: 0;
+  }
+
+  body[data-page="market"] .bx-market-index-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  body[data-page="market"] .market-intel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  body[data-page="market"] .app-container {
+    min-width: 0;
+    padding: 10px 10px calc(var(--mobile-nav-height, 66px) + 18px);
+  }
+
+  body[data-page="market"] .market-shell,
+  body[data-page="market"] #market {
+    width: 100%;
+    min-width: 0;
+  }
+
+  body[data-page="market"] .market-header {
+    align-items: center;
+    gap: 10px;
+  }
+
+  body[data-page="market"] .market-header h2 {
+    font-size: clamp(20px, 5vw, 25px);
+  }
+
+  body[data-page="market"] .bx-market-overview,
+  body[data-page="market"] .bx-market-directory,
+  body[data-page="market"] .market-chart-shell,
+  body[data-page="market"] .market-card,
+  body[data-page="market"] .market-history-section,
+  body[data-page="market"] .market-intel-section {
+    min-width: 0;
+    padding-inline: 10px;
+  }
+
+  body[data-page="market"] .bx-market-overview-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  body[data-page="market"] .bx-market-index-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  body[data-page="market"] .market-stats-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body[data-page="market"] .market-stat {
+    min-height: 58px;
+    padding: 9px 10px;
+  }
+
+  body[data-page="market"] .market-stat:nth-child(odd) {
+    border-inline-start: 0;
+  }
+
+  body[data-page="market"] .market-stat:nth-child(n + 3) {
+    border-top: 1px solid var(--bx-market-border-soft);
+  }
+
+  body[data-page="market"] .market-stat strong {
+    font-size: 12px;
+  }
+
+  body[data-page="market"] .market-chart-shell {
+    min-height: 0;
+    padding-block: 10px;
+  }
+
+  body[data-page="market"] #marketChart {
+    width: 100%;
+    height: 300px;
+    min-height: 260px;
+  }
+
+  body[data-page="market"] .market-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  body[data-page="market"] .market-trade-column,
+  body[data-page="market"] .market-book-column {
+    min-width: 0;
+  }
+
+  body[data-page="market"] .bx-trade-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body[data-page="market"] .bx-trade-field .market-input,
+  body[data-page="market"] .bx-trade-options select {
+    min-height: 42px;
+  }
+
+  body[data-page="market"] .market-intel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body[data-page="market"] #marketPairAssets,
+  body[data-page="market"] .bx-market-pair-list,
+  body[data-page="market"] .market-assets-scroll {
+    max-height: 62vh;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  body[data-page="market"] .bx-market-list-head,
+  body[data-page="market"] #marketPairAssets .market-asset,
+  body[data-page="market"] #marketPairAssets .bx-market-asset {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 7px;
+  }
+
+  body[data-page="market"] .bx-market-list-head > span:last-child,
+  body[data-page="market"] #marketPairAssets .bx-market-volume-cell {
+    display: none;
+  }
+
+  body[data-page="market"] #marketPairAssets .market-asset,
+  body[data-page="market"] #marketPairAssets .bx-market-asset {
+    min-height: 52px;
+    padding-inline: 7px;
+  }
+
+  body[data-page="market"] #marketPairAssets .bx-token-icon,
+  body[data-page="market"] #marketPairAssets .bx-token-icon img,
+  body[data-page="market"] #marketPairAssets img.bx-token-icon {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    max-width: 24px;
+    max-height: 24px;
+    object-fit: contain;
+    border-radius: 50%;
+  }
+}
+
+@media (max-width: 480px) {
+  body[data-page="market"] .app-container {
+    padding-inline: 8px;
+  }
+
+  body[data-page="market"] .market-header {
+    align-items: flex-start;
+  }
+
+  body[data-page="market"] .market-header h2 {
+    font-size: 21px;
+  }
+
+  body[data-page="market"] .bx-market-directory {
+    gap: 9px;
+    padding: 10px 8px;
+  }
+
+  body[data-page="market"] .bx-market-topline {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  body[data-page="market"] .bx-market-product-tabs {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+
+  body[data-page="market"] .bx-market-search-wrap {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+  }
+
+  body[data-page="market"] .bx-market-modebar {
+    align-items: center;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  body[data-page="market"] .bx-market-mode-note {
+    width: 100%;
+    margin-inline-start: 0;
+  }
+
+  body[data-page="market"] .bx-quote-trigger {
+    min-height: 38px;
+  }
+
+  body[data-page="market"] .market-stat {
+    min-height: 54px;
+    padding: 8px;
+  }
+
+  body[data-page="market"] .market-stat > span {
+    font-size: 9px;
+  }
+
+  body[data-page="market"] .market-stat strong {
+    font-size: 11px;
+  }
+
+  body[data-page="market"] .market-chart-shell {
+    padding-inline: 8px;
+  }
+
+  body[data-page="market"] #marketChart {
+    height: 270px;
+    min-height: 240px;
+  }
+
+  body[data-page="market"] .bx-trade-options,
+  body[data-page="market"] .market-intel-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body[data-page="market"] .market-mobile-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  body[data-page="market"] .market-mobile-tab {
+    min-width: 0;
+    min-height: 36px;
+    padding: 5px 2px;
+    font-size: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="market"] *,
+  body[data-page="market"] *::before,
+  body[data-page="market"] *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
