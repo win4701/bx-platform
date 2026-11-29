@@ -1,0 +1,691 @@
+/* P2P page rules extracted from the supplied project CSS. */
+/* Bloxio identity alignment: emerald primary accent from base.css. */
+/* P2P — stable sizing and wrapping at every viewport */
+#p2p {
+width: 100%;
+  min-width: 0;
+  padding-bottom: calc(var(--mobile-nav-height) + 24px);
+}
+
+#p2p .p2p-topbar,
+#p2p .p2p-market-view,
+#p2p .p2p-express-view {
+display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+#p2p .p2p-brandline,
+#p2p .p2p-trade-toolbar,
+#p2p .p2p-list-heading {
+display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+}
+
+#p2p .p2p-brandline h1 {
+margin: 4px 0 0;
+  font-size: clamp(22px, 3vw, 30px);
+  line-height: 1.2;
+}
+
+#p2p .p2p-section-tabs {
+display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--gold-border);
+}
+
+#p2p .p2p-section-tab,
+#p2p .p2p-side-button {
+min-width: 112px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text-metadata);
+  font: inherit;
+  font-size: 14px;
+}
+
+#p2p .p2p-section-tab.active,
+#p2p .p2p-side-button.active {
+border-color: var(--gold-solid);
+  background: var(--gold-glow);
+  color: var(--gold-solid);
+  font-weight: 700;
+}
+
+#p2p .p2p-side-switch {
+display: inline-grid;
+  grid-template-columns: repeat(2, minmax(96px, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-md);
+  background: var(--bg-base-deep);
+}
+
+#p2p .p2p-side-button {
+min-width: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+#p2p .p2p-filter-trigger {
+display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text-platinum);
+}
+
+#p2p .p2p-query-bar {
+display: grid;
+  grid-template-columns: minmax(112px, .8fr) minmax(160px, 1.4fr) minmax(112px, .8fr);
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+#p2p .p2p-select-control,
+#p2p .p2p-amount-field {
+display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-platinum);
+}
+
+#p2p .p2p-select-control strong {
+min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#p2p .p2p-amount-field input {
+width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-platinum);
+  font: inherit;
+}
+
+#p2p .p2p-coin-mark {
+display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 50%;
+  background: var(--bg-base-deep);
+  color: var(--gold-solid);
+  font-weight: 700;
+}
+
+#p2p .p2p-method-strip {
+display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+#p2p .p2p-method-strip > span {
+margin-right: 4px;
+  color: var(--text-metadata);
+  font-size: 13px;
+}
+
+#p2p .p2p-method-chip {
+min-height: 32px;
+  padding: 6px 12px;
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-card);
+  color: var(--text-metadata);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+#p2p .p2p-method-chip.active {
+border-color: var(--gold-solid);
+  background: var(--gold-glow);
+  color: var(--gold-solid);
+}
+
+#p2p .p2p-list-heading h2 {
+margin: 0;
+  font-size: 20px;
+}
+
+#p2p .p2p-list-heading p,
+#p2p .p2p-sort-label {
+margin: 4px 0 0;
+  color: var(--text-metadata);
+  font-size: 12px;
+}
+
+#p2p .p2p-offer-list {
+display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+#p2p .p2p-empty-state {
+display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 28px 20px;
+  border: 1px dashed var(--gold-border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  text-align: center;
+}
+
+#p2p .p2p-empty-state h3,
+#p2p .p2p-empty-state p {
+margin: 0;
+}
+
+#p2p .p2p-empty-state p {
+max-width: 620px;
+  color: var(--text-metadata);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+#p2p .p2p-connection-note {
+display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-metadata);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+#p2p .p2p-express-card {
+display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(100%, 680px);
+  margin-inline: auto;
+  padding: 20px;
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+}
+
+#p2p .p2p-express-switch {
+display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+#p2p .p2p-express-switch button {
+min-height: 40px;
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-base-deep);
+  color: var(--text-metadata);
+}
+
+#p2p .p2p-express-switch button.active {
+border-color: var(--gold-solid);
+  color: var(--gold-solid);
+}
+
+#p2p .p2p-express-field {
+display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-metadata);
+  font-size: 12px;
+}
+
+#p2p .p2p-express-field-row {
+display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-md);
+  background: var(--bg-base-deep);
+}
+
+#p2p .p2p-express-field-row input {
+flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-platinum);
+  font: inherit;
+  font-size: 16px;
+}
+
+#p2p .p2p-express-field-row button {
+display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--text-platinum);
+}
+
+#p2p .p2p-express-summary {
+display: grid;
+  gap: 8px;
+}
+
+#p2p .p2p-express-summary > div {
+display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-metadata);
+  font-size: 13px;
+}
+
+#p2p .p2p-express-summary strong {
+color: var(--text-platinum);
+  text-align: right;
+}
+
+/* Currency/filter sheets stay inside the viewport and retain scrollability. */
+#p2p .p2p-bottom-sheet {
+width: min(100% - 24px, 560px);
+  max-height: min(82vh, 760px);
+  overflow: auto;
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--bg-panel);
+}
+
+#p2p .p2p-currency-list {
+display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+#p2p .p2p-filter-content {
+display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+#p2p .p2p-filter-content label {
+display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-metadata);
+  font-size: 12px;
+}
+
+#p2p .p2p-filter-content input,
+#p2p .p2p-filter-content select,
+#p2p .p2p-sheet-search input {
+width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-base-deep);
+  color: var(--text-platinum);
+}
+
+@media (max-width: 768px){
+#p2p .p2p-query-bar {
+grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#p2p .p2p-amount-field {
+grid-column: 1 / -1;
+    grid-row: 1;
+}
+
+#p2p .p2p-select-control {
+min-height: 44px;
+}
+
+#p2p .p2p-list-heading {
+align-items: flex-start;
+}
+
+#p2p .p2p-express-card {
+padding: 16px;
+}
+
+}
+
+@media (max-width: 420px){
+#p2p .p2p-brandline {
+align-items: flex-start;
+}
+
+#p2p .p2p-section-tabs {
+display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#p2p .p2p-section-tab {
+min-width: 0;
+    width: 100%;
+}
+
+#p2p .p2p-trade-toolbar {
+align-items: stretch;
+}
+
+#p2p .p2p-side-switch {
+flex: 1 1 auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#p2p .p2p-filter-trigger {
+flex: 0 0 auto;
+}
+
+#p2p .p2p-method-strip {
+gap: 6px;
+}
+
+#p2p .p2p-method-chip {
+min-height: 30px;
+    padding-inline: 10px;
+    font-size: 11px;
+}
+
+#p2p .p2p-list-heading h2 {
+font-size: 18px;
+}
+
+}
+
+/* BLOXIO P2P refresh — Binance-inspired marketplace hierarchy. */
+#p2p.p2p-page {
+--p2p-accent:#f0b90b;--p2p-line:#343a40;color:#eaecef
+}
+
+#p2p .p2p-topbar,#p2p .p2p-market-view {
+gap:20px
+}
+
+#p2p .p2p-topbar {
+padding:22px 24px 0;border:1px solid var(--p2p-line);border-radius:16px 16px 0 0;background:#181a20
+}
+
+#p2p .p2p-kicker {
+color:var(--p2p-accent);letter-spacing:.12em
+}
+
+#p2p .p2p-brandline h1 {
+color:#f5f5f5;font-weight:750
+}
+
+#p2p .p2p-help-link {
+color:#b7bdc6
+}
+
+#p2p .p2p-section-tabs {
+border-color:var(--p2p-line)
+}
+
+#p2p .p2p-section-tab {
+border:0;border-radius:0;background:transparent;color:#848e9c;font-weight:650
+}
+
+#p2p .p2p-section-tab.active {
+position:relative;border:0;background:transparent;color:var(--p2p-accent)
+}
+
+#p2p .p2p-section-tab.active:after {
+position:absolute;right:16px;bottom:-9px;left:16px;height:3px;border-radius:3px 3px 0 0;background:var(--p2p-accent);content:""
+}
+
+#p2p .p2p-market-view {
+padding:20px 24px 24px;border:1px solid var(--p2p-line);border-top:0;border-radius:0 0 16px 16px;background:#181a20
+}
+
+#p2p .p2p-side-switch {
+border-color:var(--p2p-line);border-radius:9px;background:#0b0e11
+}
+
+#p2p .p2p-side-button {
+border-radius:7px;color:#848e9c
+}
+
+#p2p .p2p-side-button.active {
+border:0;background:var(--p2p-accent);color:#181a20
+}
+
+#p2p .p2p-filter-trigger,#p2p .p2p-select-control,#p2p .p2p-amount-field,#p2p .p2p-express-field-row {
+border-color:var(--p2p-line);border-radius:9px;background:#1e2329;color:#eaecef
+}
+
+#p2p .p2p-amount-field input,#p2p .p2p-express-field-row input {
+color:#eaecef
+}
+
+#p2p .p2p-crypto-btn {
+display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:7px 12px;border:1px solid var(--p2p-line);border-radius:8px;background:#1e2329;color:#b7bdc6
+}
+
+#p2p .p2p-crypto-btn.active {
+border-color:var(--p2p-accent);background:#29251a;color:var(--p2p-accent)
+}
+
+#p2p .p2p-method-strip {
+padding:12px 0;border-top:1px solid var(--p2p-line);border-bottom:1px solid var(--p2p-line)
+}
+
+#p2p .p2p-method-chip {
+border-color:var(--p2p-line);background:#1e2329;color:#848e9c
+}
+
+#p2p .p2p-method-chip.active {
+border-color:var(--p2p-accent);background:#29251a;color:var(--p2p-accent)
+}
+
+#p2p .p2p-list-heading h2 {
+color:#f5f5f5;font-size:19px
+}
+
+#p2p .p2p-empty-state {
+border:1px dashed #474d57;border-radius:12px;background:#1e2329
+}
+
+#p2p .p2p-empty-state h3 {
+color:#eaecef
+}
+
+#p2p .p2p-empty-state p,#p2p .p2p-connection-note {
+color:#848e9c
+}
+
+#p2p .p2p-express-card {
+border-color:var(--p2p-line);border-radius:14px;background:#1e2329
+}
+
+#p2p .p2p-express-switch button.active {
+border-color:var(--p2p-accent);background:#29251a;color:var(--p2p-accent)
+}
+
+#p2p .p2p-bottom-sheet {
+border-color:#3b4149;border-radius:16px 16px 0 0;background:#1e2329
+}
+
+#p2p .p2p-currency-option {
+display:grid;grid-template-columns:30px minmax(54px,auto) minmax(0,1fr) 22px;align-items:center;gap:10px;min-height:52px;padding:8px 12px;border:1px solid transparent;border-radius:8px;background:transparent;color:#eaecef;text-align:left
+}
+
+#p2p .p2p-currency-option:hover,#p2p .p2p-currency-option[aria-selected=true] {
+border-color:#5b4b1b;background:#29251a
+}
+
+#p2p .p2p-currency-option[aria-selected=true] .p2p-currency-check {
+color:var(--p2p-accent)
+}
+
+#p2p .p2p-currency-name {
+color:#848e9c
+}
+
+#p2p .p2p-currency-region-label {
+padding:12px 10px 6px;color:var(--p2p-accent);font-size:11px;font-weight:750;letter-spacing:.06em;text-transform:uppercase
+}
+
+#p2p .p2p-sheet-search input,#p2p .p2p-filter-content input,#p2p .p2p-filter-content select {
+border-color:var(--p2p-line);background:#0b0e11;color:#eaecef
+}
+
+@media(max-width:768px){
+#p2p .p2p-topbar {
+padding:16px 14px 0
+}
+
+#p2p .p2p-market-view {
+padding:16px 14px 20px
+}
+
+#p2p .p2p-query-bar {
+grid-template-columns:minmax(0,1fr)
+}
+
+#p2p .p2p-fiat-select {
+width:100%
+}
+
+}
+
+@media (max-width: 768px){
+#p2p .bx-more-grid,
+    #p2p .p2p-offers-grid {
+grid-template-columns: minmax(0, 1fr);
+}
+
+}
+
+@media (max-width: 480px){
+#p2p .bx-page-intro {
+padding: 17px;
+}
+
+#p2p .bx-empty-state {
+min-height: 210px;
+        padding: 22px 16px;
+}
+
+}
+
+@media (prefers-reduced-motion: reduce){
+#mint *,
+    #p2p *,
+    #settings *,
+    #game * {
+scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+}
+
+}
+
+@media (max-width: 420px){
+#mint .mint-panel, #p2p .p2p-express-card {
+padding: 12px;
+}
+
+#p2p .p2p-method-strip {
+flex-wrap: wrap;
+}
+
+}
+
+/* Shared overflow safety for dense dashboards and tables. */
+#wallet,
+#market,
+#casino,
+#mining,
+#mint,
+#p2p,
+body[data-page="trade"] {
+min-width: 0;
+}
+
+#wallet *,
+#market *,
+#casino *,
+#mining *,
+#mint *,
+#p2p *,
+body[data-page="trade"] * {
+min-width: 0;
+}
+
+
+/* Bloxio P2P identity alignment — preserve layout, restore primary emerald accent. */
+#p2p.p2p-page {
+  --p2p-accent: var(--signal-buy, #27D69A);
+}
+#p2p .p2p-section-tab.active,
+#p2p .p2p-kicker,
+#p2p .p2p-currency-region-label {
+  color: var(--signal-buy, #27D69A);
+}
+#p2p .p2p-section-tab.active::after {
+  background: var(--signal-buy, #27D69A);
+}
+#p2p .p2p-side-button.active {
+  background: var(--signal-buy, #27D69A);
+  color: var(--bg-base-deep, #061A17);
+}
+#p2p .p2p-crypto-btn.active,
+#p2p .p2p-method-chip.active,
+#p2p .p2p-express-switch button.active {
+  border-color: var(--signal-buy, #27D69A);
+  background: color-mix(in srgb, var(--signal-buy, #27D69A) 12%, transparent);
+  color: var(--signal-buy, #27D69A);
+}
+#p2p .p2p-currency-option:hover,
+#p2p .p2p-currency-option[aria-selected="true"] {
+  border-color: color-mix(in srgb, var(--signal-buy, #27D69A) 38%, transparent);
+  background: color-mix(in srgb, var(--signal-buy, #27D69A) 10%, transparent);
+}
+#p2p .p2p-currency-option[aria-selected="true"] .p2p-currency-check {
+  color: var(--signal-buy, #27D69A);
+}
