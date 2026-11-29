@@ -1,0 +1,41 @@
+/* BLOXIO P2P — restore primary emerald identity, gold remains secondary */
+  #p2p {
+    --p2p-primary: #27D6A2;
+    --p2p-primary-strong: #16B889;
+    --p2p-primary-soft: rgba(39, 214, 162, .12);
+    --p2p-primary-border: rgba(39, 214, 162, .28);
+    --p2p-text: var(--text-platinum);
+    --p2p-muted: var(--text-metadata);
+    --p2p-surface: var(--bg-card);
+    --p2p-panel: var(--bg-panel);
+    min-width: 0;
+    isolation: isolate;
+  }
+  #p2p :where(.p2p-section-tabs, .p2p-offers-grid, .p2p-query-bar, .p2p-method-strip, .p2p-trade-toolbar) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  #p2p :where(.p2p-section-tab, .p2p-side-button, .p2p-filter, .p2p-action, .p2p-primary, .p2p-submit) {
+    border-color: var(--p2p-primary-border);
+  }
+  #p2p :where(.p2p-section-tab.active, .p2p-side-button.active, .p2p-filter.active, .p2p-primary, .p2p-submit) {
+    border-color: var(--p2p-primary-strong);
+    background: var(--p2p-primary);
+    color: var(--bg-base-deep);
+  }
+  #p2p :where(.p2p-section-tab:hover, .p2p-side-button:hover, .p2p-filter:hover, .p2p-action:hover) {
+    border-color: var(--p2p-primary);
+    background: var(--p2p-primary-soft);
+    color: var(--p2p-primary);
+  }
+  #p2p :where(.p2p-brandline h1, .p2p-kicker, .p2p-price, .p2p-positive, .p2p-status-online) {
+    color: var(--p2p-primary);
+  }
+  #p2p :where(.p2p-offer-card, .p2p-express-card, .p2p-order-card, .p2p-panel) {
+    border-color: var(--p2p-primary-border);
+    background-color: var(--p2p-surface);
+  }
+  #p2p :where(input, select, textarea, button) {
+    min-width: 0;
+    max-width: 100%;
+  }
