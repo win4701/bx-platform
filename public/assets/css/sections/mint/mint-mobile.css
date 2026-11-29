@@ -1,0 +1,193 @@
+/* Bloxio Mint — extracted from the supplied pages.css.
+ * Original selectors and declarations retained; page scope: #mint.
+ */
+
+@media(max-width:900px){
+ #mint .mint-feed-shell{grid-template-columns:minmax(0,1fr)}
+ #mint .mint-side-column{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #mint .mint-side-column .mint-integrity-panel{grid-column:1/-1}
+}
+
+@media(max-width:600px){
+ #mint .mint-square-header{padding:10px 0 12px}
+ #mint .mint-brand-copy strong{font-size:18px}
+ #mint .mint-brand-copy span{font-size:13px}
+ #mint .mint-rewards-link span{display:none}
+ #mint .mint-feed-shell{padding-top:8px}
+ #mint .mint-feed-tabs{gap:20px}
+ #mint .mint-feed-tab{font-size:14px}
+ #mint .mint-composer{grid-template-columns:36px minmax(0,1fr);gap:10px;padding:12px 0}
+ #mint .mint-composer-avatar{width:36px;height:36px}
+ #mint .mint-composer-publish{gap:6px}
+ #mint #mintPublishButton{min-height:32px;padding:6px 12px;font-size:12px}
+ #mint .mint-composer-bottomline{font-size:10px}
+ #mint .mint-post-card{gap:10px;padding:14px 0}
+ #mint .mint-post-actions{gap:0}
+ #mint .mint-action-button{padding:6px 5px;font-size:11px}
+ #mint .mint-side-column{grid-template-columns:1fr}
+ #mint .mint-side-column .mint-integrity-panel{grid-column:auto}
+}
+
+@media(prefers-reduced-motion:reduce){
+ #mint *,#mint *:before,#mint *:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+
+@media (max-width: 900px) {
+  #mint .mint-side-column {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  #mint .mint-square-header {
+    padding: 10px 0 12px;
+  }
+
+  #mint .mint-feed-heading {
+    padding: 14px 16px;
+  }
+
+  #mint .mint-composer {
+    padding: 14px 16px;
+  }
+
+  #mint .mint-side-column {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  #mint .mint-panel {
+    padding: 16px;
+  }
+
+  #p2p .p2p-query-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #p2p .p2p-amount-field {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  #p2p .p2p-select-control {
+    min-height: 44px;
+  }
+
+  #p2p .p2p-list-heading {
+    align-items: flex-start;
+  }
+
+  #p2p .p2p-express-card {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  #mint .mint-feed-panel {
+    border-radius: var(--radius-md);
+  }
+
+  #mint .mint-feed-heading,
+  #mint .mint-composer {
+    padding-inline: 12px;
+  }
+
+  #mint .mint-composer {
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  #mint .mint-composer-avatar {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+  }
+
+  #mint .mint-composer-tools {
+    align-items: flex-start;
+  }
+
+  #mint .mint-composer-publish {
+    width: 100%;
+  }
+
+  #mint .mint-composer-publish #mintPublishButton {
+    min-height: 36px;
+    padding-inline: 12px;
+  }
+
+  #p2p .p2p-brandline {
+    align-items: flex-start;
+  }
+
+  #p2p .p2p-section-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #p2p .p2p-section-tab {
+    min-width: 0;
+    width: 100%;
+  }
+
+  #p2p .p2p-trade-toolbar {
+    align-items: stretch;
+  }
+
+  #p2p .p2p-side-switch {
+    flex: 1 1 auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #p2p .p2p-filter-trigger {
+    flex: 0 0 auto;
+  }
+
+  #p2p .p2p-method-strip {
+    gap: 6px;
+  }
+
+  #p2p .p2p-method-chip {
+    min-height: 30px;
+    padding-inline: 10px;
+    font-size: 11px;
+  }
+
+  #p2p .p2p-list-heading h2 {
+    font-size: 18px;
+  }
+}
+
+@media (min-width: 769px) {
+  #mint .mint-feed-shell {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 360px) !important;
+    align-items: start;
+  }
+
+  #mint .mint-side-column {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+@media (max-width: 768px) {
+  #mint .mint-side-column {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+
+  #mint .mint-side-column > .mint-panel {
+    width: 100% !important;
+    padding: 16px !important;
+  }
+}
+
+@media (max-width: 420px) {
+  #mint .mint-side-column > .mint-panel {
+    padding: 12px !important;
+    border-radius: var(--radius-md);
+  }
+
+  #mint .mint-reward-row {
+    gap: 8px;
+  }
+}
