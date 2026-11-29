@@ -1,0 +1,142 @@
+/* ========================================================================== 
+   BLOXIO TRADE — BASE LAYER
+   Scope: foundational tokens, terminal reset, shared controls and accessibility.
+   Layout, chart, order-entry and responsive rules belong to their dedicated files.
+========================================================================== */
+
+body[data-page="trade"] {
+  --trade-bg: #061B16;
+  --trade-surface: #0B2922;
+  --trade-surface-raised: #0D3028;
+  --trade-surface-deep: #061F19;
+
+  --trade-border: rgba(212, 175, 55, .16);
+  --trade-border-strong: rgba(212, 175, 55, .34);
+  --trade-border-soft: rgba(255, 255, 255, .055);
+
+  --trade-gold: #D4AF37;
+  --trade-gold-hover: #E5C34E;
+  --trade-gold-soft: rgba(212, 175, 55, .10);
+
+  --trade-text: #EAECEF;
+  --trade-muted: #91A69C;
+  --trade-subtle: #6F887D;
+
+  --trade-positive: #0ECB81;
+  --trade-negative: #F6465D;
+  --trade-neutral: #A6B3AD;
+
+  --trade-radius-sm: 8px;
+  --trade-radius-md: 12px;
+  --trade-radius-lg: 16px;
+
+  --trade-gap: 12px;
+  --trade-panel-padding: 14px;
+  --trade-shadow: 0 8px 24px rgba(0, 0, 0, .14);
+  --trade-transition: .18s ease;
+
+  color: var(--trade-text);
+  color-scheme: dark;
+}
+
+/* Keep Trade sizing isolated from the shared application styles. */
+body[data-page="trade"] .bx-trade-terminal,
+body[data-page="trade"] .bx-trade-terminal *,
+body[data-page="trade"] .bx-trade-terminal *::before,
+body[data-page="trade"] .bx-trade-terminal *::after {
+  box-sizing: border-box;
+}
+
+body[data-page="trade"] .bx-trade-terminal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--trade-gap);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-inline: auto;
+  padding-bottom: 28px;
+  color: var(--trade-text);
+}
+
+body[data-page="trade"] .bx-trade-terminal :where(img, svg, canvas) {
+  max-width: 100%;
+}
+
+body[data-page="trade"] .bx-trade-terminal :where(button, input, select, textarea) {
+  font: inherit;
+}
+
+body[data-page="trade"] .bx-trade-terminal button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body[data-page="trade"] .bx-trade-terminal button:disabled,
+body[data-page="trade"] .bx-trade-terminal [aria-disabled="true"] {
+  opacity: .48;
+  cursor: not-allowed;
+}
+
+body[data-page="trade"] .bx-trade-terminal :where(input, select, textarea) {
+  min-width: 0;
+  color: var(--trade-text);
+}
+
+body[data-page="trade"] .bx-trade-terminal :where(input, select, textarea):focus-visible,
+body[data-page="trade"] .bx-trade-terminal button:focus-visible,
+body[data-page="trade"] .bx-trade-terminal a:focus-visible {
+  outline: 2px solid var(--trade-gold);
+  outline-offset: 2px;
+}
+
+body[data-page="trade"] .bx-trade-terminal :where(input, select, textarea)::placeholder {
+  color: var(--trade-subtle);
+  opacity: 1;
+}
+
+/* Shared panel foundation; dimensions and placement are defined in trade-layout.css. */
+body[data-page="trade"] .bx-trade-terminal .bx-trade-panel,
+body[data-page="trade"] .bx-trade-terminal .bx-trade-positions {
+  min-width: 0;
+  color: var(--trade-text);
+  border: 1px solid var(--trade-border);
+  border-radius: var(--trade-radius-lg);
+  background: var(--trade-surface);
+  box-shadow: var(--trade-shadow);
+}
+
+body[data-page="trade"] .bx-trade-terminal .trade-head,
+body[data-page="trade"] .bx-trade-terminal .bx-panel-heading {
+  color: var(--trade-text);
+}
+
+body[data-page="trade"] .bx-trade-terminal .trade-head :where(h2, h3),
+body[data-page="trade"] .bx-trade-terminal .bx-panel-heading :where(h2, h3) {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+}
+
+body[data-page="trade"] .bx-trade-terminal .trade-head > span,
+body[data-page="trade"] .bx-trade-terminal .bx-panel-kicker,
+body[data-page="trade"] .bx-trade-terminal .text-metadata {
+  color: var(--trade-muted);
+}
+
+body[data-page="trade"] .bx-trade-terminal .hidden,
+body[data-page="trade"] .bx-trade-terminal [hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="trade"] .bx-trade-terminal *,
+  body[data-page="trade"] .bx-trade-terminal *::before,
+  body[data-page="trade"] .bx-trade-terminal *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
