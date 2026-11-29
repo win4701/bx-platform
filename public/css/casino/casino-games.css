@@ -1,0 +1,28 @@
+/* BLOXIO CASINO — game tiles and catalogue cards */
+.casino-shell .casino-game-card,
+.casino-shell .game-card,
+.casino-shell [data-game-card] {
+  min-width:0; overflow:hidden; border:1px solid var(--casino-border);
+  border-radius:14px; background:var(--casino-panel); transition:transform .18s ease,border-color .18s ease;
+}
+.casino-shell .casino-game-card:hover,
+.casino-shell .game-card:hover,
+.casino-shell [data-game-card]:hover { transform:translateY(-2px); border-color:rgba(0,214,163,.55); }
+.casino-shell .casino-game-card img,
+.casino-shell .game-card img,
+.casino-shell [data-game-card] img {
+  display:block; width:100%; aspect-ratio:16/10; object-fit:cover; background:var(--casino-panel-2);
+}
+.casino-shell .casino-game-card .game-info,
+.casino-shell .game-card .game-info,
+.casino-shell [data-game-card] .game-info { padding:11px; }
+.casino-shell .casino-game-card strong,
+.casino-shell .game-card strong,
+.casino-shell [data-game-card] strong {
+  display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px;
+}
+.casino-shell .casino-game-card small,
+.casino-shell .game-card small,
+.casino-shell [data-game-card] small { display:block; margin-top:5px; color:var(--casino-muted); font-size:11px; }
+.casino-shell .casino-game-card button,
+.casino-shell .game-card button { max-width:100%; }

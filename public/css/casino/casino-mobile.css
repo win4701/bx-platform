@@ -1,0 +1,47 @@
+/* BLOXIO CASINO — responsive rules (load last) */
+@media (max-width:1100px) {
+  .casino-shell .casino-top { align-items:flex-start; flex-direction:column; }
+  .casino-shell .casino-top-stats { width:100%; }
+  .casino-shell .casino-games-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .casino-shell .casino-currency-switcher,.casino-shell .casino-asset-strip { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .bxg-asset-strip { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media (max-width:760px) {
+  .casino-shell { gap:13px; }
+  .casino-shell .casino-top-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .casino-shell .casino-economy { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .casino-shell .ledger-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .casino-shell .casino-category-stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .casino-shell .casino-featured-track { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .casino-shell .casino-games-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
+  .casino-shell .casino-jackpot-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .bxg-main-grid { grid-template-columns:minmax(0,1fr); }
+  .bxg-game-art { width:64px; height:64px; }
+  .bxg-asset-strip { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media (max-width:480px) {
+  .casino-shell .casino-top,.casino-shell .casino-ledger,.casino-shell .casino-feed,
+  .casino-shell .casino-jackpots,.casino-shell .casino-featured,.casino-shell .casino-tournaments,
+  .casino-shell .casino-live-winners,.casino-shell .casino-rain,.casino-shell .casino-leaderboard,
+  .casino-shell .casino-bigwins { padding:13px; border-radius:14px; }
+  .casino-shell .casino-brand-icon { width:43px; height:43px; flex-basis:43px; font-size:23px; }
+  .casino-shell .casino-stat,.casino-shell .casino-economy-card { padding:10px; }
+  .casino-shell .casino-stat strong,.casino-shell .casino-economy-card strong { font-size:12px; }
+  .casino-shell .casino-currency-switcher,.casino-shell .casino-asset-strip { grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+  .casino-shell .casino-currency { min-height:42px; padding:6px 4px; gap:4px; border-radius:10px; }
+  .casino-shell .casino-currency > img,.casino-shell .casino-asset-fallback { width:19px; height:19px; flex-basis:19px; }
+  .casino-shell .casino-currency strong { font-size:10px; }
+  .casino-shell .casino-category-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .casino-shell .casino-games-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .casino-shell .casino-game-card .game-info,.casino-shell .game-card .game-info { padding:8px; }
+  .casino-shell .casino-feed { align-items:flex-start; }
+  .bxg-game-art { width:56px; height:56px; }
+  .bxg-game-head,.bxg-stage-card,.bxg-history-card,.bxg-play-card,.bxg-competition-card { border-radius:16px; padding:12px; }
+  .bxg-asset-strip { grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+  .bxg-asset { min-height:42px; padding:6px 4px; }
+  .bxg-chart { min-height:230px; }
+  .bxg-chart-svg,.bxp-chart-canvas { height:220px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .casino-shell *, .casino-shell *::before, .casino-shell *::after { scroll-behavior:auto !important; transition:none !important; animation:none !important; }
+}

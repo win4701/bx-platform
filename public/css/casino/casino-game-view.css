@@ -1,0 +1,27 @@
+/* BLOXIO CASINO — embedded game arena / chart and play controls */
+.bxg-layout { width:100%; max-width:1240px; margin-inline:auto; }
+.bxg-game-head,.bxg-stage-card,.bxg-history-card,.bxg-play-card,.bxg-competition-card {
+  min-width:0; border:1px solid var(--casino-border,rgba(138,154,150,.18));
+  border-radius:22px; background:var(--casino-panel,#0d1d1a); padding:16px;
+}
+.bxg-game-identity { display:flex; align-items:center; gap:18px; min-width:0; }
+.bxg-game-art { width:76px; height:76px; flex:0 0 auto; object-fit:cover; border-radius:16px; }
+.bxg-asset-strip { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:8px; min-width:0; }
+.bxg-asset { display:flex; align-items:center; justify-content:center; gap:7px; min-width:0; min-height:48px; padding:8px; border:1px solid var(--casino-border); border-radius:12px; }
+.bxg-asset-icon,.bxg-asset-icon img { display:block; width:24px; height:24px; max-width:24px; max-height:24px; object-fit:contain; }
+.bxg-asset strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; }
+.bxg-main-grid { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(280px,.85fr); gap:18px; align-items:start; }
+.bxg-stage-column,.bxg-control-column { display:grid; gap:18px; min-width:0; }
+.bxg-chart { position:relative; min-height:270px; overflow:hidden; }
+.bxg-chart canvas,.bxg-chart-svg,.bxp-chart-canvas { display:block; width:100%; max-width:100%; min-height:220px; height:250px; }
+.bxg-chart svg,.bxp-chart svg { display:block; width:100%; }
+.bxg-form { display:grid; gap:10px; }
+.bxg-form input,.bxg-form select { width:100%; min-width:0; }
+.bxg-submit { width:100%; min-height:48px; }
+.bxg-result-message { overflow-wrap:anywhere; }
+.bxp-mines-board { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px; width:min(100%,430px); margin:16px auto; }
+.bxp-mine-cell { aspect-ratio:1; border:1px solid rgba(148,163,184,.18); border-radius:10px; background:#1e293b; color:#f8fafc; font-size:18px; font-weight:800; }
+.bxp-mine-cell.is-safe { background:#14532d; border-color:#22c55e; }
+.bxp-mine-cell.is-mine { background:#7f1d1d; border-color:#ef4444; }
+.bxp-mine-cell:disabled { opacity:1; }
+.bxp-mine-note { text-align:center; color:#94a3b8; font-size:12px; }
