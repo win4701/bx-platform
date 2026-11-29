@@ -1,0 +1,1122 @@
+/* Original casino-refresh.css retained as the Casino presentation layer. */
+
+/* BLOXIO CSS / CASINO — page-specific presentation layer */
+
+/* BLOXIO CASINO REFRESH — scoped overrides; does not alter :root or brand tokens */
+.casino-shell .casino-asset-strip{
+  display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;
+  width:100%;overflow:visible;padding:0;margin:18px 0 22px;
+}
+.casino-shell .casino-asset-strip .casino-currency{
+  min-width:0;width:100%;min-height:112px;padding:12px 6px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  border-radius:18px;overflow:hidden;
+}
+.casino-shell .casino-asset-strip .casino-currency img{
+  display:block;width:34px;height:34px;max-width:34px;max-height:34px;object-fit:contain;
+}
+.casino-shell .casino-asset-strip .casino-asset-fallback{
+  display:none;width:34px;height:34px;align-items:center;justify-content:center;
+  border-radius:50%;font-size:11px;font-weight:800;
+}
+.casino-shell .casino-asset-strip .casino-currency strong{font-size:clamp(10px,1.3vw,13px);line-height:1.2;white-space:nowrap}
+.casino-shell .casino-economy{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.casino-shell .casino-economy-card{min-width:0}
+.bxg-layout{width:100%;max-width:1240px;margin-inline:auto}
+.bxg-game-head,.bxg-stage-card,.bxg-history-card,.bxg-play-card,.bxg-competition-card{
+  border-radius:22px;min-width:0
+}
+.bxg-game-identity{display:flex;align-items:center;gap:18px;min-width:0}
+.bxg-game-art{width:76px;height:76px;object-fit:cover;border-radius:16px;flex:0 0 auto}
+.bxg-asset-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.bxg-asset{min-width:0;min-height:92px;padding:10px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.bxg-asset-icon,.bxg-asset-icon img{width:34px;height:34px;max-width:34px;max-height:34px;object-fit:contain}
+.bxg-asset strong{font-size:13px;white-space:nowrap}
+.bxg-main-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,.85fr);gap:18px;align-items:start}
+.bxg-stage-column,.bxg-control-column{display:grid;gap:18px;min-width:0}
+.bxg-chart{min-height:270px;position:relative;overflow:hidden}
+.bxg-chart canvas{display:block;width:100%;max-width:100%}
+.bxg-form{display:grid;gap:10px}
+.bxg-form input,.bxg-form select{width:100%;min-width:0}
+.bxg-submit{width:100%;min-height:48px}
+.bxg-result-message{overflow-wrap:anywhere}
+@media(max-width:900px){
+ .casino-shell .casino-economy{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .casino-shell .casino-asset-strip{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .bxg-main-grid{grid-template-columns:minmax(0,1fr)}
+ .bxg-asset-strip{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:480px){
+ .casino-shell .casino-asset-strip{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+ .casino-shell .casino-asset-strip .casino-currency{min-height:92px;padding:9px 4px;border-radius:14px}
+ .casino-shell .casino-asset-strip .casino-currency img{width:30px;height:30px}
+ .casino-shell .casino-economy{gap:9px}
+ .casino-shell .casino-economy-card{padding:14px}
+ .bxg-game-art{width:58px;height:58px}
+ .bxg-game-head,.bxg-stage-card,.bxg-history-card,.bxg-play-card,.bxg-competition-card{border-radius:17px}
+ .bxg-asset-strip{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+ .bxg-asset{min-height:82px}
+ .bxg-chart{min-height:230px}
+}
+
+/* =========================================================
+   BLOXIO TOKEN STRIPS — compact horizontal cards
+   Keeps the existing brand variables and token artwork intact.
+   ========================================================= */
+.casino-shell .casino-asset-strip,
+.bxg-asset-strip{
+  display:grid!important;
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  gap:8px!important;
+  align-items:stretch;
+}
+
+.casino-shell .casino-asset-strip .casino-currency,
+.bxg-asset-strip .bxg-asset{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  min-height:58px!important;
+  height:58px;
+  padding:8px 10px!important;
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:8px!important;
+  text-align:left;
+  border-radius:14px;
+}
+
+.casino-shell .casino-asset-strip .casino-currency img,
+.casino-shell .casino-asset-strip .casino-asset-fallback,
+.bxg-asset-strip .bxg-asset-icon,
+.bxg-asset-strip .bxg-asset-icon img{
+  display:block;
+  width:25px!important;
+  height:25px!important;
+  min-width:25px;
+  max-width:25px!important;
+  max-height:25px!important;
+  object-fit:contain!important;
+  flex:0 0 25px;
+}
+
+.casino-shell .casino-asset-strip .casino-asset-fallback{
+  display:flex;
+}
+
+.casino-shell .casino-asset-strip .casino-currency strong,
+.bxg-asset-strip .bxg-asset strong{
+  display:block;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:12px!important;
+  line-height:1.2;
+  font-weight:700;
+}
+
+@media(max-width:480px){
+  .casino-shell .casino-asset-strip,
+  .bxg-asset-strip{
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    gap:7px!important;
+  }
+  .casino-shell .casino-asset-strip .casino-currency,
+  .bxg-asset-strip .bxg-asset{
+    min-height:54px!important;
+    height:54px;
+    padding:7px 6px!important;
+    gap:5px!important;
+    border-radius:12px;
+  }
+  .casino-shell .casino-asset-strip .casino-currency img,
+  .casino-shell .casino-asset-strip .casino-asset-fallback,
+  .bxg-asset-strip .bxg-asset-icon,
+  .bxg-asset-strip .bxg-asset-icon img{
+    width:22px!important;
+    height:22px!important;
+    min-width:22px;
+    max-width:22px!important;
+    max-height:22px!important;
+    flex-basis:22px;
+  }
+  .casino-shell .casino-asset-strip .casino-currency strong,
+  .bxg-asset-strip .bxg-asset strong{
+    font-size:10px!important;
+  }
+}
+
+
+/* =========================================================
+   BLOXIO — TOKEN IDENTITY DEDUPLICATION + MOBILE ALIGNMENT
+   Show one token logo and one ticker only.
+   ========================================================= */
+
+/* Casino: hide the text/initial fallback only when a real logo loaded. */
+.casino-shell .casino-asset-strip .casino-currency:has(img:not([hidden])) .casino-asset-fallback {
+  display: none !important;
+}
+
+/* Keep the fallback available when the logo is missing or hidden. */
+.casino-shell .casino-asset-strip .casino-currency:not(:has(img:not([hidden]))) .casino-asset-fallback {
+  display: inline-flex !important;
+}
+
+/* One compact identity row: logo + single ticker. */
+.casino-shell .casino-asset-strip,
+.bxg-asset-strip {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 7px !important;
+  width: 100%;
+  min-width: 0;
+  overflow: visible !important;
+  align-items: stretch;
+}
+
+.casino-shell .casino-asset-strip .casino-currency,
+.bxg-asset-strip > .bxg-asset {
+  box-sizing: border-box;
+  flex: 0 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 46px !important;
+  height: auto !important;
+  padding: 6px 5px !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  overflow: hidden;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+
+/* Logo dimensions are identical in Casino and Game Arena. */
+.casino-shell .casino-asset-strip .casino-currency > img,
+.bxg-asset-strip > .bxg-asset .bxg-asset-icon {
+  box-sizing: border-box;
+  display: block !important;
+  flex: 0 0 22px !important;
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+  min-height: 22px !important;
+  max-width: 22px !important;
+  max-height: 22px !important;
+  object-fit: contain !important;
+}
+
+.bxg-asset-strip > .bxg-asset .bxg-asset-icon img {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+}
+
+/* Remove secondary captions/abbreviations that repeat the ticker. */
+.casino-shell .casino-asset-strip .casino-currency small,
+.bxg-asset-strip > .bxg-asset small {
+  display: none !important;
+}
+
+.casino-shell .casino-asset-strip .casino-currency strong,
+.bxg-asset-strip > .bxg-asset strong {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  font-size: 11px !important;
+  font-weight: 800;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .casino-shell .casino-asset-strip,
+  .bxg-asset-strip {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  .casino-shell .casino-asset-strip .casino-currency,
+  .bxg-asset-strip > .bxg-asset {
+    min-height: 43px !important;
+    padding: 5px 3px !important;
+    gap: 4px !important;
+    border-radius: 10px;
+  }
+
+  .casino-shell .casino-asset-strip .casino-currency > img,
+  .bxg-asset-strip > .bxg-asset .bxg-asset-icon {
+    flex-basis: 19px !important;
+    width: 19px !important;
+    height: 19px !important;
+    min-width: 19px !important;
+    min-height: 19px !important;
+    max-width: 19px !important;
+    max-height: 19px !important;
+  }
+
+  .casino-shell .casino-asset-strip .casino-currency strong,
+  .bxg-asset-strip > .bxg-asset strong {
+    font-size: 10px !important;
+  }
+}
+
+
+/* BLOXIO SVG chart + server-confirmed Mines board */
+.bxg-chart-svg,
+.bxp-chart-canvas {
+  display:block;
+  width:100%;
+  min-height:220px;
+  height:250px;
+  overflow:visible;
+}
+.bxg-chart svg,
+.bxp-chart svg { display:block; width:100%; }
+.bxp-mines-board {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:7px;
+  width:min(100%,430px);
+  margin:16px auto;
+}
+.bxp-mine-cell {
+  aspect-ratio:1;
+  border:1px solid rgba(148,163,184,.18);
+  border-radius:10px;
+  background:#1E293B;
+  color:#F8FAFC;
+  font-size:18px;
+  font-weight:800;
+}
+.bxp-mine-cell.is-safe { background:#14532D; border-color:#22C55E; }
+.bxp-mine-cell.is-mine { background:#7F1D1D; border-color:#EF4444; }
+.bxp-mine-cell:disabled { opacity:1; }
+.bxp-mine-note { text-align:center; color:#94A3B8; font-size:12px; }
+
+/* Casino-specific rules extracted from shared pages.css. */
+#wallet,
+#market,
+#casino,
+#mining,
+#airdrop,
+#settings {
+display: none;
+}
+
+#wallet.active,
+#market.active,
+#casino.active,
+#mining.active,
+#airdrop.active,
+#settings.active {
+display: block;
+}
+
+.card-head,
+.wallet-section-head,
+.casino-section-head,
+.trade-head {
+display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.card-head h3,
+.wallet-section-head h3,
+.casino-section-head h3,
+.trade-head h3 {
+font-size: 1.03rem;
+    font-weight: 850;
+}
+
+#casino {
+--casino-gap: 14px;
+    --casino-card-bg: var(--bg-card);
+    --casino-panel-bg: var(--bg-panel);
+    --casino-border: var(--gold-border);
+    --casino-gold: var(--gold-solid);
+
+    min-width: 0;
+    width: 100%;
+    overflow-x: clip;
+}
+
+#casino *,
+#casino *::before,
+#casino *::after {
+box-sizing: border-box;
+}
+
+#casino .casino-shell {
+display: flex;
+    flex-direction: column;
+    gap: var(--casino-gap);
+    width: 100%;
+    min-width: 0;
+}
+
+#casino .casino-top {
+display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--casino-border);
+    border-radius: 18px;
+    background:
+        radial-gradient(
+            circle at 100% 0%,
+            color-mix(in srgb, var(--gold-solid) 12.0%, transparent),
+            transparent 48%
+        ),
+        var(--casino-card-bg);
+}
+
+#casino .casino-brand {
+display: flex;
+    align-items: center;
+    gap: 13px;
+    min-width: 0;
+}
+
+#casino .casino-brand-icon {
+display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    flex: 0 0 52px;
+    border: 1px solid var(--casino-border);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--gold-solid) 10.0%, transparent);
+    font-size: 26px;
+}
+
+#casino .casino-brand h2 {
+color: var(--text-platinum);
+    font-size: 1.2rem;
+    font-weight: 900;
+}
+
+#casino .casino-brand p {
+margin-top: 4px;
+    color: var(--text-metadata);
+    font-size: .76rem;
+}
+
+#casino .casino-top-stats {
+display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 9px;
+    width: 100%;
+    min-width: 0;
+}
+
+#casino .casino-stat {
+display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    min-height: 65px;
+    padding: 11px;
+    border: 1px solid var(--casino-border);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--bg-base-deep) 48.0%, transparent);
+}
+
+#casino .casino-stat span {
+color: var(--text-metadata);
+    font-size: .72rem;
+}
+
+#casino .casino-stat strong {
+color: var(--casino-gold);
+    font-family: var(--font-mono);
+    font-size: .9rem;
+    overflow-wrap: anywhere;
+}
+
+#casino .casino-economy {
+display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    min-width: 0;
+}
+
+#casino .casino-economy-card {
+display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--casino-border);
+    border-radius: 13px;
+    background: var(--casino-card-bg);
+}
+
+#casino .casino-economy-card span {
+color: var(--text-metadata);
+    font-size: .72rem;
+}
+
+#casino .casino-economy-card strong {
+color: var(--casino-gold);
+    font-family: var(--font-mono);
+    font-size: .9rem;
+    overflow-wrap: anywhere;
+}
+
+#casino .casino-currency-switcher {
+display: flex;
+    gap: 9px;
+    width: 100%;
+}
+
+#casino .casino-currency {
+min-width: 85px;
+    min-height: 40px;
+    padding: 8px 18px;
+    border: 1px solid var(--casino-border);
+    border-radius: 10px;
+    background: var(--casino-card-bg);
+    color: var(--text-metadata);
+    font-weight: 800;
+}
+
+#casino .casino-currency.active {
+border-color: var(--casino-gold);
+    background: color-mix(in srgb, var(--gold-solid) 14.0%, transparent);
+    color: var(--casino-gold);
+}
+
+#casino .casino-ledger,
+#casino .casino-feed,
+#casino .casino-jackpots,
+#casino .casino-featured,
+#casino .casino-search,
+#casino .casino-tournaments,
+#casino .casino-live-winners,
+#casino .casino-rain,
+#casino .casino-leaderboard,
+#casino .casino-bigwins {
+display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 17px;
+    border: 1px solid var(--casino-border);
+    border-radius: 17px;
+    background: var(--casino-card-bg);
+}
+
+#casino .casino-section-head,
+#casino .ledger-head {
+display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin-bottom: 14px;
+}
+
+#casino .casino-section-head h3,
+#casino .ledger-head h3 {
+color: var(--text-platinum);
+    font-size: 1.02rem;
+    font-weight: 850;
+}
+
+#casino .casino-section-head > span {
+color: var(--text-metadata);
+    font-size: .8rem;
+}
+
+#casino .fair-badge {
+padding: 5px 10px;
+    border: 1px solid color-mix(in srgb, var(--signal-buy) 25.0%, transparent);
+    border-radius: 30px;
+    background: color-mix(in srgb, var(--signal-buy) 9.0%, transparent);
+    color: var(--signal-buy);
+    font-size: .68rem;
+    font-weight: 850;
+}
+
+#casino .ledger-grid {
+display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 9px;
+}
+
+#casino .ledger-grid > div {
+min-width: 0;
+    padding: 11px;
+    border: 1px solid color-mix(in srgb, var(--gold-solid) 10.0%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--bg-base-deep) 45.0%, transparent);
+}
+
+#casino .ledger-grid span,
+#casino .ledger-grid strong {
+display: block;
+}
+
+#casino .ledger-grid span {
+color: var(--text-metadata);
+    font-size: .7rem;
+}
+
+#casino .ledger-grid strong {
+margin-top: 6px;
+    color: var(--casino-gold);
+    font-family: var(--font-mono);
+    font-size: .74rem;
+    overflow-wrap: anywhere;
+}
+
+#casino .casino-feed > span {
+display: block;
+    margin-bottom: 11px;
+    color: var(--casino-gold);
+    font-size: .72rem;
+    font-weight: 900;
+    letter-spacing: 1px;
+}
+
+#casino .casino-ticker-track {
+display: flex;
+    gap: 10px;
+    min-width: 0;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+}
+
+#casino .casino-ticker-track > * {
+flex: 0 0 min(220px, 75%);
+    min-width: 0;
+}
+
+#casino .casino-jackpot-grid {
+display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+#casino .casino-jackpot-card {
+display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 13px;
+    border: 1px solid var(--casino-border);
+    border-radius: 12px;
+    background: var(--casino-panel-bg);
+}
+
+#casino .casino-jackpot-card span {
+color: var(--text-metadata);
+    font-size: .74rem;
+}
+
+#casino .casino-jackpot-card strong {
+color: var(--casino-gold);
+    font-family: var(--font-mono);
+    font-size: .92rem;
+    overflow-wrap: anywhere;
+}
+
+#casino .casino-jackpot-card small {
+color: var(--signal-buy);
+}
+
+#casino .casino-featured-track {
+display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    min-width: 0;
+}
+
+#casino .casino-featured-card {
+min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--casino-border);
+    border-radius: 13px;
+    background: var(--casino-panel-bg);
+}
+
+#casino .casino-featured-card img {
+display: block;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+}
+
+#casino .casino-category-stats {
+display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    min-width: 0;
+}
+
+#casino .casino-category-stats > div {
+min-width: 0;
+    padding: 10px 7px;
+    border: 1px solid var(--casino-border);
+    border-radius: 10px;
+    background: var(--casino-card-bg);
+}
+
+#casino .casino-category-stats span,
+#casino .casino-category-stats strong {
+display: block;
+    overflow-wrap: anywhere;
+}
+
+#casino .casino-category-stats span {
+color: var(--text-metadata);
+    font-size: .68rem;
+}
+
+#casino .casino-category-stats strong {
+margin-top: 5px;
+    color: var(--casino-gold);
+    font-family: var(--font-mono);
+    font-size: .9rem;
+}
+
+#casino .casino-filter {
+display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    padding-bottom: 5px;
+    scrollbar-width: none;
+}
+
+#casino .casino-filter::-webkit-scrollbar {
+display: none;
+}
+
+#casino .casino-filter-btn {
+flex: 0 0 auto;
+    min-height: 39px;
+    padding: 8px 15px;
+    border: 1px solid var(--casino-border);
+    border-radius: 30px;
+    background: var(--casino-card-bg);
+    color: var(--text-metadata);
+    font-size: .76rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+#casino .casino-filter-btn.active {
+border-color: var(--casino-gold);
+    background: color-mix(in srgb, var(--gold-solid) 15.0%, transparent);
+    color: var(--casino-gold);
+}
+
+#casino #casinoGamesGrid,
+#casino .casino-games-grid {
+display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+}
+
+#casino .casino-game-card {
+display: flex;
+    flex-direction: column;
+    min-width: 0;
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--casino-border);
+    border-radius: 14px;
+    background: var(--casino-panel-bg);
+    transition: transform .18s ease, border-color .18s ease;
+}
+
+#casino .casino-game-card:hover {
+transform: translateY(-3px);
+    border-color: var(--casino-gold);
+}
+
+#casino .casino-game-card img {
+display: block;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+}
+
+#casino .casino-game-main {
+display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    padding: 9px;
+}
+
+#casino .casino-game-main h3,
+#casino .casino-game-main h4,
+#casino .casino-game-card h3,
+#casino .casino-game-card h4 {
+color: var(--text-platinum);
+    font-size: .85rem;
+    font-weight: 850;
+    overflow-wrap: anywhere;
+}
+
+#casino .casino-game-main p,
+#casino .casino-game-card p {
+color: var(--text-metadata);
+    font-size: .7rem;
+    overflow-wrap: anywhere;
+}
+
+#casino #casinoTournamentList,
+#casino #casinoLiveWinnerTrack,
+#casino #casinoLiveWinners,
+#casino #casinoLeaderboardTop3,
+#casino #casinoLeaderboard,
+#casino #casinoBigWinStats,
+#casino #bigWinsTrack {
+display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    width: 100%;
+    min-width: 0;
+}
+
+#casino #casinoTournamentCountdown {
+margin-bottom: 12px;
+    color: var(--casino-gold);
+}
+
+#casino #casinoTournamentList > *,
+#casino #casinoLiveWinnerTrack > *,
+#casino #casinoLiveWinners > *,
+#casino #casinoLeaderboardTop3 > *,
+#casino #casinoLeaderboard > *,
+#casino #casinoBigWinStats > *,
+#casino #bigWinsTrack > * {
+min-width: 0;
+    padding: 11px;
+    border: 1px solid var(--casino-border);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--bg-base-deep) 45.0%, transparent);
+    overflow-wrap: anywhere;
+}
+
+#casino .casino-rain-grid {
+display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+}
+
+#casino #casinoGameView {
+width: 100%;
+    min-width: 0;
+    padding: 15px;
+    border: 1px solid var(--casino-border);
+    border-radius: 15px;
+    background: var(--casino-panel-bg);
+    overflow: hidden;
+}
+
+#casino #casinoGameContainer {
+width: 100%;
+    min-width: 0;
+}
+
+/* BLOXIO Casino / Game Arena isolated presentation update */
+.casino-asset-strip {
+display: flex; align-items: stretch; gap: 10px; overflow-x: auto;
+  padding: 12px 2px 16px; scrollbar-width: thin; overscroll-behavior-inline: contain;
+}
+
+.casino-asset-strip .casino-currency {
+position: relative; flex: 0 0 104px; min-width: 104px; min-height: 92px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 5px; border-radius: var(--radius-lg); border: 1px solid var(--gold-border);
+  background: var(--bg-card); color: var(--text-platinum); padding: 10px 8px;
+}
+
+.casino-asset-strip .casino-currency img {
+display: block; width: 36px; height: 36px; flex: 0 0 36px;
+  object-fit: contain; object-position: center; border-radius: 50%;
+  background: transparent;
+}
+
+.casino-asset-strip .casino-asset-fallback {
+display: grid; width: 36px; height: 36px; flex: 0 0 36px;
+  place-items: center; border-radius: 50%; background: var(--bg-panel);
+  border: 1px solid var(--gold-border); color: var(--gold-primary); font-weight: 800;
+}
+
+.casino-asset-strip .casino-currency img[hidden] {
+display: none;
+}
+
+.casino-asset-strip .casino-currency.active {
+border-color: var(--gold-solid); box-shadow: var(--shadow-gold);
+}
+
+.casino-asset-strip .casino-currency.is-catalog-only {
+opacity: .48; cursor: not-allowed;
+}
+
+.casino-asset-strip .casino-currency small {
+color: var(--text-muted); font-size: 10px;
+}
+
+.bxg-layout {
+width: min(100%, 1440px); margin-inline: auto; display: grid; gap: 18px;
+}
+
+.bxg-game-head, .bxg-stage-card, .bxg-history-card, .bxg-play-card, .bxg-competition-card {
+min-width: 0; border: 1px solid var(--gold-border); border-radius: var(--radius-xl);
+  background: var(--bg-card); box-shadow: var(--shadow-card); padding: clamp(14px, 2vw, 24px);
+}
+
+.bxg-game-head {
+display: grid; gap: 16px;
+}
+
+.bxg-game-identity {
+display: flex; align-items: center; gap: 16px; min-width: 0;
+}
+
+.bxg-game-art {
+width: clamp(76px, 11vw, 132px); aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-lg); border: 1px solid var(--gold-border);
+}
+
+.bxg-game-heading {
+min-width: 0;
+}
+
+.bxg-game-heading h1 {
+margin: 4px 0; color: var(--text-platinum);
+}
+
+.bxg-eyebrow {
+color: var(--gold-primary); letter-spacing: .14em; font-size: .72rem; font-weight: 800;
+}
+
+.bxg-status {
+justify-self: start; padding: 7px 12px; border-radius: var(--radius-pill); background: var(--bg-panel); color: var(--text-metadata);
+}
+
+.bxg-status.is-ready {
+color: var(--signal-buy);
+}
+
+.bxg-status.is-pending {
+color: var(--signal-warning);
+}
+
+.bxg-asset-strip {
+display: flex; gap: 10px; overflow-x: auto; padding: 2px 1px 10px; scrollbar-width: thin;
+}
+
+.bxg-asset {
+flex: 0 0 92px; min-height: 98px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 1px solid var(--gold-border); border-radius: var(--radius-lg); background: var(--bg-card); color: var(--text-platinum);
+}
+
+.bxg-asset-icon {
+width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; overflow: hidden; border: 1px solid var(--gold-border); background: var(--bg-panel); color: var(--gold-primary); font-weight: 800;
+}
+
+.bxg-asset-icon img {
+display:block; width:100%; height:100%; object-fit:contain; object-position:center;
+}
+
+.bxg-asset-icon b[hidden] {
+display: none;
+}
+
+.bxg-asset small {
+color: var(--text-muted); font-size: 10px;
+}
+
+.bxg-asset.is-active {
+border-color: var(--gold-solid); box-shadow: var(--shadow-gold);
+}
+
+.bxg-asset.is-catalog-only {
+opacity: .45; cursor: not-allowed;
+}
+
+.bxg-main-grid {
+display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, .85fr); gap: 18px; align-items: start;
+}
+
+.bxg-stage-column, .bxg-control-column {
+display: grid; gap: 18px; min-width: 0;
+}
+
+.bxg-panel-heading {
+display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px;
+}
+
+.bxg-panel-heading h2 {
+margin: 4px 0 0; color: var(--text-platinum); font-size: clamp(1.05rem, 2vw, 1.35rem);
+}
+
+.bxg-live-label {
+color: var(--signal-buy); font-size: .72rem; font-weight: 800; white-space: nowrap;
+}
+
+.bxg-live-label i {
+display: inline-block; width: 7px; height: 7px; margin-inline-end: 6px; border-radius: 50%; background: var(--signal-buy);
+}
+
+.bxg-chart {
+position: relative; min-height: 300px; overflow: hidden; border: 1px solid var(--gold-border); border-radius: var(--radius-lg); background: var(--bg-base-deep);
+}
+
+.bxg-chart canvas {
+display: block; width: 100%; min-height: 270px;
+}
+
+.bxg-chart-empty {
+position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 20px; text-align: center; color: var(--text-metadata);
+}
+
+.bxg-chart-empty[hidden] {
+display: none;
+}
+
+.bxg-chart-mark {
+color: var(--gold-primary); font-size: 2rem;
+}
+
+.bxg-chart-foot {
+display: flex; justify-content: space-between; gap: 10px; padding-top: 12px; color: var(--text-metadata);
+}
+
+.bxg-results-list {
+display: grid; gap: 8px;
+}
+
+.bxg-result-row {
+display: flex; justify-content: space-between; gap: 12px; padding: 11px 12px; border-radius: var(--radius-md); background: var(--bg-panel); color: var(--text-metadata);
+}
+
+.bxg-form {
+display: grid; gap: 10px;
+}
+
+.bxg-form label {
+color: var(--text-metadata); font-size: .9rem;
+}
+
+.bxg-input-wrap {
+display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--gold-border); border-radius: var(--radius-md); background: var(--bg-base-deep);
+}
+
+.bxg-input-wrap input {
+min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: var(--text-platinum); padding: 14px 2px;
+}
+
+.bxg-input-wrap span {
+color: var(--gold-primary); font-weight: 800;
+}
+
+.bxg-form select, .bxg-form > input {
+width: 100%; min-height: 46px; border: 1px solid var(--gold-border); border-radius: var(--radius-md); background: var(--bg-base-deep); color: var(--text-platinum); padding: 10px 12px;
+}
+
+.bxg-quick-bets {
+display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+}
+
+.bxg-quick-bets button {
+min-height: 38px; border: 1px solid var(--gold-border); border-radius: var(--radius-md); background: var(--bg-panel); color: var(--text-platinum);
+}
+
+.bxg-submit {
+min-height: 48px; border: 0; border-radius: var(--radius-md); background: var(--gold-solid); color: var(--bg-base-deep); font-weight: 900;
+}
+
+.bxg-submit:disabled {
+opacity: .55; cursor: not-allowed;
+}
+
+.bxg-disabled-panel, .bxg-competition-empty {
+padding: 18px; border-radius: var(--radius-lg); background: var(--bg-panel); color: var(--text-metadata);
+}
+
+.bxg-disabled-panel h3 {
+color: var(--text-platinum);
+}
+
+.bxg-disabled-tag {
+color: var(--signal-warning); font-weight: 900; letter-spacing: .08em;
+}
+
+.bxg-result-message, .bxg-security-note, .bxg-server-note {
+color: var(--text-muted); font-size: .82rem;
+}
+
+.bxg-fair-footer {
+display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 14px 4px; color: var(--text-muted); font-size: .78rem;
+}
+
+.bxg-back-link {
+color: var(--gold-primary);
+}
+
+/* Casino-specific component rules extracted from components.css. */
+#casino .casino-search input {
+display: block;
+    width: 100%;
+    min-height: 46px;
+    padding: 11px 14px;
+    border: 1px solid var(--casino-border);
+    border-radius: 11px;
+    background: var(--bg-base-deep);
+    color: var(--text-platinum);
+}
+
+#casino .casino-game-card button {
+width: 100%;
+    min-height: 36px;
+    margin-top: 5px;
+    border: 1px solid var(--casino-border);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--gold-solid) 12.0%, transparent);
+    color: var(--casino-gold);
+    font-size: .72rem;
+    font-weight: 850;
+}
+
+#casino .casino-rain-grid button {
+min-width: 0;
+    min-height: 46px;
+    padding: 9px 5px;
+    border: 1px solid var(--casino-border);
+    border-radius: 10px;
+    background: var(--bg-base-core);
+    color: var(--casino-gold);
+    font-size: .8rem;
+    font-weight: 850;
+}
