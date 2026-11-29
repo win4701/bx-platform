@@ -1,0 +1,37 @@
+/* Extracted wallet-scoped rules from original components.css.
+   Declarations are preserved; review shared selectors against the Wallet HTML. */
+
+.wallet-input { width: 100%;
+    min-height: 43px;
+    padding: 11px 13px;
+    font-family: var(--font-mono); }
+
+.wallet-action-card { display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1px solid var(--gold-border);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    color: var(--text-platinum);
+    box-shadow: none;
+    transition: border-color var(--transition-fast), background var(--transition-fast), transform var(--transition-fast); }
+
+.wallet-action-card:hover { transform: translateY(-1px);
+    border-color: var(--gold-solid);
+    background: var(--bg-panel); }
+
+.wallet-swap-grid select { min-height: 48px; }
+
+.wallet-panel-grid .btn { grid-column: 1 / -1; }
+
+.wallet-assets-head .wallet-input { max-width: 320px; }
+
+:where(.card, .enterprise-card, .market-card, .mint-panel, .mint-metric,
+       .wallet-stat-card, .settings-stat, .security-box, .p2p-stat-card) { border: 1px solid var(--gold-border);
+    border-radius: 8px;
+    background: var(--bg-card);
+    box-shadow: none; }
