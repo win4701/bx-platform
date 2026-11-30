@@ -165,63 +165,129 @@
           <div class="bx-market-fx-item"><span>Availability</span><strong id="bxFxStatus">Awaiting pair ticker</strong></div>
         </section>
 
-        <!-- ===== MARKET DIRECTORY ===== -->
-        <section class="market-assets-selector bx-market-directory" aria-label="Market directory">
-          <div class="bx-market-topline">
-            <div class="bx-market-product-tabs" role="tablist" aria-label="Asset classes">
-              <button type="button" class="active" data-market-category="crypto" role="tab" aria-selected="true">Crypto</button>
-              <button type="button" data-market-category="fan-tokens" role="tab" aria-selected="false">Fan Tokens</button>
-              <button type="button" data-market-category="companies" role="tab" aria-selected="false">Companies</button>
-              <button type="button" data-market-category="commodities" role="tab" aria-selected="false">Commodities</button>
-            </div>
-            <label class="bx-market-search-wrap" aria-label="Search markets">
-              <span aria-hidden="true">⌕</span>
-              <input class="market-search" id="marketSearch" placeholder="Search markets" type="search" autocomplete="off"/>
-            </label>
-          </div>
-          <div class="bx-market-modebar">
-            <div class="bx-market-modes" role="tablist" aria-label="Trading market type">
-              <button type="button" class="active" data-bx-market-mode="spot" aria-pressed="true">Spot</button>
-              <button type="button" data-bx-market-mode="futures" aria-pressed="false">Futures</button>
-            </div>
-            <div class="bx-quote-picker" id="bxQuotePicker">
-              <span class="bx-quote-label">Quote</span>
-              <button type="button" class="bx-quote-trigger" id="bxQuoteTrigger"
-                aria-haspopup="listbox" aria-expanded="false" aria-controls="bxQuoteMenu">
-                <span class="bx-quote-current-icon" id="bxQuoteCurrentIcon" aria-hidden="true"></span>
-                <span id="bxQuoteValue">All</span>
-                <span class="bx-quote-chevron" aria-hidden="true">⌄</span>
-              </button>
-              <div class="bx-quote-menu" id="bxQuoteMenu" role="listbox"
-                aria-label="Quote currency" aria-labelledby="bxQuoteTrigger" hidden></div>
-              <select id="bxMarketQuote" aria-label="Quote currency" tabindex="-1" hidden aria-hidden="true">
-                <option value="ALL" selected>All</option>
-                <option value="BX">BX</option>
-                <option value="EUBX">EUBX</option>
-                <option value="USDT">USDT</option>
-                <option value="USDC">USDC</option>
-                <option value="SOL">SOL</option>
-              </select>
-            </div>
-            <span class="bx-market-mode-note" id="bxMarketModeNote">Spot markets</span>
-          </div>
-          <div class="bx-market-list-head" role="row">
-            <span>Pair</span>
-            <span>Last Price</span>
-            <span>24h Change</span>
-            <span>Volume</span>
-          </div>
-          <div class="market-assets-scroll bx-market-pair-list" id="marketPairAssets" role="list" aria-label="Available trading pairs"></div>
-          <div class="bx-market-empty" id="bxMarketEmpty" hidden>No markets match this filter.</div>
-          <p class="bx-market-footnote" id="bxMarketFeedLabel" role="status">
-            Prices appear when the market feed is available. Futures is a display preview until a dedicated futures API is connected.
-          </p>
-          <!-- Compatibility targets retained for the existing market engine. -->
-          <div class="market-base-assets" id="marketBaseAssets" hidden></div>
-          <p class="market-category-description" id="marketCategoryDescription" hidden>Browse crypto, Fan Tokens, Companies, and commodities</p>
-          <strong id="marketPairsTitle" hidden>Markets</strong>
-          <span id="marketPairsCount" hidden>0 pairs</span>
-        </section>
+       
+<!-- ===== MARKET DIRECTORY FILTERS ===== -->
+<section class="market-assets-selector bx-market-directory"
+         aria-label="Market directory">
+
+  <div class="bx-market-topline">
+    <div class="bx-market-product-tabs"
+         role="tablist"
+         aria-label="Asset classes">
+
+      <button type="button" class="active"
+              data-market-category="crypto"
+              role="tab" aria-selected="true">Crypto</button>
+
+      <button type="button"
+              data-market-category="fan-tokens"
+              role="tab" aria-selected="false">Fan Tokens</button>
+
+      <button type="button"
+              data-market-category="companies"
+              role="tab" aria-selected="false">Companies</button>
+
+      <button type="button"
+              data-market-category="commodities"
+              role="tab" aria-selected="false">Commodities</button>
+    </div>
+
+    <label class="bx-market-search-wrap"
+           aria-label="Search markets">
+      <span aria-hidden="true">⌕</span>
+      <input class="market-search"
+             id="marketSearch"
+             placeholder="Search markets"
+             type="search"
+             autocomplete="off"/>
+    </label>
+  </div>
+
+  <!-- One market mode selector and one quote picker -->
+  <div class="bx-market-modebar">
+
+    <div class="bx-market-modes"
+         role="tablist"
+         aria-label="Trading market type">
+
+      <button type="button" class="active"
+              data-bx-market-mode="spot"
+              aria-pressed="true">Spot</button>
+
+      <button type="button"
+              data-bx-market-mode="futures"
+              aria-pressed="false">Futures</button>
+    </div>
+
+    <div class="bx-quote-picker" id="bxQuotePicker">
+
+      <span class="bx-quote-label">Quote</span>
+
+      <button type="button"
+              class="bx-quote-trigger"
+              id="bxQuoteTrigger"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="bxQuoteMenu">
+
+        <span aria-hidden="true"
+              class="bx-quote-current-icon"
+              id="bxQuoteCurrentIcon"></span>
+
+        <span id="bxQuoteValue">All</span>
+
+        <span aria-hidden="true"
+              class="bx-quote-chevron">⌄</span>
+      </button>
+
+      <div class="bx-quote-menu"
+           id="bxQuoteMenu"
+           role="listbox"
+           aria-label="Quote currency"
+           hidden></div>
+
+      <!-- Hidden native select retained for JavaScript -->
+      <select id="bxMarketQuote"
+              aria-hidden="true"
+              aria-label="Quote currency"
+              tabindex="-1"
+              hidden>
+        <option value="ALL">All</option>
+        <option value="BX">BX</option>
+        <option value="EUBX">EUBX</option>
+        <option value="USDT">USDT</option>
+        <option value="USDC">USDC</option>
+        <option value="SOL">SOL</option>
+      </select>
+
+    </div>
+  </div>
+
+  <!-- Compact market table -->
+  <div class="bx-market-list-head">
+    <span>Pair</span>
+    <span>Last Price</span>
+    <span>24h Change</span>
+    <span>Volume</span>
+  </div>
+
+  <div class="market-assets-scroll bx-market-pair-list"
+       id="marketPairAssets"
+       role="list"
+       aria-label="Available trading pairs"></div>
+
+  <div class="bx-market-empty"
+       id="bxMarketEmpty"
+       hidden>
+    No markets match this filter.
+  </div>
+
+  <p class="bx-market-footnote"
+     id="bxMarketFeedLabel"
+     role="status">
+    Prices appear when market data is available.
+  </p>
+</section>
 
         <!-- ===== STATS BAR ===== -->
         <div class="market-stats-bar">
