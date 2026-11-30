@@ -117,54 +117,71 @@
 <!-- ============ MAIN ============ -->
 <main class="app-container" id="app">
 <section aria-label="BLOXIO trading terminal" class="bx-trade-terminal">
-<!-- ===== MARKET HEAD ===== -->
+
+<!-- ===== TRADE MARKET HEAD ===== -->
+
 <header class="bx-trade-market-head">
-<div class="bx-trade-pair-block">
-<label for="tradePairSelect">Trading pair</label>
-<div class="bx-trade-pair-select-row">
-<img alt="BX" id="tradeBaseIcon" onerror="this.hidden=true" src="/assets/images/coins/bx.png">
-<select id="tradePairSelect">
-<option value="BX_USDT">BX/USDT</option>
-<option value="EUBX_USDT">EUBX/USDT</option>
-<option value="USDC_EUBX">USDC/EUBX</option>
-<option value="BTC_USDT">BTC/USDT</option>
-<option value="ETH_USDT">ETH/USDT</option>
-<option value="BNB_BX">BNB/BX</option>
-<option value="BNB_EUBX">BNB/EUBX</option>
-<option value="XRP_USDT">XRP/USDT</option>
-<option value="ADA_USDT">ADA/USDT</option>
-<option value="AVAX_USDT">AVAX/USDT</option>
-<option value="DOT_USDT">DOT/USDT</option>
-<option value="LINK_USDT">LINK/USDT</option>
-<option value="LTC_USDT">LTC/USDT</option>
-<option value="BCH_USDT">BCH/USDT</option>
-<option value="TON_USDT">TON/USDT</option>
-<option value="DOGE_USDT">DOGE/USDT</option>
-<option value="UNI_USDT">UNI/USDT</option>
-<option value="AAVE_USDT">AAVE/USDT</option>
-<option value="MKR_USDT">MKR/USDT</option>
-<option value="TRX_USDT">TRX/USDT</option>
-<option value="BTC_USDC">BTC/USDC</option>
-<option value="ETH_USDC">ETH/USDC</option>
-<option value="BTC_SOL">BTC/SOL</option>
-<option value="ETH_SOL">ETH/SOL</option>
-<option value="XAU_EUBX">XAU/EUBX</option>
-<option value="XAG_EUBX">XAG/EUBX</option>
-</select>
-</img></div>
-<span class="bx-trade-contract" id="tradeContractLabel">Spot</span>
-<strong id="marketPrice">&mdash;</strong>
-</div>
-<div class="bx-trade-header-actions">
-<div aria-label="Trade mode" class="bx-trade-mode-tabs" role="tablist">
-<button aria-pressed="true" class="active" data-bx-trade-mode="spot" type="button">Spot</button>
-<button aria-pressed="false" data-bx-trade-mode="futures" type="button">Futures</button>
-</div>
-<div aria-label="Trade view" class="bx-trade-view-tabs" role="tablist">
-<button aria-selected="true" class="active" data-trade-view="trade" type="button">Trade</button>
-<button aria-selected="false" data-trade-view="chart" type="button">Chart</button>
-</div>
-</div>
+  <div class="bx-trade-pair-block">
+    <label for="tradePairSelect">Trading Pair</label>
+
+    <!-- Pair identity row -->
+    <div class="bx-trade-pair-select-row">
+      <img id="tradeBaseIcon" src="/assets/images/coins/bx.png" alt="BX" onerror="this.hidden=true"/>
+      <select id="tradePairSelect">
+
+        <option value="BX_USDT">BX/USDT</option>
+        <option value="EUBX_USDT">EUBX/USDT</option>
+        <option value="USDC_EUBX">USDC/EUBX</option>
+        <option value="BTC_USDT">BTC/USDT</option>
+        <option value="ETH_USDT">ETH/USDT</option>
+        <option value="BNB_BX">BNB/BX</option>
+        <option value="BNB_EUBX">BNB/EUBX</option>
+        <option value="XRP_USDT">XRP/USDT</option>
+        <option value="ADA_USDT">ADA/USDT</option>
+        <option value="AVAX_USDT">AVAX/USDT</option>
+        <option value="DOT_USDT">DOT/USDT</option>
+        <option value="LINK_USDT">LINK/USDT</option>
+        <option value="LTC_USDT">LTC/USDT</option>
+        <option value="BCH_USDT">BCH/USDT</option>
+        <option value="TON_USDT">TON/USDT</option>
+        <option value="DOGE_USDT">DOGE/USDT</option>
+        <option value="UNI_USDT">UNI/USDT</option>
+        <option value="AAVE_USDT">AAVE/USDT</option>
+        <option value="MKR_USDT">MKR/USDT</option>
+        <option value="TRX_USDT">TRX/USDT</option>
+        <option value="BTC_USDC">BTC/USDC</option>
+        <option value="ETH_USDC">ETH/USDC</option>
+        <option value="BTC_SOL">BTC/SOL</option>
+        <option value="ETH_SOL">ETH/SOL</option>
+        <option value="XAU_EUBX">XAU/EUBX</option>
+        <option value="XAG_EUBX">XAG/EUBX</option>
+
+      </select>
+    </div>
+    <!-- Contract information -->
+    <span class="bx-trade-contract" id="tradeContractLabel">Spot</span>
+
+    <!-- Price on independent line -->
+    <strong id="marketPrice">&mdash;</strong>
+  </div>
+
+  <!-- Trade controls -->
+  <div class="bx-trade-header-actions">
+    <div
+      class="bx-trade-mode-tabs"
+      role="tablist"
+      aria-label="Trade mode">
+
+      <button class="active" data-bx-trade-mode="spot" aria-pressed="true" type="button">Spot</button>
+      <button data-bx-trade-mode="futures" aria-pressed="false" type="button">Futures</button>
+
+    </div>
+    <div class="bx-trade-view-tabs" role="tablist" aria-label="Trade view">
+
+      <button class="active" data-trade-view="trade" aria-selected="true" type="button">Trade</button>
+      <button data-trade-view="chart" aria-selected="false" type="button">Chart</button>
+    </div>
+  </div>
 </header>
 <!-- ===== QUICK PAIRS ===== -->
 <div aria-label="Popular trading pairs" class="bx-trade-quick-pairs" id="tradePairQuickList"></div>
@@ -176,8 +193,7 @@
 <div><span>Market status</span><strong id="marketConnectionStatus">Connecting...</strong></div>
 </div>
 <p class="bx-trade-futures-notice" hidden="" id="tradeModeNotice">
-        Futures interface preview only. A dedicated futures market feed, margin engine and order API are not connected. Order submission is disabled.
-      </p>
+ margin engine and order API are not connected. Order submission. </p>
 <!-- ===== WORKSPACE ===== -->
 <div class="bx-trade-workspace">
 <!-- LEFT: ORDER BOOK -->
