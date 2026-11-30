@@ -1,0 +1,87 @@
+
+/* BLOXIO DESIGN SYSTEM — NEON DARK */
+
+:root {
+  --bg-main: #0a0f0d;
+  --bg-card: #121a17;
+  --bg-inner: #1a2420;
+  --primary: #a3e635;
+  --primary-hover: #b7f34c;
+  --text-main: #ffffff;
+  --text-muted: #8a9b94;
+  --border-color: #1f2e28;
+  --up-color: #22c55e;
+  --down-color: #ef4444;
+
+  --surface-hover: #202d26;
+  --surface-active: #29392e;
+  --radius-xs: 5px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  --sidebar-width: 220px;
+  --header-height: 68px;
+  --mobile-nav-height: 66px;
+
+  --font-numeric: "Roboto Mono", "SFMono-Regular", Consolas, monospace;
+}
+
+body[data-page="market"],
+body[data-page="trade"] {
+  color: var(--text-main);
+  background: var(--bg-main);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+body[data-page="market"] *,
+body[data-page="trade"] * {
+  box-sizing: border-box;
+}
+
+body[data-page="market"] img,
+body[data-page="trade"] img {
+  max-width: 100%;
+}
+
+body[data-page="market"] button,
+body[data-page="trade"] button,
+body[data-page="market"] input,
+body[data-page="trade"] input,
+body[data-page="market"] select,
+body[data-page="trade"] select {
+  font: inherit;
+}
+
+body[data-page="market"] [hidden],
+body[data-page="trade"] [hidden] {
+  display: none !important;
+}
+
+body[data-page="market"] .up,
+body[data-page="market"] .positive,
+body[data-page="trade"] .up,
+body[data-page="trade"] .positive {
+  color: var(--up-color);
+}
+
+body[data-page="market"] .down,
+body[data-page="market"] .negative,
+body[data-page="trade"] .down,
+body[data-page="trade"] .negative {
+  color: var(--down-color);
+}
+
+body[data-page="market"] :focus-visible,
+body[data-page="trade"] :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
