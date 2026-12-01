@@ -1,0 +1,45 @@
+
+/* Bloxio page layer — scoped; relies on core/layout/components for shared primitives */
+body[data-page="reward"] {
+  --page-accent: var(--accent, #00e0ff);
+  --page-bg: var(--surface, #0b1718);
+  --page-panel: var(--surface-2, rgba(12, 30, 31, .82));
+  --page-border: var(--border, rgba(138, 154, 150, .18));
+  --page-muted: var(--text-muted, #8a9a96);
+  color: var(--text-primary, #e8f4f2);
+}
+body[data-page="reward"] main,
+body[data-page="reward"] .page-content,
+body[data-page="reward"] .content-area {
+  min-width: 0;
+  width: 100%;
+}
+body[data-page="reward"] img,
+body[data-page="reward"] svg {
+  max-width: 100%;
+}
+body[data-page="reward"] button,
+body[data-page="reward"] input,
+body[data-page="reward"] select,
+body[data-page="reward"] textarea {
+  font: inherit;
+}
+body[data-page="reward"] :focus-visible {
+  outline: 2px solid var(--page-accent);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  body[data-page="reward"] .page-content,
+  body[data-page="reward"] main,
+  body[data-page="reward"] .content-area {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Page-specific rules */
+body[data-page="reward"] .reward-section {{ min-width:0; border:1px solid var(--page-border); border-radius:18px; background:var(--page-panel); padding:clamp(14px,2vw,22px); }}
+body[data-page="reward"] .reward-section-head {{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }}
+body[data-page="reward"] .reward-asset {{ display:flex; align-items:center; gap:10px; min-width:0; }}
+body[data-page="reward"] .reward-asset-label {{ min-width:0; overflow-wrap:anywhere; }}
+body[data-page="reward"] .reward-filter {{ white-space:nowrap; }}

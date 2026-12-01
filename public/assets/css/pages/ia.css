@@ -1,0 +1,47 @@
+
+/* Bloxio page layer — scoped; relies on core/layout/components for shared primitives */
+body[data-page="ia"] {
+  --page-accent: var(--accent, #00e0ff);
+  --page-bg: var(--surface, #0b1718);
+  --page-panel: var(--surface-2, rgba(12, 30, 31, .82));
+  --page-border: var(--border, rgba(138, 154, 150, .18));
+  --page-muted: var(--text-muted, #8a9a96);
+  color: var(--text-primary, #e8f4f2);
+}
+body[data-page="ia"] main,
+body[data-page="ia"] .page-content,
+body[data-page="ia"] .content-area {
+  min-width: 0;
+  width: 100%;
+}
+body[data-page="ia"] img,
+body[data-page="ia"] svg {
+  max-width: 100%;
+}
+body[data-page="ia"] button,
+body[data-page="ia"] input,
+body[data-page="ia"] select,
+body[data-page="ia"] textarea {
+  font: inherit;
+}
+body[data-page="ia"] :focus-visible {
+  outline: 2px solid var(--page-accent);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  body[data-page="ia"] .page-content,
+  body[data-page="ia"] main,
+  body[data-page="ia"] .content-area {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Page-specific rules */
+body[data-page="ia"] .ia-capability,
+body[data-page="ia"] .ia-side-card {{ min-width:0; border:1px solid var(--page-border); border-radius:16px; background:var(--page-panel); }}
+body[data-page="ia"] .ia-capability {{ padding:16px; }}
+body[data-page="ia"] .ia-cap-icon {{ display:grid; place-items:center; flex:none; }}
+body[data-page="ia"] .ia-mode {{ min-width:0; }}
+body[data-page="ia"] .ia-prompt-chip {{ max-width:100%; white-space:normal; }}
+body[data-page="ia"] .ia-orbit-ring {{ pointer-events:none; }}

@@ -1,0 +1,51 @@
+
+/* Bloxio page layer — scoped; relies on core/layout/components for shared primitives */
+body[data-page="p2p"] {
+  --page-accent: var(--accent, #00e0ff);
+  --page-bg: var(--surface, #0b1718);
+  --page-panel: var(--surface-2, rgba(12, 30, 31, .82));
+  --page-border: var(--border, rgba(138, 154, 150, .18));
+  --page-muted: var(--text-muted, #8a9a96);
+  color: var(--text-primary, #e8f4f2);
+}
+body[data-page="p2p"] main,
+body[data-page="p2p"] .page-content,
+body[data-page="p2p"] .content-area {
+  min-width: 0;
+  width: 100%;
+}
+body[data-page="p2p"] img,
+body[data-page="p2p"] svg {
+  max-width: 100%;
+}
+body[data-page="p2p"] button,
+body[data-page="p2p"] input,
+body[data-page="p2p"] select,
+body[data-page="p2p"] textarea {
+  font: inherit;
+}
+body[data-page="p2p"] :focus-visible {
+  outline: 2px solid var(--page-accent);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  body[data-page="p2p"] .page-content,
+  body[data-page="p2p"] main,
+  body[data-page="p2p"] .content-area {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Page-specific rules */
+body[data-page="p2p"] .p2p-bottom-sheet {{ width:min(100%,560px); max-width:100%; border:1px solid var(--page-border); border-radius:22px 22px 0 0; background:var(--page-panel); }}
+body[data-page="p2p"] .p2p-express-field,
+body[data-page="p2p"] .p2p-express-field-row {{ min-width:0; }}
+body[data-page="p2p"] .p2p-token-icon,
+body[data-page="p2p"] .p2p-token-icon img,
+body[data-page="p2p"] .p2p-coin-mark {{ width:28px;height:28px;min-width:28px;object-fit:contain;border-radius:50%; }}
+body[data-page="p2p"] .p2p-crypto-btn {{ min-width:0; }}
+body[data-page="p2p"] .p2p-method-chip {{ white-space:normal; }}
+@media(max-width:760px) {{
+ body[data-page="p2p"] .p2p-token-icon, body[data-page="p2p"] .p2p-token-icon img, body[data-page="p2p"] .p2p-coin-mark {{width:24px;height:24px;min-width:24px;}}
+}}

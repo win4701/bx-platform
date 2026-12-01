@@ -1,0 +1,47 @@
+
+/* Bloxio page layer — scoped; relies on core/layout/components for shared primitives */
+body[data-page="profile"] {
+  --page-accent: var(--accent, #00e0ff);
+  --page-bg: var(--surface, #0b1718);
+  --page-panel: var(--surface-2, rgba(12, 30, 31, .82));
+  --page-border: var(--border, rgba(138, 154, 150, .18));
+  --page-muted: var(--text-muted, #8a9a96);
+  color: var(--text-primary, #e8f4f2);
+}
+body[data-page="profile"] main,
+body[data-page="profile"] .page-content,
+body[data-page="profile"] .content-area {
+  min-width: 0;
+  width: 100%;
+}
+body[data-page="profile"] img,
+body[data-page="profile"] svg {
+  max-width: 100%;
+}
+body[data-page="profile"] button,
+body[data-page="profile"] input,
+body[data-page="profile"] select,
+body[data-page="profile"] textarea {
+  font: inherit;
+}
+body[data-page="profile"] :focus-visible {
+  outline: 2px solid var(--page-accent);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  body[data-page="profile"] .page-content,
+  body[data-page="profile"] main,
+  body[data-page="profile"] .content-area {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Page-specific rules */
+body[data-page="profile"] .profile-card {{ min-width:0; border:1px solid var(--page-border); border-radius:18px; background:var(--page-panel); overflow:hidden; }}
+body[data-page="profile"] .profile-card-head {{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }}
+body[data-page="profile"] .profile-data-list {{ min-width:0; }}
+body[data-page="profile"] .profile-data-row {{ display:grid; grid-template-columns:minmax(110px,.7fr) minmax(0,1.3fr); gap:12px; align-items:center; padding:12px 0; border-bottom:1px solid var(--page-border); }}
+body[data-page="profile"] .profile-data-row > * {{ min-width:0; overflow-wrap:anywhere; }}
+body[data-page="profile"] .profile-action-link {{ min-width:0; display:flex; align-items:center; gap:12px; }}
+@media(max-width:560px) {{ body[data-page="profile"] .profile-data-row {{ grid-template-columns:1fr; gap:4px; }} }}

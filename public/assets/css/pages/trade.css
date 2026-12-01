@@ -1,0 +1,50 @@
+
+/* Bloxio page layer — scoped; relies on core/layout/components for shared primitives */
+body[data-page="trade"] {
+  --page-accent: var(--accent, #00e0ff);
+  --page-bg: var(--surface, #0b1718);
+  --page-panel: var(--surface-2, rgba(12, 30, 31, .82));
+  --page-border: var(--border, rgba(138, 154, 150, .18));
+  --page-muted: var(--text-muted, #8a9a96);
+  color: var(--text-primary, #e8f4f2);
+}
+body[data-page="trade"] main,
+body[data-page="trade"] .page-content,
+body[data-page="trade"] .content-area {
+  min-width: 0;
+  width: 100%;
+}
+body[data-page="trade"] img,
+body[data-page="trade"] svg {
+  max-width: 100%;
+}
+body[data-page="trade"] button,
+body[data-page="trade"] input,
+body[data-page="trade"] select,
+body[data-page="trade"] textarea {
+  font: inherit;
+}
+body[data-page="trade"] :focus-visible {
+  outline: 2px solid var(--page-accent);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  body[data-page="trade"] .page-content,
+  body[data-page="trade"] main,
+  body[data-page="trade"] .content-area {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Page-specific rules */
+body[data-page="trade"] .bx-trade-panel {{ min-width:0; padding:clamp(12px,1.8vw,20px); border:1px solid var(--page-border); border-radius:18px; background:var(--page-panel); }}
+body[data-page="trade"] .bx-trade-field {{ min-width:0; max-width:100%; }}
+body[data-page="trade"] .bx-trade-field input, body[data-page="trade"] .market-input {{ width:100%; min-width:0; }}
+body[data-page="trade"] .trade-head, body[data-page="trade"] .bx-panel-heading {{ min-width:0; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }}
+body[data-page="trade"] .chart-time {{ white-space:nowrap; }}
+body[data-page="trade"] .bx-token-icon, body[data-page="trade"] .bx-token-icon img {{ width:28px;height:28px;min-width:28px;max-width:28px;object-fit:contain;border-radius:50%; }}
+@media(max-width:760px) {{
+ body[data-page="trade"] .bx-token-icon, body[data-page="trade"] .bx-token-icon img {{width:24px;height:24px;min-width:24px;max-width:24px;}}
+ body[data-page="trade"] .bx-trade-panel {{ padding:12px; }}
+}}
