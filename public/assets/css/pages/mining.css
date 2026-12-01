@@ -1,0 +1,47 @@
+
+/* Bloxio page layer — scoped; relies on core/layout/components for shared primitives */
+body[data-page="mining"] {
+  --page-accent: var(--accent, #00e0ff);
+  --page-bg: var(--surface, #0b1718);
+  --page-panel: var(--surface-2, rgba(12, 30, 31, .82));
+  --page-border: var(--border, rgba(138, 154, 150, .18));
+  --page-muted: var(--text-muted, #8a9a96);
+  color: var(--text-primary, #e8f4f2);
+}
+body[data-page="mining"] main,
+body[data-page="mining"] .page-content,
+body[data-page="mining"] .content-area {
+  min-width: 0;
+  width: 100%;
+}
+body[data-page="mining"] img,
+body[data-page="mining"] svg {
+  max-width: 100%;
+}
+body[data-page="mining"] button,
+body[data-page="mining"] input,
+body[data-page="mining"] select,
+body[data-page="mining"] textarea {
+  font: inherit;
+}
+body[data-page="mining"] :focus-visible {
+  outline: 2px solid var(--page-accent);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  body[data-page="mining"] .page-content,
+  body[data-page="mining"] main,
+  body[data-page="mining"] .content-area {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Page-specific rules */
+body[data-page="mining"] .mining-stat,
+body[data-page="mining"] .mining-active-row,
+body[data-page="mining"] .card { min-width:0; }
+body[data-page="mining"] .mining-active-row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+body[data-page="mining"] .mining-hidden[hidden],
+body[data-page="mining"] .hidden[hidden] { display:none !important; }
+body[data-page="mining"] .btn { min-height:40px; }

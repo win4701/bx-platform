@@ -1,0 +1,56 @@
+
+/* Bloxio page layer — scoped; relies on core/layout/components for shared primitives */
+body[data-page="market"] {
+  --page-accent: var(--accent, #00e0ff);
+  --page-bg: var(--surface, #0b1718);
+  --page-panel: var(--surface-2, rgba(12, 30, 31, .82));
+  --page-border: var(--border, rgba(138, 154, 150, .18));
+  --page-muted: var(--text-muted, #8a9a96);
+  color: var(--text-primary, #e8f4f2);
+}
+body[data-page="market"] main,
+body[data-page="market"] .page-content,
+body[data-page="market"] .content-area {
+  min-width: 0;
+  width: 100%;
+}
+body[data-page="market"] img,
+body[data-page="market"] svg {
+  max-width: 100%;
+}
+body[data-page="market"] button,
+body[data-page="market"] input,
+body[data-page="market"] select,
+body[data-page="market"] textarea {
+  font: inherit;
+}
+body[data-page="market"] :focus-visible {
+  outline: 2px solid var(--page-accent);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  body[data-page="market"] .page-content,
+  body[data-page="market"] main,
+  body[data-page="market"] .content-area {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Page-specific rules */
+body[data-page="market"] .market-card,
+body[data-page="market"] .bx-index-card,
+body[data-page="market"] .market-stat,
+body[data-page="market"] .market-intel-item,
+body[data-page="market"] .bx-market-fx-item {
+ min-width:0; border:1px solid var(--page-border); border-radius:16px; background:var(--page-panel);
+}
+body[data-page="market"] .market-card, body[data-page="market"] .bx-index-card { padding:14px; }
+body[data-page="market"] .market-input, body[data-page="market"] .auth-field { min-width:0; max-width:100%; }
+body[data-page="market"] .chart-time { white-space:nowrap; }
+body[data-page="market"] .market-list, body[data-page="market"] .market-assets-list { min-width:0; width:100%; }
+body[data-page="market"] .bx-token-icon, body[data-page="market"] .bx-token-icon img { width:28px;height:28px;min-width:28px;max-width:28px;object-fit:contain;border-radius:50%; }
+@media(max-width:760px) {
+ body[data-page="market"] .bx-token-icon, body[data-page="market"] .bx-token-icon img {width:24px;height:24px;min-width:24px;max-width:24px;}
+ body[data-page="market"] .market-mobile-tab { min-width:0; }
+}
