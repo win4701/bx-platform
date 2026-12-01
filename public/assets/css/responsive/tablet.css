@@ -1,0 +1,100 @@
+/* Bloxio Responsive Layer — Tablet
+   Target: tablets and compact laptop viewports. */
+
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  :root {
+    --bx-page-gutter: 20px;
+    --bx-section-gap: 18px;
+  }
+
+  body { overflow-x: clip; }
+
+  .page-container,
+  .page-content,
+  .main-content,
+  .app-main {
+    width: min(100% - (var(--bx-page-gutter) * 2), 100%);
+    min-width: 0;
+    margin-inline: auto;
+  }
+
+  .app-shell,
+  .ia-app-shell {
+    min-width: 0;
+  }
+
+  .app-header,
+  .enterprise-header {
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .header-center {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .wallet-panel-grid,
+  .market-dashboard-grid,
+  .trade-layout,
+  .casino-dashboard-grid,
+  .mining-dashboard-grid,
+  .profile-layout,
+  .settings-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+  }
+
+  .wallet-panel-grid > *,
+  .market-dashboard-grid > *,
+  .trade-layout > *,
+  .casino-dashboard-grid > *,
+  .mining-dashboard-grid > *,
+  .profile-layout > *,
+  .settings-layout > * {
+    min-width: 0;
+  }
+
+  .trade-chart,
+  .chart-panel,
+  .market-chart,
+  .wallet-analytics-card,
+  .casino-jackpot-card {
+    min-width: 0;
+  }
+
+  .market-table,
+  .orders-table,
+  .transaction-table,
+  .table-responsive {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+
+  .sidebar,
+  .app-sidebar,
+  .enterprise-sidebar {
+    max-width: 240px;
+  }
+
+  .bx-token-icon,
+  .bx-token-icon img,
+  .p2p-token-icon,
+  .p2p-token-icon img {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    min-height: 26px;
+    max-width: 26px;
+    max-height: 26px;
+    object-fit: contain;
+  }
+
+  .auth-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 0.9fr);
+    gap: 24px;
+  }
+
+  .auth-card { min-width: 0; }
+}

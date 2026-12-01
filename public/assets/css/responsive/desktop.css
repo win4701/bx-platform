@@ -1,0 +1,82 @@
+/* Bloxio Responsive Layer — Desktop
+   Target: wide screens. Load after core, layout, components and page styles. */
+
+@media (min-width: 1200px) {
+  :root {
+    --bx-content-max: 1440px;
+    --bx-page-gutter: clamp(24px, 2.4vw, 40px);
+    --bx-section-gap: 24px;
+  }
+
+  html { min-width: 320px; }
+  body { overflow-x: clip; }
+
+  .app-shell,
+  .ia-app-shell {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .page-container,
+  .page-content,
+  .main-content,
+  .app-main {
+    width: min(100% - (var(--bx-page-gutter) * 2), var(--bx-content-max));
+    margin-inline: auto;
+  }
+
+  .app-header,
+  .enterprise-header {
+    min-width: 0;
+  }
+
+  .sidebar,
+  .app-sidebar,
+  .enterprise-sidebar {
+    flex: 0 0 auto;
+  }
+
+  .wallet-panel-grid,
+  .market-dashboard-grid,
+  .trade-layout,
+  .casino-dashboard-grid,
+  .mining-dashboard-grid,
+  .profile-layout,
+  .settings-layout {
+    min-width: 0;
+  }
+
+  .wallet-panel-grid > *,
+  .market-dashboard-grid > *,
+  .trade-layout > *,
+  .casino-dashboard-grid > *,
+  .mining-dashboard-grid > *,
+  .profile-layout > *,
+  .settings-layout > * {
+    min-width: 0;
+  }
+
+  .market-card,
+  .wallet-panel,
+  .bx-trade-panel,
+  .enterprise-card,
+  .profile-card,
+  .mint-panel {
+    min-width: 0;
+  }
+
+  img,
+  svg,
+  video,
+  canvas {
+    max-width: 100%;
+  }
+
+  .bx-token-icon,
+  .bx-token-icon img,
+  .p2p-token-icon,
+  .p2p-token-icon img {
+    flex: 0 0 auto;
+    object-fit: contain;
+  }
+}
