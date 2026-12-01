@@ -1,0 +1,76 @@
+/* BLOXIO CSS CORE — Global base
+   Keep page-specific layout and components in their own files.
+*/
+html {
+  min-width: 320px;
+  min-height: 100%;
+  background: var(--bx-color-bg);
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  overflow-x: clip;
+  background: var(--bx-color-bg);
+}
+
+a {
+  color: var(--bx-color-accent);
+  transition: color var(--bx-duration-fast) var(--bx-ease-standard);
+}
+
+a:hover {
+  color: var(--bx-color-accent-hover);
+}
+
+button {
+  color: inherit;
+}
+
+:where(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--bx-color-accent);
+  outline-offset: 3px;
+}
+
+:where(input, select, textarea) {
+  min-width: 0;
+  color: var(--bx-color-text);
+  background: var(--bx-color-surface);
+  border: 1px solid var(--bx-color-border);
+  border-radius: var(--bx-radius-md);
+}
+
+:where(input, select, textarea)::placeholder {
+  color: var(--bx-color-text-subtle);
+  opacity: 1;
+}
+
+hr {
+  height: 1px;
+  border: 0;
+  background: var(--bx-color-border);
+}
+
+:where(.app-shell, #app-shell, .app-container, #app) {
+  width: 100%;
+  min-width: 0;
+}
+
+:where(.page-container, .app-container) {
+  max-width: var(--bx-content-width);
+  margin-inline: auto;
+  padding-inline: var(--bx-page-gutter);
+}
+
+:where(.bg-layer, .grid-overlay, .ambient-glow) {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
