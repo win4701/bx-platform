@@ -1,0 +1,95 @@
+/* BLOXIO LAYOUT — Global and mobile navigation */
+:where(.header-more-menu, .header-more-dropdown) {
+  position: relative;
+}
+
+.header-more-dropdown {
+  position: absolute;
+  inset-block-start: calc(100% + var(--bx-space-2));
+  inset-inline-end: 0;
+  z-index: var(--bx-z-dropdown);
+  display: grid;
+  gap: var(--bx-space-1);
+  min-width: 13rem;
+  padding: var(--bx-space-2);
+  background: var(--bx-color-surface-raised);
+  border: 1px solid var(--bx-color-border);
+  border-radius: var(--bx-radius-lg);
+  box-shadow: var(--bx-shadow-md);
+}
+
+.header-more-dropdown a {
+  display: flex;
+  align-items: center;
+  gap: var(--bx-space-3);
+  min-height: 2.5rem;
+  padding: var(--bx-space-2) var(--bx-space-3);
+  color: var(--bx-color-text-muted);
+  border-radius: var(--bx-radius-md);
+}
+
+.header-more-dropdown a:hover,
+.header-more-dropdown a[aria-current="page"] {
+  color: var(--bx-color-text);
+  background: var(--bx-color-surface-hover);
+}
+
+:where(.mobile-nav, .bottom-nav) {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  :where(.mobile-nav, .bottom-nav) {
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: var(--bx-z-sticky);
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    gap: var(--bx-space-1);
+    min-height: var(--bx-mobile-nav-height);
+    padding: var(--bx-space-2) max(var(--bx-space-2), env(safe-area-inset-left))
+      calc(var(--bx-space-2) + env(safe-area-inset-bottom))
+      max(var(--bx-space-2), env(safe-area-inset-right));
+    background: color-mix(in srgb, var(--bx-color-bg-soft) 96%, transparent);
+    border-top: 1px solid var(--bx-color-border);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  :where(.mobile-nav, .bottom-nav) > a,
+  :where(.mobile-nav, .bottom-nav) .nav-btn {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: var(--bx-space-1);
+    color: var(--bx-color-text-muted);
+    font-size: var(--bx-text-xs);
+    text-align: center;
+    border-radius: var(--bx-radius-md);
+  }
+
+  :where(.mobile-nav, .bottom-nav) > a.active,
+  :where(.mobile-nav, .bottom-nav) > a[aria-current="page"],
+  :where(.mobile-nav, .bottom-nav) .nav-btn.active {
+    color: var(--bx-color-accent);
+    background: var(--bx-color-accent-soft);
+  }
+
+  body {
+    padding-block-end: calc(var(--bx-mobile-nav-height) + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 360px) {
+  :where(.mobile-nav, .bottom-nav) > a,
+  :where(.mobile-nav, .bottom-nav) .nav-btn {
+    font-size: 0.6875rem;
+  }
+}
