@@ -1,0 +1,124 @@
+{
+  "pages_checked": 15,
+  "css_imports": 40,
+  "missing_css_imports": [],
+  "missing_absolute_script_paths_after_cleanup": [],
+  "removed_nonexistent_script_references": [
+    [
+      "public/pages/airdrop.html",
+      "/assets/bx/bloxio-icons.js"
+    ],
+    [
+      "public/pages/game.html",
+      "/assets/bx/bloxio-icons.js"
+    ],
+    [
+      "public/pages/ia.html",
+      "/assets/bx/bloxio-icons.js"
+    ],
+    [
+      "public/pages/p2p.html",
+      "/bx/icon-manager.js"
+    ],
+    [
+      "public/pages/reward.html",
+      "/bx/icon-manager.js"
+    ],
+    [
+      "public/pages/settings.html",
+      "/assets/bx/bloxio-icons.js"
+    ]
+  ],
+  "page_checks": [
+    {
+      "file": "public/index.html",
+      "main_css_links": 1,
+      "stylesheet_links": 1,
+      "doctype_count": 1
+    },
+    {
+      "file": "public/pages/airdrop.html",
+      "main_css_links": 1,
+      "stylesheet_links": 1,
+      "doctype_count": 1
+    },
+    {
+      "file": "public/pages/auth.html",
+      "main_css_links": 1,
+      "stylesheet_links": 1,
+      "doctype_count": 1
+    },
+    {
+      "file": "public/pages/casino.html",
+      "main_css_links": 1,
+      "stylesheet_links": 1,
+      "doctype_count": 1
+    },
+    {
+      "file": "public/pages/game.html",
+      "main_css_links": 1,
+      "stylesheet_links": 1,
+      "doctype_count": 1
+    },
+    {
+      "file": "public/pages/ia.html",
+      "main_css_links": 1,
+      "stylesheet_links": 1,
+      "doctype_count": 1
+    },
+    {
+      "file": "public/pages/market.html",
+      "main_css_links": 1,
+      "stylesheet_links": 1,
+      "doctype_count": 1
+    },
+    {
+      "file": "public/pages/mining.html",
+      "main_css_links": 1,
+      "stylesheet_links": 1,
+      "doctype_count": 1
+    },
+    {
+      "file": "public/pages/mint.html",
+      "main_css_links": 1,
+      "stylesheet_links": 1,
+      "doctype_count": 1
+    },
+    {
+      "file": "public/pages/more.html",
+      "main_css_links": 1,
+      "stylesheet_links": 1,
+      "doctype_count": 1
+    },
+    {
+      "file": "public/pages/p2p.html",
+      "main_css_links": 1,
+      "stylesheet_links": 1,
+      "doctype_count": 1
+    },
+    {
+      "file": "public/pages/profile.html",
+      "main_css_links": 1,
+      "stylesheet_links": 1,
+      "doctype_count": 1
+    },
+    {
+      "file": "public/pages/reward.html",
+      "main_css_links": 1,
+      "stylesheet_links": 1,
+      "doctype_count": 1
+    },
+    {
+      "file": "public/pages/settings.html",
+      "main_css_links": 1,
+      "stylesheet_links": 1,
+      "doctype_count": 1
+    },
+    {
+      "file": "public/pages/trade.html",
+      "main_css_links": 1,
+      "stylesheet_links": 1,
+      "doctype_count": 1
+    }
+  ]
+}
