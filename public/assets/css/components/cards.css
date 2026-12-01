@@ -1,0 +1,18 @@
+/* Bloxio cards — verified card families */
+:where(.card, .enterprise-card, .profile-card, .market-card, .wallet-panel,
+       .bx-index-card, .bx-trade-panel, .casino-economy-card, .casino-jackpot-card,
+       .ia-side-card, .ia-capability, .reward-stat, .market-stat, .mining-stat,
+       .casino-stat, .wallet-analytics-card) {
+  box-sizing: border-box; min-width: 0;
+  border: 1px solid var(--bx-border, #2a3b38); border-radius: var(--bx-radius-lg, 14px);
+  background: var(--bx-surface, #0b2b24); color: var(--bx-text, #e8f2ef);
+}
+:where(.enterprise-card, .profile-card, .market-card, .wallet-panel, .bx-index-card,
+       .bx-trade-panel, .casino-economy-card, .casino-jackpot-card, .ia-side-card,
+       .ia-capability, .reward-stat, .market-stat, .mining-stat, .casino-stat,
+       .wallet-analytics-card, .card) { padding: 1rem; }
+:where(.card-head, .profile-card-head, .wallet-panel-head, .wallet-section-head,
+       .reward-section-head, .casino-section-head, .bx-panel-heading) {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-width: 0;
+}
+:where(.profile-data-list, .profile-data-row, .wallet-panel-grid, .ia-capability) { min-width: 0; }
