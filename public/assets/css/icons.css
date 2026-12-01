@@ -1,0 +1,5 @@
+
+.bxi{width:1em;height:1em;display:inline-block;vertical-align:middle;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bxi-sm{width:14px;height:14px}.bxi-md{width:20px;height:20px}.bxi-lg{width:28px;height:28px}.bxi-xl{width:40px;height:40px}
+.bxi-spin{animation:bxi-rotate 1s linear infinite}
+@keyframes bxi-rotate{to{transform:rotate(360deg)}}
