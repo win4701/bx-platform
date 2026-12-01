@@ -1,0 +1,15 @@
+/* Bloxio forms — real form classes found in the supplied pages */
+:where(form, .auth-box, .bx-form) { min-width: 0; }
+:where(.auth-field, .form-group, .form-field, .bx-form-field) { display: grid; gap: .42rem; min-width: 0; }
+:where(.auth-field, .form-group, .form-field, .bx-form-field) > label,
+:where(.auth-field, .form-group, .form-field, .bx-form-field) .field-label {
+  color: var(--bx-text, #e8f2ef); font-weight: 600;
+}
+:where(.auth-metric, .text-metadata, .field-hint, .form-hint) { color: var(--bx-muted, #8a9a96); font-size: .84rem; line-height: 1.45; }
+:where(.form-error, .field-error, [aria-invalid="true"] + .form-error) { color: var(--bx-danger, #ff6675); font-size: .84rem; }
+:where(.auth-box, .bx-form) { display: grid; gap: 1rem; }
+:where(.auth-tab) { min-width: 0; }
+:where(.auth-tab.active) { color: var(--bx-accent, #00e5ff); }
+.form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; }
+@media (max-width: 640px) { .form-row { grid-template-columns: minmax(0, 1fr); } }
