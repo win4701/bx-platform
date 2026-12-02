@@ -1,6 +1,4 @@
-/* BLOXIO CSS CORE — Global base
-   Keep page-specific layout and components in their own files.
-*/
+/* BLOXIO CSS CORE — Global base */
 html {
   min-width: 320px;
   min-height: 100%;
@@ -10,8 +8,10 @@ html {
 body {
   min-width: 320px;
   min-height: 100vh;
-  overflow-x: clip;
+  min-height: 100dvh; /* ✅ دعم متصفحات الهواتف الحديثة */
+  overflow-x: clip; /* ✅ أكثر أماناً من hidden */
   background: var(--bx-color-bg);
+  color: var(--bx-color-text);
 }
 
 a {
@@ -30,6 +30,7 @@ button {
 :where(button, input, select, textarea, a):focus-visible {
   outline: 2px solid var(--bx-color-accent);
   outline-offset: 3px;
+  border-radius: 4px; /* ✅ إضافة للحواف */
 }
 
 :where(input, select, textarea) {
@@ -64,6 +65,25 @@ hr {
 
 :where(.bg-layer, .grid-overlay, .ambient-glow) {
   pointer-events: none;
+}
+
+/* ✅ إضافة تنسيقات شريط التمرير */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 229, 255, 0.2);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 229, 255, 0.4);
 }
 
 @media (prefers-reduced-motion: reduce) {
