@@ -1,5 +1,4 @@
-/* Bloxio Responsive Layer — Desktop
-   Target: wide screens. Load after core, layout, components and page styles. */
+/* Bloxio Responsive Layer — Desktop (≥ 1200px) */
 
 @media (min-width: 1200px) {
   :root {
@@ -8,75 +7,39 @@
     --bx-section-gap: 24px;
   }
 
-  html { min-width: 320px; }
-  body { overflow-x: clip; }
+  html, body { min-width: 320px; overflow-x: clip; }
 
-  .app-shell,
-  .ia-app-shell {
-    width: 100%;
-    min-width: 0;
-  }
+  .app-shell, .ia-app-shell { width: 100%; min-width: 0; }
 
-  .page-container,
-  .page-content,
-  .main-content,
-  .app-main {
+  .page-container, .page-content, .main-content, .app-main {
     width: min(100% - (var(--bx-page-gutter) * 2), var(--bx-content-max));
     margin-inline: auto;
   }
 
-  .app-header,
-  .enterprise-header {
+  /* عرض الهيدر والقائمة الجانبية */
+  .app-header, .enterprise-header { min-width: 0; }
+  .sidebar, .app-sidebar, .enterprise-sidebar { flex: 0 0 auto; }
+
+  /* ضبط شبكات البطاقات */
+  .wallet-panel-grid, .market-dashboard-grid, .trade-layout,
+  .casino-dashboard-grid, .mining-dashboard-grid, .profile-layout, .settings-layout {
     min-width: 0;
   }
 
-  .sidebar,
-  .app-sidebar,
-  .enterprise-sidebar {
-    flex: 0 0 auto;
+  /* شبكة العملات على الديسكتوب */
+  .wallet-assets-grid, #walletAssetsContainer {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)) !important;
+    gap: 12px !important;
   }
 
-  .wallet-panel-grid,
-  .market-dashboard-grid,
-  .trade-layout,
-  .casino-dashboard-grid,
-  .mining-dashboard-grid,
-  .profile-layout,
-  .settings-layout {
-    min-width: 0;
-  }
-
-  .wallet-panel-grid > *,
-  .market-dashboard-grid > *,
-  .trade-layout > *,
-  .casino-dashboard-grid > *,
-  .mining-dashboard-grid > *,
-  .profile-layout > *,
-  .settings-layout > * {
-    min-width: 0;
-  }
-
-  .market-card,
-  .wallet-panel,
-  .bx-trade-panel,
-  .enterprise-card,
-  .profile-card,
-  .mint-panel {
-    min-width: 0;
-  }
-
-  img,
-  svg,
-  video,
-  canvas {
-    max-width: 100%;
-  }
-
-  .bx-token-icon,
-  .bx-token-icon img,
-  .p2p-token-icon,
-  .p2p-token-icon img {
+  /* ضبط أحجام أيقونات العملات */
+  .bx-token-icon, .bx-token-icon img,
+  .p2p-token-icon, .p2p-token-icon img,
+  .wallet-assets-grid img {
+    width: 40px !important;
+    height: 40px !important;
     flex: 0 0 auto;
     object-fit: contain;
+    border-radius: 50%;
   }
-}
+     }
