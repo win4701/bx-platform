@@ -39,7 +39,21 @@
 .u-muted { color: var(--bx-color-text-muted) !important; }
 .u-accent { color: var(--bx-color-accent) !important; }
 
+/* ✅ أدوات إضافية مفيدة */
+.u-relative { position: relative !important; }
+.u-absolute { position: absolute !important; }
+.u-sticky { position: sticky !important; }
+.u-z-10 { z-index: 10 !important; }
+.u-z-50 { z-index: 50 !important; }
+.u-opacity-50 { opacity: 0.5 !important; }
+.u-cursor-pointer { cursor: pointer !important; }
+.u-pointer-none { pointer-events: none !important; }
+.u-select-none { user-select: none !important; }
+
 @media (max-width: 767px) {
   .u-mobile-hidden { display: none !important; }
   .u-mobile-w-full { width: 100% !important; }
-}
+  .u-mobile-block { display: block !important; }
+  .u-mobile-flex { display: flex !important; }
+  .u-mobile-col { flex-direction: column !important; }
+  }
