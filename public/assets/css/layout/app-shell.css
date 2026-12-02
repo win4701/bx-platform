@@ -1,6 +1,11 @@
-/* BLOXIO LAYOUT — Application shell
-   Global frame only. Page-specific content belongs in pages/*.css.
-*/
+/* BLOXIO LAYOUT — Application shell */
+:root {
+  /* تأمين المتغيرات في حال لم تكن معرفة في ملف variables */
+  --bx-sidebar-width: 240px;
+  --bx-header-height: 64px;
+  --bx-mobile-nav-height: 64px;
+}
+
 :where(#app-shell, .app-shell) {
   position: relative;
   display: grid;
@@ -31,6 +36,7 @@
   width: 100%;
 }
 
+/* إخفاء القائمة الجانبية على الشاشات المتوسطة والصغيرة */
 @media (max-width: 1023px) {
   :where(#app-shell, .app-shell) {
     grid-template-columns: minmax(0, 1fr);
@@ -40,12 +46,6 @@
   }
 
   :where(#app-shell, .app-shell) > :where(.desktop-sidebar, .app-sidebar) {
-    display: none;
-  }
-}
-
-@media (max-width: 767px) {
-  :where(#app-shell, .app-shell) {
-    grid-template-rows: minmax(var(--bx-header-height), auto) minmax(0, 1fr);
+    display: none !important;
   }
 }
