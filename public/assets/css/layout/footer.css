@@ -7,8 +7,8 @@
   gap: var(--bx-space-3) var(--bx-space-4);
   width: 100%;
   padding: var(--bx-space-4) var(--bx-page-gutter);
-  color: var(--bx-color-text-subtle);
-  font-size: var(--bx-text-xs);
+  color: var(--bx-color-text-subtle, #6b7590);
+  font-size: var(--bx-text-xs, 12px);
   border-top: 1px solid var(--bx-color-border);
 }
 
@@ -20,16 +20,22 @@
 }
 
 :where(.footer-socials, .footer-links) a {
-  color: var(--bx-color-text-muted);
+  color: var(--bx-color-text-muted, #8b95b3);
+  text-decoration: none;
 }
 
 :where(.footer-socials, .footer-links) a:hover {
-  color: var(--bx-color-accent);
+  color: var(--bx-color-accent, #00e0ff);
 }
 
+/* ===== تأمين الفوتر على الموبايل ===== */
 @media (max-width: 767px) {
   :where(.legal-footer, .page-footer, .ia-footer, .app-footer) {
+    flex-direction: column;
     justify-content: center;
     text-align: center;
+    gap: var(--bx-space-2);
+    /* إضافة مساحة للشريط السفلي */
+    margin-bottom: calc(64px + env(safe-area-inset-bottom));
   }
 }
