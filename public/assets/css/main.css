@@ -1,6 +1,7 @@
 /* ============================================================
-   BLOXIO — Main CSS (Optimized)
-   Single entry point, mobile-first, no @import waterfall.
+   BLOXIO — Main CSS
+   Single stylesheet entry point.
+   Load order: foundation → layout → components → page styles → responsive.
    ============================================================ */
 
 /* 1. Foundation */
@@ -9,7 +10,7 @@
 @import url("./core/typography.css");
 @import url("./core/base.css");
 
-/* 2. Layout */
+/* 2. Application layout */
 @import url("./layout/app-shell.css");
 @import url("./layout/header.css");
 @import url("./layout/sidebar.css");
@@ -17,7 +18,7 @@
 @import url("./layout/page-container.css");
 @import url("./layout/footer.css");
 
-/* 3. Components */
+/* 3. Shared components */
 @import url("./components/buttons.css");
 @import url("./components/forms.css");
 @import url("./components/inputs.css");
@@ -26,13 +27,30 @@
 @import url("./components/badges.css");
 @import url("./components/dropdowns.css");
 @import url("./components/tokens.css");
-@import url("./components/icons.css");  /* ⚠️ راجع هذا الملف فوراً */
+@import url("./components/icons.css");
 
-/* 4. Current page only (wallet) */
-@import url("./pages/wallet.css");
+/* 4. Page styles — 15 pages
+   IMPORTANT:
+   Each page stylesheet must be scoped to its own body[data-page="..."]
+   to prevent styles leaking into other pages.
+*/
+@import url("./pages/airdrop.css");
 @import url("./pages/auth.css");
+@import url("./pages/casino.css");
+@import url("./pages/game.css");
+@import url("./pages/ia.css");
+@import url("./pages/market.css");
+@import url("./pages/mining.css");
+@import url("./pages/mint.css");
+@import url("./pages/news.css");
+@import url("./pages/p2p.css");
+@import url("./pages/profile.css");
+@import url("./pages/reward.css");
+@import url("./pages/settings.css");
+@import url("./pages/trade.css");
+@import url("./pages/wallet.css");
 
-/* 5. Responsive — mobile-first order */
-@import url("./responsive/mobile.css");   /* base ≤ 767px */
-@import url("./responsive/tablet.css");   /* 768px – 1023px */
+/* 5. Responsive overrides — keep last */
+@import url("./responsive/mobile.css");   /* ≤ 767px */
+@import url("./responsive/tablet.css");   /* 768px–1023px */
 @import url("./responsive/desktop.css");  /* ≥ 1024px */
