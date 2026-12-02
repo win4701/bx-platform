@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html dir="ltr" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
+    <meta content="#00e0ff" name="theme-color"/>
+    <meta content="Casino workspace for the Bloxio ecosystem." name="description"/>
+    <title>Bloxio | Casino</title>
+    <meta content="EUR" name="casino-reference-currency"/>
+    <meta content="yes" name="mobile-web-app-capable"/>
+    <meta content="yes" name="apple-mobile-web-app-capable"/>
+    <meta content="black-translucent" name="apple-mobile-web-app-status-bar-style"/>
+    <meta content="Bloxio" name="apple-mobile-web-app-title"/>
+    <link href="/manifest.json" rel="manifest"/>
+    <link href="/assets/images/branding/logo.png" rel="icon"/>
+    <link rel="stylesheet" href="/assets/css/main.css">
+<link rel="stylesheet" href="/assets/css/pages/casino.css">
+</head>
+
+<body data-motion="on" data-page="casino" data-sound="on" data-theme="dark" data-ui="enterprise">
+
+<div class="bg-layer"></div>
+<div class="grid-overlay"></div>
+<div class="ambient-glow"></div>
+
+<div id="app-shell">
+
+    <header class="app-header enterprise-header">
+
+        <div class="header-left">
+            <a aria-label="Bloxio Home" class="enterprise-brand" href="/index.html">
+                <img alt="Bloxio Icon" class="brand-icon" src="/assets/images/branding/logo.png"/>
+                <img alt="BLOXIO" class="brand-text-img" src="/assets/images/branding/bloxio.png"/>
+            </a>
+
+            <div class="system-status" id="systemStatus">
+                <svg aria-hidden="true" class="bxi">
+                    <use href="/assets/icons/sprite.svg#i-check"></use>
+                </svg>
+                <span class="status-dot">
+                    <svg aria-hidden="true" class="bxi">
+                        <use href="/assets/icons/sprite.svg#i-check"></use>
+                    </svg>
+                </span>
+                <div class="status-meta">
+                    <svg aria-hidden="true" class="bxi">
+                        <use href="/assets/icons/sprite.svg#i-check"></use>
+                    </svg>
+                    <strong>SYSTEM ONLINE</strong>
+                    <small id="networkLatency">Latency 42ms</small>
+                </div>
+            </div>
+        </div>
+
+        <nav aria-label="Global Navigation" class="header-center">
+
+            <div class="header-more-menu-wrap">
+                <details class="header-more-menu" id="headerMoreMenu">
+
+                    <summary aria-controls="headerMoreDropdown" aria-label="Open More menu">
+                        <span>More</span>
+                        <svg aria-hidden="true" class="bxi">
+                            <use href="/assets/icons/menu.svg"></use>
+                        </svg>
+                    </summary>
+
+                    <!-- More Services: Individual SVG files -->
+                    <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
+
+                        <a href="/pages/trade.html" data-view="trade">
+                            <svg class="bxi" aria-hidden="true">
+                                <use href="/assets/icons/sprite.svg#i-swap"/>
+                            </svg>
+                            <span>Trade</span>
+                        </a>
+
+                        <a href="/pages/airdrop.html" data-view="airdrop">
+                            <svg class="bxi" aria-hidden="true">
+                                <use href="/assets/icons/airdrop.svg"/>
+                            </svg>
+                            <span>Airdrop</span>
+                        </a>
+
+                        <a href="/pages/mint.html" data-view="mint">
+                            <svg class="bxi" aria-hidden="true">
+                                <use href="/assets/icons/mint.svg"/>
+                            </svg>
+                            <span>Mint</span>
+                        </a>
+
+                        <a href="/pages/p2p.html" data-view="p2p">
+                            <svg class="bxi" aria-hidden="true">
+                                <use href="/assets/icons/sprite.svg#i-p2p"/>
+                            </svg>
+                            <span>P2P</span>
+                        </a>
+
+                        <a href="/pages/settings.html" data-view="settings">
+                            <svg class="bxi" aria-hidden="true">
+                                <use href="/assets/icons/settings.svg"/>
+                            </svg>
+                            <span>Settings</span>
+                        </a>
+
+                        <a href="/pages/profile.html" data-view="profile">
+                            <svg class="bxi" aria-hidden="true">
+                                <use href="/assets/icons/user.svg"/>
+                            </svg> <span>Profile</span>
+                        </a>
+
+                        <a href="/pages/reward.html" data-view="reward">
+                            <svg class="bxi" aria-hidden="true">
+                                <use href="/assets/icons/sprite.svg#i-mint"/>
+                            </svg>
+                            <span>Rewards</span>
+                        </a>
+
+                    </nav>
+                </details>
+            </div>
+
+            <div class="locale-box">
+                <button aria-controls="localeMenu" aria-expanded="false" class="locale-trigger" id="localeTrigger" type="button">
+                    <span id="currentLocale">EN</span>
+                    <svg aria-hidden="true" class="bxi">
+                        <use href="/assets/icons/sprite.svg#i-sparkles"></use>
+                    </svg>
+                </button>
+
+                <ul class="locale-menu" id="localeMenu">
+                    <li><button data-lang="EN"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg> EN</button></li>
+                    <li><button data-lang="AR"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg> AR</button></li>
+                    <li><button data-lang="FR"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg> FR</button></li>
+                    <li><button data-lang="ES"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg> ES</button></li>
+                    <li><button data-lang="DE"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg> DE</button></li>
+                    <li><button data-lang="ZH"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg> ZH</button></li>
+                    <li><button data-lang="RU"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg> RU</button></li>
+                    <li><button data-lang="JA"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg> JA</button></li>
+                    <li><button data-lang="TR"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg> TR</button></li>
+                </ul>
+            </div>
+
+        </nav>
+
+        <div class="header-right">
+
+            <div class="auth-toolbar" id="guestToolbar">
+                <button class="header-btn secondary" id="headerLoginBtn" type="button">
+                    <svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-lock"></use></svg>
+                    Login
+                </button>
+
+                <button class="header-btn primary" id="headerRegisterBtn" type="button">
+                    <svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>
+                    Register
+                </button>
+            </div>
+
+            <div class="user-toolbar hidden" id="userToolbar">
+                <button aria-controls="userDropdown" aria-expanded="false" class="user-trigger" id="userMenuTrigger" type="button">
+                    <svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-shield"></use></svg>
+                    <div class="user-avatar">BX</div>
+                    <div class="user-meta">
+                        <strong id="vipTier">VIP 1</strong>
+                        <small>VERIFIED</small>
+                    </div>
+                    <div class="session-pill">1 ACTIVE</div>
+                </button>
+
+                <ul class="user-dropdown" id="userDropdown">
+                    <li><button type="button"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-user"></use></svg>Profile</button></li>
+                    <li><button type="button"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-shield"></use></svg>Security</button></li>
+                    <li><button type="button"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>Sessions</button></li>
+                    <li><button id="logoutBtn" type="button"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-logout"></use></svg>Logout</button></li>
+                </ul>
+            </div>
+
+        </div>
+    </header>
+
+    <aside aria-label="Bloxio sections" class="desktop-sidebar">
+        <div class="sidebar-label">Workspace</div>
+        <a data-view="wallet" href="/index.html"><span aria-hidden="true" class="sidebar-icon" data-bx-icon="home"></span>Wallet</a>
+        <a data-view="market" href="/pages/market.html"><span aria-hidden="true" class="sidebar-icon" data-bx-icon="market"></span>Market</a>
+        <a data-view="casino" href="/pages/casino.html"><span aria-hidden="true" class="sidebar-icon" data-bx-icon="casino"></span>Casino</a>
+        <a data-view="mining" href="/pages/mining.html"><span aria-hidden="true" class="sidebar-icon" data-bx-icon="mining"></span>Mining</a>
+        <a data-view="mint" href="/pages/mint.html"><span aria-hidden="true" class="sidebar-glyph" data-bx-icon="mint"></span>Mint</a>
+    </aside>
+
+    <main class="app-container" id="app">
+        <section class="view active" id="casino">
+
+            <div class="casino-shell">
+
+                <header class="casino-top">
+                    <div class="casino-brand">
+                        <div class="casino-brand-icon"></div>
+                        <div>
+                            <h2>
+                                <svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-casino"></use></svg>
+                                BLOXIO CASINO
+                            </h2>
+                            <p>Provably Fair &bull; 18 Games &bull; 8 Betting Assets &bull; EUR Reference</p>
+                        </div>
+                    </div>
+
+                    <div class="casino-top-stats">
+                        <div class="casino-stat"><span>Wallet</span><strong id="casinoWalletText">0 BX</strong></div>
+                        <div class="casino-stat"><span>Players</span><strong id="casinoOnlineText">0</strong></div>
+                        <div class="casino-stat"><span>Volume (EUR equivalent)</span><strong id="casinoVolumeText">&euro;0.00</strong></div>
+                        <div class="casino-stat"><span>Games</span><strong id="casinoGamesCount">0</strong></div>
+                    </div>
+                </header>
+
+                <section aria-label="Casino balances and wager limits" class="casino-economy">
+                    <div class="casino-economy-card"><span>BX Balance</span><strong id="casinoBXBalance">0.0000</strong></div>
+                    <div class="casino-economy-card"><span>XBC Balance</span><strong id="casinoXBCBalance">0.00</strong></div>
+                    <div class="casino-economy-card"><span>Reference Currency</span><strong>EUR (&euro;)</strong></div>
+                    <div class="casino-economy-card"><span>Wager Limits</span><strong data-reference-currency="EUR" id="casinoWagerLimits">Loading EUR limits&hellip;</strong></div>
+                </section>
+
+                <section aria-label="Casino currencies" class="casino-currency-switcher casino-asset-strip" role="group">
+                    <button aria-pressed="true" class="casino-currency active" data-currency="BX"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg><img alt="" decoding="async" loading="lazy" src="/assets/images/coins/bx.png"/><span class="casino-asset-fallback">BX</span><strong>BX</strong></button>
+                    <button aria-pressed="false" class="casino-currency" data-currency="STR"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg><img alt="" decoding="async" loading="lazy" src="/assets/images/coins/str.png"/><span class="casino-asset-fallback">ST</span><strong>STR</strong></button>
+                    <button aria-pressed="false" class="casino-currency" data-currency="EUBX"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg><img alt="" decoding="async" loading="lazy" src="/assets/images/coins/eubx.png"/><span class="casino-asset-fallback">EU</span><strong>EUBX</strong></button>
+                    <button aria-pressed="false" class="casino-currency" data-currency="XBC"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg><img alt="" decoding="async" loading="lazy" src="/assets/images/coins/xbc.png"/><span class="casino-asset-fallback">XB</span><strong>XBC</strong></button>
+                    <button aria-pressed="false" class="casino-currency" data-currency="SHIB"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg><img alt="" decoding="async" loading="lazy" src="/assets/images/coins/shib.png"/><span class="casino-asset-fallback">SH</span><strong>SHIB</strong></button>
+                    <button aria-pressed="false" class="casino-currency" data-currency="PEPE"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg><img alt="" decoding="async" loading="lazy" src="/assets/images/coins/pepe.png"/><span class="casino-asset-fallback">PE</span><strong>PEPE</strong></button>
+                    <button aria-pressed="false" class="casino-currency" data-currency="BONK"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg><img alt="" decoding="async" loading="lazy" src="/assets/images/coins/bonk.png"/><span class="casino-asset-fallback">BO</span><strong>BONK</strong></button>
+                    <button aria-pressed="false" class="casino-currency" data-currency="DOGE"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg><img alt="" decoding="async" loading="lazy" src="/assets/images/coins/doge.png"/><span class="casino-asset-fallback">&ETH;</span><strong>DOGE</strong></button>
+                </section>
+
+                <section class="casino-ledger">
+                    <div class="ledger-head">
+                        <h3><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>Provably Fair Ledger</h3>
+                        <span class="fair-badge"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-shield"></use></svg>VERIFIED</span>
+                    </div>
+                    <div class="ledger-grid">
+                        <div><span>Server Seed</span><strong id="serverSeed">Encrypted</strong></div>
+                        <div><span>Client Seed</span><strong id="clientSeed">BX-CLIENT</strong></div>
+                        <div><span>Nonce</span><strong id="nonceSeed">0</strong></div>
+                        <div><span>Hash</span><strong id="hashSeed">SHA256</strong></div>
+                    </div>
+                </section>
+
+                <section class="casino-feed">
+                    <span>LIVE FEED</span>
+                    <div class="casino-ticker-track" id="casinoTickerTrack"></div>
+                </section>
+
+                <section class="casino-jackpots">
+                    <div class="casino-section-head">
+                        <h3><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-casino"></use></svg>Progressive Jackpots</h3>
+                    </div>
+                    <div class="casino-jackpot-grid">
+                        <div class="casino-jackpot-card"><span>Crash</span><strong id="jackpotCrash">0 BX</strong><small id="crashMultiplier">1.00x</small></div>
+                        <div class="casino-jackpot-card"><span>Mines</span><strong id="jackpotMines">0 BX</strong></div>
+                        <div class="casino-jackpot-card"><span>Plinko</span><strong id="jackpotPlinko">0 BX</strong></div>
+                        <div class="casino-jackpot-card"><span>Wheel</span><strong id="jackpotWheel">0 BX</strong></div>
+                    </div>
+                </section>
+
+                <section class="casino-featured">
+                    <div class="casino-section-head">
+                        <h3><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-casino"></use></svg>Featured Games</h3>
+                    </div>
+                    <div class="casino-featured-track" id="casinoFeaturedTrack"></div>
+                </section>
+
+                <section class="casino-search">
+                    <input id="casinoSearch" placeholder="Search Games" type="search"/>
+                </section>
+
+                <section class="casino-category-stats">
+                    <div><span>Originals</span><strong id="catOriginals">0</strong></div>
+                    <div><span>Arcade</span><strong id="catArcade">0</strong></div>
+                    <div><span>Cards</span><strong id="catCards">0</strong></div>
+                    <div><span>Slots</span><strong id="catSlots">0</strong></div>
+                    <div><span>Roulette</span><strong id="catRoulette">0</strong></div>
+                </section>
+
+                <div class="casino-filter">
+                    <button class="casino-filter-btn active" data-tab="all"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>All</button>
+                    <button class="casino-filter-btn" data-tab="originals"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>Originals</button>
+                    <button class="casino-filter-btn" data-tab="arcade"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>Arcade</button>
+                    <button class="casino-filter-btn" data-tab="slots"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>Slots</button>
+                    <button class="casino-filter-btn" data-tab="cards"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>Cards</button>
+                    <button class="casino-filter-btn" data-tab="roulette"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>Roulette</button>
+                </div>
+
+                <div class="casino-games-grid" id="casinoGamesGrid"></div>
+
+                <section class="casino-tournaments">
+                    <div class="casino-section-head">
+                        <h3><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-casino"></use></svg>Tournaments</h3>
+                        <span id="tournamentPlayers">0 Players</span>
+                    </div>
+                    <div id="casinoTournamentCountdown"></div>
+                    <div id="casinoTournamentList"></div>
+                </section>
+
+                <section class="casino-live-winners">
+                    <div class="casino-section-head">
+                        <h3><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>Live Winners</h3>
+                    </div>
+                    <div id="casinoLiveWinnerTrack"></div>
+                    <div id="casinoLiveWinners"></div>
+                </section>
+
+                <section class="casino-rain">
+                    <div class="casino-section-head">
+                        <h3><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>Rain &amp; Tips</h3>
+                    </div>
+                    <div class="casino-rain-grid">
+                        <button id="joinRainBtn"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>Join Rain</button>
+                        <button id="claimRainBtn"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>Claim Rain</button>
+                        <button id="sendTipBtn"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-send"></use></svg>Send Tip</button>
+                    </div>
+                </section>
+
+                <section class="casino-leaderboard">
+                    <div class="casino-section-head">
+                        <h3><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>Leaderboard</h3>
+                        <span>Top 100</span>
+                    </div>
+                    <div id="casinoLeaderboardTop3"></div>
+                    <div id="casinoLeaderboard"></div>
+                </section>
+
+                <section class="casino-bigwins">
+                    <div class="casino-section-head">
+                        <h3><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>Big Wins</h3>
+                    </div>
+                    <div id="casinoBigWinStats"></div>
+                    <div id="bigWinsTrack"></div>
+                </section>
+
+            </div>
+        </section>
+    </main>
+
+    <nav aria-label="Primary navigation" class="mobile-nav">
+        <a class="nav-btn" data-view="wallet" href="/index.html"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-wallet"></use></svg><span aria-hidden="true" class="sidebar-icon" data-bx-icon="home"></span><span>Wallet</span></a>
+        <a class="nav-btn" data-view="market" href="/pages/market.html"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-market"></use></svg><span aria-hidden="true" class="sidebar-icon" data-bx-icon="market"></span><span>Market</span></a>
+        <a class="nav-btn" data-view="casino" href="/pages/casino.html"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-casino"></use></svg><span aria-hidden="true" class="sidebar-icon" data-bx-icon="casino"></span><span>Casino</span></a>
+        <a class="nav-btn" data-view="mining" href="/pages/mining.html"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-mining"></use></svg><span aria-hidden="true" class="sidebar-icon" data-bx-icon="mining"></span><span>Mining</span></a>
+        <a class="nav-btn" data-view="mint" href="/pages/mint.html"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-mint"></use></svg><span aria-hidden="true" class="sidebar-glyph" data-bx-icon="mint"></span><span>Mint</span></a>
+    </nav>
+
+    <div class="auth auth-overlay hidden" id="authOverlay">
+        <div class="auth-backdrop"></div>
+
+        <section class="auth-shell">
+            <div class="auth-left">
+                <div class="auth-brand">
+                    <img alt="Bloxio" src="/assets/images/branding/logo.png"/>
+                    <h1 id="authTitle"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg> Welcome To BLOXIO</h1>
+                    <p>Enterprise Web3 Exchange &bull; Casino &bull; Mining &bull; Wallet</p>
+                </div>
+
+                <div class="auth-metrics">
+                    <div class="auth-metric"><strong>100K+</strong><span>Users</span></div>
+                    <div class="auth-metric"><strong>24/7</strong><span>Markets</span></div>
+                    <div class="auth-metric"><strong>BX</strong><span>Ecosystem</span></div>
+                </div>
+            </div>
+
+            <div class="auth-right">
+                <div class="auth-card">
+
+                    <div class="auth-topbar">
+                        <button class="auth-tab active" id="loginBtn" type="button"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-lock"></use></svg>Login</button>
+                        <button class="auth-tab" id="registerBtn" type="button"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>Register</button>
+                    </div>
+
+                    <div aria-live="polite" class="auth-error" id="authError" role="alert"></div>
+
+                    <div class="auth-box" id="loginBox">
+                        <form id="loginForm" novalidate="">
+                            <div class="auth-field">
+                                <label><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-mail"></use></svg>Email</label>
+                                <input autocomplete="email" id="loginEmail" placeholder="name@example.com" required="" type="email"/>
+                            </div>
+
+                            <div class="auth-field">
+                                <label><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-lock"></use></svg>Password</label>
+                                <input autocomplete="current-password" id="loginPassword" placeholder="••••••••" required="" type="password"/>
+                            </div>
+
+                            <div class="auth-row">
+                                <label class="remember-box">
+                                    <svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-user"></use></svg>
+                                    <input id="rememberDevice" type="checkbox"/>
+                                    <span>Remember Device</span>
+                                </label>
+                                <button class="auth-link" type="button"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-lock"></use></svg>Forgot Password</button>
+                            </div>
+
+                            <button class="auth-submit" type="submit"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-lock"></use></svg>Login Securely</button>
+                        </form>
+                    </div>
+
+                    <div class="auth-box hidden" id="registerBox">
+                        <form id="registerForm" novalidate="">
+                            <div class="auth-grid">
+                                <div class="auth-field">
+                                    <label><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-mail"></use></svg>Email</label>
+                                    <input id="registerEmail" placeholder="Email" required="" type="email"/>
+                                </div>
+
+                                <div class="auth-field">
+                                    <label><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-phone"></use></svg>Phone</label>
+                                    <input id="registerPhone" placeholder="+1" required="" type="tel"/>
+                                </div>
+                            </div>
+
+                            <div class="auth-field">
+                                <label><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-lock"></use></svg>Password</label>
+                                <input id="registerPassword" placeholder="Password" required="" type="password"/>
+                            </div>
+
+                            <div class="auth-field">
+                                <label><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-lock"></use></svg>Confirm Password</label>
+                                <input id="registerConfirm" placeholder="Confirm Password" required="" type="password"/>
+                            </div>
+
+                            <div class="auth-field">
+                                <label><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-user"></use></svg>Invite Code</label>
+                                <input id="inviteCode" placeholder="Optional" type="text"/>
+                            </div>
+
+                            <label class="terms-box">
+                                <svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-user"></use></svg>
+                                <input id="agreeTerms" required="" type="checkbox"/>
+                                <span>Accept Terms &amp; Privacy</span>
+                            </label>
+
+                            <button class="auth-submit" type="submit"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-user"></use></svg>Create Account</button>
+                        </form>
+                    </div>
+
+                    <div class="auth-footer">
+                        <p id="switchText">Need account?</p>
+                        <button class="auth-switch" id="toggleAuth" type="button"><svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>Register</button>
+                    </div>
+
+                    <div class="auth-security">
+                        <div>Encrypted</div>
+                        <div>2FA Ready</div>
+                        <div>PWA Secure</div>
+                    </div>
+
+                </div>
+            </div>
+
+            <button aria-label="Close" class="auth-close" id="authClose" type="button">
+                <svg aria-hidden="true" class="bxi"><use href="/assets/icons/sprite.svg#i-sparkles"></use></svg>X
+            </button>
+        </section>
+    </div>
+
+    <footer class="legal-footer">
+        <div class="footer-socials">
+            <a href="/terms.html">Terms</a>
+            <a href="/privacy.html">Privacy</a>
+            <a href="/risk.html">Risk</a>
+        </div>
+        <p>&copy; 2026 BLOXIO</p>
+    </footer>
+
+</div>
+
+<audio id="snd-click" preload="auto" src="/assets/sounds/click.mp3"></audio>
+<audio id="snd-success" preload="auto" src="/assets/sounds/success.mp3"></audio>
+<audio id="snd-notification" preload="auto" src="/assets/sounds/notification.mp3"></audio>
+
+<script src="/vendor/pixi.js"></script>
+<script src="/vendor/gsap.min.js"></script>
+<script src="/vendor/howler.min.js"></script>
+<script src="/vendor/chart.games.js"></script>
+<script src="/vendor/socket.io.min.js"></script>
+
+<script src="/core/language.js"></script>
+<script src="/core/translator.js"></script>
+<script src="/core/rtl.js"></script>
+
+<script src="/bx/auth.js"></script>
+<script src="/bx/core.js"></script>
+<script src="/bx/state.js"></script>
+<script src="/bx/services/api.js"></script>
+<script src="/bx/services/ws.js"></script>
+<script src="/bx/pages.js"></script>
+<script src="/bx/main.js"></script>
+
+<script src="/core/auto-i18n.js"></script>
+<script src="/bx/casino/casino.js" type="module"></script>
+
+</body>
+</html>
