@@ -11,6 +11,22 @@
   --bx-color-surface-raised: #142622;
   --bx-color-surface-hover: #19332D;
   --bx-color-border: #2A3B38;
+  
+  /* ✅ إضافات حرجة (كانت مفقودة وتسبب مشاكل الأزرار) */
+  --bx-border: var(--bx-color-border);
+  --bx-border-strong: #42605a;
+  --bx-input-bg: #0b2b24;
+  --bx-input-border: #2a4941;
+  --bx-placeholder: #71847e;
+  --bx-focus: #00e5ff;
+  --bx-accent: #00e5ff;
+  --bx-surface: #0b2b24;
+  --bx-surface-2: #12352e;
+  --bx-text: #e8f2ef;
+  --bx-muted: #8a9a96;
+  --bx-danger: #ff6675;
+  --bx-warning: #f3bd54;
+  --bx-success: #35d49a;
 
   /* Text */
   --bx-color-text: #E8F0EE;
@@ -91,4 +107,4 @@
     --bx-duration-fast: 0ms;
     --bx-duration-normal: 0ms;
   }
-}
+   }
