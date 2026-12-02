@@ -1,36 +1,80 @@
-/* Bloxio shared buttons — selectors verified against supplied HTML */
-:where(button, input[type="button"], input[type="submit"], input[type="reset"], [role="button"]) { font: inherit; }
+/* Bloxio shared buttons */
+:where(button, input[type="button"], input[type="submit"], input[type="reset"], [role="button"]) {
+  font: inherit;
+}
+
 :where(.btn, .header-btn, .nav-btn, .auth-submit, .wallet-home-action, .profile-action-link,
        .p2p-crypto-btn, .p2p-method-chip, .p2p-section-tab, .p2p-side-button,
        .casino-filter-btn, .market-mobile-tab, .chart-time, .trade-tab, .wallet-filter,
        .reward-filter, .wallet-panel-close) {
-  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
-  min-width: 0; min-height: 38px; padding: .58rem .85rem;
-  border: 1px solid var(--bx-border, #2a3b38); border-radius: var(--bx-radius-md, 10px);
-  background: var(--bx-surface-2, #12352e); color: var(--bx-text, #e8f2ef);
-  font: inherit; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer;
-  transition: background-color .16s ease, border-color .16s ease, color .16s ease, opacity .16s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-width: 0;
+  min-height: 38px;
+  padding: .58rem .85rem;
+  border: 1px solid var(--bx-border, #2a3b38);
+  border-radius: var(--bx-radius-md, 10px);
+  background: var(--bx-surface-2, #12352e);
+  color: var(--bx-text, #e8f2ef);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
 }
+
 :where(.btn, .header-btn, .nav-btn, .auth-submit, .wallet-home-action,
        .profile-action-link, .p2p-crypto-btn, .p2p-method-chip, .p2p-section-tab,
        .p2p-side-button, .casino-filter-btn, .market-mobile-tab, .chart-time,
        .trade-tab, .wallet-filter, .reward-filter, .wallet-panel-close):hover {
   border-color: var(--bx-border-strong, #42605a);
 }
+
 :where(.btn, .header-btn, .nav-btn, .auth-submit, .wallet-home-action,
        .profile-action-link, .p2p-crypto-btn, .p2p-method-chip, .p2p-section-tab,
        .p2p-side-button, .casino-filter-btn, .market-mobile-tab, .chart-time,
        .trade-tab, .wallet-filter, .reward-filter):focus-visible {
-  outline: 2px solid var(--bx-focus, #00e5ff); outline-offset: 2px;
+  outline: 2px solid var(--bx-focus, #00e5ff);
+  outline-offset: 2px;
 }
+
 :where(.btn, .header-btn, .auth-submit).primary,
 :where(.btn, .header-btn, .auth-submit).btn-primary {
-  border-color: transparent; background: var(--bx-accent, #00e5ff); color: #061a17;
+  border-color: transparent;
+  background: var(--bx-accent, #00e5ff);
+  color: #061a17;
 }
-:where(.btn, .header-btn, .auth-submit).secondary { background: var(--bx-surface-2, #12352e); color: var(--bx-text, #e8f2ef); }
+
+:where(.btn, .header-btn, .auth-submit).secondary {
+  background: var(--bx-surface-2, #12352e);
+  color: var(--bx-text, #e8f2ef);
+}
+
 :where(.nav-btn, .chart-time, .trade-tab, .wallet-filter, .reward-filter, .casino-filter-btn, .market-mobile-tab).active,
 :where(.p2p-crypto-btn, .p2p-method-chip, .p2p-section-tab).active {
-  border-color: var(--bx-accent, #00e5ff); color: var(--bx-accent, #00e5ff);
+  border-color: var(--bx-accent, #00e5ff);
+  color: var(--bx-accent, #00e5ff);
 }
+
 :where(button, .btn, .header-btn, .nav-btn, .auth-submit):disabled,
-:where(button, .btn, .header-btn, .nav-btn, .auth-submit)[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+:where(button, .btn, .header-btn, .nav-btn, .auth-submit)[aria-disabled="true"] {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* إصلاح أزرار لوحة (Deposit/Withdraw) */
+.wallet-panel .btn.primary,
+.wallet-panel .btn.secondary {
+  width: 100%;
+  padding: 12px;
+  font-size: 14px;
+}
+
+@media (max-width: 767px) {
+  .wallet-home-action {
+    min-height: 70px;
+  }
+}
