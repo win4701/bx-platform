@@ -1,5 +1,4 @@
-/* Bloxio Responsive Layer — Mobile
-   Target: phones, including narrow Android screens. */
+/* Bloxio Responsive Layer — Mobile (≤ 767px) */
 
 @media (max-width: 767.98px) {
   :root {
@@ -7,290 +6,223 @@
     --bx-section-gap: 14px;
   }
 
-  html {
-    min-width: 320px;
-    -webkit-text-size-adjust: 100%;
-    text-size-adjust: 100%;
-  }
-
-  body {
+  html, body {
     min-width: 320px;
     overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
   }
 
-  *,
-  *::before,
-  *::after {
-    min-width: 0;
+  *, *::before, *::after { min-width: 0; box-sizing: border-box; }
+
+  /* 1. الحاوية الرئيسية */
+  .app-container, .page-container, .main-content {
+    width: 100% !important;
+    padding: 14px !important;
+    padding-bottom: 90px !important; /* مساحة لشريط التنقل السفلي */
+    margin: 0 !important;
   }
 
-  .page-container,
-  .page-content,
-  .main-content,
-  .app-main {
-    width: calc(100% - (var(--bx-page-gutter) * 2));
-    max-width: 100%;
-    margin-inline: auto;
-    padding-inline: 0;
-  }
-
-  .app-header,
-  .enterprise-header {
-    width: 100%;
-    gap: 8px;
-    padding-inline: var(--bx-page-gutter);
-  }
-
-  .header-center {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  .header-center > * {
-    max-width: 100%;
-  }
-
-  .header-more-menu,
-  .header-more-dropdown {
-    max-width: min(92vw, 360px);
-  }
-
-  .sidebar,
-  .app-sidebar,
-  .enterprise-sidebar {
-    max-width: 100%;
-  }
-
-  .wallet-panel-grid,
-  .market-dashboard-grid,
-  .trade-layout,
-  .casino-dashboard-grid,
-  .mining-dashboard-grid,
-  .profile-layout,
-  .settings-layout,
-  .auth-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--bx-section-gap);
-  }
-
-  .wallet-panel,
-  .market-card,
-  .bx-trade-panel,
-  .enterprise-card,
-  .profile-card,
-  .mint-panel,
-  .auth-card,
-  .auth-box {
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-  }
-
-  .wallet-section-head,
-  .bx-panel-heading,
-  .casino-section-head,
-  .reward-section-head,
-  .profile-card-head {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .wallet-panel-grid > *,
-  .market-dashboard-grid > *,
-  .trade-layout > *,
-  .casino-dashboard-grid > *,
-  .mining-dashboard-grid > *,
-  .profile-layout > *,
-  .settings-layout > * {
-    grid-column: 1 / -1;
-  }
-
-  .market-table,
-  .orders-table,
-  .transaction-table,
-  .table-responsive,
-  .market-list,
-  .trade-order-list {
-    width: 100%;
-    max-width: 100%;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  table {
-    max-width: 100%;
-  }
-
-  input,
-  select,
-  textarea,
-  button {
-    max-width: 100%;
-    font: inherit;
-  }
-
-  .auth-field,
-  .field,
-  .wallet-input,
-  .market-input,
-  .bx-trade-field {
-    width: 100%;
-    min-width: 0;
-  }
-
-  .field-row,
-  .p2p-express-field-row {
-    flex-wrap: wrap;
-  }
-
-  .bx-token-icon,
-  .bx-token-icon img,
-  .p2p-token-icon,
-  .p2p-token-icon img {
-    width: 24px;
-    height: 24px;
-    min-width: 24px;
-    min-height: 24px;
-    max-width: 24px;
-    max-height: 24px;
-    object-fit: contain;
-  }
-
-  .bxs-swap-entry,
-  .bxs-swap-picker,
-  .bxs-swap-token {
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  .bxs-swap-options {
-    max-width: 100%;
-    overflow-x: auto;
-  }
-
-  .chart-container,
-  .trade-chart,
-  .market-chart,
-  canvas,
-  svg {
-    max-width: 100%;
-  }
-
-  .chart-container,
-  .trade-chart,
-  .market-chart {
-    overflow: hidden;
-  }
-
-  .p2p-bottom-sheet {
-    width: 100%;
-    max-width: 100%;
-    border-radius: 18px 18px 0 0;
-  }
-
-  .p2p-modal-backdrop {
-    align-items: end;
-  }
-
-  .auth-background,
-  .bg-poster,
-  .bg-video {
-    max-width: 100%;
-  }
-
-  .auth-card,
-  .auth-box {
-    margin-inline: auto;
-  }
-
-  .auth-layout {
-    padding-inline: var(--bx-page-gutter);
-  }
-}
-
-@media (max-width: 420px) {
-  :root {
-    --bx-page-gutter: 12px;
-    --bx-section-gap: 12px;
-  }
-
-  .app-header,
-  .enterprise-header {
-    gap: 6px;
-  }
-
-  .enterprise-brand,
-  .brand-text-img {
-    max-width: 132px;
-  }
-
-  .header-btn,
-  .nav-btn,
-  .btn {
-    white-space: nowrap;
-  }
-
-  .wallet-panel-head,
-  .trade-head {
-    flex-wrap: wrap;
-  }
-
-  .market-mobile-tab,
-  .trade-tab,
-  .auth-tab {
-    max-width: 100%;
-  }
-}
-
-@media (max-width: 767px) {
-  /* تأمين الهيدر */
-  .app-header {
+  /* 2. الهيدر العلوي (إصلاح جذري للتكدس) */
+  .app-header, .enterprise-header {
     display: flex !important;
     flex-direction: row !important;
     justify-content: space-between !important;
     align-items: center !important;
-    padding: 10px 14px !important;
-    height: auto !important;
-    gap: 8px !important;
+    height: 60px !important;
+    padding: 0 14px !important;
+    gap: 10px !important;
+    width: 100% !important;
+    overflow: hidden !important;
   }
+
+  /* إخفاء كل شيء مزدحم في الهيدر */
   .header-center,
+  .header-more-menu-wrap,
   .system-status,
-  .header-more-menu-wrap { display: none !important; }
-
-  /* تأمين الشريط السفلي */
-  .mobile-nav {
-    display: grid !important;
-    grid-template-columns: repeat(5, 1fr) !important;
-    position: fixed !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    padding: 8px 0 max(8px, env(safe-area-inset-bottom)) !important;
-    background: #0b1020 !important;
-    z-index: 999 !important;
+  .locale-box {
+    display: none !important;
   }
-  .desktop-sidebar { display: none !important; }
 
-  /* تأمين كروت المحفظة */
+  /* الشعار */
+  .enterprise-brand { display: flex !important; align-items: center !important; gap: 6px !important; }
+  .brand-icon { height: 28px !important; width: auto !important; }
+  .brand-text-img { height: 18px !important; width: auto !important; }
+
+  /* أزرار الدخول والتسجيل */
+  .auth-toolbar { display: flex !important; gap: 6px !important; }
+  .header-btn {
+    padding: 6px 10px !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+    border-radius: 8px !important;
+  }
+
+  /* 3. بطاقة الرصيد */
+  .wallet-balance-card {
+    padding: 16px !important;
+    border-radius: 14px !important;
+    background: rgba(255, 255, 255, 0.03) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    margin-bottom: 14px !important;
+  }
+  .wallet-balance-card h1 { font-size: 1.8rem !important; margin: 10px 0 !important; }
+  .wallet-balance-topline { font-size: 11px !important; }
+
+  /* 4. أزرار الإجراءات السريعة (Receive, Send, Swap, P2P) */
   .wallet-home-actions {
     display: grid !important;
     grid-template-columns: repeat(2, 1fr) !important;
     gap: 10px !important;
+    margin-bottom: 18px !important;
   }
-  .wallet-assets-grid {
-    grid-template-columns: 1fr !important;
+  .wallet-home-action {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    padding: 14px 8px !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 12px !important;
+    color: #fff !important;
+    font-size: 12px !important;
   }
-  .wallet-balance-card h1 {
-    font-size: 1.5rem !important;
+  .wallet-home-action .bxi { width: 22px !important; height: 22px !important; color: #00e0ff !important; }
+  .wallet-home-action span { white-space: nowrap !important; }
+
+  /* 5. شبكة العملات (Assets Grid) - إصلاح المربعات الرمادية */
+  .wallet-assets-grid, #walletAssetsContainer {
+    display: grid !important;
+    grid-template-columns: 1fr !important; /* عمود واحد على الهاتف */
+    gap: 8px !important;
   }
 
-  /* إخفاء النصوص الشرطية الطويلة */
-  .bxs-swap-disclaimer,
-  .wallet-status p {
+  /* كارت العملة - إصلاح الأيقونة العملاقة */
+  .wallet-asset-card, .wallet-assets-grid > div {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 10px 14px !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 12px !important;
+    gap: 10px !important;
+    min-height: 60px !important;
+  }
+
+  /* تحديد حجم أيقونة العملة بدقة (كانت تظهر 128px) */
+  .wallet-asset-card img, .wallet-assets-grid > div img,
+  .bx-token-icon, .bx-token-icon img,
+  .p2p-token-icon, .p2p-token-icon img {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    max-width: 32px !important;
+    border-radius: 50% !important;
+    object-fit: contain !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* نصوص العملة */
+  .wallet-asset-card span, .wallet-asset-card strong {
+    font-size: 13px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  /* 6. البحث والفلاتر */
+  .wallet-assets-head {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    margin-bottom: 12px !important;
+  }
+  .wallet-assets-head input {
+    width: 100% !important;
+    padding: 10px 14px !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 10px !important;
+    color: #fff !important;
+  }
+  .wallet-filters {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    margin-bottom: 16px !important;
+  }
+  .wallet-filter {
+    padding: 6px 12px !important;
     font-size: 12px !important;
-    line-height: 1.4 !important;
+    border-radius: 8px !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    color: #8b95b3 !important;
+  }
+  .wallet-filter.active {
+    background: rgba(0, 224, 255, 0.1) !important;
+    color: #00e0ff !important;
+    border-color: #00e0ff !important;
+  }
+
+  /* 7. اللوحات (Deposit, Withdraw, Transfer) */
+  .wallet-panel {
+    padding: 14px !important;
+    border-radius: 14px !important;
+    background: rgba(255, 255, 255, 0.03) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    margin-bottom: 14px !important;
+  }
+  .wallet-panel-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+  }
+  .wallet-panel select, .wallet-input {
+    width: 100% !important;
+    padding: 10px !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 10px !important;
+    color: #fff !important;
+  }
+
+  /* 8. الشريط السفلي (Mobile Nav) - ظهور وتنسيق */
+  .mobile-nav {
+    display: flex !important;
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: 64px !important;
+    background: #05070d !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+    z-index: 9999 !important;
+    justify-content: space-around !important;
+    align-items: center !important;
+    padding-bottom: env(safe-area-inset-bottom) !important;
+  }
+  .mobile-nav .nav-btn {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 4px !important;
+    font-size: 11px !important;
+    color: #8b95b3 !important;
+    flex: 1 !important;
+    padding: 6px 0 !important;
+  }
+  .mobile-nav .nav-btn.active { color: #00e0ff !important; }
+  .mobile-nav .bxi { width: 20px !important; height: 20px !important; }
+
+  /* إخفاء القائمة الجانبية */
+  .desktop-sidebar { display: none !important; }
+
+  /* 9. إخفاء الأزرار المكررة (التي تظهر في الـ Auth على الموبايل) */
+  .auth-toolbar .header-btn.secondary {
+    display: none !important; /* إخفاء زر Login الثانوي إذا كان مكرراً */
   }
 }
