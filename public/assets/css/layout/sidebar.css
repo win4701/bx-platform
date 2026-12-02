@@ -29,9 +29,9 @@
   border: 1px solid transparent;
   border-radius: var(--bx-radius-md);
   transition:
-    color var(--bx-duration-fast) var(--bx-ease-standard),
-    background var(--bx-duration-fast) var(--bx-ease-standard),
-    border-color var(--bx-duration-fast) var(--bx-ease-standard);
+    color var(--bx-duration-fast, .2s) var(--bx-ease-standard, ease),
+    background var(--bx-duration-fast, .2s) var(--bx-ease-standard, ease),
+    border-color var(--bx-duration-fast, .2s) var(--bx-ease-standard, ease);
 }
 
 :where(.desktop-sidebar, .app-sidebar) > a:hover,
@@ -43,9 +43,15 @@
 :where(.desktop-sidebar, .app-sidebar) > a.active,
 :where(.desktop-sidebar, .app-sidebar) > a[aria-current="page"],
 :where(.desktop-sidebar, .app-sidebar) .sidebar-link.active {
-  color: var(--bx-color-accent);
-  background: var(--bx-color-accent-soft);
-  border-color: rgb(0 229 255 / 22%);
+  color: var(--bx-color-accent, #00e0ff);
+  background: rgba(0, 224, 255, 0.08);
+  border-color: rgba(0, 229, 255, 0.22);
+}
+
+:where(.desktop-sidebar, .app-sidebar) > a .bxi {
+  width: 20px !important;
+  height: 20px !important;
+  flex: 0 0 auto;
 }
 
 :where(.sidebar-icon, .sidebar-glyph, .sidebar-label) {
@@ -55,8 +61,15 @@
 .sidebar-label {
   padding: var(--bx-space-2) var(--bx-space-3);
   color: var(--bx-color-text-subtle);
-  font-size: var(--bx-text-xs);
+  font-size: var(--bx-text-xs, 11px);
   font-weight: 650;
   letter-spacing: .08em;
   text-transform: uppercase;
 }
+
+/* ===== إخفاء القائمة الجانبية بالقوة على الشاشات الصغيرة والمتوسطة ===== */
+@media (max-width: 1023px) {
+  :where(.desktop-sidebar, .app-sidebar) {
+    display: none !important;
+  }
+        }
