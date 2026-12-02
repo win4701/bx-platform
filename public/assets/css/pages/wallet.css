@@ -1,33 +1,37 @@
-
 /* Bloxio page layer — scoped; relies on core/layout/components for shared primitives */
 body[data-page="wallet"] {
   --page-accent: var(--accent, #00e0ff);
   --page-bg: var(--surface, #0b1718);
-  --page-panel: var(--surface-2, rgba(12, 30, 31, .82));
-  --page-border: var(--border, rgba(138, 154, 150, .18));
+  --page-panel: var(--surface-2, rgba(12, 30, 31, 0.82));
+  --page-border: var(--border, rgba(138, 154, 150, 0.18));
   --page-muted: var(--text-muted, #8a9a96);
   color: var(--text-primary, #e8f4f2);
 }
+
 body[data-page="wallet"] main,
 body[data-page="wallet"] .page-content,
 body[data-page="wallet"] .content-area {
   min-width: 0;
   width: 100%;
 }
+
 body[data-page="wallet"] img,
 body[data-page="wallet"] svg {
   max-width: 100%;
 }
+
 body[data-page="wallet"] button,
 body[data-page="wallet"] input,
 body[data-page="wallet"] select,
 body[data-page="wallet"] textarea {
   font: inherit;
 }
+
 body[data-page="wallet"] :focus-visible {
   outline: 2px solid var(--page-accent);
   outline-offset: 3px;
 }
+
 @media (max-width: 760px) {
   body[data-page="wallet"] .page-content,
   body[data-page="wallet"] main,
@@ -37,20 +41,299 @@ body[data-page="wallet"] :focus-visible {
   }
 }
 
-/* Page-specific rules */
+/* ======================================================
+   Page-specific rules — Wallet Layout (الأساسية والمفقودة)
+   ====================================================== */
+
+/* اللوحات الداخلية */
 body[data-page="wallet"] .wallet-panel,
 body[data-page="wallet"] .bx-index-card,
 body[data-page="wallet"] .wallet-card {
-  min-width: 0; border: 1px solid var(--page-border); border-radius: 18px;
-  background: var(--page-panel); box-shadow: 0 14px 40px rgba(0,0,0,.16);
+  min-width: 0;
+  border: 1px solid var(--page-border);
+  border-radius: 18px;
+  background: var(--page-panel);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.16);
 }
-body[data-page="wallet"] .wallet-panel { padding: clamp(14px,2vw,22px); }
-body[data-page="wallet"] .bx-index-card { padding: 16px; overflow: hidden; }
+
+body[data-page="wallet"] .wallet-panel {
+  padding: clamp(14px, 2vw, 22px);
+}
+
+body[data-page="wallet"] .bx-index-card {
+  padding: 16px;
+  overflow: hidden;
+}
+
 body[data-page="wallet"] .wallet-input,
-body[data-page="wallet"] .market-input { width: 100%; min-width: 0; }
-body[data-page="wallet"] .bx-token-icon,
-body[data-page="wallet"] .bx-token-icon img { width: 28px; height: 28px; min-width: 28px; max-width: 28px; object-fit: contain; border-radius: 50%; }
-@media(max-width:760px) {
- body[data-page="wallet"] .bx-token-icon,
- body[data-page="wallet"] .bx-token-icon img { width:24px;height:24px;min-width:24px;max-width:24px; }
+body[data-page="wallet"] .market-input {
+  width: 100%;
+  min-width: 0;
 }
+
+/* ======================================================
+   بطاقة الرصيد الرئيسية (Balance Card)
+   ====================================================== */
+body[data-page="wallet"] .wallet-overview {
+  margin-bottom: 20px;
+}
+
+body[data-page="wallet"] .wallet-balance-card {
+  padding: 22px;
+  border: 1px solid var(--page-border);
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(0, 224, 255, 0.06), rgba(0, 128, 255, 0.03));
+  color: var(--text-primary, #e8f4f2);
+}
+
+body[data-page="wallet"] .wallet-balance-topline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--page-muted);
+  text-transform: uppercase;
+}
+
+body[data-page="wallet"] .wallet-balance-card h1 {
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  font-weight: 700;
+  margin: 12px 0;
+  color: #ffffff;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+body[data-page="wallet"] .wallet-balance-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: var(--page-muted);
+}
+
+body[data-page="wallet"] .wallet-balance-foot #walletPnL {
+  color: var(--bx-success, #35d49a);
+}
+
+/* ======================================================
+   أزرار الإجراءات السريعة (Receive / Send / Swap / P2P)
+   ====================================================== */
+body[data-page="wallet"] .wallet-home-actions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+body[data-page="wallet"] .wallet-home-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 8px;
+  background: var(--page-panel);
+  border: 1px solid var(--page-border);
+  border-radius: 12px;
+  color: var(--text-primary, #e8f4f2);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  overflow: hidden;
+}
+
+body[data-page="wallet"] .wallet-home-action:hover {
+  border-color: var(--page-accent);
+  color: var(--page-accent);
+}
+
+body[data-page="wallet"] .wallet-home-action .bxi {
+  width: 22px;
+  height: 22px;
+  color: var(--page-accent);
+}
+
+body[data-page="wallet"] .wallet-home-action span {
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  body[data-page="wallet"] .wallet-home-actions {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ======================================================
+   شبكة العملات (Assets Grid)
+   ====================================================== */
+body[data-page="wallet"] .wallet-assets-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+body[data-page="wallet"] .wallet-assets-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+body[data-page="wallet"] .wallet-assets-head input {
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--page-panel);
+  border: 1px solid var(--page-border);
+  border-radius: 10px;
+  color: var(--text-primary);
+}
+
+body[data-page="wallet"] .wallet-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+body[data-page="wallet"] .wallet-filter {
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--page-panel);
+  border: 1px solid var(--page-border);
+  color: var(--page-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+body[data-page="wallet"] .wallet-filter.active {
+  background: rgba(0, 224, 255, 0.1);
+  color: var(--page-accent);
+  border-color: var(--page-accent);
+}
+
+body[data-page="wallet"] .wallet-assets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+body[data-page="wallet"] .wallet-asset-card,
+body[data-page="wallet"] .wallet-assets-grid > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--page-panel);
+  border: 1px solid var(--page-border);
+  border-radius: 12px;
+  color: var(--text-primary);
+  min-height: 60px;
+  transition: border-color 0.16s ease;
+}
+
+body[data-page="wallet"] .wallet-asset-card:hover {
+  border-color: var(--page-accent);
+}
+
+body[data-page="wallet"] .wallet-asset-card strong {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 480px) {
+  body[data-page="wallet"] .wallet-assets-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ======================================================
+   أيقونات العملات (حجم صارم)
+   ====================================================== */
+body[data-page="wallet"] .bx-token-icon,
+body[data-page="wallet"] .bx-token-icon img,
+body[data-page="wallet"] .wallet-assets-grid img,
+body[data-page="wallet"] .wallet-asset-card img {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  max-width: 32px;
+  object-fit: contain;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+@media (max-width: 760px) {
+  body[data-page="wallet"] .bx-token-icon,
+  body[data-page="wallet"] .bx-token-icon img,
+  body[data-page="wallet"] .wallet-assets-grid img,
+  body[data-page="wallet"] .wallet-asset-card img {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    max-width: 28px;
+  }
+}
+
+/* ======================================================
+   النشاط والتحليلات (Activity & Analytics)
+   ====================================================== */
+body[data-page="wallet"] .wallet-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+body[data-page="wallet"] .wallet-section-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+body[data-page="wallet"] .wallet-analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+body[data-page="wallet"] .wallet-analytics-card {
+  padding: 16px;
+  border: 1px solid var(--page-border);
+  border-radius: 14px;
+  background: var(--page-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+body[data-page="wallet"] .wallet-analytics-card canvas {
+  max-width: 100%;
+  height: auto;
+}
+
+/* ======================================================
+   حالة wallet-status (الرسائل التحذيرية)
+   ====================================================== */
+body[data-page="wallet"] .wallet-status {
+  padding: 10px 12px;
+  margin-top: 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--page-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  }
