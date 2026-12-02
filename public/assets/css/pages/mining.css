@@ -1,0 +1,209 @@
+/* Bloxio page layer — scoped */
+body[data-page="mining"] {
+  --page-accent: var(--accent, #00e0ff);
+  --page-bg: var(--surface, #0b1718);
+  --page-panel: var(--surface-2, rgba(12, 30, 31, 0.82));
+  --page-border: var(--border, rgba(138, 154, 150, 0.18));
+  --page-muted: var(--text-muted, #8a9a96);
+  color: var(--text-primary, #e8f4f2);
+}
+
+body[data-page="mining"] main,
+body[data-page="mining"] .page-content,
+body[data-page="mining"] .content-area {
+  min-width: 0;
+  width: 100%;
+}
+
+body[data-page="mining"] img,
+body[data-page="mining"] svg {
+  max-width: 100%;
+}
+
+body[data-page="mining"] button,
+body[data-page="mining"] input,
+body[data-page="mining"] select,
+body[data-page="mining"] textarea {
+  font: inherit;
+}
+
+body[data-page="mining"] :focus-visible {
+  outline: 2px solid var(--page-accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  body[data-page="mining"] .page-content,
+  body[data-page="mining"] main,
+  body[data-page="mining"] .content-area {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Page-specific rules */
+body[data-page="mining"] .mining-stat,
+body[data-page="mining"] .mining-active-row,
+body[data-page="mining"] .card {
+  min-width: 0;
+}
+
+body[data-page="mining"] .mining-active-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+body[data-page="mining"] .mining-hidden[hidden],
+body[data-page="mining"] .hidden[hidden] {
+  display: none !important;
+}
+
+body[data-page="mining"] .btn {
+  min-height: 40px;
+}
+
+/* ============================================================
+   ✅ إضافة حرجة: بطاقات خطط التعدين (Mining Plans)
+   هذه البطاقات تظهر عارية في صورتك الأولى
+   ============================================================ */
+
+body[data-page="mining"] .mining-plans-grid,
+body[data-page="mining"] .plans-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+body[data-page="mining"] .mining-plan-card,
+body[data-page="mining"] .plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  background: var(--page-panel);
+  border: 1px solid var(--page-border);
+  border-radius: 16px;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+body[data-page="mining"] .mining-plan-card:hover,
+body[data-page="mining"] .plan-card:hover {
+  border-color: var(--page-accent);
+  transform: translateY(-2px);
+}
+
+/* شارة الخطة (ENTRY / POPULAR / BOOST) */
+body[data-page="mining"] .plan-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  background: rgba(0, 224, 255, 0.1);
+  color: var(--page-accent);
+  border: 1px solid rgba(0, 224, 255, 0.3);
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  width: fit-content;
+}
+
+body[data-page="mining"] .plan-badge.featured,
+body[data-page="mining"] .plan-badge.popular {
+  background: rgba(255, 193, 7, 0.15);
+  color: #ffc107;
+  border-color: rgba(255, 193, 7, 0.4);
+}
+
+/* عنوان الخطة */
+body[data-page="mining"] .mining-plan-card h3,
+body[data-page="mining"] .mining-plan-card h4,
+body[data-page="mining"] .plan-card h3 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+/* وصف الخطة */
+body[data-page="mining"] .mining-plan-card p,
+body[data-page="mining"] .plan-card p {
+  font-size: 13px;
+  color: var(--page-muted);
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* تفاصيل الخطة (السعر، العائد، الدورة) */
+body[data-page="mining"] .plan-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--page-border);
+  border-bottom: 1px solid var(--page-border);
+}
+
+body[data-page="mining"] .plan-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+body[data-page="mining"] .plan-detail-label {
+  font-size: 11px;
+  color: var(--page-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+body[data-page="mining"] .plan-detail-value {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+body[data-page="mining"] .plan-detail-value.accent {
+  color: var(--page-accent);
+}
+
+/* زر اختيار الخطة */
+body[data-page="mining"] .plan-select-btn {
+  width: 100%;
+  padding: 12px;
+  background: transparent;
+  border: 1px solid var(--page-accent);
+  border-radius: 10px;
+  color: var(--page-accent);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+body[data-page="mining"] .plan-select-btn:hover {
+  background: var(--page-accent);
+  color: var(--bx-color-text-inverse, #061a17);
+}
+
+/* خطة مميزة */
+body[data-page="mining"] .mining-plan-card.featured,
+body[data-page="mining"] .plan-card.featured {
+  border-color: var(--page-accent);
+  box-shadow: 0 0 0 1px var(--page-accent), 0 8px 24px rgba(0, 224, 255, 0.15);
+}
+
+@media (max-width: 767px) {
+  body[data-page="mining"] .mining-plans-grid,
+  body[data-page="mining"] .plans-container {
+    grid-template-columns: 1fr;
+  }
+  body[data-page="mining"] .mining-plan-card,
+  body[data-page="mining"] .plan-card {
+    padding: 16px;
+  }
+  }

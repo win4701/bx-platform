@@ -1,0 +1,344 @@
+/* Bloxio page layer — Auth Overlay (يعمل بغض النظر عن data-page) */
+
+/* ============================================================
+   تنسيقات الطبقة الأساسية (Auth Overlay)
+   ============================================================ */
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--bx-z-modal, 900);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 4vw, 48px);
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.auth-overlay.hidden {
+  display: none !important;
+}
+
+.auth-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 26, 23, 0.85);
+  z-index: -1;
+}
+
+/* ============================================================
+   الحاوية الرئيسية (Shell)
+   ============================================================ */
+.auth-shell {
+  position: relative;
+  width: min(1120px, 100%);
+  max-height: 90vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 460px);
+  gap: clamp(24px, 5vw, 64px);
+  align-items: center;
+  background: var(--bx-color-surface, #0f1c1a);
+  border: 1px solid var(--bx-color-border, #2a3b38);
+  border-radius: 24px;
+  padding: clamp(24px, 4vw, 48px);
+  overflow: hidden;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4);
+}
+
+/* ============================================================
+   الجانب الأيسر (Brand Panel)
+   ============================================================ */
+.auth-left {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.auth-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-brand img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+
+.auth-brand h1,
+.auth-brand h2 {
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-weight: 700;
+  color: var(--bx-color-text, #e8f0ee);
+  margin: 0;
+}
+
+.auth-brand p {
+  color: var(--bx-color-text-muted, #a6b7b2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.auth-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.auth-metric {
+  text-align: center;
+  padding: 16px 12px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--bx-color-border, #2a3b38);
+  border-radius: 12px;
+}
+
+.auth-metric strong {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--bx-color-accent, #00e5ff);
+}
+
+.auth-metric span {
+  font-size: 12px;
+  color: var(--bx-color-text-muted, #a6b7b2);
+}
+
+/* ============================================================
+   الجانب الأيمن (Auth Card)
+   ============================================================ */
+.auth-right {
+  min-width: 0;
+}
+
+.auth-card {
+  width: 100%;
+  padding: clamp(20px, 3vw, 32px);
+  background: var(--bx-color-surface-raised, #142622);
+  border: 1px solid var(--bx-color-border, #2a3b38);
+  border-radius: 18px;
+}
+
+.auth-topbar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 20px;
+  padding: 4px;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 10px;
+}
+
+.auth-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  color: var(--bx-color-text-muted, #a6b7b2);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.auth-tab.active {
+  background: var(--bx-color-accent, #00e5ff);
+  color: var(--bx-color-text-inverse, #061a17);
+}
+
+/* ============================================================
+   الحقول (Fields)
+   ============================================================ */
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.auth-field label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bx-color-text-muted, #a6b7b2);
+}
+
+.auth-field label .bxi {
+  width: 14px;
+  height: 14px;
+}
+
+.auth-field input {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--bx-input-bg, #0b2b24);
+  border: 1px solid var(--bx-input-border, #2a4941);
+  border-radius: 10px;
+  color: var(--bx-color-text, #e8f0ee);
+  font-size: 14px;
+}
+
+.auth-field input:focus {
+  outline: none;
+  border-color: var(--bx-color-accent, #00e5ff);
+  box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.12);
+}
+
+.auth-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 12px 0;
+  font-size: 12px;
+}
+
+.remember-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--bx-color-text-muted, #a6b7b2);
+  cursor: pointer;
+}
+
+.auth-link {
+  color: var(--bx-color-accent, #00e5ff);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.auth-submit {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  background: var(--bx-color-accent, #00e5ff);
+  color: var(--bx-color-text-inverse, #061a17);
+  border: none;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.auth-submit:hover {
+  background: var(--bx-color-accent-hover, #36edff);
+}
+
+.auth-error {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: rgba(240, 107, 115, 0.1);
+  border: 1px solid rgba(240, 107, 115, 0.3);
+  border-radius: 8px;
+  color: var(--bx-color-danger, #f06b73);
+  font-size: 12px;
+}
+
+.auth-error:empty {
+  display: none;
+}
+
+.auth-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.auth-footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 12px;
+  color: var(--bx-color-text-muted, #a6b7b2);
+}
+
+.auth-switch {
+  color: var(--bx-color-accent, #00e5ff);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.auth-security {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--bx-color-border, #2a3b38);
+  font-size: 11px;
+  color: var(--bx-color-text-subtle, #7f938d);
+}
+
+.auth-security > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.auth-close {
+  position: absolute;
+  top: 16px;
+  inset-inline-end: 16px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--bx-color-border, #2a3b38);
+  border-radius: 50%;
+  color: var(--bx-color-text, #e8f0ee);
+  cursor: pointer;
+  z-index: 10;
+}
+
+.auth-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* ============================================================
+   الاستجابة (Responsive)
+   ============================================================ */
+@media (max-width: 900px) {
+  .auth-shell {
+    grid-template-columns: 1fr;
+    max-width: 520px;
+  }
+  .auth-left {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-shell {
+    padding: 20px 16px;
+    border-radius: 18px;
+    max-height: 95vh;
+    overflow-y: auto;
+  }
+  .auth-grid {
+    grid-template-columns: 1fr;
+  }
+  .auth-security {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+    }

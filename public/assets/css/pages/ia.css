@@ -1,0 +1,125 @@
+/* Bloxio page layer — scoped */
+body[data-page="ia"] {
+  --page-accent: var(--accent, #00e0ff);
+  --page-bg: var(--surface, #0b1718);
+  --page-panel: var(--surface-2, rgba(12, 30, 31, 0.82));
+  --page-border: var(--border, rgba(138, 154, 150, 0.18));
+  --page-muted: var(--text-muted, #8a9a96);
+  color: var(--text-primary, #e8f4f2);
+}
+
+body[data-page="ia"] main,
+body[data-page="ia"] .page-content,
+body[data-page="ia"] .content-area {
+  min-width: 0;
+  width: 100%;
+}
+
+body[data-page="ia"] img,
+body[data-page="ia"] svg {
+  max-width: 100%;
+}
+
+body[data-page="ia"] button,
+body[data-page="ia"] input,
+body[data-page="ia"] select,
+body[data-page="ia"] textarea {
+  font: inherit;
+}
+
+body[data-page="ia"] :focus-visible {
+  outline: 2px solid var(--page-accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  body[data-page="ia"] .page-content,
+  body[data-page="ia"] main,
+  body[data-page="ia"] .content-area {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Page-specific rules */
+body[data-page="ia"] .ia-capability,
+body[data-page="ia"] .ia-side-card {
+  min-width: 0;
+  border: 1px solid var(--page-border);
+  border-radius: 16px;
+  background: var(--page-panel);
+}
+
+body[data-page="ia"] .ia-capability {
+  padding: 16px;
+}
+
+body[data-page="ia"] .ia-cap-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+body[data-page="ia"] .ia-mode {
+  min-width: 0;
+}
+
+body[data-page="ia"] .ia-prompt-chip {
+  max-width: 100%;
+  white-space: normal;
+}
+
+body[data-page="ia"] .ia-orbit-ring {
+  pointer-events: none;
+}
+
+/* ✅ إضافة: شبكة القدرات */
+body[data-page="ia"] .ia-capabilities-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+/* ✅ إضافة: صندوق الإدخال (Prompt Box) */
+body[data-page="ia"] .ia-prompt-box {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  background: var(--page-panel);
+  border: 1px solid var(--page-border);
+  border-radius: 14px;
+  align-items: flex-end;
+}
+
+body[data-page="ia"] .ia-prompt-box textarea {
+  flex: 1;
+  min-height: 60px;
+  max-height: 200px;
+  resize: vertical;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-size: 14px;
+  padding: 8px;
+}
+
+body[data-page="ia"] .ia-prompt-box textarea:focus {
+  outline: none;
+}
+
+body[data-page="ia"] .ia-prompt-send {
+  padding: 10px 16px;
+  background: var(--page-accent);
+  color: var(--bx-color-text-inverse, #061a17);
+  border: none;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  body[data-page="ia"] .ia-capabilities-grid {
+    grid-template-columns: 1fr;
+  }
+  }

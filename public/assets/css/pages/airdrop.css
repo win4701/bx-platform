@@ -1,0 +1,185 @@
+/* Bloxio page layer — scoped */
+body[data-page="airdrop"] {
+  --page-accent: var(--accent, #00e0ff);
+  --page-bg: var(--surface, #0b1718);
+  --page-panel: var(--surface-2, rgba(12, 30, 31, 0.82));
+  --page-border: var(--border, rgba(138, 154, 150, 0.18));
+  --page-muted: var(--text-muted, #8a9a96);
+  color: var(--text-primary, #e8f4f2);
+}
+
+body[data-page="airdrop"] main,
+body[data-page="airdrop"] .page-content,
+body[data-page="airdrop"] .content-area {
+  min-width: 0;
+  width: 100%;
+}
+
+body[data-page="airdrop"] img,
+body[data-page="airdrop"] svg {
+  max-width: 100%;
+}
+
+body[data-page="airdrop"] button,
+body[data-page="airdrop"] input,
+body[data-page="airdrop"] select,
+body[data-page="airdrop"] textarea {
+  font: inherit;
+}
+
+body[data-page="airdrop"] :focus-visible {
+  outline: 2px solid var(--page-accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  body[data-page="airdrop"] .page-content,
+  body[data-page="airdrop"] main,
+  body[data-page="airdrop"] .content-area {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Page-specific rules */
+body[data-page="airdrop"] .enterprise-card {
+  min-width: 0;
+  border: 1px solid var(--page-border);
+  border-radius: 18px;
+  background: var(--page-panel);
+  overflow: hidden;
+}
+
+body[data-page="airdrop"] .enterprise-card .card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+body[data-page="airdrop"] .hero-stat {
+  min-width: 0;
+}
+
+body[data-page="airdrop"] .btn {
+  min-height: 40px;
+}
+
+/* ============================================================
+   ✅ إضافة: شبكة Airdrops
+   ============================================================ */
+body[data-page="airdrop"] .airdrop-grid,
+body[data-page="airdrop"] .airdrops-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+body[data-page="airdrop"] .airdrop-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  background: var(--page-panel);
+  border: 1px solid var(--page-border);
+  border-radius: 16px;
+  transition: border-color 0.2s ease;
+}
+
+body[data-page="airdrop"] .airdrop-card:hover {
+  border-color: var(--page-accent);
+}
+
+body[data-page="airdrop"] .airdrop-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+body[data-page="airdrop"] .airdrop-token {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+body[data-page="airdrop"] .airdrop-token img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: contain;
+}
+
+body[data-page="airdrop"] .airdrop-status {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 999px;
+  text-transform: uppercase;
+}
+
+body[data-page="airdrop"] .airdrop-status.live {
+  background: rgba(53, 201, 138, 0.15);
+  color: #35c98a;
+}
+
+body[data-page="airdrop"] .airdrop-status.ended {
+  background: rgba(240, 107, 115, 0.15);
+  color: #f06b73;
+}
+
+body[data-page="airdrop"] .airdrop-status.upcoming {
+  background: rgba(240, 184, 75, 0.15);
+  color: #f0b84b;
+}
+
+body[data-page="airdrop"] .airdrop-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--page-border);
+  border-bottom: 1px solid var(--page-border);
+}
+
+body[data-page="airdrop"] .airdrop-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+body[data-page="airdrop"] .airdrop-detail span {
+  font-size: 11px;
+  color: var(--page-muted);
+}
+
+body[data-page="airdrop"] .airdrop-detail strong {
+  font-size: 14px;
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+body[data-page="airdrop"] .airdrop-join-btn {
+  width: 100%;
+  padding: 12px;
+  background: var(--page-accent);
+  color: var(--bx-color-text-inverse, #061a17);
+  border: none;
+  border-radius: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+body[data-page="airdrop"] .airdrop-join-btn:disabled {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--page-muted);
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  body[data-page="airdrop"] .airdrop-grid,
+  body[data-page="airdrop"] .airdrops-container {
+    grid-template-columns: 1fr;
+  }
+  }
