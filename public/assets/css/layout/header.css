@@ -2,7 +2,7 @@
 :where(.app-header, .enterprise-header) {
   position: sticky;
   inset-block-start: 0;
-  z-index: var(--bx-z-sticky);
+  z-index: var(--bx-z-sticky, 100);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -42,8 +42,8 @@
 }
 
 :where(.brand-icon, .brand-logo) {
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2rem;
+  height: 2rem;
   flex: 0 0 auto;
   object-fit: contain;
 }
@@ -52,7 +52,7 @@
   display: block;
   width: auto;
   max-width: clamp(5rem, 10vw, 9rem);
-  max-height: 1.5rem;
+  max-height: 1.25rem;
   object-fit: contain;
 }
 
@@ -63,21 +63,34 @@
   min-width: 0;
 }
 
+/* ===== إصلاح جذري للهيدر على الموبايل ===== */
 @media (max-width: 767px) {
   :where(.app-header, .enterprise-header) {
-    gap: var(--bx-space-2);
-    padding-inline: var(--bx-space-3);
+    gap: 8px;
+    padding-inline: 14px;
+    height: 60px;
+    overflow: hidden;
   }
 
-  .header-center {
-    display: none;
+  /* إخفاء كل العناصر غير الضرورية على الموبايل */
+  .header-center,
+  .system-status,
+  .status-meta,
+  .header-more-menu-wrap,
+  .locale-box,
+  .header-more-menu {
+    display: none !important;
+  }
+
+  /* تصغير أزرار الدخول */
+  .header-btn {
+    padding: 6px 10px !important;
+    font-size: 11px !important;
+    white-space: nowrap;
   }
 
   .brand-text-img {
     max-width: 6rem;
-  }
-
-  .system-status {
-    display: none;
+    max-height: 1rem;
   }
 }
