@@ -11,11 +11,7 @@
 <link href="/manifest.json" rel="manifest"/>
 <link href="/assets/images/branding/logo.png" rel="icon"/>
 <!-- BLOXIO DESIGN SYSTEM -->
-<link href="/assets/css/base.css" rel="stylesheet"/>
-<link href="/assets/css/layout.css" rel="stylesheet"/>
-<link href="/assets/css/components.css" rel="stylesheet"/>
-<link href="/assets/css/pages.css" rel="stylesheet"/>
-<link href="/assets/css/responsive.css" rel="stylesheet"/>
+<link href="/assets/css/main.css" rel="stylesheet"/>
 
 </head>
 <body class="app-ready" data-motion="on" data-page="reward" data-sound="on" data-theme="dark" data-ui="enterprise">
@@ -27,16 +23,7 @@
 <div class="loader-progress-fill" id="loaderProgress"></div>
 </div>
 </div>
-<!-- BACKGROUND -->
-<video autoplay="" class="bg-video bg-ambient" loop="" muted="" playsinline="">
-<source src="/assets/v%C3%ADdeo/ambient.mp4" type="video/mp4"/>
-</video>
-<video autoplay="" class="bg-video bg-particles" loop="" muted="" playsinline="">
-<source src="/assets/v%C3%ADdeo/particles.mp4" type="video/mp4"/>
-</video>
-<video autoplay="" class="bg-video bg-grid" loop="" muted="" playsinline="">
-<source src="/assets/v%C3%ADdeo/grid-loop.mp4" type="video/mp4"/>
-</video>
+
 <div class="bg-layer"></div>
 <div class="grid-overlay"></div>
 <div class="ambient-glow"></div>
@@ -332,8 +319,6 @@
 <audio id="snd-click" preload="auto" src="/assets/sounds/click.mp3"></audio>
 <audio id="snd-success" preload="auto" src="/assets/sounds/success.mp3"></audio>
 <audio id="snd-notification" preload="auto" src="/assets/sounds/notification.mp3"></audio>
-<!-- BLOXIO CORE -->
-<!-- REWARD PAGE -->
 <!-- BLOXIO SCRIPT BOOTSTRAP: ordered shared dependencies -->
 <script src="/vendor/socket.io.min.js"></script>
 <script src="/core/language.js"></script>
@@ -344,11 +329,8 @@
 <script src="/bx/state.js"></script>
 <script src="/bx/services/api.js"></script>
 <script src="/bx/services/ws.js"></script>
-<script src="/bx/icon-manager.js"></script>
 <script src="/bx/pages.js"></script>
 <script src="/bx/main.js"></script>
 <script src="/core/auto-i18n.js"></script>
-<!-- Page-local behavior -->
-
 </body>
 </html>
