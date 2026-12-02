@@ -1,6 +1,4 @@
-/* BLOXIO CSS CORE — Reset
-   Normalize predictable sizing and browser defaults.
-*/
+/* BLOXIO CSS CORE — Reset */
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -10,6 +8,15 @@ html {
   text-size-adjust: 100%;
   scroll-behavior: smooth;
   tab-size: 4;
+  min-width: 320px;
+}
+
+body {
+  min-width: 320px;
+  /* ✅ إجبار منع التمرير الأفقي على الموبايل */
+  overflow-x: hidden;
+  /* ✅ منع القفزات على iOS */
+  -webkit-overflow-scrolling: touch;
 }
 
 body, h1, h2, h3, h4, h5, h6, p, figure, blockquote, dl, dd {
@@ -33,6 +40,7 @@ img, video {
 
 button, input, select, textarea {
   font: inherit;
+  max-width: 100%;
 }
 
 button, [type="button"], [type="reset"], [type="submit"] {
@@ -63,4 +71,17 @@ a {
 
 [hidden] {
   display: none !important;
+}
+
+/* ✅ تحسينات خاصة بالهواتف */
+@media (max-width: 767px) {
+  /* منع تكبير النص عند تدوير الشاشة */
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  
+  /* تحسين منطقة اللمس */
+  button, a, input, select {
+    touch-action: manipulation;
+  }
 }
