@@ -2,9 +2,9 @@
 :where(.app-container, #app, .page-container, main.app-main) {
   width: 100%;
   min-width: 0;
-  max-width: var(--bx-content-width);
+  max-width: var(--bx-content-width, 1440px);
   margin-inline: auto;
-  padding: var(--bx-space-6) var(--bx-page-gutter);
+  padding: var(--bx-space-6, 24px) var(--bx-page-gutter, 20px);
 }
 
 :where(.app-container, #app, .page-container) > section {
@@ -34,16 +34,19 @@
 
 @media (min-width: 768px) {
   :where(.app-container, #app, .page-container, main.app-main) {
-    padding-block: var(--bx-space-8);
+    padding-block: var(--bx-space-8, 32px);
   }
 }
 
-@media (max-width: 767px) {
+/* ===== تأمين مساحة الشريط السفلي على الموبايل ===== */
+@media (max-width: 1023px) {
   :where(.app-container, #app, .page-container, main.app-main) {
-    padding: var(--bx-space-4) var(--bx-space-3);
+    padding: var(--bx-space-4, 16px) var(--bx-space-3, 14px);
+    /* إضافة مساحة سفلية لمنع تداخل المحتوى مع الشريط السفلي */
+    padding-bottom: calc(80px + env(safe-area-inset-bottom)) !important;
   }
 
   :where(.page-header, .section-header) {
-    margin-block-end: var(--bx-space-4);
+    margin-block-end: var(--bx-space-4, 16px);
   }
 }
