@@ -244,3 +244,53 @@
     max-width: 100%;
   }
 }
+
+@media (max-width: 767px) {
+  /* تأمين الهيدر */
+  .app-header {
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    padding: 10px 14px !important;
+    height: auto !important;
+    gap: 8px !important;
+  }
+  .header-center,
+  .system-status,
+  .header-more-menu-wrap { display: none !important; }
+
+  /* تأمين الشريط السفلي */
+  .mobile-nav {
+    display: grid !important;
+    grid-template-columns: repeat(5, 1fr) !important;
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    padding: 8px 0 max(8px, env(safe-area-inset-bottom)) !important;
+    background: #0b1020 !important;
+    z-index: 999 !important;
+  }
+  .desktop-sidebar { display: none !important; }
+
+  /* تأمين كروت المحفظة */
+  .wallet-home-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
+  }
+  .wallet-assets-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .wallet-balance-card h1 {
+    font-size: 1.5rem !important;
+  }
+
+  /* إخفاء النصوص الشرطية الطويلة */
+  .bxs-swap-disclaimer,
+  .wallet-status p {
+    font-size: 12px !important;
+    line-height: 1.4 !important;
+  }
+}
