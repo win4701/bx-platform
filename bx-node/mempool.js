@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE MEMPOOL
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,9 @@ class NodeMempool {
 
     constructor() {
 
-        this.transactions =
-            [];
+        this.transactions = [];
+
+        this.lastUpdated = null;
 
     }
 
@@ -25,9 +27,21 @@ class NodeMempool {
 
     async load() {
 
-        this.transactions =
+        const result = await NodeAPI.mempool();
 
-            await NodeAPI.mempool();
+        const transactions = Array.isArray(result)
+            ? result
+            : result?.transactions;
+
+        if (!Array.isArray(transactions)) {
+            throw new TypeError(
+                "Invalid mempool response from Node API."
+            );
+        }
+
+        this.transactions = transactions;
+
+        this.lastUpdated = Date.now();
 
         return this.transactions;
 
@@ -41,12 +55,18 @@ class NodeMempool {
 
     async get(hash) {
 
+        if (
+            typeof hash !== "string" ||
+            !hash.trim()
+        ) {
+            throw new TypeError(
+                "Transaction hash is required."
+            );
+        }
+
         return NodeAPI.request(
-
             "GET",
-
-            `/mempool/${hash}`
-
+            `/mempool/${encodeURIComponent(hash)}`
         );
 
     }
@@ -60,11 +80,8 @@ class NodeMempool {
     async pending() {
 
         return NodeAPI.request(
-
             "GET",
-
             "/mempool/pending"
-
         );
 
     }
@@ -77,14 +94,20 @@ class NodeMempool {
 
     async add(data = {}) {
 
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+            throw new TypeError(
+                "Transaction data must be an object."
+            );
+        }
+
         return NodeAPI.request(
-
             "POST",
-
             "/mempool",
-
             data
-
         );
 
     }
@@ -97,12 +120,18 @@ class NodeMempool {
 
     async remove(hash) {
 
+        if (
+            typeof hash !== "string" ||
+            !hash.trim()
+        ) {
+            throw new TypeError(
+                "Transaction hash is required."
+            );
+        }
+
         return NodeAPI.request(
-
             "DELETE",
-
-            `/mempool/${hash}`
-
+            `/mempool/${encodeURIComponent(hash)}`
         );
 
     }
@@ -115,13 +144,16 @@ class NodeMempool {
 
     async clear() {
 
-        return NodeAPI.request(
-
+        const result = await NodeAPI.request(
             "DELETE",
-
             "/mempool"
-
         );
+
+        this.transactions = [];
+
+        this.lastUpdated = Date.now();
+
+        return result;
 
     }
 
@@ -146,11 +178,8 @@ class NodeMempool {
     async statistics() {
 
         return NodeAPI.request(
-
             "GET",
-
             "/mempool/statistics"
-
         );
 
     }
@@ -165,18 +194,26 @@ class NodeMempool {
 
         return {
 
-            module:
+            module: "mempool",
 
-                "mempool",
+            status: "ready",
 
-            transactions:
+            transactions: this.size(),
 
-                this.size()
+            lastUpdated: this.lastUpdated,
+
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeMempool = new NodeMempool();
