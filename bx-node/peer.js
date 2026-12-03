@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE PEER
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,7 @@ class NodePeer {
 
     constructor() {
 
-        this.peers =
-            [];
+        this.peers = [];
 
     }
 
@@ -25,9 +25,26 @@ class NodePeer {
 
     async load() {
 
-        this.peers =
+        const result = await NodeAPI.peers();
 
-            await NodeAPI.peers();
+        if (Array.isArray(result)) {
+
+            this.peers = result;
+
+        } else if (
+            result &&
+            Array.isArray(result.peers)
+        ) {
+
+            this.peers = result.peers;
+
+        } else {
+
+            throw new TypeError(
+                "Invalid peers response from Node API."
+            );
+
+        }
 
         return this.peers;
 
@@ -41,12 +58,13 @@ class NodePeer {
 
     async get(id) {
 
+        if (id === undefined || id === null || id === "") {
+            throw new TypeError("Peer ID is required.");
+        }
+
         return NodeAPI.request(
-
             "GET",
-
-            `/peers/${id}`
-
+            `/peers/${encodeURIComponent(String(id))}`
         );
 
     }
@@ -59,14 +77,18 @@ class NodePeer {
 
     async connect(data = {}) {
 
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+            throw new TypeError("Peer data must be an object.");
+        }
+
         return NodeAPI.request(
-
             "POST",
-
             "/peers",
-
             data
-
         );
 
     }
@@ -79,12 +101,13 @@ class NodePeer {
 
     async disconnect(id) {
 
+        if (id === undefined || id === null || id === "") {
+            throw new TypeError("Peer ID is required.");
+        }
+
         return NodeAPI.request(
-
             "DELETE",
-
-            `/peers/${id}`
-
+            `/peers/${encodeURIComponent(String(id))}`
         );
 
     }
@@ -97,12 +120,13 @@ class NodePeer {
 
     async ban(id) {
 
+        if (id === undefined || id === null || id === "") {
+            throw new TypeError("Peer ID is required.");
+        }
+
         return NodeAPI.request(
-
             "POST",
-
-            `/peers/${id}/ban`
-
+            `/peers/${encodeURIComponent(String(id))}/ban`
         );
 
     }
@@ -115,12 +139,13 @@ class NodePeer {
 
     async unban(id) {
 
+        if (id === undefined || id === null || id === "") {
+            throw new TypeError("Peer ID is required.");
+        }
+
         return NodeAPI.request(
-
             "POST",
-
-            `/peers/${id}/unban`
-
+            `/peers/${encodeURIComponent(String(id))}/unban`
         );
 
     }
@@ -133,12 +158,13 @@ class NodePeer {
 
     async ping(id) {
 
+        if (id === undefined || id === null || id === "") {
+            throw new TypeError("Peer ID is required.");
+        }
+
         return NodeAPI.request(
-
             "GET",
-
-            `/peers/${id}/ping`
-
+            `/peers/${encodeURIComponent(String(id))}/ping`
         );
 
     }
@@ -151,12 +177,13 @@ class NodePeer {
 
     async latency(id) {
 
+        if (id === undefined || id === null || id === "") {
+            throw new TypeError("Peer ID is required.");
+        }
+
         return NodeAPI.request(
-
             "GET",
-
-            `/peers/${id}/latency`
-
+            `/peers/${encodeURIComponent(String(id))}/latency`
         );
 
     }
@@ -169,12 +196,13 @@ class NodePeer {
 
     async synchronize(id) {
 
+        if (id === undefined || id === null || id === "") {
+            throw new TypeError("Peer ID is required.");
+        }
+
         return NodeAPI.request(
-
             "POST",
-
-            `/peers/${id}/sync`
-
+            `/peers/${encodeURIComponent(String(id))}/sync`
         );
 
     }
@@ -201,18 +229,24 @@ class NodePeer {
 
         return {
 
-            module:
+            module: "peer",
 
-                "peer",
+            status: "ready",
 
-            peers:
+            peers: this.count(),
 
-                this.count()
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodePeer = new NodePeer();
