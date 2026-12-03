@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE HELPERS
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -18,14 +19,16 @@ class NodeHelpers {
 
     clone(value) {
 
+        if (value === undefined) {
+            return undefined;
+        }
+
+        if (value === null || typeof value !== "object") {
+            return value;
+        }
+
         return JSON.parse(
-
-            JSON.stringify(
-
-                value
-
-            )
-
+            JSON.stringify(value)
         );
 
     }
@@ -39,11 +42,8 @@ class NodeHelpers {
     merge(...objects) {
 
         return Object.assign(
-
             {},
-
             ...objects
-
         );
 
     }
@@ -57,13 +57,7 @@ class NodeHelpers {
     bx(value = 0) {
 
         return `${
-
-            Number(
-
-                value
-
-            ).toLocaleString()
-
+            Number(value).toLocaleString()
         } BX`;
 
     }
@@ -77,13 +71,7 @@ class NodeHelpers {
     time(seconds = 0) {
 
         return `${
-
-            Number(
-
-                seconds
-
-            ).toLocaleString()
-
+            Number(seconds).toLocaleString()
         } s`;
 
     }
@@ -97,13 +85,7 @@ class NodeHelpers {
     percent(value = 0) {
 
         return `${
-
-            Number(
-
-                value
-
-            ).toFixed(2)
-
+            Number(value).toFixed(2)
         }%`;
 
     }
@@ -117,9 +99,7 @@ class NodeHelpers {
     date(value) {
 
         return new Date(
-
             value
-
         ).toLocaleDateString();
 
     }
@@ -133,9 +113,7 @@ class NodeHelpers {
     datetime(value) {
 
         return new Date(
-
             value
-
         ).toLocaleString();
 
     }
@@ -149,15 +127,10 @@ class NodeHelpers {
     id(length = 16) {
 
         return Math.random()
-
             .toString(36)
-
             .slice(
-
                 2,
-
                 2 + length
-
             );
 
     }
@@ -171,17 +144,11 @@ class NodeHelpers {
     delay(ms = 0) {
 
         return new Promise(
-
             resolve =>
-
                 setTimeout(
-
                     resolve,
-
                     ms
-
                 )
-
         );
 
     }
@@ -195,9 +162,7 @@ class NodeHelpers {
     element(id) {
 
         return document.getElementById(
-
             id
-
         );
 
     }
@@ -211,9 +176,7 @@ class NodeHelpers {
     query(selector) {
 
         return document.querySelector(
-
             selector
-
         );
 
     }
@@ -227,13 +190,9 @@ class NodeHelpers {
     queryAll(selector) {
 
         return [
-
             ...document.querySelectorAll(
-
                 selector
-
             )
-
         ];
 
     }
@@ -248,18 +207,22 @@ class NodeHelpers {
 
         return {
 
-            module:
+            module: "helpers",
 
-                "helpers",
+            status: "ready",
 
-            status:
-
-                "ready"
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeHelpers = new NodeHelpers();
