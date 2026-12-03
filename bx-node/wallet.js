@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE WALLET
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,9 @@ class NodeWallet {
 
     constructor() {
 
-        this.wallet =
-            {};
+        this.wallet = {};
+
+        this.lastUpdated = null;
 
     }
 
@@ -25,15 +27,24 @@ class NodeWallet {
 
     async load() {
 
-        this.wallet =
+        const result = await NodeAPI.request(
+            "GET",
+            "/wallet"
+        );
 
-            await NodeAPI.request(
-
-                "GET",
-
-                "/wallet"
-
+        if (
+            !result ||
+            typeof result !== "object" ||
+            Array.isArray(result)
+        ) {
+            throw new TypeError(
+                "Invalid wallet response from Node API."
             );
+        }
+
+        this.wallet = result;
+
+        this.lastUpdated = Date.now();
 
         return this.wallet;
 
@@ -59,7 +70,7 @@ class NodeWallet {
 
     details() {
 
-        return this.wallet;
+        return { ...this.wallet };
 
     }
 
@@ -71,11 +82,7 @@ class NodeWallet {
 
     address() {
 
-        return this.wallet
-
-            .address ||
-
-            "";
+        return this.wallet.address ?? "";
 
     }
 
@@ -87,11 +94,7 @@ class NodeWallet {
 
     balance() {
 
-        return this.wallet
-
-            .balance ||
-
-            0;
+        return this.wallet.balance ?? 0;
 
     }
 
@@ -103,14 +106,12 @@ class NodeWallet {
 
     async create(data = {}) {
 
+        this.validateData(data);
+
         return NodeAPI.request(
-
             "POST",
-
             "/wallet",
-
             data
-
         );
 
     }
@@ -123,14 +124,12 @@ class NodeWallet {
 
     async import(data = {}) {
 
+        this.validateData(data);
+
         return NodeAPI.request(
-
             "POST",
-
             "/wallet/import",
-
             data
-
         );
 
     }
@@ -144,11 +143,8 @@ class NodeWallet {
     async export() {
 
         return NodeAPI.request(
-
             "GET",
-
             "/wallet/export"
-
         );
 
     }
@@ -162,11 +158,8 @@ class NodeWallet {
     async lock() {
 
         return NodeAPI.request(
-
             "POST",
-
             "/wallet/lock"
-
         );
 
     }
@@ -179,14 +172,12 @@ class NodeWallet {
 
     async unlock(data = {}) {
 
+        this.validateData(data);
+
         return NodeAPI.request(
-
             "POST",
-
             "/wallet/unlock",
-
             data
-
         );
 
     }
@@ -199,14 +190,12 @@ class NodeWallet {
 
     async sign(data = {}) {
 
+        this.validateData(data);
+
         return NodeAPI.request(
-
             "POST",
-
             "/wallet/sign",
-
             data
-
         );
 
     }
@@ -219,15 +208,35 @@ class NodeWallet {
 
     async verify(data = {}) {
 
+        this.validateData(data);
+
         return NodeAPI.request(
-
             "POST",
-
             "/wallet/verify",
-
             data
-
         );
+
+    }
+
+    /*
+    ==========================================
+    VALIDATE DATA
+    ==========================================
+    */
+
+    validateData(data) {
+
+        if (
+            data === null ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+            throw new TypeError(
+                "Wallet data must be an object."
+            );
+        }
+
+        return true;
 
     }
 
@@ -241,22 +250,28 @@ class NodeWallet {
 
         return {
 
-            module:
+            module: "wallet",
 
-                "wallet",
+            status: "ready",
 
-            address:
+            address: this.address(),
 
-                this.address(),
+            balance: this.balance(),
 
-            balance:
+            lastUpdated: this.lastUpdated,
 
-                this.balance()
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeWallet = new NodeWallet();
