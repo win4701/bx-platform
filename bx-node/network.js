@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE NETWORK
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,9 @@ class NodeNetwork {
 
     constructor() {
 
-        this.network =
-            {};
+        this.network = {};
+
+        this.lastUpdated = null;
 
     }
 
@@ -25,9 +27,21 @@ class NodeNetwork {
 
     async load() {
 
-        this.network =
+        const result = await NodeAPI.network();
 
-            await NodeAPI.network();
+        if (
+            !result ||
+            typeof result !== "object" ||
+            Array.isArray(result)
+        ) {
+            throw new TypeError(
+                "Invalid network response from Node API."
+            );
+        }
+
+        this.network = result;
+
+        this.lastUpdated = Date.now();
 
         return this.network;
 
@@ -53,7 +67,7 @@ class NodeNetwork {
 
     details() {
 
-        return this.network;
+        return { ...this.network };
 
     }
 
@@ -65,11 +79,7 @@ class NodeNetwork {
 
     status() {
 
-        return this.network
-
-            .status ||
-
-            "offline";
+        return this.network.status || "offline";
 
     }
 
@@ -81,11 +91,7 @@ class NodeNetwork {
 
     chain() {
 
-        return this.network
-
-            .chain ||
-
-            {};
+        return this.network.chain || {};
 
     }
 
@@ -97,11 +103,7 @@ class NodeNetwork {
 
     peers() {
 
-        return this.network
-
-            .peers ||
-
-            0;
+        return this.network.peers ?? 0;
 
     }
 
@@ -113,11 +115,7 @@ class NodeNetwork {
 
     height() {
 
-        return this.network
-
-            .height ||
-
-            0;
+        return this.network.height ?? 0;
 
     }
 
@@ -129,11 +127,7 @@ class NodeNetwork {
 
     tps() {
 
-        return this.network
-
-            .tps ||
-
-            0;
+        return this.network.tps ?? 0;
 
     }
 
@@ -145,11 +139,7 @@ class NodeNetwork {
 
     latency() {
 
-        return this.network
-
-            .latency ||
-
-            0;
+        return this.network.latency ?? 0;
 
     }
 
@@ -161,14 +151,20 @@ class NodeNetwork {
 
     async connect(data = {}) {
 
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+            throw new TypeError(
+                "Network connection data must be an object."
+            );
+        }
+
         return NodeAPI.request(
-
             "POST",
-
             "/network/connect",
-
             data
-
         );
 
     }
@@ -182,11 +178,8 @@ class NodeNetwork {
     async disconnect() {
 
         return NodeAPI.request(
-
             "POST",
-
             "/network/disconnect"
-
         );
 
     }
@@ -200,11 +193,8 @@ class NodeNetwork {
     async reconnect() {
 
         return NodeAPI.request(
-
             "POST",
-
             "/network/reconnect"
-
         );
 
     }
@@ -219,26 +209,32 @@ class NodeNetwork {
 
         return {
 
-            module:
+            module: "network",
 
-                "network",
+            status: this.status(),
 
-            status:
+            peers: this.peers(),
 
-                this.status(),
+            height: this.height(),
 
-            peers:
+            tps: this.tps(),
 
-                this.peers(),
+            latency: this.latency(),
 
-            height:
+            lastUpdated: this.lastUpdated,
 
-                this.height()
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeNetwork = new NodeNetwork();
