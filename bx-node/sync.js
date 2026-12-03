@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE SYNC
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,9 @@ class NodeSync {
 
     constructor() {
 
-        this.sync =
-            {};
+        this.sync = {};
+
+        this.lastUpdated = null;
 
     }
 
@@ -25,15 +27,24 @@ class NodeSync {
 
     async load() {
 
-        this.sync =
+        const result = await NodeAPI.request(
+            "GET",
+            "/sync"
+        );
 
-            await NodeAPI.request(
-
-                "GET",
-
-                "/sync"
-
+        if (
+            !result ||
+            typeof result !== "object" ||
+            Array.isArray(result)
+        ) {
+            throw new TypeError(
+                "Invalid synchronization response from Node API."
             );
+        }
+
+        this.sync = result;
+
+        this.lastUpdated = Date.now();
 
         return this.sync;
 
@@ -59,7 +70,7 @@ class NodeSync {
 
     details() {
 
-        return this.sync;
+        return { ...this.sync };
 
     }
 
@@ -71,11 +82,7 @@ class NodeSync {
 
     status() {
 
-        return this.sync
-
-            .status ||
-
-            "idle";
+        return this.sync.status ?? "idle";
 
     }
 
@@ -87,11 +94,13 @@ class NodeSync {
 
     progress() {
 
-        return this.sync
+        const value = Number(this.sync.progress ?? 0);
 
-            .progress ||
+        if (!Number.isFinite(value)) {
+            return 0;
+        }
 
-            0;
+        return Math.min(100, Math.max(0, value));
 
     }
 
@@ -103,11 +112,7 @@ class NodeSync {
 
     height() {
 
-        return this.sync
-
-            .height ||
-
-            0;
+        return this.sync.height ?? 0;
 
     }
 
@@ -119,11 +124,7 @@ class NodeSync {
 
     target() {
 
-        return this.sync
-
-            .target ||
-
-            0;
+        return this.sync.target ?? 0;
 
     }
 
@@ -135,11 +136,7 @@ class NodeSync {
 
     remaining() {
 
-        return this.sync
-
-            .remaining ||
-
-            0;
+        return this.sync.remaining ?? 0;
 
     }
 
@@ -152,11 +149,8 @@ class NodeSync {
     async start() {
 
         return NodeAPI.request(
-
             "POST",
-
             "/sync/start"
-
         );
 
     }
@@ -170,11 +164,8 @@ class NodeSync {
     async stop() {
 
         return NodeAPI.request(
-
             "POST",
-
             "/sync/stop"
-
         );
 
     }
@@ -188,11 +179,8 @@ class NodeSync {
     async restart() {
 
         return NodeAPI.request(
-
             "POST",
-
             "/sync/restart"
-
         );
 
     }
@@ -206,11 +194,8 @@ class NodeSync {
     async reset() {
 
         return NodeAPI.request(
-
             "POST",
-
             "/sync/reset"
-
         );
 
     }
@@ -225,22 +210,32 @@ class NodeSync {
 
         return {
 
-            module:
+            module: "sync",
 
-                "sync",
+            status: this.status(),
 
-            status:
+            progress: this.progress(),
 
-                this.status(),
+            height: this.height(),
 
-            progress:
+            target: this.target(),
 
-                this.progress()
+            remaining: this.remaining(),
+
+            lastUpdated: this.lastUpdated,
+
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeSync = new NodeSync();
