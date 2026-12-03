@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE CONFIG
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -16,14 +17,11 @@ const NodeConfig = Object.freeze({
     ==========================================
     */
 
-    name:
-        "BX Node",
+    name: "BX Node",
 
-    version:
-        "3.0.0",
+    version: "4.2.0",
 
-    module:
-        "node",
+    module: "node",
 
     /*
     ==========================================
@@ -33,11 +31,9 @@ const NodeConfig = Object.freeze({
 
     api: {
 
-        endpoint:
-            "/api/node",
+        endpoint: "/api/node",
 
-        timeout:
-            30000
+        timeout: 30000
 
     },
 
@@ -49,17 +45,13 @@ const NodeConfig = Object.freeze({
 
     network: {
 
-        chain:
-            "BXS",
+        chain: "BXS",
 
-        name:
-            "BX Mainnet",
+        name: "BX Mainnet",
 
-        token:
-            "BX",
+        token: "BX",
 
-        port:
-            30303
+        port: 30303
 
     },
 
@@ -71,14 +63,11 @@ const NodeConfig = Object.freeze({
 
     node: {
 
-        autoStart:
-            true,
+        autoStart: true,
 
-        autoSync:
-            true,
+        autoSync: true,
 
-        validator:
-            false
+        validator: false
 
     },
 
@@ -90,8 +79,7 @@ const NodeConfig = Object.freeze({
 
     storage: {
 
-        namespace:
-            "bx-node"
+        namespace: "bx-node"
 
     },
 
@@ -103,8 +91,7 @@ const NodeConfig = Object.freeze({
 
     refresh: {
 
-        interval:
-            30000
+        interval: 30000
 
     },
 
@@ -116,8 +103,7 @@ const NodeConfig = Object.freeze({
 
     pagination: {
 
-        size:
-            20
+        size: 20
 
     },
 
@@ -129,29 +115,21 @@ const NodeConfig = Object.freeze({
 
     features: {
 
-        peers:
-            true,
+        peers: true,
 
-        blockchain:
-            true,
+        blockchain: true,
 
-        mempool:
-            true,
+        mempool: true,
 
-        consensus:
-            true,
+        consensus: true,
 
-        validator:
-            true,
+        validator: true,
 
-        wallet:
-            true,
+        wallet: true,
 
-        monitoring:
-            true,
+        monitoring: true,
 
-        notifications:
-            true
+        notifications: true
 
     }
 
