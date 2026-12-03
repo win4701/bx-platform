@@ -1,0 +1,572 @@
+
+/*!
+ * BLOXIO Account Management Controller
+ * File: /public/bx/account.js
+ * Profile + Settings + Account Preferences
+ * No invented API endpoints or security mutations.
+ */
+(function (window, document) {
+  "use strict";
+
+  if (window.BX_ACCOUNT?.initialized) return;
+
+  const VERSION = "1.0.0";
+  const STORAGE_KEY = "bloxio.account.preferences.v1";
+  const EMPTY = "—";
+
+  const preferenceMap = {
+    motionToggle: { key: "motion", attribute: "data-motion", enabled: "on", disabled: "off", defaultValue: true },
+    soundToggle: { key: "sound", attribute: "data-sound", enabled: "on", disabled: "off", defaultValue: true },
+    compactToggle: { key: "compact", attribute: "data-compact", enabled: "on", disabled: "off", defaultValue: false },
+    videoToggle: { key: "video", attribute: "data-video", enabled: "on", disabled: "off", defaultValue: true },
+    particlesToggle: { key: "particles", attribute: "data-particles", enabled: "on", disabled: "off", defaultValue: true },
+    blurToggle: { key: "blur", attribute: "data-blur", enabled: "on", disabled: "off", defaultValue: true },
+    reduceMotionToggle: { key: "reduceMotion", attribute: "data-reduced-motion", enabled: "on", disabled: "off", defaultValue: false }
+  };
+
+  const profileFields = {
+    profileDisplayName: ["displayName", "display_name", "fullName", "full_name", "name", "username"],
+    profileEmail: ["email"],
+    profileNameValue: ["displayName", "display_name", "fullName", "full_name", "name", "username"],
+    profileEmailValue: ["email"],
+    profilePhoneValue: ["phone", "phoneNumber", "phone_number", "mobile"],
+    profileAccountId: ["accountId", "account_id", "userId", "user_id", "id"],
+    profileCreatedAt: ["createdAt", "created_at", "registeredAt", "registered_at", "joinDate"],
+    profileVipBadge: ["vip", "vipLevel", "vip_level"],
+    profileVipLevel: ["vip", "vipLevel", "vip_level"],
+    profileStatusBadge: ["accountStatus", "account_status", "status"],
+    profileMembershipStatus: ["membershipStatus", "membership_status", "accountStatus", "account_status"],
+    profileVerification: ["verificationStatus", "verification_status", "kycStatus", "kyc_status", "isVerified", "verified"],
+    profileReferralCode: ["referralCode", "referral_code", "inviteCode", "invite_code"],
+    profileTwoFactor: ["twoFactorEnabled", "two_factor_enabled", "twoFA", "two_fa"],
+    profileEmailVerification: ["emailVerified", "email_verified", "isEmailVerified"],
+    profileSecurityStatus: ["securityStatus", "security_status"]
+  };
+
+  const storage = {
+    read(key) {
+      try {
+        return window.localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    write(key, value) {
+      try {
+        window.localStorage.setItem(key, value);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+  };
+
+  function parseObject(value) {
+    if (!value || typeof value !== "string") return null;
+
+    try {
+      const parsed = JSON.parse(value);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function readPreferences() {
+    return parseObject(storage.read(STORAGE_KEY)) || {};
+  }
+
+  function writePreferences(preferences) {
+    return storage.write(STORAGE_KEY, JSON.stringify(preferences));
+  }
+
+  function isAuthenticated() {
+    const authState = window.AUTH?.state;
+
+    if (authState) {
+      return Boolean(authState.authenticated && authState.token);
+    }
+
+    return Boolean(storage.read("token") || storage.read("accessToken"));
+  }
+
+  function getUser() {
+    if (!isAuthenticated()) return null;
+
+    const authUser = window.AUTH?.state?.user;
+
+    if (authUser && typeof authUser === "object") {
+      return authUser;
+    }
+
+    return parseObject(storage.read("user"));
+  }
+
+  function firstValue(user, keys) {
+    for (const key of keys) {
+      const value = user?.[key];
+
+      if (value !== undefined && value !== null && value !== "") {
+        return value;
+      }
+    }
+
+    return null;
+  }
+
+  function formatValue(key, value) {
+    if (value === null || value === undefined || value === "") {
+      return EMPTY;
+    }
+
+    if (key === "profileVipBadge" || key === "profileVipLevel") {
+      return /^vip\s*/i.test(String(value))
+        ? String(value)
+        : `VIP ${value}`;
+    }
+
+    if ([
+      "profileVerification",
+      "profileEmailVerification",
+      "profileTwoFactor"
+    ].includes(key) && typeof value === "boolean") {
+      return value ? "Enabled" : "Not enabled";
+    }
+
+    if (key === "profileCreatedAt") {
+      const date = new Date(value);
+
+      return Number.isNaN(date.getTime())
+        ? String(value)
+        : date.toLocaleDateString();
+    }
+
+    return String(value);
+  }
+
+  function setText(id, value) {
+    const node = document.getElementById(id);
+
+    if (node) node.textContent = value;
+  }
+
+  function renderProfile() {
+    const user = getUser();
+    const authenticated = isAuthenticated();
+
+    Object.entries(profileFields).forEach(([id, keys]) => {
+      const raw = user ? firstValue(user, keys) : null;
+      let value = formatValue(id, raw);
+
+      if (id === "profileStatusBadge" && raw != null) {
+        value = `Account status: ${formatValue(id, raw)}`;
+      }
+
+      if (id === "profileDisplayName" && raw == null) {
+        value = authenticated ? EMPTY : "Sign in to view your profile";
+      }
+
+      if (id === "profileEmail" && raw == null) {
+        value = authenticated ? EMPTY : "Sign in to view account details";
+      }
+
+      if (id === "profileVipBadge" && raw == null) {
+        value = "VIP —";
+      }
+
+      if (id === "profileStatusBadge" && raw == null) {
+        value = "Account status: —";
+      }
+
+      setText(id, value);
+    });
+
+    const avatar = document.getElementById("profileAvatar");
+
+    if (avatar) {
+      const name = firstValue(user, [
+        "displayName",
+        "display_name",
+        "fullName",
+        "full_name",
+        "name",
+        "username"
+      ]);
+
+      const initials = name
+        ? String(name).trim().split(/\s+/).slice(0, 2)
+            .map(part => part.charAt(0)).join("").toUpperCase()
+        : "BX";
+
+      avatar.textContent = initials || "BX";
+
+      const image = firstValue(user, [
+        "avatarUrl",
+        "avatar_url",
+        "avatar",
+        "photoURL",
+        "photo_url"
+      ]);
+
+      if (image && /^https:\/\//i.test(String(image))) {
+        avatar.style.backgroundImage =
+          `url("${String(image).replace(/["\\\n\r]/g, "")}")`;
+
+        avatar.classList.add("has-avatar-image");
+      } else {
+        avatar.style.backgroundImage = "";
+        avatar.classList.remove("has-avatar-image");
+      }
+    }
+
+    return Boolean(user);
+  }
+
+  function setToggle(button, enabled) {
+    if (!button) return;
+
+    button.classList.toggle("active", enabled);
+    button.setAttribute("aria-pressed", String(enabled));
+
+    const icon = button.querySelector(".bxs-toggle-icon");
+
+    if (icon) {
+      icon.setAttribute("data-state", enabled ? "on" : "off");
+    }
+
+    const textNode = Array.from(button.childNodes).find(
+      node => node.nodeType === 3 && node.textContent.trim()
+    );
+
+    if (textNode) {
+      textNode.textContent = enabled ? "ON" : "OFF";
+    }
+  }
+
+  function applyPreference(config, enabled) {
+    document.body.setAttribute(
+      config.attribute,
+      enabled ? config.enabled : config.disabled
+    );
+
+    if (config.key === "video") {
+      document.querySelectorAll("video.bg-video").forEach(video => {
+        if (!enabled) {
+          video.pause();
+        } else if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+          const result = video.play();
+          if (result?.catch) result.catch(() => {});
+        }
+      });
+    }
+
+    if (config.key === "particles") {
+      document.querySelectorAll(".bg-particles").forEach(node => {
+        node.hidden = !enabled;
+      });
+    }
+
+    if (config.key === "blur") {
+      document.documentElement.classList.toggle("bloxio-no-blur", !enabled);
+    }
+
+    if (config.key === "compact") {
+      document.documentElement.classList.toggle("bloxio-compact", enabled);
+    }
+
+    if (config.key === "reduceMotion" || config.key === "motion") {
+      const preferences = readPreferences();
+
+      const reduced =
+        preferences.reduceMotion === true ||
+        preferences.motion === false;
+
+      document.documentElement.classList.toggle(
+        "bloxio-reduced-motion",
+        reduced
+      );
+    }
+  }
+
+  function installPreferenceStyles() {
+    if (document.getElementById("bx-account-preference-styles")) return;
+
+    const style = document.createElement("style");
+    style.id = "bx-account-preference-styles";
+
+    style.textContent = `
+      html.bloxio-no-blur *,
+      html.bloxio-no-blur *::before,
+      html.bloxio-no-blur *::after {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+      }
+
+      html.bloxio-reduced-motion *,
+      html.bloxio-reduced-motion *::before,
+      html.bloxio-reduced-motion *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+      }
+
+      html.bloxio-compact .enterprise-card,
+      html.bloxio-compact .profile-card,
+      html.bloxio-compact .setting-row,
+      html.bloxio-compact .perf-row {
+        padding: 10px !important;
+      }
+    `;
+
+    document.head?.appendChild(style);
+  }
+
+  function initPreferences() {
+    installPreferenceStyles();
+
+    const stored = readPreferences();
+    const themeButton = document.getElementById("themeToggle");
+
+    // لا يوجد نمط Light موثق في CSS الحالي.
+    if (themeButton) {
+      themeButton.disabled = true;
+      themeButton.setAttribute("aria-disabled", "true");
+      themeButton.title =
+        "The current project stylesheet provides the dark theme only.";
+    }
+
+    Object.entries(preferenceMap).forEach(([id, config]) => {
+      const button = document.getElementById(id);
+
+      if (!button) return;
+
+      const existingAttribute =
+        document.body.getAttribute(config.attribute);
+
+      const initial = typeof stored[config.key] === "boolean"
+        ? stored[config.key]
+        : existingAttribute
+          ? existingAttribute === config.enabled
+          : config.defaultValue;
+
+      setToggle(button, initial);
+      applyPreference(config, initial);
+
+      if (button.dataset.accountBound === "true") return;
+
+      button.dataset.accountBound = "true";
+
+      button.addEventListener("click", () => {
+        const next = button.getAttribute("aria-pressed") !== "true";
+        const current = readPreferences();
+
+        current[config.key] = next;
+
+        writePreferences(current);
+        setToggle(button, next);
+        applyPreference(config, next);
+
+        window.dispatchEvent(new CustomEvent("bx:preference-change", {
+          detail: { key: config.key, value: next }
+        }));
+      });
+    });
+  }
+
+  async function copyVersion() {
+    const versionNode = document.getElementById("appVersion");
+    const button = document.getElementById("copyAppVersion");
+    const value = versionNode?.textContent?.trim();
+
+    if (!value || value === EMPTY) return false;
+
+    try {
+      if (window.navigator.clipboard?.writeText) {
+        await window.navigator.clipboard.writeText(value);
+      } else {
+        const input = document.createElement("textarea");
+
+        input.value = value;
+        input.setAttribute("readonly", "");
+        input.style.position = "absolute";
+        input.style.left = "-9999px";
+
+        document.body.appendChild(input);
+        input.select();
+
+        const copied = document.execCommand?.("copy");
+
+        input.remove();
+
+        if (!copied) return false;
+      }
+
+      if (button) {
+        button.setAttribute("data-copy-state", "success");
+      }
+
+      return true;
+    } catch {
+      if (button) {
+        button.setAttribute("data-copy-state", "error");
+      }
+
+      return false;
+    }
+  }
+
+  function bindCopyVersion() {
+    const button = document.getElementById("copyAppVersion");
+
+    if (!button || button.dataset.accountBound === "true") return;
+
+    button.dataset.accountBound = "true";
+    button.addEventListener("click", copyVersion);
+  }
+
+  let installPrompt = null;
+
+  function bindPwaInstall() {
+    const button = document.getElementById("installPwaBtn");
+
+    if (!button || button.dataset.accountBound === "true") return;
+
+    button.dataset.accountBound = "true";
+
+    window.addEventListener("beforeinstallprompt", event => {
+      event.preventDefault();
+      installPrompt = event;
+      button.disabled = false;
+      setText("pwaInstallState", "Available");
+    });
+
+    button.addEventListener("click", async () => {
+      if (!installPrompt) {
+        setText("pwaInstallState", "Not available in this browser");
+        return;
+      }
+
+      button.disabled = true;
+      installPrompt.prompt();
+
+      try {
+        const choice = await installPrompt.userChoice;
+
+        setText(
+          "pwaInstallState",
+          choice?.outcome === "accepted" ? "Installed" : "Not installed"
+        );
+      } catch {
+        setText("pwaInstallState", "Installation unavailable");
+      }
+
+      installPrompt = null;
+      button.disabled = false;
+    });
+
+    window.addEventListener("appinstalled", () => {
+      setText("pwaInstallState", "Installed");
+    });
+  }
+
+  function bindAuthUpdates() {
+    const userToolbar = document.getElementById("userToolbar");
+
+    if (userToolbar && typeof window.MutationObserver === "function") {
+      const observer = new window.MutationObserver(renderProfile);
+
+      observer.observe(userToolbar, {
+        attributes: true,
+        attributeFilter: ["class"]
+      });
+    }
+
+    [
+      "bx:auth:changed",
+      "bx:auth:updated",
+      "auth:login",
+      "auth:updated"
+    ].forEach(type => {
+      window.addEventListener(type, renderProfile);
+    });
+
+    window.addEventListener("storage", event => {
+      if (
+        !event.key ||
+        ["user", "token", "accessToken"].includes(event.key)
+      ) {
+        renderProfile();
+      }
+
+      if (!event.key || event.key === STORAGE_KEY) {
+        initPreferences();
+      }
+    });
+
+    window.addEventListener("focus", renderProfile);
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) renderProfile();
+    });
+  }
+
+  function init() {
+    if (window.BX_ACCOUNT?.initialized) return window.BX_ACCOUNT;
+
+    initPreferences();
+    bindCopyVersion();
+    bindPwaInstall();
+    bindAuthUpdates();
+    renderProfile();
+
+    const api = {
+      initialized: true,
+      version: VERSION,
+      renderProfile,
+      getUser,
+      getPreferences: readPreferences,
+
+      setPreference(key, value) {
+        const entry = Object.values(preferenceMap).find(
+          item => item.key === key
+        );
+
+        if (!entry || typeof value !== "boolean") return false;
+
+        const preferences = readPreferences();
+        preferences[key] = value;
+
+        writePreferences(preferences);
+
+        const id = Object.keys(preferenceMap).find(
+          buttonId => preferenceMap[buttonId] === entry
+        );
+
+        setToggle(document.getElementById(id), value);
+        applyPreference(entry, value);
+
+        return true;
+      },
+
+      copyVersion
+    };
+
+    window.BX_ACCOUNT = api;
+
+    document.documentElement.setAttribute(
+      "data-account-controller",
+      VERSION
+    );
+
+    return api;
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else {
+    init();
+  }
+})(window, document);
