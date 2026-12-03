@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE HEALTH
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,9 @@ class NodeHealth {
 
     constructor() {
 
-        this.health =
-            {};
+        this.health = {};
+
+        this.lastUpdated = null;
 
     }
 
@@ -25,9 +27,21 @@ class NodeHealth {
 
     async load() {
 
-        this.health =
+        const result = await NodeAPI.health();
 
-            await NodeAPI.health();
+        if (
+            !result ||
+            typeof result !== "object" ||
+            Array.isArray(result)
+        ) {
+            throw new TypeError(
+                "Invalid node health response from API."
+            );
+        }
+
+        this.health = result;
+
+        this.lastUpdated = Date.now();
 
         return this.health;
 
@@ -53,7 +67,7 @@ class NodeHealth {
 
     details() {
 
-        return this.health;
+        return { ...this.health };
 
     }
 
@@ -65,11 +79,7 @@ class NodeHealth {
 
     status() {
 
-        return this.health
-
-            .status ||
-
-            "offline";
+        return this.health.status ?? "offline";
 
     }
 
@@ -81,9 +91,7 @@ class NodeHealth {
 
     online() {
 
-        return this.status() ===
-
-            "online";
+        return this.status() === "online";
 
     }
 
@@ -95,11 +103,7 @@ class NodeHealth {
 
     uptime() {
 
-        return this.health
-
-            .uptime ||
-
-            0;
+        return this.health.uptime ?? 0;
 
     }
 
@@ -111,11 +115,7 @@ class NodeHealth {
 
     cpu() {
 
-        return this.health
-
-            .cpu ||
-
-            0;
+        return this.health.cpu ?? 0;
 
     }
 
@@ -127,11 +127,7 @@ class NodeHealth {
 
     memory() {
 
-        return this.health
-
-            .memory ||
-
-            0;
+        return this.health.memory ?? 0;
 
     }
 
@@ -143,11 +139,7 @@ class NodeHealth {
 
     disk() {
 
-        return this.health
-
-            .disk ||
-
-            0;
+        return this.health.disk ?? 0;
 
     }
 
@@ -159,11 +151,7 @@ class NodeHealth {
 
     peers() {
 
-        return this.health
-
-            .peers ||
-
-            0;
+        return this.health.peers ?? 0;
 
     }
 
@@ -176,11 +164,7 @@ class NodeHealth {
     synchronized() {
 
         return Boolean(
-
-            this.health
-
-                .synchronized
-
+            this.health.synchronized
         );
 
     }
@@ -194,18 +178,15 @@ class NodeHealth {
     async check() {
 
         return NodeAPI.request(
-
             "GET",
-
             "/health/check"
-
         );
 
     }
 
     /*
     ==========================================
-    HEALTH
+    HEALTH STATUS
     ==========================================
     */
 
@@ -213,26 +194,28 @@ class NodeHealth {
 
         return {
 
-            module:
+            module: "health",
 
-                "health",
+            status: this.status(),
 
-            status:
+            online: this.online(),
 
-                this.status(),
+            synchronized: this.synchronized(),
 
-            online:
+            lastUpdated: this.lastUpdated,
 
-                this.online(),
-
-            synchronized:
-
-                this.synchronized()
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeHealth = new NodeHealth();
