@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE CONSENSUS
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,9 @@ class NodeConsensus {
 
     constructor() {
 
-        this.consensus =
-            {};
+        this.consensus = {};
+
+        this.lastUpdated = null;
 
     }
 
@@ -25,15 +27,24 @@ class NodeConsensus {
 
     async load() {
 
-        this.consensus =
+        const result = await NodeAPI.request(
+            "GET",
+            "/consensus"
+        );
 
-            await NodeAPI.request(
-
-                "GET",
-
-                "/consensus"
-
+        if (
+            !result ||
+            typeof result !== "object" ||
+            Array.isArray(result)
+        ) {
+            throw new TypeError(
+                "Invalid consensus response from Node API."
             );
+        }
+
+        this.consensus = result;
+
+        this.lastUpdated = Date.now();
 
         return this.consensus;
 
@@ -59,7 +70,7 @@ class NodeConsensus {
 
     details() {
 
-        return this.consensus;
+        return { ...this.consensus };
 
     }
 
@@ -71,11 +82,7 @@ class NodeConsensus {
 
     status() {
 
-        return this.consensus
-
-            .status ||
-
-            "offline";
+        return this.consensus.status ?? "offline";
 
     }
 
@@ -87,11 +94,7 @@ class NodeConsensus {
 
     algorithm() {
 
-        return this.consensus
-
-            .algorithm ||
-
-            "PoS";
+        return this.consensus.algorithm ?? "PoS";
 
     }
 
@@ -103,11 +106,7 @@ class NodeConsensus {
 
     round() {
 
-        return this.consensus
-
-            .round ||
-
-            0;
+        return this.consensus.round ?? 0;
 
     }
 
@@ -119,11 +118,7 @@ class NodeConsensus {
 
     leader() {
 
-        return this.consensus
-
-            .leader ||
-
-            null;
+        return this.consensus.leader ?? null;
 
     }
 
@@ -135,11 +130,9 @@ class NodeConsensus {
 
     validators() {
 
-        return this.consensus
-
-            .validators ||
-
-            [];
+        return Array.isArray(this.consensus.validators)
+            ? [...this.consensus.validators]
+            : [];
 
     }
 
@@ -152,11 +145,8 @@ class NodeConsensus {
     async start() {
 
         return NodeAPI.request(
-
             "POST",
-
             "/consensus/start"
-
         );
 
     }
@@ -170,11 +160,8 @@ class NodeConsensus {
     async stop() {
 
         return NodeAPI.request(
-
             "POST",
-
             "/consensus/stop"
-
         );
 
     }
@@ -188,11 +175,8 @@ class NodeConsensus {
     async restart() {
 
         return NodeAPI.request(
-
             "POST",
-
             "/consensus/restart"
-
         );
 
     }
@@ -206,11 +190,8 @@ class NodeConsensus {
     async statistics() {
 
         return NodeAPI.request(
-
             "GET",
-
             "/consensus/statistics"
-
         );
 
     }
@@ -225,22 +206,30 @@ class NodeConsensus {
 
         return {
 
-            module:
+            module: "consensus",
 
-                "consensus",
+            status: this.status(),
 
-            status:
+            algorithm: this.algorithm(),
 
-                this.status(),
+            round: this.round(),
 
-            round:
+            validators: this.validators().length,
 
-                this.round()
+            lastUpdated: this.lastUpdated,
+
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeConsensus = new NodeConsensus();
