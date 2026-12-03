@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE TRANSACTION
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,30 @@ class NodeTransaction {
 
     constructor() {
 
-        this.transactions =
-            [];
+        this.transactions = [];
+
+        this.lastUpdated = null;
+
+    }
+
+    /*
+    ==========================================
+    VALIDATE HASH INPUT
+    ==========================================
+    */
+
+    validateHash(hash) {
+
+        if (
+            typeof hash !== "string" ||
+            !hash.trim()
+        ) {
+            throw new TypeError(
+                "Transaction hash or ID is required."
+            );
+        }
+
+        return encodeURIComponent(hash);
 
     }
 
@@ -25,15 +48,24 @@ class NodeTransaction {
 
     async load() {
 
-        this.transactions =
+        const result = await NodeAPI.request(
+            "GET",
+            "/transactions"
+        );
 
-            await NodeAPI.request(
+        const transactions = Array.isArray(result)
+            ? result
+            : result?.transactions;
 
-                "GET",
-
-                "/transactions"
-
+        if (!Array.isArray(transactions)) {
+            throw new TypeError(
+                "Invalid transactions response from Node API."
             );
+        }
+
+        this.transactions = transactions;
+
+        this.lastUpdated = Date.now();
 
         return this.transactions;
 
@@ -47,12 +79,11 @@ class NodeTransaction {
 
     async get(hash) {
 
+        const id = this.validateHash(hash);
+
         return NodeAPI.request(
-
             "GET",
-
-            `/transactions/${hash}`
-
+            `/transactions/${id}`
         );
 
     }
@@ -65,14 +96,20 @@ class NodeTransaction {
 
     async submit(data = {}) {
 
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+            throw new TypeError(
+                "Transaction data must be an object."
+            );
+        }
+
         return NodeAPI.request(
-
             "POST",
-
             "/transactions",
-
             data
-
         );
 
     }
@@ -85,12 +122,11 @@ class NodeTransaction {
 
     async broadcast(hash) {
 
+        const id = this.validateHash(hash);
+
         return NodeAPI.request(
-
             "POST",
-
-            `/transactions/${hash}/broadcast`
-
+            `/transactions/${id}/broadcast`
         );
 
     }
@@ -103,12 +139,11 @@ class NodeTransaction {
 
     async validate(hash) {
 
+        const id = this.validateHash(hash);
+
         return NodeAPI.request(
-
             "POST",
-
-            `/transactions/${hash}/validate`
-
+            `/transactions/${id}/validate`
         );
 
     }
@@ -121,12 +156,11 @@ class NodeTransaction {
 
     async verify(hash) {
 
+        const id = this.validateHash(hash);
+
         return NodeAPI.request(
-
             "POST",
-
-            `/transactions/${hash}/verify`
-
+            `/transactions/${id}/verify`
         );
 
     }
@@ -140,11 +174,8 @@ class NodeTransaction {
     async pending() {
 
         return NodeAPI.request(
-
             "GET",
-
             "/transactions/pending"
-
         );
 
     }
@@ -158,11 +189,8 @@ class NodeTransaction {
     async confirmed() {
 
         return NodeAPI.request(
-
             "GET",
-
             "/transactions/confirmed"
-
         );
 
     }
@@ -176,11 +204,8 @@ class NodeTransaction {
     async failed() {
 
         return NodeAPI.request(
-
             "GET",
-
             "/transactions/failed"
-
         );
 
     }
@@ -194,11 +219,8 @@ class NodeTransaction {
     async statistics() {
 
         return NodeAPI.request(
-
             "GET",
-
             "/transactions/statistics"
-
         );
 
     }
@@ -225,18 +247,26 @@ class NodeTransaction {
 
         return {
 
-            module:
+            module: "transaction",
 
-                "transaction",
+            status: "ready",
 
-            transactions:
+            transactions: this.count(),
 
-                this.count()
+            lastUpdated: this.lastUpdated,
+
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeTransaction = new NodeTransaction();
