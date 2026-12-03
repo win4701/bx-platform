@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="description" content="BX Validator Dashboard — BXS Network V4.2.0">
+
+<title>BX Validator — V4.2.0</title>
+
+<link rel="stylesheet" href="validator.css">
+
+</head>
+<body>
+
+<header class="validator-header">
+
+<div class="validator-brand">
+
+<h1>BX Validator</h1>
+
+<span>
+BX Chain Consensus Network
+</span>
+
+</div>
+
+<nav class="validator-nav">
+
+<a href="#overview">Overview</a>
+<a href="#validator">Validator</a>
+<a href="#staking">Staking</a>
+<a href="#rewards">Rewards</a>
+<a href="#blocks">Blocks</a>
+<a href="#delegators">Delegators</a>
+<a href="#monitoring">Monitoring</a>
+
+</nav>
+
+<div class="validator-actions">
+
+<button id="startValidatorBtn">
+Start
+</button>
+
+<button id="restartValidatorBtn">
+Restart
+</button>
+
+<button id="stopValidatorBtn">
+Stop
+</button>
+
+</div>
+
+</header>
+
+<main class="validator-main">
+
+<section class="hero">
+
+<div class="hero-content">
+
+<h2>
+Secure BX Chain
+</h2>
+
+<p>
+Operate validators, secure the network, earn rewards,
+participate in governance and manage staking infrastructure.
+</p>
+
+<div class="hero-buttons">
+
+<button id="stakeBtn">
+Stake BX
+</button>
+
+<button id="claimRewardsBtn">
+Claim Rewards
+</button>
+
+</div>
+
+</div>
+
+<div class="hero-status">
+
+<div class="status-card">
+
+<span>Status</span>
+
+<h3 id="validatorStatus">
+OFFLINE
+</h3>
+
+</div>
+
+<div class="status-card">
+
+<span>Rank</span>
+
+<h3 id="validatorRank">
+#0
+</h3>
+
+</div>
+
+</div>
+
+</section>
+
+<section id="overview" class="stats-grid">
+
+<div class="stat-card">
+<span>Blocks Produced</span>
+<h3 id="blocksProduced">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Total Stake</span>
+<h3 id="totalStake">0 BX</h3>
+</div>
+
+<div class="stat-card">
+<span>Delegators</span>
+<h3 id="delegatorCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Rewards</span>
+<h3 id="validatorRewards">0 BX</h3>
+</div>
+
+<div class="stat-card">
+<span>Uptime</span>
+<h3 id="validatorUptime">0%</h3>
+</div>
+
+<div class="stat-card">
+<span>Commission</span>
+<h3 id="validatorCommission">0%</h3>
+</div>
+
+</section>
+
+<section id="validator" class="panel">
+
+<div class="panel-header">
+
+<h2>
+Validator Information
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>Name</label>
+<p id="validatorName">
+BX Validator
+</p>
+</div>
+
+<div class="info-card">
+<label>Address</label>
+<p id="validatorAddress">
+bxv0000000000000000000000000000000000000
+</p>
+</div>
+
+<div class="info-card">
+<label>Version</label>
+<p id="validatorVersion">
+4.2.0
+</p>
+</div>
+
+<div class="info-card">
+<label>Network</label>
+<p>
+BX Mainnet
+</p>
+</div>
+
+<div class="info-card">
+<label>Consensus</label>
+<p>
+BX-POS
+</p>
+</div>
+
+<div class="info-card">
+<label>Status</label>
+<p id="validatorNetworkStatus">
+ONLINE
+</p>
+</div>
+
+</div>
+
+</section>
+
+<section id="staking" class="panel">
+
+<div class="panel-header">
+
+<h2>
+Staking Overview
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>Self Stake</label>
+<p id="selfStake">
+0 BX
+</p>
+</div>
+
+<div class="info-card">
+<label>Delegated Stake</label>
+<p id="delegatedStake">
+0 BX
+</p>
+</div>
+
+<div class="info-card">
+<label>Total Stake</label>
+<p id="stakeAmount">
+0 BX
+</p>
+</div>
+
+<div class="info-card">
+<label>Minimum Stake</label>
+<p>
+100,000 BX
+</p>
+</div>
+
+</div>
+
+</section>
+
+<section id="rewards" class="panel">
+
+<div class="panel-header">
+
+<h2>
+Rewards
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>Daily Rewards</label>
+<p id="dailyRewards">
+0 BX
+</p>
+</div>
+
+<div class="info-card">
+<label>Weekly Rewards</label>
+<p id="weeklyRewards">
+0 BX
+</p>
+</div>
+
+<div class="info-card">
+<label>Monthly Rewards</label>
+<p id="monthlyRewards">
+0 BX
+</p>
+</div>
+
+<div class="info-card">
+<label>Claimable</label>
+<p id="claimableRewards">
+0 BX
+</p>
+</div>
+
+</div>
+
+</section>
+
+<section id="blocks" class="panel">
+
+<div class="panel-header">
+
+<h2>
+Produced Blocks
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Height</th>
+<th>Hash</th>
+<th>Transactions</th>
+<th>Reward</th>
+<th>Time</th>
+</tr>
+
+</thead>
+
+<tbody id="validatorBlocks"></tbody>
+
+</table>
+
+</section>
+
+<section id="delegators" class="panel">
+
+<div class="panel-header">
+
+<h2>
+Delegators
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Wallet</th>
+<th>Stake</th>
+<th>Rewards</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="delegatorsTable"></tbody>
+
+</table>
+
+</section>
+
+<section id="monitoring" class="panel">
+
+<div class="panel-header">
+
+<h2>
+Performance Monitoring
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>CPU Usage</label>
+<p id="cpuUsage">
+0%
+</p>
+</div>
+
+<div class="info-card">
+<label>Memory Usage</label>
+<p id="memoryUsage">
+0%
+</p>
+</div>
+
+<div class="info-card">
+<label>Disk Usage</label>
+<p id="diskUsage">
+0%
+</p>
+</div>
+
+<div class="info-card">
+<label>Latency</label>
+<p id="validatorLatency">
+0ms
+</p>
+</div>
+
+<div class="info-card">
+<label>Peer Count</label>
+<p id="peerCount">
+0
+</p>
+</div>
+
+<div class="info-card">
+<label>Network Sync</label>
+<p id="syncProgress">
+0%
+</p>
+</div>
+
+</div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Validator Logs
+</h2>
+
+</div>
+
+<div
+id="validatorLogs"
+class="validator-logs"
+>
+
+<div class="log-item">
+Validator Initialized
+</div>
+
+</div>
+
+</section>
+
+</main>
+
+<footer class="validator-footer">
+
+<div>
+BX Validator
+</div>
+
+<div>
+BX Chain
+</div>
+
+<div>
+BX-POS Consensus
+</div>
+
+<div>
+Powered by BXS Network
+</div>
+
+</footer>
+
+<script src="../core/app.js"></script>
+<script src="../core/language.js"></script>
+<script src="../core/translator.js"></script>
+<script src="../core/rtl.js"></script>
+
+<script src="validator.js"></script>
+
+</body>
+  </html>
