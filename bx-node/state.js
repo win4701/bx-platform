@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE STATE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,7 @@ class NodeState {
 
     constructor() {
 
-        this.state =
-            {};
+        this.state = {};
 
     }
 
@@ -25,9 +25,7 @@ class NodeState {
 
     set(key, value) {
 
-        this.state[
-            key
-        ] = value;
+        this.state[key] = value;
 
         return value;
 
@@ -41,19 +39,12 @@ class NodeState {
 
     get(key, fallback = null) {
 
-        return key in
-
-            this.state
-
-            ?
-
-            this.state[
-                key
-            ]
-
-            :
-
-            fallback;
+        return Object.prototype.hasOwnProperty.call(
+            this.state,
+            key
+        )
+            ? this.state[key]
+            : fallback;
 
     }
 
@@ -65,9 +56,10 @@ class NodeState {
 
     has(key) {
 
-        return key in
-
-            this.state;
+        return Object.prototype.hasOwnProperty.call(
+            this.state,
+            key
+        );
 
     }
 
@@ -79,11 +71,11 @@ class NodeState {
 
     remove(key) {
 
-        delete this.state[
-            key
-        ];
+        const exists = this.has(key);
 
-        return true;
+        delete this.state[key];
+
+        return exists;
 
     }
 
@@ -95,15 +87,22 @@ class NodeState {
 
     update(values = {}) {
 
+        if (
+            values === null ||
+            typeof values !== "object" ||
+            Array.isArray(values)
+        ) {
+            throw new TypeError(
+                "State update must be a plain object."
+            );
+        }
+
         Object.assign(
-
             this.state,
-
             values
-
         );
 
-        return this.state;
+        return this.all();
 
     }
 
@@ -115,8 +114,7 @@ class NodeState {
 
     reset() {
 
-        this.state =
-            {};
+        this.state = {};
 
         return true;
 
@@ -131,9 +129,7 @@ class NodeState {
     all() {
 
         return {
-
             ...this.state
-
         };
 
     }
@@ -147,9 +143,7 @@ class NodeState {
     keys() {
 
         return Object.keys(
-
             this.state
-
         );
 
     }
@@ -162,9 +156,7 @@ class NodeState {
 
     count() {
 
-        return this.keys()
-
-            .length;
+        return this.keys().length;
 
     }
 
@@ -178,18 +170,24 @@ class NodeState {
 
         return {
 
-            module:
+            module: "state",
 
-                "state",
+            status: "ready",
 
-            entries:
+            entries: this.count(),
 
-                this.count()
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeState = new NodeState();
