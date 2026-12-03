@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE BLOCKCHAIN
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,9 @@ class NodeBlockchain {
 
     constructor() {
 
-        this.blockchain =
-            {};
+        this.blockchain = {};
+
+        this.lastUpdated = null;
 
     }
 
@@ -25,9 +27,21 @@ class NodeBlockchain {
 
     async load() {
 
-        this.blockchain =
+        const result = await NodeAPI.blockchain();
 
-            await NodeAPI.blockchain();
+        if (
+            !result ||
+            typeof result !== "object" ||
+            Array.isArray(result)
+        ) {
+            throw new TypeError(
+                "Invalid blockchain response from Node API."
+            );
+        }
+
+        this.blockchain = result;
+
+        this.lastUpdated = Date.now();
 
         return this.blockchain;
 
@@ -53,7 +67,7 @@ class NodeBlockchain {
 
     details() {
 
-        return this.blockchain;
+        return { ...this.blockchain };
 
     }
 
@@ -65,11 +79,7 @@ class NodeBlockchain {
 
     height() {
 
-        return this.blockchain
-
-            .height ||
-
-            0;
+        return this.blockchain.height ?? 0;
 
     }
 
@@ -81,11 +91,7 @@ class NodeBlockchain {
 
     hash() {
 
-        return this.blockchain
-
-            .hash ||
-
-            "";
+        return this.blockchain.hash ?? "";
 
     }
 
@@ -97,11 +103,7 @@ class NodeBlockchain {
 
     chainId() {
 
-        return this.blockchain
-
-            .chainId ||
-
-            0;
+        return this.blockchain.chainId ?? 0;
 
     }
 
@@ -113,11 +115,7 @@ class NodeBlockchain {
 
     difficulty() {
 
-        return this.blockchain
-
-            .difficulty ||
-
-            0;
+        return this.blockchain.difficulty ?? 0;
 
     }
 
@@ -129,11 +127,7 @@ class NodeBlockchain {
 
     blocks() {
 
-        return this.blockchain
-
-            .blocks ||
-
-            0;
+        return this.blockchain.blocks ?? 0;
 
     }
 
@@ -145,11 +139,9 @@ class NodeBlockchain {
 
     validators() {
 
-        return this.blockchain
-
-            .validators ||
-
-            [];
+        return Array.isArray(this.blockchain.validators)
+            ? [...this.blockchain.validators]
+            : [];
 
     }
 
@@ -161,11 +153,15 @@ class NodeBlockchain {
 
     genesis() {
 
-        return this.blockchain
+        const genesis = this.blockchain.genesis;
 
-            .genesis ||
-
-            {};
+        return (
+            genesis &&
+            typeof genesis === "object" &&
+            !Array.isArray(genesis)
+        )
+            ? { ...genesis }
+            : {};
 
     }
 
@@ -178,11 +174,8 @@ class NodeBlockchain {
     async synchronize() {
 
         return NodeAPI.request(
-
             "POST",
-
             "/blockchain/sync"
-
         );
 
     }
@@ -196,11 +189,8 @@ class NodeBlockchain {
     async verify() {
 
         return NodeAPI.request(
-
             "POST",
-
             "/blockchain/verify"
-
         );
 
     }
@@ -215,22 +205,28 @@ class NodeBlockchain {
 
         return {
 
-            module:
+            module: "blockchain",
 
-                "blockchain",
+            status: "ready",
 
-            height:
+            height: this.height(),
 
-                this.height(),
+            blocks: this.blocks(),
 
-            blocks:
+            lastUpdated: this.lastUpdated,
 
-                this.blocks()
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeBlockchain = new NodeBlockchain();
