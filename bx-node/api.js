@@ -1,19 +1,23 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE API
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
 class NodeAPI {
 
-    constructor() {
+    constructor(options = {}) {
 
         this.endpoint =
-            "/api/node";
+            options.endpoint || "/api/node";
+
+        this.timeout =
+            options.timeout || 30000;
 
     }
 
@@ -23,51 +27,83 @@ class NodeAPI {
     ==========================================
     */
 
-    async request(
+    async request(method, path = "", body) {
 
-        method,
+        const controller = new AbortController();
 
-        path = "",
+        const timeout = setTimeout(
+            () => controller.abort(),
+            this.timeout
+        );
 
-        body
+        try {
 
-    ) {
-
-        const response =
-
-            await fetch(
-
+            const response = await fetch(
                 this.endpoint + path,
-
                 {
-
                     method,
 
                     headers: {
-
-                        "Content-Type":
-
-                            "application/json"
-
+                        "Content-Type": "application/json",
+                        "Accept": "application/json"
                     },
 
                     body:
+                        body !== undefined
+                            ? JSON.stringify(body)
+                            : undefined,
 
-                        body
-
-                            ? JSON.stringify(
-
-                                body
-
-                            )
-
-                            : undefined
-
+                    signal: controller.signal
                 }
-
             );
 
-        return response.json();
+            const contentType =
+                response.headers.get("content-type") || "";
+
+            let data;
+
+            if (contentType.includes("application/json")) {
+
+                data = await response.json();
+
+            } else {
+
+                data = await response.text();
+
+            }
+
+            if (!response.ok) {
+
+                const error = new Error(
+                    `Node API request failed: ${response.status}`
+                );
+
+                error.status = response.status;
+                error.data = data;
+
+                throw error;
+
+            }
+
+            return data;
+
+        } catch (error) {
+
+            if (error.name === "AbortError") {
+
+                throw new Error(
+                    `Node API request timed out after ${this.timeout}ms`
+                );
+
+            }
+
+            throw error;
+
+        } finally {
+
+            clearTimeout(timeout);
+
+        }
 
     }
 
@@ -79,13 +115,7 @@ class NodeAPI {
 
     node() {
 
-        return this.request(
-
-            "GET",
-
-            ""
-
-        );
+        return this.request("GET", "");
 
     }
 
@@ -97,13 +127,7 @@ class NodeAPI {
 
     peers() {
 
-        return this.request(
-
-            "GET",
-
-            "/peers"
-
-        );
+        return this.request("GET", "/peers");
 
     }
 
@@ -115,13 +139,7 @@ class NodeAPI {
 
     network() {
 
-        return this.request(
-
-            "GET",
-
-            "/network"
-
-        );
+        return this.request("GET", "/network");
 
     }
 
@@ -133,13 +151,7 @@ class NodeAPI {
 
     blockchain() {
 
-        return this.request(
-
-            "GET",
-
-            "/blockchain"
-
-        );
+        return this.request("GET", "/blockchain");
 
     }
 
@@ -151,13 +163,7 @@ class NodeAPI {
 
     mempool() {
 
-        return this.request(
-
-            "GET",
-
-            "/mempool"
-
-        );
+        return this.request("GET", "/mempool");
 
     }
 
@@ -169,13 +175,7 @@ class NodeAPI {
 
     validator() {
 
-        return this.request(
-
-            "GET",
-
-            "/validator"
-
-        );
+        return this.request("GET", "/validator");
 
     }
 
@@ -187,13 +187,7 @@ class NodeAPI {
 
     statistics() {
 
-        return this.request(
-
-            "GET",
-
-            "/statistics"
-
-        );
+        return this.request("GET", "/statistics");
 
     }
 
@@ -205,13 +199,7 @@ class NodeAPI {
 
     monitoring() {
 
-        return this.request(
-
-            "GET",
-
-            "/monitoring"
-
-        );
+        return this.request("GET", "/monitoring");
 
     }
 
@@ -223,13 +211,7 @@ class NodeAPI {
 
     health() {
 
-        return this.request(
-
-            "GET",
-
-            "/health"
-
-        );
+        return this.request("GET", "/health");
 
     }
 
@@ -241,13 +223,7 @@ class NodeAPI {
 
     start() {
 
-        return this.request(
-
-            "POST",
-
-            "/start"
-
-        );
+        return this.request("POST", "/start");
 
     }
 
@@ -259,13 +235,7 @@ class NodeAPI {
 
     stop() {
 
-        return this.request(
-
-            "POST",
-
-            "/stop"
-
-        );
+        return this.request("POST", "/stop");
 
     }
 
@@ -277,34 +247,24 @@ class NodeAPI {
 
     restart() {
 
-        return this.request(
-
-            "POST",
-
-            "/restart"
-
-        );
+        return this.request("POST", "/restart");
 
     }
 
     /*
     ==========================================
-    HEALTH CHECK
+    PING
     ==========================================
     */
 
     ping() {
 
-        return this.request(
-
-            "GET",
-
-            "/ping"
-
-        );
+        return this.request("GET", "/ping");
 
     }
 
 }
 
-window.NodeAPI = new NodeAPI();
+window.NodeAPI = new NodeAPI(
+    window.NodeConfig?.api || {}
+);
