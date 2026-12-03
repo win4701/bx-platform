@@ -1,17 +1,18 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE CONSTANTS
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
 const NodeConstants = Object.freeze({
 
     VERSION:
-        "3.0.0",
+        "4.2.0",
 
     MODULE:
         "node",
