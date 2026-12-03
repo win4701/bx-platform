@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE NOTIFICATION
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,31 @@ class NodeNotification {
 
     constructor() {
 
-        this.notifications =
-            [];
+        this.notifications = [];
+
+        this.lastUpdated = null;
+
+    }
+
+    /*
+    ==========================================
+    VALIDATE ID
+    ==========================================
+    */
+
+    validateId(id) {
+
+        if (
+            id === undefined ||
+            id === null ||
+            String(id).trim() === ""
+        ) {
+            throw new TypeError(
+                "Notification ID is required."
+            );
+        }
+
+        return encodeURIComponent(String(id));
 
     }
 
@@ -25,15 +49,24 @@ class NodeNotification {
 
     async load() {
 
-        this.notifications =
+        const result = await NodeAPI.request(
+            "GET",
+            "/notifications"
+        );
 
-            await NodeAPI.request(
+        const notifications = Array.isArray(result)
+            ? result
+            : result?.notifications;
 
-                "GET",
-
-                "/notifications"
-
+        if (!Array.isArray(notifications)) {
+            throw new TypeError(
+                "Invalid notifications response from Node API."
             );
+        }
+
+        this.notifications = notifications;
+
+        this.lastUpdated = Date.now();
 
         return this.notifications;
 
@@ -59,7 +92,7 @@ class NodeNotification {
 
     list() {
 
-        return this.notifications;
+        return [...this.notifications];
 
     }
 
@@ -71,12 +104,11 @@ class NodeNotification {
 
     async get(id) {
 
+        const notificationId = this.validateId(id);
+
         return NodeAPI.request(
-
             "GET",
-
-            `/notifications/${id}`
-
+            `/notifications/${notificationId}`
         );
 
     }
@@ -89,14 +121,20 @@ class NodeNotification {
 
     async create(data = {}) {
 
+        if (
+            data === null ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+            throw new TypeError(
+                "Notification data must be an object."
+            );
+        }
+
         return NodeAPI.request(
-
             "POST",
-
             "/notifications",
-
             data
-
         );
 
     }
@@ -109,12 +147,11 @@ class NodeNotification {
 
     async read(id) {
 
+        const notificationId = this.validateId(id);
+
         return NodeAPI.request(
-
             "POST",
-
-            `/notifications/${id}/read`
-
+            `/notifications/${notificationId}/read`
         );
 
     }
@@ -127,13 +164,19 @@ class NodeNotification {
 
     async readAll() {
 
-        return NodeAPI.request(
-
+        const result = await NodeAPI.request(
             "POST",
-
             "/notifications/read-all"
-
         );
+
+        this.notifications = this.notifications.map(
+            notification => ({
+                ...notification,
+                read: true
+            })
+        );
+
+        return result;
 
     }
 
@@ -145,13 +188,19 @@ class NodeNotification {
 
     async delete(id) {
 
-        return NodeAPI.request(
+        const notificationId = this.validateId(id);
 
+        const result = await NodeAPI.request(
             "DELETE",
-
-            `/notifications/${id}`
-
+            `/notifications/${notificationId}`
         );
+
+        this.notifications = this.notifications.filter(
+            notification =>
+                String(notification.id) !== String(id)
+        );
+
+        return result;
 
     }
 
@@ -163,13 +212,16 @@ class NodeNotification {
 
     async clear() {
 
-        return NodeAPI.request(
-
+        const result = await NodeAPI.request(
             "DELETE",
-
             "/notifications"
-
         );
+
+        this.notifications = [];
+
+        this.lastUpdated = Date.now();
+
+        return result;
 
     }
 
@@ -182,11 +234,7 @@ class NodeNotification {
     unread() {
 
         return this.notifications.filter(
-
-            notification =>
-
-                !notification.read
-
+            notification => !notification.read
         );
 
     }
@@ -213,22 +261,28 @@ class NodeNotification {
 
         return {
 
-            module:
+            module: "notification",
 
-                "notification",
+            status: "ready",
 
-            notifications:
+            notifications: this.count(),
 
-                this.count(),
+            unread: this.unread().length,
 
-            unread:
+            lastUpdated: this.lastUpdated,
 
-                this.unread().length
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeNotification = new NodeNotification();
