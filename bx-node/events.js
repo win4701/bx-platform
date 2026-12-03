@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE EVENTS
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,7 @@ class NodeEvents {
 
     constructor() {
 
-        this.events =
-            new Map();
+        this.events = new Map();
 
     }
 
@@ -26,34 +26,21 @@ class NodeEvents {
     on(name, listener) {
 
         if (
-
-            !this.events.has(
-
-                name
-
-            )
-
+            typeof name !== "string" ||
+            !name.trim()
         ) {
-
-            this.events.set(
-
-                name,
-
-                []
-
-            );
-
+            throw new TypeError("Event name must be a non-empty string.");
         }
 
-        this.events
+        if (typeof listener !== "function") {
+            throw new TypeError("Event listener must be a function.");
+        }
 
-            .get(name)
+        if (!this.events.has(name)) {
+            this.events.set(name, []);
+        }
 
-            .push(
-
-                listener
-
-            );
+        this.events.get(name).push(listener);
 
         return this;
 
@@ -67,33 +54,19 @@ class NodeEvents {
 
     once(name, listener) {
 
-        const wrapper =
+        if (typeof listener !== "function") {
+            throw new TypeError("Event listener must be a function.");
+        }
 
-            (...args) => {
+        const wrapper = (...args) => {
 
-                this.off(
+            this.off(name, wrapper);
 
-                    name,
+            listener(...args);
 
-                    wrapper
+        };
 
-                );
-
-                listener(
-
-                    ...args
-
-                );
-
-            };
-
-        return this.on(
-
-            name,
-
-            wrapper
-
-        );
+        return this.on(name, wrapper);
 
     }
 
@@ -105,39 +78,24 @@ class NodeEvents {
 
     off(name, listener) {
 
-        if (
-
-            !this.events.has(
-
-                name
-
-            )
-
-        ) {
-
+        if (!this.events.has(name)) {
             return this;
-
         }
 
-        this.events.set(
+        if (listener === undefined) {
+            this.events.delete(name);
+            return this;
+        }
 
-            name,
+        const remaining = this.events
+            .get(name)
+            .filter(event => event !== listener);
 
-            this.events
-
-                .get(name)
-
-                .filter(
-
-                    event =>
-
-                        event !==
-
-                        listener
-
-                )
-
-        );
+        if (remaining.length === 0) {
+            this.events.delete(name);
+        } else {
+            this.events.set(name, remaining);
+        }
 
         return this;
 
@@ -151,38 +109,14 @@ class NodeEvents {
 
     emit(name, ...args) {
 
-        if (
+        const listeners = this.events.get(name);
 
-            !this.events.has(
-
-                name
-
-            )
-
-        ) {
-
+        if (!listeners || listeners.length === 0) {
             return false;
-
         }
 
-        for (
-
-            const listener
-
-            of this.events.get(
-
-                name
-
-            )
-
-        ) {
-
-            listener(
-
-                ...args
-
-            );
-
+        for (const listener of [...listeners]) {
+            listener(...args);
         }
 
         return true;
@@ -197,24 +131,10 @@ class NodeEvents {
 
     clear(name) {
 
-        if (
-
-            name
-
-        ) {
-
-            this.events.delete(
-
-                name
-
-            );
-
-        }
-
-        else {
-
+        if (name !== undefined) {
+            this.events.delete(name);
+        } else {
             this.events.clear();
-
         }
 
         return this;
@@ -229,10 +149,9 @@ class NodeEvents {
 
     has(name) {
 
-        return this.events.has(
-
-            name
-
+        return (
+            this.events.has(name) &&
+            this.events.get(name).length > 0
         );
 
     }
@@ -245,11 +164,7 @@ class NodeEvents {
 
     list() {
 
-        return [
-
-            ...this.events.keys()
-
-        ];
+        return [...this.events.keys()];
 
     }
 
@@ -273,20 +188,34 @@ class NodeEvents {
 
     health() {
 
+        let listeners = 0;
+
+        for (const entries of this.events.values()) {
+            listeners += entries.length;
+        }
+
         return {
 
-            module:
+            module: "events",
 
-                "events",
+            status: "ready",
 
-            events:
+            events: this.count(),
 
-                this.count()
+            listeners,
+
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeEvents = new NodeEvents();
