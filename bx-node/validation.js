@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE VALIDATION
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -19,17 +20,9 @@ class NodeValidation {
     required(value) {
 
         return (
-
-            value !==
-
-            undefined &&
-
-            value !==
-
-            null &&
-
+            value !== undefined &&
+            value !== null &&
             value !== ""
-
         );
 
     }
@@ -42,9 +35,7 @@ class NodeValidation {
 
     string(value) {
 
-        return typeof value ===
-
-            "string";
+        return typeof value === "string";
 
     }
 
@@ -56,15 +47,10 @@ class NodeValidation {
 
     number(value) {
 
-        return typeof value ===
-
-            "number" &&
-
-            !Number.isNaN(
-
-                value
-
-            );
+        return (
+            typeof value === "number" &&
+            Number.isFinite(value)
+        );
 
     }
 
@@ -76,9 +62,7 @@ class NodeValidation {
 
     boolean(value) {
 
-        return typeof value ===
-
-            "boolean";
+        return typeof value === "boolean";
 
     }
 
@@ -90,11 +74,7 @@ class NodeValidation {
 
     array(value) {
 
-        return Array.isArray(
-
-            value
-
-        );
+        return Array.isArray(value);
 
     }
 
@@ -107,19 +87,9 @@ class NodeValidation {
     object(value) {
 
         return (
-
-            value &&
-
-            typeof value ===
-
-            "object" &&
-
-            !Array.isArray(
-
-                value
-
-            )
-
+            value !== null &&
+            typeof value === "object" &&
+            !Array.isArray(value)
         );
 
     }
@@ -132,13 +102,11 @@ class NodeValidation {
 
     address(value) {
 
-        return /^bx[a-zA-Z0-9]{32,64}$/
+        if (typeof value !== "string") {
+            return false;
+        }
 
-            .test(
-
-                value
-
-            );
+        return /^bx[a-zA-Z0-9]{32,64}$/.test(value);
 
     }
 
@@ -150,13 +118,11 @@ class NodeValidation {
 
     hash(value) {
 
-        return /^[a-fA-F0-9]{64}$/
+        if (typeof value !== "string") {
+            return false;
+        }
 
-            .test(
-
-                value
-
-            );
+        return /^[a-fA-F0-9]{64}$/.test(value);
 
     }
 
@@ -168,15 +134,12 @@ class NodeValidation {
 
     port(value) {
 
-        return this.number(
-
-            value
-
-        ) &&
-
-        value >= 1 &&
-
-        value <= 65535;
+        return (
+            this.number(value) &&
+            Number.isInteger(value) &&
+            value >= 1 &&
+            value <= 65535
+        );
 
     }
 
@@ -188,19 +151,20 @@ class NodeValidation {
 
     url(value) {
 
-        try {
-
-            new URL(
-
-                value
-
-            );
-
-            return true;
-
+        if (typeof value !== "string" || value.trim() === "") {
+            return false;
         }
 
-        catch {
+        try {
+
+            const parsed = new URL(value);
+
+            return (
+                parsed.protocol === "http:" ||
+                parsed.protocol === "https:"
+            );
+
+        } catch {
 
             return false;
 
@@ -216,13 +180,11 @@ class NodeValidation {
 
     email(value) {
 
-        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+        if (typeof value !== "string") {
+            return false;
+        }
 
-            .test(
-
-                value
-
-            );
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
     }
 
@@ -236,18 +198,22 @@ class NodeValidation {
 
         return {
 
-            module:
+            module: "validation",
 
-                "validation",
+            status: "ready",
 
-            status:
-
-                "ready"
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeValidation = new NodeValidation();
