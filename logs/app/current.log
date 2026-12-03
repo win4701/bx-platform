@@ -1,0 +1,33 @@
+[2025-01-01T00:00:00.000Z] [INFO]
+Server Started
+{
+  "service":"bxs-network",
+  "version":"1.0.0",
+  "environment":"mainnet"
+}
+
+[2025-01-01T00:00:05.000Z] [INFO]
+Database Connected
+{
+  "provider":"postgresql",
+  "status":"connected"
+}
+
+[2025-01-01T00:00:10.000Z] [INFO]
+WebSocket Started
+{
+  "port":3000
+}
+
+[2025-01-01T00:00:20.000Z] [SUCCESS]
+Scheduler Started
+{
+  "jobs":12
+}
+
+[2025-01-01T00:05:00.000Z] [INFO]
+New Block Produced
+{
+  "height":10001,
+  "validator":"validator-01"
+}
