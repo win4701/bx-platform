@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE BLOCK
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,9 @@ class NodeBlock {
 
     constructor() {
 
-        this.blocks =
-            [];
+        this.blocks = [];
+
+        this.lastUpdated = null;
 
     }
 
@@ -25,15 +27,26 @@ class NodeBlock {
 
     async load() {
 
-        this.blocks =
+        const result = await NodeAPI.request(
+            "GET",
+            "/blocks"
+        );
 
-            await NodeAPI.request(
+        const blocks = Array.isArray(result)
+            ? result
+            : result?.blocks;
 
-                "GET",
+        if (!Array.isArray(blocks)) {
 
-                "/blocks"
-
+            throw new TypeError(
+                "Invalid blocks response from Node API."
             );
+
+        }
+
+        this.blocks = blocks;
+
+        this.lastUpdated = Date.now();
 
         return this.blocks;
 
@@ -47,12 +60,11 @@ class NodeBlock {
 
     async get(height) {
 
+        this.validateHeight(height);
+
         return NodeAPI.request(
-
             "GET",
-
             `/blocks/${height}`
-
         );
 
     }
@@ -66,11 +78,8 @@ class NodeBlock {
     async latest() {
 
         return NodeAPI.request(
-
             "GET",
-
             "/blocks/latest"
-
         );
 
     }
@@ -83,12 +92,20 @@ class NodeBlock {
 
     async hash(hash) {
 
+        if (
+            typeof hash !== "string" ||
+            !/^[a-fA-F0-9]{64}$/.test(hash)
+        ) {
+
+            throw new TypeError(
+                "Invalid block hash."
+            );
+
+        }
+
         return NodeAPI.request(
-
             "GET",
-
-            `/blocks/hash/${hash}`
-
+            `/blocks/hash/${encodeURIComponent(hash)}`
         );
 
     }
@@ -101,12 +118,11 @@ class NodeBlock {
 
     async transactions(height) {
 
+        this.validateHeight(height);
+
         return NodeAPI.request(
-
             "GET",
-
             `/blocks/${height}/transactions`
-
         );
 
     }
@@ -119,12 +135,11 @@ class NodeBlock {
 
     async validate(height) {
 
+        this.validateHeight(height);
+
         return NodeAPI.request(
-
             "POST",
-
             `/blocks/${height}/validate`
-
         );
 
     }
@@ -137,13 +152,35 @@ class NodeBlock {
 
     async verify(height) {
 
+        this.validateHeight(height);
+
         return NodeAPI.request(
-
             "POST",
-
             `/blocks/${height}/verify`
-
         );
+
+    }
+
+    /*
+    ==========================================
+    HEIGHT VALIDATION
+    ==========================================
+    */
+
+    validateHeight(height) {
+
+        if (
+            !Number.isSafeInteger(height) ||
+            height < 0
+        ) {
+
+            throw new TypeError(
+                "Block height must be a non-negative safe integer."
+            );
+
+        }
+
+        return true;
 
     }
 
@@ -168,11 +205,8 @@ class NodeBlock {
     async statistics() {
 
         return NodeAPI.request(
-
             "GET",
-
             "/blocks/statistics"
-
         );
 
     }
@@ -187,18 +221,26 @@ class NodeBlock {
 
         return {
 
-            module:
+            module: "block",
 
-                "block",
+            status: "ready",
 
-            blocks:
+            blocks: this.count(),
 
-                this.count()
+            lastUpdated: this.lastUpdated,
+
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeBlock = new NodeBlock();
