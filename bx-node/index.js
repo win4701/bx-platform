@@ -41,7 +41,7 @@ require("./api");
 
 /*
 ==========================================
-NODE COMPONENTS
+NETWORK COMPONENTS
 ==========================================
 */
 
@@ -52,6 +52,13 @@ require("./sync");
 require("./mempool");
 require("./block");
 require("./transaction");
+
+/*
+==========================================
+VALIDATION AND CONSENSUS
+==========================================
+*/
+
 require("./validator");
 require("./consensus");
 require("./wallet");
