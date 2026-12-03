@@ -1,0 +1,386 @@
+
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
+  <meta
+    name="description"
+    content="BX Wallet — a secure interface for managing digital assets."
+  />
+  <title>BX Wallet</title>
+  <link rel="stylesheet" href="./wallet.css" />
+  <script src="./wallet.js" defer></script>
+</head>
+
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="BX Wallet home">
+        <span class="brand-mark" aria-hidden="true">BX</span>
+        <span class="brand-copy">
+          <strong>BX Wallet</strong>
+          <small>Digital assets</small>
+        </span>
+      </a>
+
+      <div class="topbar-actions">
+        <span id="network-indicator" class="network-indicator">
+          <span class="status-dot" aria-hidden="true"></span>
+          BXS Network
+        </span>
+
+        <button
+          id="language-button"
+          class="icon-button"
+          type="button"
+          aria-label="Switch language"
+          title="Switch language"
+        >ع</button>
+      </div>
+    </header>
+
+    <p
+      id="wallet-status"
+      class="status-message"
+      role="status"
+      aria-live="polite"
+    >Wallet is locked.</p>
+
+    <section
+      id="wallet-lock-screen"
+      class="lock-screen"
+      aria-labelledby="lock-title"
+    >
+      <div class="lock-card">
+        <div class="lock-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <rect x="4" y="10" width="16" height="11" rx="2"
+              stroke="currentColor" stroke-width="1.7" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3"
+              stroke="currentColor" stroke-width="1.7"
+              stroke-linecap="round" />
+            <circle cx="12" cy="15" r="1.3" fill="currentColor" />
+          </svg>
+        </div>
+
+        <p class="eyebrow">WELCOME BACK</p>
+        <h1 id="lock-title">Unlock your wallet</h1>
+        <p class="muted">
+          Enter your password to access your wallet.
+        </p>
+
+        <form id="wallet-unlock-form" autocomplete="on">
+          <label for="wallet-password">Wallet password</label>
+
+          <div class="password-field">
+            <input
+              id="wallet-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              minlength="1"
+              maxlength="1024"
+              placeholder="Enter your password"
+              required
+            />
+
+            <button
+              id="toggle-password"
+              class="password-toggle"
+              type="button"
+              aria-label="Show password"
+            >Show</button>
+          </div>
+
+          <button
+            id="wallet-unlock-button"
+            class="primary-button"
+            type="submit"
+          >Unlock wallet <span aria-hidden="true">→</span></button>
+        </form>
+
+        <p class="security-note">
+          <span aria-hidden="true">●</span>
+          Your wallet should remain under your control.
+        </p>
+      </div>
+    </section>
+
+    <main id="wallet-app" hidden>
+      <section class="welcome-row">
+        <div>
+          <p class="eyebrow">YOUR PORTFOLIO</p>
+          <h1>My wallet</h1>
+          <p class="muted">Manage your accounts and digital assets.</p>
+        </div>
+
+        <button
+          id="wallet-lock-button"
+          class="secondary-button"
+          type="button"
+          disabled
+        >
+          <span aria-hidden="true">♙</span> Lock wallet
+        </button>
+      </section>
+
+      <section class="overview-grid" aria-label="Portfolio overview">
+        <article class="panel balance-panel">
+          <div class="panel-heading">
+            <span class="muted">Total balance</span>
+            <span class="asset-symbol">BXS</span>
+          </div>
+
+          <p id="total-balance" class="balance-value">— <small>BXS</small></p>
+          <p id="balance-caption" class="muted">
+            Connect a verified balance provider to display funds.
+          </p>
+
+          <div class="balance-actions">
+            <button id="receive-button" class="primary-button" type="button">
+              Receive
+            </button>
+            <button id="send-button" class="secondary-button" type="button">
+              Send
+            </button>
+          </div>
+        </article>
+
+        <article class="panel account-summary">
+          <div class="panel-heading">
+            <span class="muted">Accounts</span>
+            <span class="summary-icon" aria-hidden="true">◎</span>
+          </div>
+
+          <p id="account-count" class="summary-value">0</p>
+          <p class="muted">Wallet accounts</p>
+
+          <button
+            id="refresh-accounts-button"
+            class="text-button"
+            type="button"
+            disabled
+          >Refresh accounts ↻</button>
+        </article>
+      </section>
+
+      <section class="panel accounts-panel">
+        <div class="section-heading">
+          <div>
+            <h2>Accounts</h2>
+            <p class="muted">Select an account to view its address.</p>
+          </div>
+
+          <label class="visually-hidden" for="account-select">
+            Active account
+          </label>
+          <select id="account-select" aria-label="Active account">
+            <option value="">No account selected</option>
+          </select>
+        </div>
+
+        <div id="empty-accounts" class="empty-state">
+          <span class="empty-icon" aria-hidden="true">◎</span>
+          <h3>No accounts available</h3>
+          <p class="muted">
+            Your accounts will appear here after the wallet core loads them.
+          </p>
+        </div>
+
+        <ul id="account-list" class="account-list" aria-label="Wallet accounts"></ul>
+
+        <div class="address-card">
+          <div>
+            <span class="muted">Selected address</span>
+            <code id="account-address">No account selected</code>
+          </div>
+
+          <button
+            id="copy-address-button"
+            class="secondary-button"
+            type="button"
+            disabled
+          >Copy address</button>
+        </div>
+      </section>
+
+      <section class="panel transactions-panel">
+        <div class="section-heading">
+          <div>
+            <h2>Recent activity</h2>
+            <p class="muted">Transaction history from your network provider.</p>
+          </div>
+          <button
+            id="refresh-transactions-button"
+            class="text-button"
+            type="button"
+            disabled
+          >Refresh ↻</button>
+        </div>
+
+        <div id="transaction-empty-state" class="empty-state">
+          <span class="empty-icon" aria-hidden="true">↔</span>
+          <h3>No transaction data</h3>
+          <p class="muted">
+            Transaction history will appear after a verified provider is connected.
+          </p>
+        </div>
+
+        <div class="table-scroll">
+          <table id="transaction-table" hidden>
+            <thead>
+              <tr>
+                <th scope="col">Transaction</th>
+                <th scope="col">Date</th>
+                <th scope="col">Amount</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody id="transaction-list"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="app-footer">
+        <span>BX Wallet V3</span>
+        <span id="footer-network">Network: BXS</span>
+        <span>Verify transaction details before signing.</span>
+      </footer>
+    </main>
+  </div>
+
+  <dialog id="receive-dialog" class="modal">
+    <form method="dialog" class="modal-card">
+      <div class="section-heading">
+        <h2>Receive BXS</h2>
+        <button class="icon-button" aria-label="Close dialog">×</button>
+      </div>
+      <p class="muted">
+        Confirm the selected address and network before sharing it.
+      </p>
+      <code id="receive-address" class="modal-address">No account selected</code>
+      <button id="receive-copy-button" class="primary-button" type="button" disabled>
+        Copy address
+      </button>
+    </form>
+  </dialog>
+
+  <dialog id="send-dialog" class="modal">
+    <form method="dialog" class="modal-card">
+      <div class="section-heading">
+        <h2>Send BXS</h2>
+        <button class="icon-button" aria-label="Close dialog">×</button>
+      </div>
+      <p class="muted">
+        Sending is unavailable until the transaction builder, validator,
+        signer, and network provider are connected and tested.
+      </p>
+      <label for="send-address">Recipient address</label>
+      <input
+        id="send-address"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Enter recipient address"
+        disabled
+      />
+      <label for="send-amount">Amount (BXS)</label>
+      <input
+        id="send-amount"
+        type="text"
+        inputmode="decimal"
+        placeholder="0.00"
+        disabled
+      />
+      <button class="primary-button" type="button" disabled>
+        Send unavailable
+      </button>
+    </form>
+  </dialog>
+
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+
+      $('wallet-unlock-form')?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        $('wallet-unlock-button')?.click();
+      });
+
+      $('toggle-password')?.addEventListener('click', () => {
+        const input = $('wallet-password');
+        const button = $('toggle-password');
+
+        if (!input || !button) return;
+
+        const reveal = input.type === 'password';
+        input.type = reveal ? 'text' : 'password';
+        button.textContent = reveal ? 'Hide' : 'Show';
+        button.setAttribute(
+          'aria-label',
+          reveal ? 'Hide password' : 'Show password'
+        );
+      });
+
+      function copyText(value) {
+        if (!value || value === 'No account selected') return;
+
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(value).then(
+            () => {
+              $('wallet-status').textContent = 'Address copied.';
+            },
+            () => {
+              $('wallet-status').textContent =
+                'Unable to copy address. Copy it manually.';
+            }
+          );
+          return;
+        }
+
+        $('wallet-status').textContent =
+          'Clipboard access requires a secure context. Copy the address manually.';
+      }
+
+      $('copy-address-button')?.addEventListener('click', () => {
+        copyText($('account-address')?.textContent);
+      });
+
+      $('receive-copy-button')?.addEventListener('click', () => {
+        copyText($('receive-address')?.textContent);
+      });
+
+      $('receive-button')?.addEventListener('click', () => {
+        const address = $('account-address')?.textContent;
+
+        if (!address || address === 'No account selected') {
+          $('wallet-status').textContent = 'Select an account first.';
+          return;
+        }
+
+        $('receive-address').textContent = address;
+        $('receive-dialog').showModal();
+      });
+
+      $('send-button')?.addEventListener('click', () => {
+        $('send-dialog').showModal();
+      });
+
+      $('account-select')?.addEventListener('change', () => {
+        const address = $('account-address')?.textContent;
+        $('copy-address-button').disabled =
+          !address || address === 'No account selected';
+        $('receive-copy-button').disabled =
+          !address || address === 'No account selected';
+      });
+
+      $('language-button')?.addEventListener('click', () => {
+        $('wallet-status').textContent =
+          'Arabic interface translation is not connected yet.';
+      });
+    })();
+  </script>
+</body>
+</html>
