@@ -1,35 +1,29 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <title>BLOXIO | Trade</title>
-<meta content="#00e0ff" name="theme-color"/>
-<meta content="Wallet • Market • Mining • Casino • Airdrop • Mint" name="description"/>
+<meta name="theme-color" content="#061A17"/>
+<meta name="description" content="Bloxio Wallet, Market, Trade, Casino, Mining and Mint ecosystem."/>
 <meta content="yes" name="mobile-web-app-capable"/>
 <meta content="yes" name="apple-mobile-web-app-capable"/>
 <meta content="black-translucent" name="apple-mobile-web-app-status-bar-style"/>
 <meta content="Bloxio" name="apple-mobile-web-app-title"/>
 <link href="/manifest.json" rel="manifest"/>
 <link href="/assets/images/branding/logo.png" rel="icon"/>
-
+<link href="/assets/css/core/variables.css" rel="stylesheet"/>
 <link href="/assets/css/core/base.css" rel="stylesheet"/>
-<link href="/assets/css/core/layout.css" rel="stylesheet"/>
 <link href="/assets/css/core/components.css" rel="stylesheet"/>
-<link href="/assets/css/pages.css" rel="stylesheet"/>
 <link href="/assets/css/core/responsive.css" rel="stylesheet"/>
 <link href="/assets/css/pages/trade.css" rel="stylesheet"/>
-
 </head>
 <body data-motion="on" data-page="trade" data-sound="on" data-theme="dark" data-ui="enterprise">
-
 <div class="bg-layer"></div>
 <div class="grid-overlay"></div>
 <div class="ambient-glow"></div>
-
 <div id="app-shell">
-
-  <!-- ============ HEADER ============ -->
   <header class="app-header enterprise-header">
     <div class="header-left">
       <a aria-label="Bloxio Home" class="enterprise-brand" href="/">
@@ -39,12 +33,11 @@
       <div class="system-status" id="systemStatus">
         <span class="status-dot"></span>
         <div class="status-meta">
-          <strong>SYSTEM ONLINE</strong>
-          <small id="networkLatency">Latency 42ms</small>
+          <strong>MARKET STATUS</strong>
+          <small id="networkLatency">Latency —</small>
         </div>
       </div>
     </div>
-
     <nav aria-label="Global Navigation" class="header-center">
       <div class="header-more-menu-wrap">
         <details class="header-more-menu" id="headerMoreMenu">
@@ -53,14 +46,14 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
           </summary>
           <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
-            <a href="/pages/trade.html" data-view="trade"><span class="sidebar-glyph" aria-hidden="true" data-bx-icon="trade"></span><span>Trade</span></a>
-            <a href="/pages/ia.html" data-view="ia"><span class="sidebar-glyph" aria-hidden="true" data-bx-icon="mint"></span><span>IA</span></a>
+            <a href="/pages/trade.html" data-view="trade"><img class="sidebar-glyph" src="/assets/icons/chart-line-up.svg" alt="" aria-hidden="true"/><span>Trade</span></a>
+            <a href="/pages/ia.html" data-view="ia"><img class="sidebar-glyph" src="/assets/icons/ia.svg" alt="" aria-hidden="true"/><span>IA</span></a>
             <a href="/pages/airdrop.html" data-view="airdrop"><img src="/assets/icons/airdrop.svg" alt=""><span>Airdrop</span></a>
-            <a href="/pages/mint.html" data-view="mint"><span class="sidebar-glyph" aria-hidden="true" data-bx-icon="mint"></span><span>Mint</span></a>
-            <a href="/pages/p2p.html" data-view="p2p"><span class="sidebar-glyph" aria-hidden="true" data-bx-icon="trade"></span><span>P2P</span></a>
-            <a href="/pages/settings.html" data-view="settings"><span class="sidebar-glyph" aria-hidden="true" data-bx-icon="settings"></span><span>Settings</span></a>
-            <a href="/pages/profile.html" data-view="profile"><span class="sidebar-glyph" aria-hidden="true" data-bx-icon="user"></span><span>Profile</span></a>
-            <a href="/pages/reward.html" data-view="reward"><span class="sidebar-glyph" aria-hidden="true" data-bx-icon="star"></span><span>Rewards</span></a>
+            <a href="/pages/mint.html" data-view="mint"><img class="sidebar-glyph" src="/assets/icons/mint.svg" alt="" aria-hidden="true"/><span>Mint</span></a>
+            <a href="/pages/p2p.html" data-view="p2p"><img class="sidebar-glyph" src="/assets/icons/swap.svg" alt="" aria-hidden="true"/><span>P2P</span></a>
+            <a href="/pages/settings.html" data-view="settings"><img class="sidebar-glyph" src="/assets/icons/settings.svg" alt="" aria-hidden="true"/><span>Settings</span></a>
+            <a href="/pages/profile.html" data-view="profile"><img class="sidebar-glyph" src="/assets/icons/profile.svg" alt="" aria-hidden="true"/><span>Profile</span></a>
+            <a href="/pages/reward.html" data-view="reward"><img class="sidebar-glyph" src="/assets/icons/reward%20.svg" alt="" aria-hidden="true"/><span>Rewards</span></a>
           </nav>
         </details>
       </div>
@@ -82,7 +75,6 @@
         </ul>
       </div>
     </nav>
-
     <div class="header-right">
       <div class="auth-toolbar" id="guestToolbar">
         <button class="header-btn secondary" id="headerLoginBtn" type="button">Login</button>
@@ -106,22 +98,16 @@
       </div>
     </div>
   </header>
-
-  <!-- ============ DESKTOP SIDEBAR ============ -->
   <aside aria-label="Bloxio sections" class="desktop-sidebar">
     <div class="sidebar-label">Workspace</div>
-    <a data-view="wallet" href="/index.html"><span class="sidebar-icon" data-bx-icon="home" aria-hidden="true"></span>Wallet</a>
-    <a data-view="market" href="/pages/market.html"><span class="sidebar-icon" data-bx-icon="market" aria-hidden="true"></span>Market</a>
-    <a data-view="casino" href="/pages/casino.html"><span class="sidebar-icon" data-bx-icon="casino" aria-hidden="true"></span>Casino</a>
-    <a data-view="mining" href="/pages/mining.html"><span class="sidebar-icon" data-bx-icon="mining" aria-hidden="true"></span>Mining</a>
-    <a data-view="mint" href="/pages/mint.html"><span aria-hidden="true" class="sidebar-glyph" data-bx-icon="mint"></span>Mint</a>
+    <a data-view="wallet" href="/index.html"><img class="sidebar-glyph" src="/assets/icons/wallet.svg" alt="" aria-hidden="true"/>Wallet</a>
+    <a data-view="market" href="/pages/market.html"><img class="sidebar-glyph" src="/assets/icons/chart-histogram.svg" alt="" aria-hidden="true"/>Market</a>
+    <a data-view="casino" href="/pages/casino.html"><img class="sidebar-glyph" src="/assets/icons/casino.svg" alt="" aria-hidden="true"/>Casino</a>
+    <a data-view="mining" href="/pages/mining.html"><img class="sidebar-glyph" src="/assets/icons/mining.svg" alt="" aria-hidden="true"/>Mining</a>
+    <a data-view="mint" href="/pages/mint.html"><img class="sidebar-glyph" src="/assets/icons/mint.svg" alt="" aria-hidden="true"/>Mint</a>
   </aside>
-
-  <!-- ============ MAIN ============ -->
   <main class="app-container" id="app">
     <section class="bx-trade-terminal" aria-label="BLOXIO trading terminal">
-
-      <!-- ===== MARKET HEAD ===== -->
       <header class="bx-trade-market-head">
         <div class="bx-trade-pair-block">
           <label for="tradePairSelect">Trading pair</label>
@@ -170,34 +156,23 @@
           </div>
         </div>
       </header>
-
-      <!-- ===== QUICK PAIRS ===== -->
       <div class="bx-trade-quick-pairs" id="tradePairQuickList" aria-label="Popular trading pairs"></div>
-
-      <!-- ===== SUMMARY STRIP ===== -->
       <div class="bx-trade-summary">
         <div><span>24h Change</span><strong id="marketChange">—</strong></div>
         <div><span>24h Volume</span><strong id="marketVolume">—</strong></div>
         <div><span>Spread</span><strong id="spread">—</strong></div>
         <div><span>Market status</span><strong id="marketConnectionStatus">Connecting...</strong></div>
       </div>
-
       <p class="bx-trade-futures-notice" id="tradeModeNotice" hidden>
         Futures interface preview only. A dedicated futures market feed, margin engine and order API are not connected. Order submission is disabled.
       </p>
-
-      <!-- ===== WORKSPACE ===== -->
       <div class="bx-trade-workspace">
-
-        <!-- LEFT: ORDER BOOK -->
         <aside class="bx-trade-left-column">
           <section class="bx-trade-panel bx-trade-orderbook">
             <div class="trade-head"><h3>Order Book</h3><span>Price / Quantity</span></div>
             <div id="orderBookGrid"></div>
           </section>
         </aside>
-
-        <!-- CENTER: CHART + ORDER ENTRY -->
         <section class="bx-trade-center-column">
           <section class="bx-trade-panel bx-trade-chart">
             <div class="trade-head"><h3>Price Chart</h3><span id="marketTrend">Market</span></div>
@@ -213,7 +188,6 @@
             <div id="marketChart"></div>
             <div class="hidden" id="marketTooltip"></div>
           </section>
-
           <section class="bx-trade-panel bx-trade-order-entry" id="tradeBox">
             <div class="trade-head">
               <h3 id="tradeTitle">BX Trading</h3>
@@ -265,14 +239,10 @@
             </div>
           </section>
         </section>
-
-        <!-- MOBILE TABS: ORDER BOOK / RECENT -->
         <div class="bx-trade-mobile-tabs" role="tablist" aria-label="Market data">
           <button type="button" class="active" data-trade-mobile-panel="orderbook" aria-selected="true">Order Book</button>
           <button type="button" data-trade-mobile-panel="recent" aria-selected="false">Market Trades</button>
         </div>
-
-        <!-- RIGHT: WATCHLIST + RECENT TRADES -->
         <aside class="bx-trade-right-column">
           <section class="bx-trade-panel bx-trade-watchlist" aria-label="Market pairs">
             <div class="bx-panel-heading">
@@ -319,7 +289,6 @@
             <strong id="marketPairsTitle" hidden>Markets</strong>
             <span id="marketPairsCount" hidden>0 pairs</span>
           </section>
-
           <section class="bx-trade-panel bx-trade-recent">
             <div class="bx-panel-heading">
               <div><span class="bx-panel-kicker">LIVE TAPE</span><h2>Recent Trades</h2></div>
@@ -330,8 +299,6 @@
           </section>
         </aside>
       </div>
-
-      <!-- ===== POSITIONS / ORDERS / ASSETS ===== -->
       <section class="bx-trade-positions market-card">
         <div class="trade-head"><h3>Positions &amp; Orders</h3><span>Account activity</span></div>
         <div class="bx-trade-position-tabs" role="tablist" aria-label="Account activity">
@@ -341,20 +308,15 @@
         </div>
         <p class="text-metadata" id="tradeActivityEmpty" role="status">Position data will appear here when supported by the connected account API.</p>
       </section>
-
     </section>
   </main>
-
-  <!-- ============ MOBILE NAV ============ -->
   <nav aria-label="Primary navigation" class="mobile-nav">
-    <a class="nav-btn" data-view="wallet" href="/index.html"><span class="sidebar-icon" data-bx-icon="home" aria-hidden="true"></span><span>Wallet</span></a>
-    <a class="nav-btn" data-view="market" href="/pages/market.html"><span class="sidebar-icon" data-bx-icon="market" aria-hidden="true"></span><span>Market</span></a>
-    <a class="nav-btn" data-view="casino" href="/pages/casino.html"><span class="sidebar-icon" data-bx-icon="casino" aria-hidden="true"></span><span>Casino</span></a>
-    <a class="nav-btn" data-view="mining" href="/pages/mining.html"><span class="sidebar-icon" data-bx-icon="mining" aria-hidden="true"></span><span>Mining</span></a>
-    <a class="nav-btn" data-view="mint" href="/pages/mint.html"><span class="sidebar-glyph" aria-hidden="true" data-bx-icon="mint"></span><span>Mint</span></a>
+    <a class="nav-btn" data-view="wallet" href="/index.html"><img class="sidebar-glyph" src="/assets/icons/wallet.svg" alt="" aria-hidden="true"/><span>Wallet</span></a>
+    <a class="nav-btn" data-view="market" href="/pages/market.html"><img class="sidebar-glyph" src="/assets/icons/chart-histogram.svg" alt="" aria-hidden="true"/><span>Market</span></a>
+    <a class="nav-btn" data-view="casino" href="/pages/casino.html"><img class="sidebar-glyph" src="/assets/icons/casino.svg" alt="" aria-hidden="true"/><span>Casino</span></a>
+    <a class="nav-btn" data-view="mining" href="/pages/mining.html"><img class="sidebar-glyph" src="/assets/icons/mining.svg" alt="" aria-hidden="true"/><span>Mining</span></a>
+    <a class="nav-btn" data-view="mint" href="/pages/mint.html"><img class="sidebar-glyph" src="/assets/icons/mint.svg" alt="" aria-hidden="true"/><span>Mint</span></a>
   </nav>
-
-  <!-- ============ AUTH OVERLAY ============ -->
   <div class="auth auth-overlay hidden" id="authOverlay">
     <div class="auth-backdrop"></div>
     <section class="auth-shell">
@@ -406,17 +368,15 @@
             <button class="auth-switch" id="toggleAuth" type="button">Register</button>
           </div>
           <div class="auth-security">
-            <div>🔒 Encrypted</div>
-            <div>🛡 2FA Ready</div>
-            <div>⚡ PWA Secure</div>
+            <div> Encrypted</div>
+            <div> 2FA Ready</div>
+            <div> PWA Secure</div>
           </div>
         </div>
       </div>
       <button aria-label="Close" class="auth-close" id="authClose" type="button">X</button>
     </section>
   </div>
-
-  <!-- ============ FOOTER ============ -->
   <footer class="legal-footer">
     <div class="footer-socials">
       <a href="/terms.html">Terms</a>
@@ -426,13 +386,9 @@
     <p>© 2026 BLOXIO</p>
   </footer>
 </div>
-
-<!-- ============ SOUNDS ============ -->
 <audio id="snd-click" preload="auto" src="/assets/sounds/click.mp3"></audio>
 <audio id="snd-success" preload="auto" src="/assets/sounds/success.mp3"></audio>
 <audio id="snd-notification" preload="auto" src="/assets/sounds/notification.mp3"></audio>
-
-<!-- ============ SCRIPT BOOTSTRAP ============ -->
 <script src="/vendor/chart.bloxio.js"></script>
 <script src="/vendor/socket.io.min.js"></script>
 <script src="/core/language.js"></script>
