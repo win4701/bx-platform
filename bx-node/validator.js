@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE VALIDATOR
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,31 @@ class NodeValidator {
 
     constructor() {
 
-        this.validators =
-            [];
+        this.validators = [];
+
+        this.lastUpdated = null;
+
+    }
+
+    /*
+    ==========================================
+    VALIDATE ID
+    ==========================================
+    */
+
+    validateId(id) {
+
+        if (
+            id === undefined ||
+            id === null ||
+            String(id).trim() === ""
+        ) {
+            throw new TypeError(
+                "Validator ID is required."
+            );
+        }
+
+        return encodeURIComponent(String(id));
 
     }
 
@@ -25,9 +49,21 @@ class NodeValidator {
 
     async load() {
 
-        this.validators =
+        const result = await NodeAPI.validator();
 
-            await NodeAPI.validator();
+        const validators = Array.isArray(result)
+            ? result
+            : result?.validators;
+
+        if (!Array.isArray(validators)) {
+            throw new TypeError(
+                "Invalid validators response from Node API."
+            );
+        }
+
+        this.validators = validators;
+
+        this.lastUpdated = Date.now();
 
         return this.validators;
 
@@ -41,12 +77,11 @@ class NodeValidator {
 
     async get(id) {
 
+        const validatorId = this.validateId(id);
+
         return NodeAPI.request(
-
             "GET",
-
-            `/validators/${id}`
-
+            `/validators/${validatorId}`
         );
 
     }
@@ -59,14 +94,20 @@ class NodeValidator {
 
     async register(data = {}) {
 
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+            throw new TypeError(
+                "Validator data must be an object."
+            );
+        }
+
         return NodeAPI.request(
-
             "POST",
-
             "/validators",
-
             data
-
         );
 
     }
@@ -79,14 +120,22 @@ class NodeValidator {
 
     async update(id, data = {}) {
 
+        const validatorId = this.validateId(id);
+
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+            throw new TypeError(
+                "Validator update data must be an object."
+            );
+        }
+
         return NodeAPI.request(
-
             "PUT",
-
-            `/validators/${id}`,
-
+            `/validators/${validatorId}`,
             data
-
         );
 
     }
@@ -99,12 +148,11 @@ class NodeValidator {
 
     async remove(id) {
 
+        const validatorId = this.validateId(id);
+
         return NodeAPI.request(
-
             "DELETE",
-
-            `/validators/${id}`
-
+            `/validators/${validatorId}`
         );
 
     }
@@ -117,12 +165,11 @@ class NodeValidator {
 
     async enable(id) {
 
+        const validatorId = this.validateId(id);
+
         return NodeAPI.request(
-
             "POST",
-
-            `/validators/${id}/enable`
-
+            `/validators/${validatorId}/enable`
         );
 
     }
@@ -135,12 +182,11 @@ class NodeValidator {
 
     async disable(id) {
 
+        const validatorId = this.validateId(id);
+
         return NodeAPI.request(
-
             "POST",
-
-            `/validators/${id}/disable`
-
+            `/validators/${validatorId}/disable`
         );
 
     }
@@ -153,12 +199,11 @@ class NodeValidator {
 
     async reward(id) {
 
+        const validatorId = this.validateId(id);
+
         return NodeAPI.request(
-
             "GET",
-
-            `/validators/${id}/reward`
-
+            `/validators/${validatorId}/reward`
         );
 
     }
@@ -171,12 +216,11 @@ class NodeValidator {
 
     async slash(id) {
 
+        const validatorId = this.validateId(id);
+
         return NodeAPI.request(
-
             "POST",
-
-            `/validators/${id}/slash`
-
+            `/validators/${validatorId}/slash`
         );
 
     }
@@ -190,11 +234,8 @@ class NodeValidator {
     async statistics() {
 
         return NodeAPI.request(
-
             "GET",
-
             "/validators/statistics"
-
         );
 
     }
@@ -221,18 +262,26 @@ class NodeValidator {
 
         return {
 
-            module:
+            module: "validator",
 
-                "validator",
+            status: "ready",
 
-            validators:
+            validators: this.count(),
 
-                this.count()
+            lastUpdated: this.lastUpdated,
+
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeValidator = new NodeValidator();
