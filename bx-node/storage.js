@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE STORAGE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,7 @@ class NodeStorage {
 
     constructor(namespace = "bx-node") {
 
-        this.namespace =
-            namespace;
+        this.namespace = namespace;
 
     }
 
@@ -25,15 +25,7 @@ class NodeStorage {
 
     key(name) {
 
-        return `${
-
-            this.namespace
-
-        }:${
-
-            name
-
-        }`;
+        return `${this.namespace}:${name}`;
 
     }
 
@@ -45,20 +37,17 @@ class NodeStorage {
 
     set(name, value) {
 
+        const serialized = JSON.stringify(value);
+
+        if (serialized === undefined) {
+            throw new TypeError(
+                "Storage value cannot be serialized."
+            );
+        }
+
         localStorage.setItem(
-
-            this.key(
-
-                name
-
-            ),
-
-            JSON.stringify(
-
-                value
-
-            )
-
+            this.key(name),
+            serialized
         );
 
         return value;
@@ -73,41 +62,19 @@ class NodeStorage {
 
     get(name, fallback = null) {
 
-        const value =
+        const value = localStorage.getItem(
+            this.key(name)
+        );
 
-            localStorage.getItem(
-
-                this.key(
-
-                    name
-
-                )
-
-            );
-
-        if (
-
-            value ===
-
-            null
-
-        ) {
-
+        if (value === null) {
             return fallback;
-
         }
 
         try {
 
-            return JSON.parse(
+            return JSON.parse(value);
 
-                value
-
-            );
-
-        }
-
-        catch {
+        } catch {
 
             return fallback;
 
@@ -124,13 +91,7 @@ class NodeStorage {
     has(name) {
 
         return localStorage.getItem(
-
-            this.key(
-
-                name
-
-            )
-
+            this.key(name)
         ) !== null;
 
     }
@@ -144,13 +105,7 @@ class NodeStorage {
     remove(name) {
 
         localStorage.removeItem(
-
-            this.key(
-
-                name
-
-            )
-
+            this.key(name)
         );
 
         return true;
@@ -165,42 +120,14 @@ class NodeStorage {
 
     clear() {
 
-        const prefix =
+        const prefix = `${this.namespace}:`;
 
-            `${
+        const keys = Object.keys(localStorage);
 
-                this.namespace
+        for (const key of keys) {
 
-            }:`;
-
-        for (
-
-            const key
-
-            of Object.keys(
-
-                localStorage
-
-            )
-
-        ) {
-
-            if (
-
-                key.startsWith(
-
-                    prefix
-
-                )
-
-            ) {
-
-                localStorage.removeItem(
-
-                    key
-
-                );
-
+            if (key.startsWith(prefix)) {
+                localStorage.removeItem(key);
             }
 
         }
@@ -217,28 +144,10 @@ class NodeStorage {
 
     keys() {
 
-        const prefix =
+        const prefix = `${this.namespace}:`;
 
-            `${
-
-                this.namespace
-
-            }:`;
-
-        return Object.keys(
-
-            localStorage
-
-        ).filter(
-
-            key =>
-
-                key.startsWith(
-
-                    prefix
-
-                )
-
+        return Object.keys(localStorage).filter(
+            key => key.startsWith(prefix)
         );
 
     }
@@ -251,9 +160,7 @@ class NodeStorage {
 
     count() {
 
-        return this.keys()
-
-            .length;
+        return this.keys().length;
 
     }
 
@@ -267,22 +174,24 @@ class NodeStorage {
 
         return {
 
-            module:
+            module: "storage",
 
-                "storage",
+            namespace: this.namespace,
 
-            namespace:
+            entries: this.count(),
 
-                this.namespace,
-
-            entries:
-
-                this.count()
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeStorage = new NodeStorage();
