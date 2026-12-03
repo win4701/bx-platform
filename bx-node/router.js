@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE ROUTER
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,11 +13,9 @@ class NodeRouter {
 
     constructor() {
 
-        this.routes =
-            new Map();
+        this.routes = new Map();
 
-        this.current =
-            null;
+        this.current = null;
 
     }
 
@@ -28,13 +27,22 @@ class NodeRouter {
 
     register(path, handler) {
 
-        this.routes.set(
+        if (
+            typeof path !== "string" ||
+            !path.trim()
+        ) {
+            throw new TypeError(
+                "Route path must be a non-empty string."
+            );
+        }
 
-            path,
+        if (typeof handler !== "function") {
+            throw new TypeError(
+                "Route handler must be a function."
+            );
+        }
 
-            handler
-
-        );
+        this.routes.set(path, handler);
 
         return this;
 
@@ -48,30 +56,15 @@ class NodeRouter {
 
     navigate(path, ...args) {
 
-        if (
-
-            !this.routes.has(
-
-                path
-
-            )
-
-        ) {
-
+        if (!this.routes.has(path)) {
             return false;
-
         }
 
-        this.current =
-            path;
+        const handler = this.routes.get(path);
 
-        this.routes
+        handler(...args);
 
-            .get(path)(
-
-                ...args
-
-            );
+        this.current = path;
 
         return true;
 
@@ -97,11 +90,7 @@ class NodeRouter {
 
     exists(path) {
 
-        return this.routes.has(
-
-            path
-
-        );
+        return this.routes.has(path);
 
     }
 
@@ -113,11 +102,13 @@ class NodeRouter {
 
     remove(path) {
 
-        return this.routes.delete(
+        const removed = this.routes.delete(path);
 
-            path
+        if (removed && this.current === path) {
+            this.current = null;
+        }
 
-        );
+        return removed;
 
     }
 
@@ -131,8 +122,7 @@ class NodeRouter {
 
         this.routes.clear();
 
-        this.current =
-            null;
+        this.current = null;
 
         return true;
 
@@ -146,11 +136,7 @@ class NodeRouter {
 
     list() {
 
-        return [
-
-            ...this.routes.keys()
-
-        ];
+        return [...this.routes.keys()];
 
     }
 
@@ -176,22 +162,26 @@ class NodeRouter {
 
         return {
 
-            module:
+            module: "router",
 
-                "router",
+            status: "ready",
 
-            routes:
+            routes: this.count(),
 
-                this.count(),
+            current: this.current,
 
-            current:
-
-                this.current
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeRouter = new NodeRouter();
