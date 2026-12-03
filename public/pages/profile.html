@@ -4,34 +4,28 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-
   <title>BLOXIO | My Profile</title>
   <meta name="theme-color" content="#00e0ff">
   <meta name="description" content="Manage your BLOXIO account profile and membership.">
-
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/images/branding/logo.png">
-
-  <!-- BLOXIO DESIGN SYSTEM -->
+  <link rel="stylesheet" href="/assets/css/core/variables.css">
   <link rel="stylesheet" href="/assets/css/core/base.css">
-  <link rel="stylesheet" href="/assets/css/core/layout.css">
   <link rel="stylesheet" href="/assets/css/core/components.css">
-  <link rel="stylesheet" href="/assets/css/pages/pages.css">
   <link rel="stylesheet" href="/assets/css/core/responsive.css">
 
   <style>
-    /* PROFILE PAGE - Scoped styles */
     .profile-page {
       width: 100%;
       max-width: 1250px;
       margin: 0 auto;
-      padding: 20px;
+      padding: 26px 20px 34px;
     }
 
     .profile-heading {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
       gap: 15px;
       margin-bottom: 24px;
     }
@@ -39,6 +33,7 @@
     .profile-heading h1 {
       margin: 0;
       font-size: clamp(1.4rem, 3vw, 2rem);
+      letter-spacing: -.025em;
     }
 
     .profile-heading p {
@@ -48,28 +43,39 @@
     }
 
     .profile-hero {
+      position: relative;
       display: grid;
-      grid-template-columns: auto 1fr auto;
+      grid-template-columns: auto minmax(0, 1fr) auto;
       align-items: center;
       gap: 22px;
+      overflow: hidden;
       padding: 26px;
       margin-bottom: 22px;
       border: 1px solid var(--gold-border, rgba(217,180,59,.24));
       border-radius: var(--radius-xl);
-      background:
-        radial-gradient(circle at 10% 10%, rgba(217,180,59,.10), transparent 42%),
-        var(--bg-card);
+      background: radial-gradient(circle at 10% 10%, rgba(217,180,59,.1), transparent 42%), var(--bg-card);
       box-shadow: var(--shadow-deep);
     }
 
+    .profile-hero::after {
+      position: absolute;
+      inset: auto -70px -110px auto;
+      width: 230px;
+      height: 230px;
+      border: 1px solid rgba(217,180,59,.12);
+      border-radius: 50%;
+      content: "";
+      pointer-events: none;
+    }
+
     .profile-avatar {
+      display: grid;
       width: 88px;
       height: 88px;
-      display: grid;
       place-items: center;
-      border-radius: 50%;
       border: 2px solid var(--gold, #d9b43b);
-      background: rgba(217,180,59,.10);
+      border-radius: 50%;
+      background: rgba(217,180,59,.1);
       color: var(--gold, #d9b43b);
       font-size: 1.8rem;
       font-weight: 900;
@@ -129,6 +135,7 @@
       border: 1px solid var(--gold-border);
       border-radius: var(--radius-lg);
       background: var(--bg-card);
+      box-shadow: 0 12px 34px rgba(0,0,0,.12);
     }
 
     .profile-card-head {
@@ -152,7 +159,6 @@
     .profile-data-list {
       display: flex;
       flex-direction: column;
-      gap: 0;
     }
 
     .profile-data-row {
@@ -183,6 +189,56 @@
       color: var(--signal-buy);
     }
 
+    .profile-verification-card {
+      grid-column: 1 / -1;
+    }
+
+    .profile-verification-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .profile-verification-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 17px;
+      border: 1px solid var(--gold-border);
+      border-radius: var(--radius-md);
+      background: rgba(255,255,255,.02);
+    }
+
+    .profile-verification-item strong,
+    .profile-verification-item small {
+      display: block;
+    }
+
+    .profile-verification-item small {
+      margin-top: 5px;
+      color: var(--text-metadata);
+      font-size: .76rem;
+    }
+
+    .profile-verification-state {
+      flex-shrink: 0;
+      padding: 6px 10px;
+      border: 1px solid rgba(217,180,59,.28);
+      border-radius: 20px;
+      background: rgba(217,180,59,.08);
+      color: var(--gold, #d9b43b);
+      font-size: .72rem;
+      font-weight: 800;
+    }
+
+    .profile-verification-footnote {
+      margin: 14px 0 0;
+      color: var(--text-metadata);
+      font-size: .76rem;
+      line-height: 1.6;
+    }
+
     .profile-actions {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -210,13 +266,13 @@
     }
 
     .profile-action-icon {
+      display: grid;
       width: 38px;
       height: 38px;
-      display: grid;
       flex-shrink: 0;
       place-items: center;
       border-radius: 10px;
-      background: rgba(217,180,59,.10);
+      background: rgba(217,180,59,.1);
       color: var(--gold, #d9b43b);
       font-size: 1.1rem;
     }
@@ -251,15 +307,21 @@
       line-height: 1.6;
     }
 
+    .profile-page a:focus-visible,
+    .profile-page button:focus-visible {
+      outline: 2px solid var(--gold, #d9b43b);
+      outline-offset: 3px;
+    }
+
     @media (max-width: 760px) {
       .profile-page {
-        padding: 14px;
+        padding: 26px 14px 34px;
       }
 
       .profile-hero {
-        grid-template-columns: auto 1fr;
-        padding: 18px;
+        grid-template-columns: auto minmax(0, 1fr);
         gap: 15px;
+        padding: 18px;
       }
 
       .profile-avatar {
@@ -277,12 +339,15 @@
         flex: 1;
       }
 
-      .profile-grid {
+      .profile-grid,
+      .profile-actions,
+      .profile-verification-grid {
         grid-template-columns: 1fr;
       }
 
-      .profile-actions {
-        grid-template-columns: 1fr;
+      .profile-verification-item {
+        align-items: flex-start;
+        flex-direction: column;
       }
     }
 
@@ -302,80 +367,20 @@
         text-align: left;
       }
     }
-
-    .profile-page { padding-top: 26px; padding-bottom: 34px; }
-    .profile-heading h1 { letter-spacing: -.025em; }
-    .profile-hero { position: relative; overflow: hidden; }
-    .profile-hero::after {
-      content: ""; position: absolute; inset: auto -70px -110px auto;
-      width: 230px; height: 230px; border-radius: 50%;
-      border: 1px solid rgba(217,180,59,.12); pointer-events: none;
-    }
-    .profile-card { box-shadow: 0 12px 34px rgba(0,0,0,.12); }
-    .profile-verification-card { grid-column: 1 / -1; }
-    .profile-verification-grid {
-      display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px;
-    }
-    .profile-verification-item {
-      display:flex; align-items:center; justify-content:space-between; gap:16px;
-      padding:17px; border:1px solid var(--gold-border);
-      border-radius:var(--radius-md); background:rgba(255,255,255,.02);
-    }
-    .profile-verification-item strong,.profile-verification-item small {display:block}
-    .profile-verification-item small {margin-top:5px;color:var(--text-metadata);font-size:.76rem}
-    .profile-verification-state {
-      flex-shrink:0; padding:6px 10px; border-radius:20px;
-      border:1px solid rgba(217,180,59,.28); color:var(--gold,#d9b43b);
-      background:rgba(217,180,59,.08); font-size:.72rem; font-weight:800;
-    }
-    .profile-verification-footnote {
-      margin:14px 0 0; color:var(--text-metadata); font-size:.76rem; line-height:1.6;
-    }
-    .profile-page a:focus-visible,.profile-page button:focus-visible {
-      outline:2px solid var(--gold,#d9b43b); outline-offset:3px;
-    }
-    @media(max-width:760px) {
-      .profile-verification-grid {grid-template-columns:1fr}
-      .profile-verification-item {align-items:flex-start; flex-direction:column}
-    }
-
   </style>
-<link rel="stylesheet" href="/assets/css/bloxio-icons.css"/>
 </head>
 
-<body
-  class="app-ready"
-  data-motion="on"
-  data-page="profile"
-  data-sound="on"
-  data-theme="dark"
-  data-ui="enterprise"
->
-
-  <!-- GLOBAL LOADER -->
-
-
+<body class="app-ready" data-motion="on" data-page="profile" data-sound="on" data-theme="dark" data-ui="enterprise">
   <div class="bg-layer"></div>
   <div class="grid-overlay"></div>
   <div class="ambient-glow"></div>
 
   <div id="app-shell">
-
-    <!-- HEADER -->
     <header class="app-header enterprise-header">
-
       <div class="header-left">
         <a class="enterprise-brand" href="/" aria-label="BLOXIO Home">
-          <img
-            class="brand-icon"
-            src="/assets/images/branding/logo.png"
-            alt="BLOXIO Icon"
-          >
-          <img
-            class="brand-text-img"
-            src="/assets/images/branding/bloxio.png"
-            alt="BLOXIO"
-          >
+          <img class="brand-icon" src="/assets/images/branding/logo.png" alt="BLOXIO Icon">
+          <img class="brand-text-img" src="/assets/images/branding/bloxio.png" alt="BLOXIO">
         </a>
 
         <div class="system-status" id="systemStatus">
@@ -387,33 +392,55 @@
         </div>
       </div>
 
-      <nav class="header-center" aria-label="Language">
+      <nav class="header-center" aria-label="Language and services">
         <div class="header-more-menu-wrap">
-<details class="header-more-menu" id="headerMoreMenu">
-<summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
-<span>More</span>
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-</summary>
-<nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
-<a href="/pages/trade" data-view="trade"><span class="sidebar-glyph" aria-hidden="true" data-bx-icon="trade"></span><span>Trade</span></a>
-<a href="/pages/airdrop" data-view="airdrop"><img src="/assets/images/navigation/airdrop.svg" alt=""><span>Airdrop</span></a>
-<a href="/pages/mint" data-view="mint"><span class="sidebar-glyph" aria-hidden="true" data-bx-icon="mint"></span><span>Mint</span></a>
-<a href="/pages/p2p" data-view="p2p"><span class="sidebar-glyph" aria-hidden="true" data-bx-icon="trade"></span><span>P2P</span></a>
-<a href="/pages/settings" data-view="settings"><span class="sidebar-glyph" aria-hidden="true" data-bx-icon="settings"></span><span>Settings</span></a>
-<a href="/pages/profile" data-view="profile"><span class="sidebar-glyph" aria-hidden="true" data-bx-icon="user"></span><span>Profile</span></a>
-<a href="/pages/reward" data-view="reward"><span class="sidebar-glyph" aria-hidden="true" data-bx-icon="star"></span><span>Rewards</span></a>
-</nav>
-</details>
-</div><div class="locale-box">
-          <button
-            class="locale-trigger"
-            id="localeTrigger"
-            type="button"
-            aria-controls="localeMenu"
-            aria-expanded="false"
-          >
+          <details class="header-more-menu" id="headerMoreMenu">
+            <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
+              <span>More</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </summary>
+
+            <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
+              <a href="/pages/trade" data-view="trade">
+                <img src="/assets/icons/swap.svg" alt="">
+                <span>Trade</span>
+              </a>
+              <a href="/pages/airdrop" data-view="airdrop">
+                <img src="/assets/icons/airdrop.svg" alt="">
+                <span>Airdrop</span>
+              </a>
+              <a href="/pages/mint" data-view="mint">
+                <img src="/assets/icons/mint.svg" alt="">
+                <span>Mint</span>
+              </a>
+              <a href="/pages/p2p" data-view="p2p">
+                <img src="/assets/icons/swap.svg" alt="">
+                <span>P2P</span>
+              </a>
+              <a href="/pages/settings" data-view="settings">
+                <img src="/assets/icons/settings.svg" alt="">
+                <span>Settings</span>
+              </a>
+              <a href="/pages/profile" data-view="profile">
+                <img src="/assets/icons/profile.svg" alt="">
+                <span>Profile</span>
+              </a>
+              <a href="/pages/reward" data-view="reward">
+                <img src="/assets/icons/reward%20.svg" alt="">
+                <span>Rewards</span>
+              </a>
+            </nav>
+          </details>
+        </div>
+
+        <div class="locale-box">
+          <button class="locale-trigger" id="localeTrigger" type="button" aria-controls="localeMenu" aria-expanded="false">
             <span id="currentLocale">EN</span>
-            <span  data-bx-icon="chevron-down"></span>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
           </button>
 
           <ul class="locale-menu" id="localeMenu">
@@ -432,22 +459,12 @@
 
       <div class="header-right">
         <div class="auth-toolbar" id="guestToolbar">
-          <button class="header-btn secondary" id="headerLoginBtn" type="button">
-            Login
-          </button>
-          <button class="header-btn primary" id="headerRegisterBtn" type="button">
-            Register
-          </button>
+          <button class="header-btn secondary" id="headerLoginBtn" type="button">Login</button>
+          <button class="header-btn primary" id="headerRegisterBtn" type="button">Register</button>
         </div>
 
         <div class="user-toolbar hidden" id="userToolbar">
-          <button
-            class="user-trigger"
-            id="userMenuTrigger"
-            type="button"
-            aria-controls="userDropdown"
-            aria-expanded="false"
-          >
+          <button class="user-trigger" id="userMenuTrigger" type="button" aria-controls="userDropdown" aria-expanded="false">
             <div class="user-avatar">BX</div>
             <div class="user-meta">
               <strong id="vipTier">VIP 1</strong>
@@ -458,76 +475,60 @@
 
           <ul class="user-dropdown" id="userDropdown">
             <li><a href="/pages/profile">Profile</a></li>
-            <li><a href="/pages/settings">Security & Settings</a></li>
+            <li><a href="/pages/settings">Security &amp; Settings</a></li>
             <li><button id="logoutBtn" type="button">Logout</button></li>
           </ul>
         </div>
       </div>
-
     </header>
 
-    <!-- DESKTOP SIDEBAR -->
     <aside class="desktop-sidebar" aria-label="BLOXIO sections">
-
       <div class="sidebar-label">Workspace</div>
 
       <a data-view="wallet" href="/">
-        <span class="sidebar-icon" data-bx-icon="home" aria-hidden="true"></span>
+        <img class="sidebar-glyph" src="/assets/icons/wallet.svg" alt="">
         Wallet
       </a>
-
       <a data-view="market" href="/pages/market">
-        <span class="sidebar-icon" data-bx-icon="market" aria-hidden="true"></span>
+        <img class="sidebar-glyph" src="/assets/icons/chart-line-up.svg" alt="">
         Market
       </a>
-
       <a data-view="casino" href="/pages/casino">
-        <span class="sidebar-icon" data-bx-icon="casino" aria-hidden="true"></span>
+        <img class="sidebar-glyph" src="/assets/icons/casino.svg" alt="">
         Casino
       </a>
-
       <a data-view="mining" href="/pages/mining">
-        <span class="sidebar-icon" data-bx-icon="mining" aria-hidden="true"></span>
+        <img class="sidebar-glyph" src="/assets/icons/mining.svg" alt="">
         Mining
       </a>
-
       <a data-view="airdrop" href="/pages/airdrop">
-        <img src="/assets/images/navigation/airdrop.svg" alt="">
+        <img class="sidebar-glyph" src="/assets/icons/airdrop.svg" alt="">
         Airdrop
       </a>
-
       <a data-view="p2p" href="/pages/p2p">
-        <span class="sidebar-glyph" data-bx-icon="trade"></span>
+        <img class="sidebar-glyph" src="/assets/icons/swap.svg" alt="">
         P2P
       </a>
-
       <a data-view="news" href="/pages/news">
-        <span class="sidebar-glyph">▤</span>
+        <img class="sidebar-glyph" src="/assets/icons/pages.svg" alt="">
         News
       </a>
-
       <a data-view="profile" class="active" aria-current="page" href="/pages/profile">
-        <span class="sidebar-glyph">◉</span>
+        <img class="sidebar-glyph" src="/assets/icons/profile.svg" alt="">
         Profile
       </a>
-
       <a data-view="reward" href="/pages/reward">
-        <span class="sidebar-glyph">✧</span>
+        <img class="sidebar-glyph" src="/assets/icons/reward%20.svg" alt="">
         Rewards
       </a>
-
       <a data-view="settings" href="/pages/settings">
-        <span class="sidebar-glyph" data-bx-icon="settings"></span>
+        <img class="sidebar-glyph" src="/assets/icons/settings.svg" alt="">
         Settings
       </a>
-
     </aside>
 
-    <!-- MAIN CONTENT -->
     <main class="app-container" id="app">
-
       <section class="profile-page">
-
         <div class="profile-heading">
           <div>
             <h1>My Profile</h1>
@@ -535,112 +536,86 @@
           </div>
         </div>
 
-        <!-- PROFILE HERO -->
         <section class="profile-hero">
-
-          <div class="profile-avatar" id="profileAvatar">
-            BX
-          </div>
+          <div class="profile-avatar" id="profileAvatar">BX</div>
 
           <div class="profile-identity">
             <h2 id="profileDisplayName">BLOXIO Member</h2>
             <p id="profileEmail">Account information unavailable</p>
-
             <div class="profile-badges">
               <span class="profile-badge" id="profileVipBadge">VIP —</span>
-              <span class="profile-badge" id="profileStatusBadge">
-                Account status: —
-              </span>
+              <span class="profile-badge" id="profileStatusBadge">Account status: —</span>
             </div>
           </div>
 
           <div class="profile-hero-action">
-            <a href="/pages/settings" class="btn primary">
-              Account Settings
-            </a>
+            <a href="/pages/settings" class="btn primary">Account Settings</a>
           </div>
-
         </section>
 
         <div class="profile-grid">
-
-          <!-- ACCOUNT INFORMATION -->
           <section class="profile-card">
-
             <div class="profile-card-head">
               <h3>Account Information</h3>
               <span>Personal details</span>
             </div>
 
             <div class="profile-data-list">
-
               <div class="profile-data-row">
                 <span>Display Name</span>
                 <strong id="profileNameValue">—</strong>
               </div>
-
               <div class="profile-data-row">
                 <span>Email Address</span>
                 <strong id="profileEmailValue">—</strong>
               </div>
-
               <div class="profile-data-row">
                 <span>Phone Number</span>
                 <strong id="profilePhoneValue">—</strong>
               </div>
-
               <div class="profile-data-row">
                 <span>Account ID</span>
                 <strong id="profileAccountId">—</strong>
               </div>
-
               <div class="profile-data-row">
                 <span>Registration Date</span>
                 <strong id="profileCreatedAt">—</strong>
               </div>
-
             </div>
           </section>
 
-          <!-- MEMBERSHIP -->
           <section class="profile-card">
-
             <div class="profile-card-head">
               <h3>Membership</h3>
               <span>BLOXIO VIP</span>
             </div>
 
             <div class="profile-data-list">
-
               <div class="profile-data-row">
                 <span>VIP Level</span>
                 <strong id="profileVipLevel">—</strong>
               </div>
-
               <div class="profile-data-row">
                 <span>Verification</span>
                 <strong id="profileVerification">—</strong>
               </div>
-
               <div class="profile-data-row">
                 <span>Membership Status</span>
                 <strong id="profileMembershipStatus">—</strong>
               </div>
-
               <div class="profile-data-row">
                 <span>Referral Code</span>
                 <strong id="profileReferralCode">—</strong>
               </div>
-
             </div>
           </section>
 
-          <!-- IDENTITY & EMAIL VERIFICATION -->
           <section class="profile-card profile-verification-card" aria-labelledby="profileVerificationCenterTitle">
             <div class="profile-card-head">
               <h3 id="profileVerificationCenterTitle">Verification Center</h3>
               <span>Account eligibility</span>
             </div>
+
             <div class="profile-verification-grid">
               <div class="profile-verification-item">
                 <div>
@@ -649,6 +624,7 @@
                 </div>
                 <span class="profile-verification-state" id="profileKycStatus">Not verified</span>
               </div>
+
               <div class="profile-verification-item">
                 <div>
                   <strong>Email Address</strong>
@@ -657,61 +633,50 @@
                 <span class="profile-verification-state" id="profileEmailVerifyState">Unconfirmed</span>
               </div>
             </div>
+
             <p class="profile-verification-footnote">
               Verification status must come from the authenticated BLOXIO account service.
               Document submission, review, and email confirmation require backend integration.
             </p>
           </section>
 
-          <!-- SECURITY -->
           <section class="profile-card">
-
             <div class="profile-card-head">
               <h3>Security Overview</h3>
               <span>Account protection</span>
             </div>
 
             <div class="profile-data-list">
-
               <div class="profile-data-row">
                 <span>Password</span>
                 <strong>••••••••</strong>
               </div>
-
               <div class="profile-data-row">
                 <span>Two-Factor Authentication</span>
                 <strong id="profileTwoFactor">—</strong>
               </div>
-
               <div class="profile-data-row">
                 <span>Email Verification</span>
                 <strong id="profileEmailVerification">—</strong>
               </div>
-
               <div class="profile-data-row">
                 <span>Account Security</span>
                 <strong id="profileSecurityStatus">—</strong>
               </div>
-
             </div>
 
             <div class="profile-note">
-              Protect your account. Never share your password or verification
-              codes with anyone.
+              Protect your account. Never share your password or verification codes with anyone.
             </div>
-
           </section>
 
-          <!-- QUICK ACCESS -->
           <section class="profile-card">
-
             <div class="profile-card-head">
               <h3>Account Center</h3>
               <span>Quick access</span>
             </div>
 
             <div class="profile-actions">
-
               <a class="profile-action-link" href="/pages/settings">
                 <span class="profile-action-icon">⚙</span>
                 <span class="profile-action-copy">
@@ -743,32 +708,40 @@
                   <small>View your wallet</small>
                 </span>
               </a>
-
             </div>
           </section>
-
         </div>
 
         <div class="profile-note">
-          Profile information is displayed only when supplied by the
-          authenticated account system. Unavailable values are intentionally
-          shown as — rather than using invented account data.
+          Profile information is displayed only when supplied by the authenticated account system.
+          Unavailable values are intentionally shown as — rather than using invented account data.
         </div>
-
       </section>
-
     </main>
 
-    <!-- MOBILE NAVIGATION -->
-    <nav aria-label="Primary navigation" class="mobile-nav">
-<a class="nav-btn" data-view="wallet" href="/index"><span class="sidebar-icon" data-bx-icon="home" aria-hidden="true"></span><span>Wallet</span></a>
-<a class="nav-btn" data-view="market" href="/pages/market"><span class="sidebar-icon" data-bx-icon="market" aria-hidden="true"></span><span>Market</span></a>
-<a class="nav-btn" data-view="casino" href="/pages/casino"><span class="sidebar-icon" data-bx-icon="casino" aria-hidden="true"></span><span>Casino</span></a>
-<a class="nav-btn" data-view="mining" href="/pages/mining"><span class="sidebar-icon" data-bx-icon="mining" aria-hidden="true"></span><span>Mining</span></a>
-<a class="nav-btn" data-view="mint" href="/pages/mint"><span class="sidebar-glyph" aria-hidden="true" data-bx-icon="mint"></span><span>Mint</span></a>
-</nav>
+    <nav class="mobile-nav" aria-label="Primary navigation">
+      <a class="nav-btn" data-view="wallet" href="/">
+        <img class="sidebar-glyph" src="/assets/icons/wallet.svg" alt="">
+        <span>Wallet</span>
+      </a>
+      <a class="nav-btn" data-view="market" href="/pages/market">
+        <img class="sidebar-glyph" src="/assets/icons/chart-line-up.svg" alt="">
+        <span>Market</span>
+      </a>
+      <a class="nav-btn" data-view="casino" href="/pages/casino">
+        <img class="sidebar-glyph" src="/assets/icons/casino.svg" alt="">
+        <span>Casino</span>
+      </a>
+      <a class="nav-btn" data-view="mining" href="/pages/mining">
+        <img class="sidebar-glyph" src="/assets/icons/mining.svg" alt="">
+        <span>Mining</span>
+      </a>
+      <a class="nav-btn" data-view="mint" href="/pages/mint">
+        <img class="sidebar-glyph" src="/assets/icons/mint.svg" alt="">
+        <span>Mint</span>
+      </a>
+    </nav>
 
-    <!-- FOOTER -->
     <footer class="legal-footer">
       <div class="footer-socials">
         <a href="/terms.html">Terms</a>
@@ -777,20 +750,19 @@
       </div>
       <p>© 2026 BLOXIO</p>
     </footer>
-
   </div>
-<!-- BLOXIO SCRIPT BOOTSTRAP: ordered shared dependencies -->
-<script src="/vendor/socket.io.min.js"></script>
-<script src="/core/language.js"></script>
-<script src="/core/translator.js"></script>
-<script src="/core/rtl.js"></script>
-<script src="/bx/auth.js"></script>
-<script src="/bx/core.js"></script>
-<script src="/bx/state.js"></script>
-<script src="/bx/services/api.js"></script>
-<script src="/bx/services/ws.js"></script>
-<script src="/bx/pages.js"></script>
-<script src="/bx/main.js"></script>
-<script src="/core/auto-i18n.js"></script>
+
+  <script src="/vendor/socket.io.min.js"></script>
+  <script src="/core/language.js"></script>
+  <script src="/core/translator.js"></script>
+  <script src="/core/rtl.js"></script>
+  <script src="/bx/auth.js"></script>
+  <script src="/bx/core.js"></script>
+  <script src="/bx/state.js"></script>
+  <script src="/bx/services/api.js"></script>
+  <script src="/bx/services/ws.js"></script>
+  <script src="/bx/pages.js"></script>
+  <script src="/bx/main.js"></script>
+  <script src="/core/auto-i18n.js"></script>
 </body>
 </html>
