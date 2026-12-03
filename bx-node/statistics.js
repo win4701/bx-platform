@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE STATISTICS
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,9 @@ class NodeStatistics {
 
     constructor() {
 
-        this.statistics =
-            {};
+        this.statistics = {};
+
+        this.lastUpdated = null;
 
     }
 
@@ -25,9 +27,22 @@ class NodeStatistics {
 
     async load() {
 
-        this.statistics =
+        const result = await NodeAPI.statistics();
 
-            await NodeAPI.statistics();
+        if (
+            !result ||
+            typeof result !== "object" ||
+            result === null ||
+            Array.isArray(result)
+        ) {
+            throw new TypeError(
+                "Invalid statistics response from Node API."
+            );
+        }
+
+        this.statistics = result;
+
+        this.lastUpdated = Date.now();
 
         return this.statistics;
 
@@ -53,9 +68,7 @@ class NodeStatistics {
 
     get(key) {
 
-        return this.statistics[
-            key
-        ];
+        return this.statistics[key];
 
     }
 
@@ -67,9 +80,16 @@ class NodeStatistics {
 
     set(key, value) {
 
-        this.statistics[
-            key
-        ] = value;
+        if (
+            typeof key !== "string" ||
+            !key.trim()
+        ) {
+            throw new TypeError(
+                "Statistics key must be a non-empty string."
+            );
+        }
+
+        this.statistics[key] = value;
 
         return value;
 
@@ -83,13 +103,7 @@ class NodeStatistics {
 
     blocks() {
 
-        return this.get(
-
-            "blocks"
-
-        ) ||
-
-        0;
+        return this.get("blocks") ?? 0;
 
     }
 
@@ -101,13 +115,7 @@ class NodeStatistics {
 
     transactions() {
 
-        return this.get(
-
-            "transactions"
-
-        ) ||
-
-        0;
+        return this.get("transactions") ?? 0;
 
     }
 
@@ -119,13 +127,7 @@ class NodeStatistics {
 
     peers() {
 
-        return this.get(
-
-            "peers"
-
-        ) ||
-
-        0;
+        return this.get("peers") ?? 0;
 
     }
 
@@ -137,13 +139,7 @@ class NodeStatistics {
 
     validators() {
 
-        return this.get(
-
-            "validators"
-
-        ) ||
-
-        0;
+        return this.get("validators") ?? 0;
 
     }
 
@@ -155,13 +151,7 @@ class NodeStatistics {
 
     tps() {
 
-        return this.get(
-
-            "tps"
-
-        ) ||
-
-        0;
+        return this.get("tps") ?? 0;
 
     }
 
@@ -173,13 +163,7 @@ class NodeStatistics {
 
     height() {
 
-        return this.get(
-
-            "height"
-
-        ) ||
-
-        0;
+        return this.get("height") ?? 0;
 
     }
 
@@ -191,13 +175,7 @@ class NodeStatistics {
 
     uptime() {
 
-        return this.get(
-
-            "uptime"
-
-        ) ||
-
-        0;
+        return this.get("uptime") ?? 0;
 
     }
 
@@ -209,13 +187,7 @@ class NodeStatistics {
 
     memory() {
 
-        return this.get(
-
-            "memory"
-
-        ) ||
-
-        0;
+        return this.get("memory") ?? 0;
 
     }
 
@@ -227,8 +199,9 @@ class NodeStatistics {
 
     reset() {
 
-        this.statistics =
-            {};
+        this.statistics = {};
+
+        this.lastUpdated = null;
 
         return true;
 
@@ -244,22 +217,28 @@ class NodeStatistics {
 
         return {
 
-            module:
+            module: "statistics",
 
-                "statistics",
+            status: "ready",
 
-            loaded:
+            loaded: Object.keys(
+                this.statistics
+            ).length,
 
-                Object.keys(
+            lastUpdated: this.lastUpdated,
 
-                    this.statistics
-
-                ).length
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeStatistics = new NodeStatistics();
