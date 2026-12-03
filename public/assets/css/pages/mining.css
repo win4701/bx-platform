@@ -1,0 +1,348 @@
+/* BLOXIO — MINING */
+body[data-page="mining"] .hidden, body[data-page="mining"] .wallet-hidden, body[data-page="mining"] .mining-hidden, body[data-page="mining"] #miningRefreshBtn {
+display: none ;
+}
+body[data-page="mining"] .mining-shell {
+display: flex;flex-direction: column;gap: 17px;min-width: 0;
+}
+body[data-page="mining"] .mining-hero {
+display: grid;grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);gap: 18px;padding: 22px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-lg);background: var(--bx-color-surface-raised);
+}
+body[data-page="mining"] .mining-kicker {
+color: var(--bx-color-accent);font-size: .7rem;font-weight: 900;letter-spacing: 1px;
+}
+body[data-page="mining"] .mining-hero h2 {
+margin-top: 7px;font-size: 1.45rem;
+}
+body[data-page="mining"] .mining-hero-right {
+display: grid;grid-template-columns: repeat(2, minmax(0, 1fr));gap: 10px;align-content: start;min-width: 0;
+}
+body[data-page="mining"] .mining-stat {
+display: flex;flex-direction: column;justify-content: space-between;min-width: 0;min-height: 92px;padding: 14px;border: 1px solid var(--bx-color-border);border-radius: 14px;background: linear-gradient( 145deg, color-mix(in srgb, var(--bx-color-surface) 72.0%, transparent), color-mix(in srgb, var(--bx-color-surface) 96.0%, transparent) );transition: border-color .2s ease, background .2s ease, transform .2s ease;
+}
+body[data-page="mining"] .mining-stat:hover {
+border-color: color-mix(in srgb, var(--bx-color-info) 35.0%, transparent);background: color-mix(in srgb, var(--bx-color-info) 3.5%, transparent);transform: translateY(-2px);
+}
+body[data-page="mining"] .mining-stat span {
+color: var(--bx-color-text-muted);font-size: .78rem;font-weight: 600;
+}
+body[data-page="mining"] .mining-stat strong {
+display: block;margin-top: 10px;color: var(--bx-color-accent);font-family: var(--font-mono);font-size: clamp(.95rem, 2vw, 1.15rem);font-weight: 850;line-height: 1.3;overflow-wrap: anywhere;
+}
+body[data-page="mining"] .mining-tabs, body[data-page="mining"] #miningTabs {
+display: grid;grid-template-columns: repeat(5, minmax(0, 1fr));/* 5 أعمدة */grid-template-rows: repeat(2, auto);/* صفين */gap: 8px;/* مسافة أقل قليلاً لزيادة العرض */width: 100%;min-width: 0;
+}
+body[data-page="mining"] .mining-tabs button, body[data-page="mining"] #miningTabs button {
+display: flex;flex-direction: row;/* <--- هذا هو السر: يجعل الأيقونة والنص بجانب بعضهما */align-items: center;justify-content: center;/* توسيط المحتوى */gap: 6px;/* مسافة صغيرة بين الأيقونة والنص */min-width: 0;min-height: 40px;/* <--- تقليل الارتفاع لجعله مستطيلاً */padding: 6px 4px;/* تقليل الحواف الداخلية */border: 1px solid var(--bx-color-border);border-radius: var(--radius-md);background: var(--bx-color-surface-raised);color: var(--bx-color-text-muted);font-size: .75rem;font-weight: 800;transition: transform 0.2s ease, opacity 0.2s ease;white-space: nowrap;/* منع النص من النزول لسطر جديد */
+}
+body[data-page="mining"] .mining-tabs button img, body[data-page="mining"] #miningTabs button img {
+width: 20px;/* تصغير الأيقونة قليلاً */height: 20px;flex-shrink: 0;/* منع الأيقونة من الانكماش */object-fit: contain;
+}
+body[data-page="mining"] .mining-tabs button.active, body[data-page="mining"] #miningTabs button.active, body[data-page="mining"] .mining-tabs button:hover, body[data-page="mining"] #miningTabs button:hover {
+border-color: var(--bx-color-accent);background: var(--bx-color-accent-soft);color: var(--bx-color-accent);
+}
+@media (max-width: 768px) {
+body[data-page="mining"] .mining-tabs, body[data-page="mining"] #miningTabs {
+gap: 6px;/* تقليل المسافة أكثر */
+}
+}
+@media (max-width: 768px) {
+body[data-page="mining"] .mining-tabs button, body[data-page="mining"] #miningTabs button {
+flex-direction: row;/* يبقى أفقياً */padding: 5px 2px;gap: 4px;min-height: 36px;/* ارتفاع أقل للموبايل */font-size: 0.65rem;/* خط أصغر قليلاً */
+}
+}
+@media (max-width: 768px) {
+body[data-page="mining"] .mining-tabs button img, body[data-page="mining"] #miningTabs button img {
+width: 18px;/* أيقونة أصغر */height: 18px;
+}
+}
+body[data-page="mining"] .mining-layout {
+display: grid;grid-template-columns: minmax(0, 1.35fr) minmax(280px, .85fr);align-items: start;gap: 16px;min-width: 0;
+}
+body[data-page="mining"] .mining-main, body[data-page="mining"] .mining-side {
+display: flex;flex-direction: column;gap: 14px;min-width: 0;
+}
+body[data-page="mining"] .mining-head, body[data-page="mining"] .mining-active-top, body[data-page="mining"] .mining-history-top, body[data-page="mining"] .mining-sub-head {
+display: flex;align-items: center;justify-content: space-between;gap: 12px;
+}
+body[data-page="mining"] .mining-head {
+margin-bottom: 12px;
+}
+body[data-page="mining"] .mining-head span, body[data-page="mining"] .mining-history-top span, body[data-page="mining"] .mining-active-row span {
+color: var(--bx-color-text-muted);font-size: .75rem;
+}
+body[data-page="mining"] .mining-head h3, body[data-page="mining"] .mining-active-top h3, body[data-page="mining"] .mining-history-top h3 {
+margin-top: 4px;font-size: 1.05rem;
+}
+body[data-page="mining"] .mining-grid {
+display: grid;grid-template-columns: repeat(2, minmax(0, 1fr));gap: 12px;min-width: 0;
+}
+body[data-page="mining"] .mining-active, body[data-page="mining"] .mining-history, body[data-page="mining"] .mining-sub-panel {
+min-width: 0;padding: 17px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-lg);background: var(--bx-color-surface-raised);
+}
+body[data-page="mining"] .mining-badge {
+padding: 5px 10px;border-radius: var(--radius-pill);font-size: .7rem;font-weight: 800;
+}
+body[data-page="mining"] .mining-badge.idle {
+background: color-mix(in srgb, var(--bx-color-text-muted) 10.0%, transparent);color: var(--bx-color-text-muted);
+}
+body[data-page="mining"] .mining-active-main {
+display: grid;gap: 9px;margin-top: 15px;
+}
+body[data-page="mining"] .mining-active-row {
+display: flex;align-items: center;justify-content: space-between;gap: 10px;padding-bottom: 8px;border-bottom: 1px solid color-mix(in srgb, var(--bx-color-text-muted) 10.0%, transparent);
+}
+body[data-page="mining"] .mining-active-row strong {
+color: var(--bx-color-accent);font-family: var(--font-mono);font-size: .8rem;text-align: right;overflow-wrap: anywhere;
+}
+body[data-page="mining"] .mining-progress-wrap {
+margin-top: 17px;
+}
+body[data-page="mining"] .mining-progress-row {
+display: flex;justify-content: space-between;gap: 10px;margin-bottom: 8px;color: var(--bx-color-text-muted);font-size: .75rem;
+}
+body[data-page="mining"] .mining-progress-row strong, body[data-page="mining"] #miningGrid strong, body[data-page="mining"] .mining-grid strong {
+color: var(--bx-color-accent);
+}
+body[data-page="mining"] .mining-progress-bar {
+height: 8px;overflow: hidden;border-radius: var(--radius-pill);background: var(--bx-color-bg);
+}
+body[data-page="mining"] #miningProgressFill {
+width: 0;height: 100%;border-radius: inherit;background: var(--bx-color-accent);
+}
+body[data-page="mining"] .mining-progress-hint {
+margin-top: 7px;color: var(--text-muted);font-size: .7rem;
+}
+body[data-page="mining"] .mining-actions {
+display: grid;grid-template-columns: repeat(2, minmax(0, 1fr));gap: 8px;margin-top: 16px;
+}
+body[data-page="mining"] .mining-actions .btn {
+width: 100%;
+}
+body[data-page="mining"] .mining-sub-head {
+padding-bottom: 12px;border-bottom: 1px solid var(--bx-color-border);
+}
+body[data-page="mining"] .mining-sub-head p {
+margin-top: 4px;color: var(--bx-color-text-muted);font-size: .75rem;
+}
+body[data-page="mining"] .mining-close {
+width: 34px;height: 34px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-sm);background: transparent;
+}
+body[data-page="mining"] .mining-sub-body {
+display: flex;flex-direction: column;gap: 13px;padding-top: 15px;
+}
+body[data-page="mining"] .mining-balance-box {
+display: flex;align-items: center;justify-content: space-between;gap: 10px;padding: 12px;border-radius: var(--radius-md);background: var(--bx-color-bg);color: var(--bx-color-text-muted);
+}
+body[data-page="mining"] .mining-balance-box strong {
+color: var(--bx-color-accent);font-family: var(--font-mono);
+}
+body[data-page="mining"] .mining-quick {
+display: grid;grid-template-columns: repeat(4, minmax(0, 1fr));gap: 7px;
+}
+body[data-page="mining"] .mining-quick button {
+padding: 8px 3px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-sm);background: var(--bx-color-bg);color: var(--bx-color-text-muted);font-weight: 750;
+}
+body[data-page="mining"] #miningSubSummary {
+padding: 10px;border-radius: var(--radius-md);background: var(--bx-color-accent-soft);color: var(--bx-color-accent);text-align: center;
+}
+body[data-page="mining"] #miningHistoryCount {
+color: var(--text-muted);font-family: var(--font-mono);font-size: .75rem;
+}
+body[data-page="mining"] .mining-history-empty {
+padding: 24px 0;color: var(--text-muted);text-align: center;
+}
+body[data-page="mining"] #miningGrid, body[data-page="mining"] .mining-grid {
+display: grid ;grid-template-columns: repeat(2, minmax(0, 1fr)) ;grid-auto-flow: row;align-items: stretch;gap: 12px;width: 100%;min-width: 0;
+}
+body[data-page="mining"] #miningGrid > *, body[data-page="mining"] .mining-grid > *, body[data-page="mining"] .mining-plan-card {
+position: relative;display: flex ;flex-direction: column;align-items: stretch;gap: 9px;width: 100%;min-width: 0;max-width: 100%;padding: 12px;overflow: hidden;border: 1px solid color-mix(in srgb, var(--bx-color-accent) 25.0%, transparent);border-radius: 14px;background: linear-gradient( 145deg, color-mix(in srgb, var(--bx-color-surface) 95.0%, transparent), color-mix(in srgb, var(--bx-color-surface-raised) 98.0%, transparent) );box-shadow: 0 8px 22px color-mix(in srgb, var(--bx-color-bg) 18.0%, transparent);
+}
+body[data-page="mining"] #miningGrid > *::before, body[data-page="mining"] .mining-grid > *::before, body[data-page="mining"] .mining-plan-card::before {
+content: "";display: block;position: absolute;top: 0;left: 0;right: 0;height: 3px;background: linear-gradient( 90deg, var(--bx-color-text), var(--bx-color-accent), var(--bx-color-accent) );
+}
+body[data-page="mining"] #miningGrid h2, body[data-page="mining"] #miningGrid h3, body[data-page="mining"] #miningGrid h4, body[data-page="mining"] .mining-grid h2, body[data-page="mining"] .mining-grid h3, body[data-page="mining"] .mining-grid h4 {
+color: var(--bx-color-text);font-size: 1rem;line-height: 1.35;overflow-wrap: anywhere;
+}
+body[data-page="mining"] #miningGrid p, body[data-page="mining"] .mining-grid p {
+color: var(--bx-color-text-muted);font-size: 0.82rem;line-height: 1.5;overflow-wrap: anywhere;
+}
+body[data-page="mining"] #miningGrid > * button, body[data-page="mining"] .mining-grid > * button {
+width: 100%;min-height: 40px;margin-top: auto;padding: 8px 5px;border: 0;border-radius: 9px;background: linear-gradient( 135deg, var(--bx-color-text), var(--bx-color-accent), var(--bx-color-accent) );color: var(--bx-color-surface-raised);font-size: 0.78rem;font-weight: 800;
+}
+@media (max-width: 380px) {
+body[data-page="mining"] #miningGrid, body[data-page="mining"] .mining-grid {
+gap: 8px;
+}
+}
+@media (max-width: 380px) {
+body[data-page="mining"] #miningGrid > *, body[data-page="mining"] .mining-grid > *, body[data-page="mining"] .mining-plan-card {
+padding: 9px;
+}
+}
+@media (max-width: 380px) {
+body[data-page="mining"] #miningGrid h2, body[data-page="mining"] #miningGrid h3, body[data-page="mining"] #miningGrid h4, body[data-page="mining"] .mining-grid h2, body[data-page="mining"] .mining-grid h3, body[data-page="mining"] .mining-grid h4 {
+font-size: 0.9rem;
+}
+}
+@media (max-width: 768px) {
+body[data-page="mining"] .mining-hero {
+grid-template-columns: minmax(0, 1fr);gap: 14px;padding: 16px;
+}
+}
+@media (max-width: 768px) {
+body[data-page="mining"] .mining-hero-right {
+grid-template-columns: repeat(2, minmax(0, 1fr));gap: 9px;
+}
+}
+@media (max-width: 768px) {
+body[data-page="mining"] .mining-layout {
+grid-template-columns: 1fr;
+}
+}
+@media (max-width: 768px) {
+body[data-page="mining"] #miningTabs, body[data-page="mining"] .mining-tabs {
+grid-template-columns: repeat(5, minmax(0, 1fr));grid-template-rows: repeat(2, minmax(54px, auto));gap: 7px;
+}
+}
+@media (max-width: 480px) {
+body[data-page="mining"] .mining-hero {
+padding: 15px;
+}
+}
+@media (max-width: 480px) {
+body[data-page="mining"] #miningTabs, body[data-page="mining"] .mining-tabs {
+grid-template-columns: repeat(5, minmax(0, 1fr));grid-template-rows: repeat(2, minmax(48px, auto));gap: 5px;
+}
+}
+@media (max-width: 480px) {
+body[data-page="mining"] #miningTabs button, body[data-page="mining"] .mining-tabs button {
+min-height: 48px;padding: 5px 2px;font-size: .68rem;
+}
+}
+@media (max-width: 480px) {
+body[data-page="mining"] #miningTabs button img, body[data-page="mining"] .mining-tabs button img {
+width: 21px;height: 21px;
+}
+}
+@media (max-width: 480px) {
+body[data-page="mining"] .mining-grid {
+grid-template-columns: 1fr;
+}
+}
+@media (max-width: 480px) {
+body[data-page="mining"] .mining-actions {
+grid-template-columns: 1fr 1fr;
+}
+}
+body[data-page="mining"] #miningGrid, body[data-page="mining"] .mining-grid {
+display: grid ;grid-template-columns: repeat(2, minmax(0, 1fr)) ;grid-auto-flow: row;align-items: stretch;width: 100%;min-width: 0;
+}
+body[data-page="mining"] #miningGrid > *, body[data-page="mining"] .mining-grid > *, body[data-page="mining"] .mining-plan-card {
+min-width: 0;max-width: 100%;
+}
+body[data-page="mining"] .mining-tabs, body[data-page="mining"] #miningTabs {
+display: grid;grid-template-columns: repeat(2, minmax(0, 1fr));grid-auto-flow: row;width: 100%;min-width: 0;gap: 8px;
+}
+body[data-page="mining"] .mining-tabs button, body[data-page="mining"] #miningTabs button {
+display: flex;flex-direction: row;align-items: center;justify-content: flex-start;min-width: 0;min-height: 42px;gap: 8px;padding: 7px 10px;white-space: nowrap;
+}
+body[data-page="mining"] .mining-tabs button img, body[data-page="mining"] #miningTabs button img {
+flex: 0 0 22px;width: 22px;height: 22px;object-fit: contain;
+}
+@media (max-width: 768px) {
+body[data-page="mining"] #miningGrid, body[data-page="mining"] .mining-grid {
+grid-template-columns: repeat(2, minmax(0, 1fr)) ;gap: 9px;
+}
+}
+@media (max-width: 768px) {
+body[data-page="mining"] .mining-tabs, body[data-page="mining"] #miningTabs {
+grid-template-columns: repeat(2, minmax(0, 1fr));gap: 7px;
+}
+}
+@media (max-width: 380px) {
+body[data-page="mining"] #miningGrid, body[data-page="mining"] .mining-grid {
+gap: 7px;
+}
+}
+@media (max-width: 380px) {
+body[data-page="mining"] .mining-tabs button, body[data-page="mining"] #miningTabs button {
+min-height: 38px;gap: 5px;padding: 6px 7px;font-size: .68rem;
+}
+}
+@media (max-width: 380px) {
+body[data-page="mining"] .mining-tabs button img, body[data-page="mining"] #miningTabs button img {
+width: 19px;height: 19px;flex-basis: 19px;
+}
+}
+body[data-page="mining"] #mining .mining-tabs, body[data-page="mining"] #miningTabs {
+display: grid;grid-template-columns: repeat(5, minmax(0, 1fr));grid-template-rows: repeat(2, minmax(42px, auto));grid-auto-flow: row;min-width: 0;overflow: visible;
+}
+body[data-page="mining"] #mining .mining-tabs > button[data-coin], body[data-page="mining"] #miningTabs > button[data-coin] {
+min-width: 0;white-space: nowrap;
+}
+@media (max-width: 420px) {
+body[data-page="mining"] #mining .mining-tabs, body[data-page="mining"] #miningTabs {
+grid-template-columns: repeat(5, minmax(0, 1fr));gap: 5px;
+}
+}
+@media (max-width: 420px) {
+body[data-page="mining"] #mining .mining-tabs > button[data-coin], body[data-page="mining"] #miningTabs > button[data-coin] {
+gap: 3px;padding-inline: 2px;
+}
+}
+body[data-page="mining"] #mining .mining-tabs {
+display: grid;grid-template-columns: repeat(5, minmax(0, 1fr));grid-template-rows: repeat(2, minmax(44px, auto));align-items: stretch;gap: 8px;width: 100%;min-width: 0;margin: 14px 0 18px;padding: 0;overflow: visible;
+}
+body[data-page="mining"] #mining .mining-tabs > button[data-coin] {
+display: flex;flex-direction: row;align-items: center;justify-content: center;gap: 6px;width: 100%;min-width: 0;min-height: 46px;height: auto;padding: 7px 5px;border: 1px solid var(--bx-color-border);border-radius: 12px;background: var(--bx-color-surface-raised);color: var(--bx-color-text);box-shadow: none;white-space: nowrap;transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+}
+body[data-page="mining"] #mining .mining-tabs > button[data-coin] img {
+display: block;flex: 0 0 20px;width: 20px;height: 20px;max-width: 20px;object-fit: contain;border-radius: 50%;
+}
+body[data-page="mining"] #mining .mining-tabs > button[data-coin] span {
+display: block;min-width: 0;overflow: hidden;color: inherit;font-size: clamp(9px, 1.7vw, 12px);font-weight: 800;line-height: 1.15;text-overflow: ellipsis;white-space: nowrap;
+}
+body[data-page="mining"] #mining .mining-tabs > button[data-coin]:hover {
+border-color: var(--bx-color-accent);background: var(--bx-color-surface);transform: translateY(-1px);
+}
+body[data-page="mining"] #mining .mining-tabs > button[data-coin].active, body[data-page="mining"] #mining .mining-tabs > button[data-coin][aria-pressed="true"] {
+border-color: var(--bx-color-accent);background: var(--bx-color-surface);color: var(--bx-color-accent);box-shadow: inset 0 0 0 1px var(--bx-color-border), var(--shadow-gold);
+}
+body[data-page="mining"] #mining .mining-tabs > button[data-coin]:focus-visible {
+outline: 2px solid var(--bx-color-accent);outline-offset: 2px;
+}
+@media (max-width: 420px) {
+body[data-page="mining"] #mining .mining-tabs {
+gap: 6px;grid-template-rows: repeat(2, minmax(42px, auto));
+}
+}
+@media (max-width: 420px) {
+body[data-page="mining"] #mining .mining-tabs > button[data-coin] {
+min-height: 42px;gap: 4px;padding: 6px 3px;border-radius: 10px;
+}
+}
+@media (max-width: 420px) {
+body[data-page="mining"] #mining .mining-tabs > button[data-coin] img {
+flex-basis: 17px;width: 17px;height: 17px;max-width: 17px;
+}
+}
+@media (max-width: 420px) {
+body[data-page="mining"] #mining .mining-tabs > button[data-coin] span {
+font-size: 9px;
+}
+}
+@media (prefers-reduced-motion: reduce) {
+body[data-page="mining"] #mining .mining-tabs > button[data-coin] {
+transition: none;
+}
+}
+body[data-page="mining"] .mining-plan-card {
+min-width: 0;border: 1px solid var(--bx-color-border);border-radius: var(--radius-lg);background: var(--bx-color-surface-raised);
+}
+body[data-page="mining"] .mining-stat, body[data-page="mining"] .mining-position-row {
+min-width: 0;
+}
+body[data-page="mining"] .mining-tier-badge {
+display: inline-flex;align-items: center;border: 1px solid var(--bx-color-border);border-radius: var(--radius-pill);padding: 4px 9px;color: var(--bx-color-accent);
+}

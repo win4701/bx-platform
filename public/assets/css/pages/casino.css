@@ -1,0 +1,844 @@
+/* BLOXIO — CASINO */
+body[data-page="casino"] #casino .casino-filter::-webkit-scrollbar, body[data-page="game"] #casino .casino-filter::-webkit-scrollbar, body[data-page="casino"] .casino-asset-strip .casino-currency img[hidden], body[data-page="game"] .casino-asset-strip .casino-currency img[hidden], body[data-page="casino"] .bxg-asset-icon b[hidden], body[data-page="game"] .bxg-asset-icon b[hidden], body[data-page="casino"] .bxg-chart-empty[hidden], body[data-page="game"] .bxg-chart-empty[hidden] {
+display: none;
+}
+body[data-page="casino"] #casino .ledger-grid span, body[data-page="game"] #casino .ledger-grid span, body[data-page="casino"] #casino .ledger-grid strong, body[data-page="game"] #casino .ledger-grid strong {
+display: block;
+}
+body[data-page="casino"] .card-head, body[data-page="game"] .card-head, body[data-page="casino"] .wallet-section-head, body[data-page="game"] .wallet-section-head, body[data-page="casino"] .casino-section-head, body[data-page="game"] .casino-section-head, body[data-page="casino"] .trade-head, body[data-page="game"] .trade-head {
+display: flex;align-items: center;justify-content: space-between;gap: 12px;margin-bottom: 16px;
+}
+body[data-page="casino"] .card-head h3, body[data-page="game"] .card-head h3, body[data-page="casino"] .wallet-section-head h3, body[data-page="game"] .wallet-section-head h3, body[data-page="casino"] .casino-section-head h3, body[data-page="game"] .casino-section-head h3, body[data-page="casino"] .trade-head h3, body[data-page="game"] .trade-head h3 {
+font-size: 1.03rem;font-weight: 850;
+}
+body[data-page="casino"] #casino, body[data-page="game"] #casino {
+min-width: 0;width: 100%;overflow-x: clip;
+}
+body[data-page="casino"] #casino *, body[data-page="game"] #casino *, body[data-page="casino"] #casino *::before, body[data-page="game"] #casino *::before, body[data-page="casino"] #casino *::after, body[data-page="game"] #casino *::after {
+box-sizing: border-box;
+}
+body[data-page="casino"] #casino .casino-shell, body[data-page="game"] #casino .casino-shell {
+display: flex;flex-direction: column;gap: var(--casino-gap);width: 100%;min-width: 0;
+}
+body[data-page="casino"] #casino .casino-top, body[data-page="game"] #casino .casino-top {
+display: flex;flex-direction: column;gap: 16px;width: 100%;min-width: 0;padding: 20px;border: 1px solid var(--casino-border);border-radius: 18px;background: radial-gradient( circle at 100% 0%, color-mix(in srgb, var(--bx-color-accent) 12.0%, transparent), transparent 48% ), var(--casino-card-bg);
+}
+body[data-page="casino"] #casino .casino-brand, body[data-page="game"] #casino .casino-brand {
+display: flex;align-items: center;gap: 13px;min-width: 0;
+}
+body[data-page="casino"] #casino .casino-brand-icon, body[data-page="game"] #casino .casino-brand-icon {
+display: grid;place-items: center;width: 52px;height: 52px;flex: 0 0 52px;border: 1px solid var(--casino-border);border-radius: 14px;background: color-mix(in srgb, var(--bx-color-accent) 10.0%, transparent);font-size: 26px;
+}
+body[data-page="casino"] #casino .casino-brand h2, body[data-page="game"] #casino .casino-brand h2 {
+color: var(--bx-color-text);font-size: 1.2rem;font-weight: 900;
+}
+body[data-page="casino"] #casino .casino-brand p, body[data-page="game"] #casino .casino-brand p {
+margin-top: 4px;color: var(--bx-color-text-muted);font-size: .76rem;
+}
+body[data-page="casino"] #casino .casino-top-stats, body[data-page="game"] #casino .casino-top-stats {
+display: grid;grid-template-columns: repeat(4, minmax(0, 1fr));gap: 9px;width: 100%;min-width: 0;
+}
+body[data-page="casino"] #casino .casino-stat, body[data-page="game"] #casino .casino-stat {
+display: flex;flex-direction: column;justify-content: center;gap: 5px;min-width: 0;min-height: 65px;padding: 11px;border: 1px solid var(--casino-border);border-radius: 12px;background: color-mix(in srgb, var(--bx-color-bg) 48.0%, transparent);
+}
+body[data-page="casino"] #casino .casino-stat span, body[data-page="game"] #casino .casino-stat span, body[data-page="casino"] #casino .casino-economy-card span, body[data-page="game"] #casino .casino-economy-card span {
+color: var(--bx-color-text-muted);font-size: .72rem;
+}
+body[data-page="casino"] #casino .casino-stat strong, body[data-page="game"] #casino .casino-stat strong, body[data-page="casino"] #casino .casino-economy-card strong, body[data-page="game"] #casino .casino-economy-card strong {
+color: var(--casino-gold);font-family: var(--font-mono);font-size: .9rem;overflow-wrap: anywhere;
+}
+body[data-page="casino"] #casino .casino-economy, body[data-page="game"] #casino .casino-economy {
+display: grid;grid-template-columns: repeat(4, minmax(0, 1fr));gap: 10px;min-width: 0;
+}
+body[data-page="casino"] #casino .casino-economy-card, body[data-page="game"] #casino .casino-economy-card {
+display: flex;flex-direction: column;gap: 6px;min-width: 0;padding: 14px;border: 1px solid var(--casino-border);border-radius: 13px;background: var(--casino-card-bg);
+}
+body[data-page="casino"] #casino .casino-currency-switcher, body[data-page="game"] #casino .casino-currency-switcher {
+display: flex;gap: 9px;width: 100%;
+}
+body[data-page="casino"] #casino .casino-currency, body[data-page="game"] #casino .casino-currency {
+min-width: 85px;min-height: 40px;padding: 8px 18px;border: 1px solid var(--casino-border);border-radius: 10px;background: var(--casino-card-bg);color: var(--bx-color-text-muted);font-weight: 800;
+}
+body[data-page="casino"] #casino .casino-currency.active, body[data-page="game"] #casino .casino-currency.active {
+border-color: var(--casino-gold);background: color-mix(in srgb, var(--bx-color-accent) 14.0%, transparent);color: var(--casino-gold);
+}
+body[data-page="casino"] #casino .casino-ledger, body[data-page="game"] #casino .casino-ledger, body[data-page="casino"] #casino .casino-feed, body[data-page="game"] #casino .casino-feed, body[data-page="casino"] #casino .casino-jackpots, body[data-page="game"] #casino .casino-jackpots, body[data-page="casino"] #casino .casino-featured, body[data-page="game"] #casino .casino-featured, body[data-page="casino"] #casino .casino-search, body[data-page="game"] #casino .casino-search, body[data-page="casino"] #casino .casino-tournaments, body[data-page="game"] #casino .casino-tournaments, body[data-page="casino"] #casino .casino-live-winners, body[data-page="game"] #casino .casino-live-winners, body[data-page="casino"] #casino .casino-rain, body[data-page="game"] #casino .casino-rain, body[data-page="casino"] #casino .casino-leaderboard, body[data-page="game"] #casino .casino-leaderboard, body[data-page="casino"] #casino .casino-bigwins, body[data-page="game"] #casino .casino-bigwins {
+display: block;width: 100%;min-width: 0;padding: 17px;border: 1px solid var(--casino-border);border-radius: 17px;background: var(--casino-card-bg);
+}
+body[data-page="casino"] #casino .casino-section-head, body[data-page="game"] #casino .casino-section-head, body[data-page="casino"] #casino .ledger-head, body[data-page="game"] #casino .ledger-head {
+display: flex;align-items: center;justify-content: space-between;flex-wrap: wrap;gap: 9px;margin-bottom: 14px;
+}
+body[data-page="casino"] #casino .casino-section-head h3, body[data-page="game"] #casino .casino-section-head h3, body[data-page="casino"] #casino .ledger-head h3, body[data-page="game"] #casino .ledger-head h3 {
+color: var(--bx-color-text);font-size: 1.02rem;font-weight: 850;
+}
+body[data-page="casino"] #casino .casino-section-head > span, body[data-page="game"] #casino .casino-section-head > span {
+color: var(--bx-color-text-muted);font-size: .8rem;
+}
+body[data-page="casino"] #casino .fair-badge, body[data-page="game"] #casino .fair-badge {
+padding: 5px 10px;border: 1px solid color-mix(in srgb, var(--bx-color-success) 25.0%, transparent);border-radius: 30px;background: color-mix(in srgb, var(--bx-color-success) 9.0%, transparent);color: var(--bx-color-success);font-size: .68rem;font-weight: 850;
+}
+body[data-page="casino"] #casino .ledger-grid, body[data-page="game"] #casino .ledger-grid {
+display: grid;grid-template-columns: repeat(4, minmax(0, 1fr));gap: 9px;
+}
+body[data-page="casino"] #casino .ledger-grid > div, body[data-page="game"] #casino .ledger-grid > div {
+min-width: 0;padding: 11px;border: 1px solid color-mix(in srgb, var(--bx-color-accent) 10.0%, transparent);border-radius: 10px;background: color-mix(in srgb, var(--bx-color-bg) 45.0%, transparent);
+}
+body[data-page="casino"] #casino .ledger-grid span, body[data-page="game"] #casino .ledger-grid span {
+color: var(--bx-color-text-muted);font-size: .7rem;
+}
+body[data-page="casino"] #casino .ledger-grid strong, body[data-page="game"] #casino .ledger-grid strong {
+margin-top: 6px;color: var(--casino-gold);font-family: var(--font-mono);font-size: .74rem;overflow-wrap: anywhere;
+}
+body[data-page="casino"] #casino .casino-feed > span, body[data-page="game"] #casino .casino-feed > span {
+display: block;margin-bottom: 11px;color: var(--casino-gold);font-size: .72rem;font-weight: 900;letter-spacing: 1px;
+}
+body[data-page="casino"] #casino .casino-ticker-track, body[data-page="game"] #casino .casino-ticker-track {
+display: flex;gap: 10px;min-width: 0;overflow-x: auto;padding-bottom: 4px;scrollbar-width: thin;
+}
+body[data-page="casino"] #casino .casino-ticker-track > *, body[data-page="game"] #casino .casino-ticker-track > * {
+flex: 0 0 min(220px, 75%);min-width: 0;
+}
+body[data-page="casino"] #casino .casino-jackpot-grid, body[data-page="game"] #casino .casino-jackpot-grid {
+display: grid;grid-template-columns: repeat(4, minmax(0, 1fr));gap: 10px;
+}
+body[data-page="casino"] #casino .casino-jackpot-card, body[data-page="game"] #casino .casino-jackpot-card {
+display: flex;flex-direction: column;gap: 6px;min-width: 0;padding: 13px;border: 1px solid var(--casino-border);border-radius: 12px;background: var(--casino-panel-bg);
+}
+body[data-page="casino"] #casino .casino-jackpot-card span, body[data-page="game"] #casino .casino-jackpot-card span {
+color: var(--bx-color-text-muted);font-size: .74rem;
+}
+body[data-page="casino"] #casino .casino-jackpot-card strong, body[data-page="game"] #casino .casino-jackpot-card strong {
+color: var(--casino-gold);font-family: var(--font-mono);font-size: .92rem;overflow-wrap: anywhere;
+}
+body[data-page="casino"] #casino .casino-jackpot-card small, body[data-page="game"] #casino .casino-jackpot-card small, body[data-page="casino"] .bxg-status.is-ready, body[data-page="game"] .bxg-status.is-ready {
+color: var(--bx-color-success);
+}
+body[data-page="casino"] #casino .casino-featured-track, body[data-page="game"] #casino .casino-featured-track {
+display: grid;grid-template-columns: repeat(3, minmax(0, 1fr));gap: 12px;min-width: 0;
+}
+body[data-page="casino"] #casino .casino-featured-card, body[data-page="game"] #casino .casino-featured-card {
+min-width: 0;overflow: hidden;border: 1px solid var(--casino-border);border-radius: 13px;background: var(--casino-panel-bg);
+}
+body[data-page="casino"] #casino .casino-featured-card img, body[data-page="game"] #casino .casino-featured-card img, body[data-page="casino"] #casino .casino-game-card img, body[data-page="game"] #casino .casino-game-card img {
+display: block;width: 100%;aspect-ratio: 3 / 4;object-fit: cover;
+}
+body[data-page="casino"] #casino .casino-category-stats, body[data-page="game"] #casino .casino-category-stats {
+display: grid;grid-template-columns: repeat(5, minmax(0, 1fr));gap: 8px;min-width: 0;
+}
+body[data-page="casino"] #casino .casino-category-stats > div, body[data-page="game"] #casino .casino-category-stats > div {
+min-width: 0;padding: 10px 7px;border: 1px solid var(--casino-border);border-radius: 10px;background: var(--casino-card-bg);
+}
+body[data-page="casino"] #casino .casino-category-stats span, body[data-page="game"] #casino .casino-category-stats span, body[data-page="casino"] #casino .casino-category-stats strong, body[data-page="game"] #casino .casino-category-stats strong {
+display: block;overflow-wrap: anywhere;
+}
+body[data-page="casino"] #casino .casino-category-stats span, body[data-page="game"] #casino .casino-category-stats span {
+color: var(--bx-color-text-muted);font-size: .68rem;
+}
+body[data-page="casino"] #casino .casino-category-stats strong, body[data-page="game"] #casino .casino-category-stats strong {
+margin-top: 5px;color: var(--casino-gold);font-family: var(--font-mono);font-size: .9rem;
+}
+body[data-page="casino"] #casino .casino-filter, body[data-page="game"] #casino .casino-filter {
+display: flex;flex-wrap: nowrap;gap: 8px;width: 100%;min-width: 0;overflow-x: auto;padding-bottom: 5px;scrollbar-width: none;
+}
+body[data-page="casino"] #casino .casino-filter-btn, body[data-page="game"] #casino .casino-filter-btn {
+flex: 0 0 auto;min-height: 39px;padding: 8px 15px;border: 1px solid var(--casino-border);border-radius: 30px;background: var(--casino-card-bg);color: var(--bx-color-text-muted);font-size: .76rem;font-weight: 800;white-space: nowrap;
+}
+body[data-page="casino"] #casino .casino-filter-btn.active, body[data-page="game"] #casino .casino-filter-btn.active {
+border-color: var(--casino-gold);background: color-mix(in srgb, var(--bx-color-accent) 15.0%, transparent);color: var(--casino-gold);
+}
+body[data-page="casino"] #casino #casinoGamesGrid, body[data-page="game"] #casino #casinoGamesGrid, body[data-page="casino"] #casino .casino-games-grid, body[data-page="game"] #casino .casino-games-grid {
+display: grid;grid-template-columns: repeat(3, minmax(0, 1fr));align-items: start;gap: 12px;width: 100%;min-width: 0;
+}
+body[data-page="casino"] #casino .casino-game-card, body[data-page="game"] #casino .casino-game-card {
+display: flex;flex-direction: column;min-width: 0;width: 100%;overflow: hidden;border: 1px solid var(--casino-border);border-radius: 14px;background: var(--casino-panel-bg);transition: transform .18s ease, border-color .18s ease;
+}
+body[data-page="casino"] #casino .casino-game-card:hover, body[data-page="game"] #casino .casino-game-card:hover {
+transform: translateY(-3px);border-color: var(--casino-gold);
+}
+body[data-page="casino"] #casino .casino-game-main, body[data-page="game"] #casino .casino-game-main {
+display: flex;flex-direction: column;gap: 5px;min-width: 0;padding: 9px;
+}
+body[data-page="casino"] #casino .casino-game-main h3, body[data-page="game"] #casino .casino-game-main h3, body[data-page="casino"] #casino .casino-game-main h4, body[data-page="game"] #casino .casino-game-main h4, body[data-page="casino"] #casino .casino-game-card h3, body[data-page="game"] #casino .casino-game-card h3, body[data-page="casino"] #casino .casino-game-card h4, body[data-page="game"] #casino .casino-game-card h4 {
+color: var(--bx-color-text);font-size: .85rem;font-weight: 850;overflow-wrap: anywhere;
+}
+body[data-page="casino"] #casino .casino-game-main p, body[data-page="game"] #casino .casino-game-main p, body[data-page="casino"] #casino .casino-game-card p, body[data-page="game"] #casino .casino-game-card p {
+color: var(--bx-color-text-muted);font-size: .7rem;overflow-wrap: anywhere;
+}
+body[data-page="casino"] #casino #casinoTournamentList, body[data-page="game"] #casino #casinoTournamentList, body[data-page="casino"] #casino #casinoLiveWinnerTrack, body[data-page="game"] #casino #casinoLiveWinnerTrack, body[data-page="casino"] #casino #casinoLiveWinners, body[data-page="game"] #casino #casinoLiveWinners, body[data-page="casino"] #casino #casinoLeaderboardTop3, body[data-page="game"] #casino #casinoLeaderboardTop3, body[data-page="casino"] #casino #casinoLeaderboard, body[data-page="game"] #casino #casinoLeaderboard, body[data-page="casino"] #casino #casinoBigWinStats, body[data-page="game"] #casino #casinoBigWinStats, body[data-page="casino"] #casino #bigWinsTrack, body[data-page="game"] #casino #bigWinsTrack {
+display: grid;grid-template-columns: repeat(2, minmax(0, 1fr));gap: 9px;width: 100%;min-width: 0;
+}
+body[data-page="casino"] #casino #casinoTournamentCountdown, body[data-page="game"] #casino #casinoTournamentCountdown {
+margin-bottom: 12px;color: var(--casino-gold);
+}
+body[data-page="casino"] #casino #casinoTournamentList > *, body[data-page="game"] #casino #casinoTournamentList > *, body[data-page="casino"] #casino #casinoLiveWinnerTrack > *, body[data-page="game"] #casino #casinoLiveWinnerTrack > *, body[data-page="casino"] #casino #casinoLiveWinners > *, body[data-page="game"] #casino #casinoLiveWinners > *, body[data-page="casino"] #casino #casinoLeaderboardTop3 > *, body[data-page="game"] #casino #casinoLeaderboardTop3 > *, body[data-page="casino"] #casino #casinoLeaderboard > *, body[data-page="game"] #casino #casinoLeaderboard > *, body[data-page="casino"] #casino #casinoBigWinStats > *, body[data-page="game"] #casino #casinoBigWinStats > *, body[data-page="casino"] #casino #bigWinsTrack > *, body[data-page="game"] #casino #bigWinsTrack > * {
+min-width: 0;padding: 11px;border: 1px solid var(--casino-border);border-radius: 10px;background: color-mix(in srgb, var(--bx-color-bg) 45.0%, transparent);overflow-wrap: anywhere;
+}
+body[data-page="casino"] #casino .casino-rain-grid, body[data-page="game"] #casino .casino-rain-grid {
+display: grid;grid-template-columns: repeat(3, minmax(0, 1fr));gap: 9px;
+}
+body[data-page="casino"] #casino #casinoGameView, body[data-page="game"] #casino #casinoGameView {
+width: 100%;min-width: 0;padding: 15px;border: 1px solid var(--casino-border);border-radius: 15px;background: var(--casino-panel-bg);overflow: hidden;
+}
+body[data-page="casino"] #casino #casinoGameContainer, body[data-page="game"] #casino #casinoGameContainer {
+width: 100%;min-width: 0;
+}
+body[data-page="casino"] .casino-asset-strip, body[data-page="game"] .casino-asset-strip {
+display: flex;align-items: stretch;gap: 10px;overflow-x: auto;padding: 12px 2px 16px;scrollbar-width: thin;overscroll-behavior-inline: contain;
+}
+body[data-page="casino"] .casino-asset-strip .casino-currency, body[data-page="game"] .casino-asset-strip .casino-currency {
+position: relative;flex: 0 0 104px;min-width: 104px;min-height: 92px;display: flex;flex-direction: column;align-items: center;justify-content: center;gap: 5px;border-radius: var(--radius-lg);border: 1px solid var(--bx-color-border);background: var(--bx-color-surface-raised);color: var(--bx-color-text);padding: 10px 8px;
+}
+body[data-page="casino"] .casino-asset-strip .casino-currency img, body[data-page="game"] .casino-asset-strip .casino-currency img {
+display: block;width: 36px;height: 36px;flex: 0 0 36px;object-fit: contain;object-position: center;border-radius: 50%;background: transparent;
+}
+body[data-page="casino"] .casino-asset-strip .casino-asset-fallback, body[data-page="game"] .casino-asset-strip .casino-asset-fallback {
+display: grid;width: 36px;height: 36px;flex: 0 0 36px;place-items: center;border-radius: 50%;background: var(--bx-color-surface);border: 1px solid var(--bx-color-border);color: var(--bx-color-accent);font-weight: 800;
+}
+body[data-page="casino"] .casino-asset-strip .casino-currency.active, body[data-page="game"] .casino-asset-strip .casino-currency.active, body[data-page="casino"] .bxg-asset.is-active, body[data-page="game"] .bxg-asset.is-active {
+border-color: var(--bx-color-accent);box-shadow: var(--shadow-gold);
+}
+body[data-page="casino"] .casino-asset-strip .casino-currency.is-catalog-only, body[data-page="game"] .casino-asset-strip .casino-currency.is-catalog-only {
+opacity: .48;cursor: not-allowed;
+}
+body[data-page="casino"] .casino-asset-strip .casino-currency small, body[data-page="game"] .casino-asset-strip .casino-currency small, body[data-page="casino"] .bxg-asset small, body[data-page="game"] .bxg-asset small {
+color: var(--text-muted);font-size: 10px;
+}
+body[data-page="casino"] .bxg-layout, body[data-page="game"] .bxg-layout {
+width: min(100%, 1440px);margin-inline: auto;display: grid;gap: 18px;
+}
+body[data-page="casino"] .bxg-game-head, body[data-page="game"] .bxg-game-head, body[data-page="casino"] .bxg-stage-card, body[data-page="game"] .bxg-stage-card, body[data-page="casino"] .bxg-history-card, body[data-page="game"] .bxg-history-card, body[data-page="casino"] .bxg-play-card, body[data-page="game"] .bxg-play-card, body[data-page="casino"] .bxg-competition-card, body[data-page="game"] .bxg-competition-card {
+min-width: 0;border: 1px solid var(--bx-color-border);border-radius: var(--radius-xl);background: var(--bx-color-surface-raised);box-shadow: var(--shadow-card);padding: clamp(14px, 2vw, 24px);
+}
+body[data-page="casino"] .bxg-game-head, body[data-page="game"] .bxg-game-head {
+display: grid;gap: 16px;
+}
+body[data-page="casino"] .bxg-game-identity, body[data-page="game"] .bxg-game-identity {
+display: flex;align-items: center;gap: 16px;min-width: 0;
+}
+body[data-page="casino"] .bxg-game-art, body[data-page="game"] .bxg-game-art {
+width: clamp(76px, 11vw, 132px);aspect-ratio: 1;object-fit: cover;border-radius: var(--radius-lg);border: 1px solid var(--bx-color-border);
+}
+body[data-page="casino"] .bxg-game-heading, body[data-page="game"] .bxg-game-heading, body[data-page="casino"] #wallet, body[data-page="game"] #wallet, body[data-page="casino"] #market, body[data-page="game"] #market, body[data-page="casino"] #casino, body[data-page="game"] #casino, body[data-page="casino"] #mining, body[data-page="game"] #mining, body[data-page="casino"] #mint, body[data-page="game"] #mint, body[data-page="casino"] #p2p, body[data-page="game"] #p2p, body[data-page="casino"] #wallet *, body[data-page="game"] #wallet *, body[data-page="casino"] #market *, body[data-page="game"] #market *, body[data-page="casino"] #casino *, body[data-page="game"] #casino *, body[data-page="casino"] #mining *, body[data-page="game"] #mining *, body[data-page="casino"] #mint *, body[data-page="game"] #mint *, body[data-page="casino"] #p2p *, body[data-page="game"] #p2p * {
+min-width: 0;
+}
+body[data-page="casino"] .bxg-game-heading h1, body[data-page="game"] .bxg-game-heading h1 {
+margin: 4px 0;color: var(--bx-color-text);
+}
+body[data-page="casino"] .bxg-eyebrow, body[data-page="game"] .bxg-eyebrow {
+color: var(--bx-color-accent);letter-spacing: .14em;font-size: .72rem;font-weight: 800;
+}
+body[data-page="casino"] .bxg-status, body[data-page="game"] .bxg-status {
+justify-self: start;padding: 7px 12px;border-radius: var(--radius-pill);background: var(--bx-color-surface);color: var(--bx-color-text-muted);
+}
+body[data-page="casino"] .bxg-status.is-pending, body[data-page="game"] .bxg-status.is-pending {
+color: var(--bx-color-warning);
+}
+body[data-page="casino"] .bxg-asset-strip, body[data-page="game"] .bxg-asset-strip {
+display: flex;gap: 10px;overflow-x: auto;padding: 2px 1px 10px;scrollbar-width: thin;
+}
+body[data-page="casino"] .bxg-asset, body[data-page="game"] .bxg-asset {
+flex: 0 0 92px;min-height: 98px;display: flex;flex-direction: column;align-items: center;justify-content: center;gap: 5px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-lg);background: var(--bx-color-surface-raised);color: var(--bx-color-text);
+}
+body[data-page="casino"] .bxg-asset-icon, body[data-page="game"] .bxg-asset-icon {
+width: 38px;height: 38px;display: grid;place-items: center;border-radius: 50%;overflow: hidden;border: 1px solid var(--bx-color-border);background: var(--bx-color-surface);color: var(--bx-color-accent);font-weight: 800;
+}
+body[data-page="casino"] .bxg-asset-icon img, body[data-page="game"] .bxg-asset-icon img {
+display:block;width:100%;height:100%;object-fit:contain;object-position:center;
+}
+body[data-page="casino"] .bxg-asset.is-catalog-only, body[data-page="game"] .bxg-asset.is-catalog-only {
+opacity: .45;cursor: not-allowed;
+}
+body[data-page="casino"] .bxg-main-grid, body[data-page="game"] .bxg-main-grid {
+display: grid;grid-template-columns: minmax(0, 1.65fr) minmax(280px, .85fr);gap: 18px;align-items: start;
+}
+body[data-page="casino"] .bxg-stage-column, body[data-page="game"] .bxg-stage-column, body[data-page="casino"] .bxg-control-column, body[data-page="game"] .bxg-control-column {
+display: grid;gap: 18px;min-width: 0;
+}
+body[data-page="casino"] .bxg-panel-heading, body[data-page="game"] .bxg-panel-heading {
+display: flex;justify-content: space-between;align-items: center;gap: 12px;margin-bottom: 14px;
+}
+body[data-page="casino"] .bxg-panel-heading h2, body[data-page="game"] .bxg-panel-heading h2 {
+margin: 4px 0 0;color: var(--bx-color-text);font-size: clamp(1.05rem, 2vw, 1.35rem);
+}
+body[data-page="casino"] .bxg-live-label, body[data-page="game"] .bxg-live-label {
+color: var(--bx-color-success);font-size: .72rem;font-weight: 800;white-space: nowrap;
+}
+body[data-page="casino"] .bxg-live-label i, body[data-page="game"] .bxg-live-label i {
+display: inline-block;width: 7px;height: 7px;margin-inline-end: 6px;border-radius: 50%;background: var(--bx-color-success);
+}
+body[data-page="casino"] .bxg-chart, body[data-page="game"] .bxg-chart {
+position: relative;min-height: 300px;overflow: hidden;border: 1px solid var(--bx-color-border);border-radius: var(--radius-lg);background: var(--bx-color-bg);
+}
+body[data-page="casino"] .bxg-chart canvas, body[data-page="game"] .bxg-chart canvas {
+display: block;width: 100%;min-height: 270px;
+}
+body[data-page="casino"] .bxg-chart-empty, body[data-page="game"] .bxg-chart-empty {
+position: absolute;inset: 0;display: flex;flex-direction: column;align-items: center;justify-content: center;gap: 8px;padding: 20px;text-align: center;color: var(--bx-color-text-muted);
+}
+body[data-page="casino"] .bxg-chart-mark, body[data-page="game"] .bxg-chart-mark {
+color: var(--bx-color-accent);font-size: 2rem;
+}
+body[data-page="casino"] .bxg-chart-foot, body[data-page="game"] .bxg-chart-foot {
+display: flex;justify-content: space-between;gap: 10px;padding-top: 12px;color: var(--bx-color-text-muted);
+}
+body[data-page="casino"] .bxg-results-list, body[data-page="game"] .bxg-results-list {
+display: grid;gap: 8px;
+}
+body[data-page="casino"] .bxg-result-row, body[data-page="game"] .bxg-result-row {
+display: flex;justify-content: space-between;gap: 12px;padding: 11px 12px;border-radius: var(--radius-md);background: var(--bx-color-surface);color: var(--bx-color-text-muted);
+}
+body[data-page="casino"] .bxg-form, body[data-page="game"] .bxg-form {
+display: grid;gap: 10px;
+}
+body[data-page="casino"] .bxg-form label, body[data-page="game"] .bxg-form label {
+color: var(--bx-color-text-muted);font-size: .9rem;
+}
+body[data-page="casino"] .bxg-input-wrap, body[data-page="game"] .bxg-input-wrap {
+display: flex;align-items: center;gap: 8px;padding: 0 12px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-md);background: var(--bx-color-bg);
+}
+body[data-page="casino"] .bxg-input-wrap input, body[data-page="game"] .bxg-input-wrap input {
+min-width: 0;flex: 1;border: 0;outline: 0;background: transparent;color: var(--bx-color-text);padding: 14px 2px;
+}
+body[data-page="casino"] .bxg-input-wrap span, body[data-page="game"] .bxg-input-wrap span {
+color: var(--bx-color-accent);font-weight: 800;
+}
+body[data-page="casino"] .bxg-form select, body[data-page="game"] .bxg-form select, body[data-page="casino"] .bxg-form > input, body[data-page="game"] .bxg-form > input {
+width: 100%;min-height: 46px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-md);background: var(--bx-color-bg);color: var(--bx-color-text);padding: 10px 12px;
+}
+body[data-page="casino"] .bxg-quick-bets, body[data-page="game"] .bxg-quick-bets {
+display: grid;grid-template-columns: repeat(3, 1fr);gap: 8px;
+}
+body[data-page="casino"] .bxg-quick-bets button, body[data-page="game"] .bxg-quick-bets button {
+min-height: 38px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-md);background: var(--bx-color-surface);color: var(--bx-color-text);
+}
+body[data-page="casino"] .bxg-submit, body[data-page="game"] .bxg-submit {
+min-height: 48px;border: 0;border-radius: var(--radius-md);background: var(--bx-color-accent);color: var(--bx-color-bg);font-weight: 900;
+}
+body[data-page="casino"] .bxg-submit:disabled, body[data-page="game"] .bxg-submit:disabled {
+opacity: .55;cursor: not-allowed;
+}
+body[data-page="casino"] .bxg-disabled-panel, body[data-page="game"] .bxg-disabled-panel, body[data-page="casino"] .bxg-competition-empty, body[data-page="game"] .bxg-competition-empty {
+padding: 18px;border-radius: var(--radius-lg);background: var(--bx-color-surface);color: var(--bx-color-text-muted);
+}
+body[data-page="casino"] .bxg-disabled-panel h3, body[data-page="game"] .bxg-disabled-panel h3 {
+color: var(--bx-color-text);
+}
+body[data-page="casino"] .bxg-disabled-tag, body[data-page="game"] .bxg-disabled-tag {
+color: var(--bx-color-warning);font-weight: 900;letter-spacing: .08em;
+}
+body[data-page="casino"] .bxg-result-message, body[data-page="game"] .bxg-result-message, body[data-page="casino"] .bxg-security-note, body[data-page="game"] .bxg-security-note, body[data-page="casino"] .bxg-server-note, body[data-page="game"] .bxg-server-note {
+color: var(--text-muted);font-size: .82rem;
+}
+body[data-page="casino"] .bxg-fair-footer, body[data-page="game"] .bxg-fair-footer {
+display: flex;flex-wrap: wrap;justify-content: space-between;gap: 8px;padding: 14px 4px;color: var(--text-muted);font-size: .78rem;
+}
+body[data-page="casino"] .bxg-back-link, body[data-page="game"] .bxg-back-link {
+color: var(--bx-color-accent);
+}
+@media (max-width: 768px) {
+body[data-page="casino"] #casino .casino-top-stats, body[data-page="game"] #casino .casino-top-stats, body[data-page="casino"] #casino .casino-category-stats, body[data-page="game"] #casino .casino-category-stats, body[data-page="casino"] .casino-category-stats, body[data-page="game"] .casino-category-stats {
+grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+}
+@media (max-width: 768px) {
+body[data-page="casino"] #casino .casino-economy, body[data-page="game"] #casino .casino-economy, body[data-page="casino"] #casino .casino-jackpot-grid, body[data-page="game"] #casino .casino-jackpot-grid, body[data-page="casino"] #casino .ledger-grid, body[data-page="game"] #casino .ledger-grid, body[data-page="casino"] .casino-economy, body[data-page="game"] .casino-economy, body[data-page="casino"] .casino-games-grid, body[data-page="game"] .casino-games-grid, body[data-page="casino"] .casino-featured-track, body[data-page="game"] .casino-featured-track, body[data-page="casino"] .casino-jackpot-grid, body[data-page="game"] .casino-jackpot-grid {
+grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+}
+@media (max-width: 768px) {
+body[data-page="casino"] #casino #casinoGamesGrid, body[data-page="game"] #casino #casinoGamesGrid, body[data-page="casino"] #casino .casino-games-grid, body[data-page="game"] #casino .casino-games-grid, body[data-page="casino"] #casino .casino-featured-track, body[data-page="game"] #casino .casino-featured-track {
+grid-template-columns: repeat(3, minmax(0, 1fr)) ;gap: 9px;
+}
+}
+@media (max-width: 380px) {
+body[data-page="casino"] #casino .casino-shell, body[data-page="game"] #casino .casino-shell {
+gap: 10px;
+}
+}
+@media (max-width: 380px) {
+body[data-page="casino"] #casino .casino-top, body[data-page="game"] #casino .casino-top, body[data-page="casino"] #casino .casino-ledger, body[data-page="game"] #casino .casino-ledger, body[data-page="casino"] #casino .casino-feed, body[data-page="game"] #casino .casino-feed, body[data-page="casino"] #casino .casino-jackpots, body[data-page="game"] #casino .casino-jackpots, body[data-page="casino"] #casino .casino-featured, body[data-page="game"] #casino .casino-featured, body[data-page="casino"] #casino .casino-search, body[data-page="game"] #casino .casino-search, body[data-page="casino"] #casino .casino-tournaments, body[data-page="game"] #casino .casino-tournaments, body[data-page="casino"] #casino .casino-live-winners, body[data-page="game"] #casino .casino-live-winners, body[data-page="casino"] #casino .casino-rain, body[data-page="game"] #casino .casino-rain, body[data-page="casino"] #casino .casino-leaderboard, body[data-page="game"] #casino .casino-leaderboard, body[data-page="casino"] #casino .casino-bigwins, body[data-page="game"] #casino .casino-bigwins {
+padding: 12px;
+}
+}
+@media (max-width: 380px) {
+body[data-page="casino"] #casino #casinoGamesGrid, body[data-page="game"] #casino #casinoGamesGrid, body[data-page="casino"] #casino .casino-games-grid, body[data-page="game"] #casino .casino-games-grid, body[data-page="casino"] #casino .casino-featured-track, body[data-page="game"] #casino .casino-featured-track {
+gap: 6px;
+}
+}
+@media (max-width: 380px) {
+body[data-page="casino"] #casino .casino-game-main, body[data-page="game"] #casino .casino-game-main {
+padding: 6px;
+}
+}
+@media (max-width: 380px) {
+body[data-page="casino"] #casino .casino-game-main h3, body[data-page="game"] #casino .casino-game-main h3, body[data-page="casino"] #casino .casino-game-main h4, body[data-page="game"] #casino .casino-game-main h4, body[data-page="casino"] #casino .casino-game-card h3, body[data-page="game"] #casino .casino-game-card h3, body[data-page="casino"] #casino .casino-game-card h4, body[data-page="game"] #casino .casino-game-card h4 {
+font-size: .73rem;
+}
+}
+@media (max-width: 380px) {
+body[data-page="casino"] #casino .casino-game-main p, body[data-page="game"] #casino .casino-game-main p, body[data-page="casino"] #casino .casino-game-card p, body[data-page="game"] #casino .casino-game-card p {
+font-size: .64rem;
+}
+}
+@media (max-width: 380px) {
+body[data-page="casino"] #casino .casino-mobile-actions, body[data-page="game"] #casino .casino-mobile-actions {
+left: 6px;right: 6px;gap: 5px;padding: 7px;
+}
+}
+@media (max-width: 380px) {
+body[data-page="casino"] #casino .casino-mobile-actions button, body[data-page="game"] #casino .casino-mobile-actions button {
+font-size: .65rem;
+}
+}
+@media (min-width: 769px) {
+body[data-page="casino"] #casino .casino-mobile-actions, body[data-page="game"] #casino .casino-mobile-actions {
+display: none ;
+}
+}
+@media (min-width: 769px) {
+body[data-page="casino"] #casino, body[data-page="game"] #casino {
+padding-bottom: 20px;
+}
+}
+@media (max-width: 1200px) {
+body[data-page="casino"] .casino-games-grid, body[data-page="game"] .casino-games-grid {
+grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+}
+@media (max-width: 1200px) {
+body[data-page="casino"] .casino-top, body[data-page="game"] .casino-top {
+align-items: flex-start;flex-direction: column;
+}
+}
+@media (max-width: 1200px) {
+body[data-page="casino"] .casino-top-stats, body[data-page="game"] .casino-top-stats {
+width: 100%;max-width: 100%;
+}
+}
+@media (max-width: 768px) {
+body[data-page="casino"] .casino-mobile-actions, body[data-page="game"] .casino-mobile-actions {
+display: grid;grid-template-columns: repeat(3, minmax(0, 1fr));gap: 8px;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-top, body[data-page="game"] .casino-top {
+padding: 15px;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-brand, body[data-page="game"] .casino-brand {
+gap: 10px;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-brand-icon, body[data-page="game"] .casino-brand-icon {
+width: 43px;height: 43px;flex-basis: 43px;font-size: 1.5rem;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-brand h2, body[data-page="game"] .casino-brand h2 {
+font-size: 1.05rem;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-brand p, body[data-page="game"] .casino-brand p {
+font-size: .68rem;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-top-stats, body[data-page="game"] .casino-top-stats {
+grid-template-columns: repeat(3, minmax(0, 1fr));gap: 6px;width: 100%;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-stat, body[data-page="game"] .casino-stat {
+min-height: 58px;padding: 8px 6px;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-stat span, body[data-page="game"] .casino-stat span {
+font-size: .65rem;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-stat strong, body[data-page="game"] .casino-stat strong {
+font-size: .75rem;overflow-wrap: anywhere;word-break: break-word;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-economy, body[data-page="game"] .casino-economy, body[data-page="casino"] .casino-jackpot-grid, body[data-page="game"] .casino-jackpot-grid, body[data-page="casino"] .casino-games-grid, body[data-page="game"] .casino-games-grid, body[data-page="casino"] .casino-featured-track, body[data-page="game"] .casino-featured-track {
+grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-category-stats, body[data-page="game"] .casino-category-stats {
+grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-ledger, body[data-page="game"] .casino-ledger, body[data-page="casino"] .casino-feed, body[data-page="game"] .casino-feed, body[data-page="casino"] .casino-jackpots, body[data-page="game"] .casino-jackpots, body[data-page="casino"] .casino-featured, body[data-page="game"] .casino-featured, body[data-page="casino"] .casino-search, body[data-page="game"] .casino-search, body[data-page="casino"] .casino-tournaments, body[data-page="game"] .casino-tournaments, body[data-page="casino"] .casino-live-winners, body[data-page="game"] .casino-live-winners, body[data-page="casino"] .casino-rain, body[data-page="game"] .casino-rain, body[data-page="casino"] .casino-leaderboard, body[data-page="game"] .casino-leaderboard, body[data-page="casino"] .casino-bigwins, body[data-page="game"] .casino-bigwins {
+padding: 13px;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-rain-grid, body[data-page="game"] .casino-rain-grid {
+grid-template-columns: 1fr;
+}
+}
+@media (max-width: 360px) {
+body[data-page="casino"] .casino-stat, body[data-page="game"] .casino-stat {
+padding: 7px 4px;
+}
+}
+@media (max-width: 360px) {
+body[data-page="casino"] .casino-stat span, body[data-page="game"] .casino-stat span {
+font-size: .6rem;
+}
+}
+@media (max-width: 360px) {
+body[data-page="casino"] .casino-stat strong, body[data-page="game"] .casino-stat strong {
+font-size: .68rem;
+}
+}
+@media (max-width: 768px) {
+body[data-page="casino"] #game .casino-game-view, body[data-page="game"] #game .casino-game-view {
+min-height: 400px;padding: 12px;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] #game .casino-game-view, body[data-page="game"] #game .casino-game-view {
+min-height: 400px;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] #game #casinoGameContainer, body[data-page="game"] #game #casinoGameContainer {
+min-height: 360px;
+}
+}
+@media (max-width: 900px) {
+body[data-page="casino"] .bxg-main-grid, body[data-page="game"] .bxg-main-grid, body[data-page="casino"] .bxg-control-column, body[data-page="game"] .bxg-control-column {
+grid-template-columns: minmax(0, 1fr);
+}
+}
+@media (max-width: 600px) {
+body[data-page="casino"] .casino-asset-strip, body[data-page="game"] .casino-asset-strip {
+gap: 8px;
+}
+}
+@media (max-width: 600px) {
+body[data-page="casino"] .casino-asset-strip .casino-currency, body[data-page="game"] .casino-asset-strip .casino-currency {
+flex-basis: 82px;min-width: 82px;min-height: 82px;
+}
+}
+@media (max-width: 600px) {
+body[data-page="casino"] .casino-asset-strip .casino-currency img, body[data-page="game"] .casino-asset-strip .casino-currency img, body[data-page="casino"] .casino-asset-strip .casino-asset-fallback, body[data-page="game"] .casino-asset-strip .casino-asset-fallback {
+width: 30px;height: 30px;
+}
+}
+@media (max-width: 600px) {
+body[data-page="casino"] .bxg-layout, body[data-page="game"] .bxg-layout {
+gap: 12px;
+}
+}
+@media (max-width: 600px) {
+body[data-page="casino"] .bxg-game-head, body[data-page="game"] .bxg-game-head, body[data-page="casino"] .bxg-stage-card, body[data-page="game"] .bxg-stage-card, body[data-page="casino"] .bxg-history-card, body[data-page="game"] .bxg-history-card, body[data-page="casino"] .bxg-play-card, body[data-page="game"] .bxg-play-card, body[data-page="casino"] .bxg-competition-card, body[data-page="game"] .bxg-competition-card {
+padding: 13px;border-radius: var(--radius-lg);
+}
+}
+@media (max-width: 600px) {
+body[data-page="casino"] .bxg-game-identity, body[data-page="game"] .bxg-game-identity {
+gap: 11px;
+}
+}
+@media (max-width: 600px) {
+body[data-page="casino"] .bxg-game-art, body[data-page="game"] .bxg-game-art {
+width: 72px;
+}
+}
+@media (max-width: 600px) {
+body[data-page="casino"] .bxg-chart, body[data-page="game"] .bxg-chart {
+min-height: 250px;
+}
+}
+@media (max-width: 600px) {
+body[data-page="casino"] .bxg-chart canvas, body[data-page="game"] .bxg-chart canvas {
+min-height: 230px;
+}
+}
+@media (max-width: 600px) {
+body[data-page="casino"] .bxg-asset, body[data-page="game"] .bxg-asset {
+flex-basis: 78px;min-height: 88px;
+}
+}
+@media (max-width: 600px) {
+body[data-page="casino"] .bxg-asset-icon, body[data-page="game"] .bxg-asset-icon {
+width: 32px;height: 32px;
+}
+}
+@media (max-width: 600px) {
+body[data-page="casino"] .bxg-panel-heading, body[data-page="game"] .bxg-panel-heading {
+align-items: flex-start;
+}
+}
+body[data-page="casino"] #casino .casino-asset-strip, body[data-page="game"] #casino .casino-asset-strip, body[data-page="casino"] .casino-shell .casino-asset-strip, body[data-page="game"] .casino-shell .casino-asset-strip {
+display: grid;grid-template-columns: repeat(7, minmax(0, 1fr));gap: 10px;min-width: 0;
+}
+body[data-page="casino"] #casino .casino-asset-strip .casino-currency, body[data-page="game"] #casino .casino-asset-strip .casino-currency, body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency {
+min-width: 0;width: 100%;
+}
+@media (max-width: 900px) {
+body[data-page="casino"] #casino .casino-asset-strip, body[data-page="game"] #casino .casino-asset-strip, body[data-page="casino"] .casino-shell .casino-asset-strip, body[data-page="game"] .casino-shell .casino-asset-strip, body[data-page="casino"] #casino .bxg-asset-strip, body[data-page="game"] #casino .bxg-asset-strip, body[data-page="casino"] .bxg-asset-strip, body[data-page="game"] .bxg-asset-strip {
+grid-template-columns: repeat(4, minmax(0, 1fr));gap: 8px;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] #casino .casino-asset-strip, body[data-page="game"] #casino .casino-asset-strip, body[data-page="casino"] .casino-shell .casino-asset-strip, body[data-page="game"] .casino-shell .casino-asset-strip, body[data-page="casino"] #casino .bxg-asset-strip, body[data-page="game"] #casino .bxg-asset-strip, body[data-page="casino"] .bxg-asset-strip, body[data-page="game"] .bxg-asset-strip {
+grid-template-columns: repeat(4, minmax(0, 1fr));gap: 6px;
+}
+}
+body[data-page="casino"] .casino-shell .casino-asset-strip, body[data-page="game"] .casino-shell .casino-asset-strip {
+display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;width:100%;overflow:visible;padding:0;margin:18px 0 22px;
+}
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency {
+min-width:0;width:100%;min-height:112px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;border-radius:18px;overflow:hidden;
+}
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency img, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency img {
+display:block;width:34px;height:34px;max-width:34px;max-height:34px;object-fit:contain;
+}
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-asset-fallback, body[data-page="game"] .casino-shell .casino-asset-strip .casino-asset-fallback {
+display:none;width:34px;height:34px;align-items:center;justify-content:center;border-radius:50%;font-size:11px;font-weight:800;
+}
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency strong, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency strong {
+font-size:clamp(10px,1.3vw,13px);line-height:1.2;white-space:nowrap ;
+}
+body[data-page="casino"] .casino-shell .casino-economy, body[data-page="game"] .casino-shell .casino-economy {
+display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px ;
+}
+body[data-page="casino"] .casino-shell .casino-economy-card, body[data-page="game"] .casino-shell .casino-economy-card {
+min-width:0 ;
+}
+body[data-page="casino"] .bxg-layout, body[data-page="game"] .bxg-layout {
+width:100%;max-width:1240px;margin-inline:auto ;
+}
+body[data-page="casino"] .bxg-game-head, body[data-page="game"] .bxg-game-head, body[data-page="casino"] .bxg-stage-card, body[data-page="game"] .bxg-stage-card, body[data-page="casino"] .bxg-history-card, body[data-page="game"] .bxg-history-card, body[data-page="casino"] .bxg-play-card, body[data-page="game"] .bxg-play-card, body[data-page="casino"] .bxg-competition-card, body[data-page="game"] .bxg-competition-card {
+border-radius:22px;min-width:0 ;
+}
+body[data-page="casino"] .bxg-game-identity, body[data-page="game"] .bxg-game-identity {
+display:flex;align-items:center;gap:18px;min-width:0 ;
+}
+body[data-page="casino"] .bxg-game-art, body[data-page="game"] .bxg-game-art {
+width:76px;height:76px;object-fit:cover;border-radius:16px;flex:0 0 auto ;
+}
+body[data-page="casino"] .bxg-asset-strip, body[data-page="game"] .bxg-asset-strip {
+display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px ;
+}
+body[data-page="casino"] .bxg-asset, body[data-page="game"] .bxg-asset {
+min-width:0;min-height:92px;padding:10px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px ;
+}
+body[data-page="casino"] .bxg-asset-icon, body[data-page="game"] .bxg-asset-icon, body[data-page="casino"] .bxg-asset-icon img, body[data-page="game"] .bxg-asset-icon img {
+width:34px;height:34px;max-width:34px;max-height:34px;object-fit:contain ;
+}
+body[data-page="casino"] .bxg-asset strong, body[data-page="game"] .bxg-asset strong {
+font-size:13px;white-space:nowrap ;
+}
+body[data-page="casino"] .bxg-main-grid, body[data-page="game"] .bxg-main-grid {
+display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,.85fr);gap:18px;align-items:start ;
+}
+body[data-page="casino"] .bxg-stage-column, body[data-page="game"] .bxg-stage-column, body[data-page="casino"] .bxg-control-column, body[data-page="game"] .bxg-control-column {
+display:grid;gap:18px;min-width:0 ;
+}
+body[data-page="casino"] .bxg-chart, body[data-page="game"] .bxg-chart {
+min-height:270px;position:relative;overflow:hidden ;
+}
+body[data-page="casino"] .bxg-chart canvas, body[data-page="game"] .bxg-chart canvas {
+display:block;width:100%;max-width:100% ;
+}
+body[data-page="casino"] .bxg-form, body[data-page="game"] .bxg-form {
+display:grid;gap:10px ;
+}
+body[data-page="casino"] .bxg-form input, body[data-page="game"] .bxg-form input, body[data-page="casino"] .bxg-form select, body[data-page="game"] .bxg-form select {
+width:100%;min-width:0 ;
+}
+body[data-page="casino"] .bxg-submit, body[data-page="game"] .bxg-submit {
+width:100%;min-height:48px ;
+}
+body[data-page="casino"] .bxg-result-message, body[data-page="game"] .bxg-result-message {
+overflow-wrap:anywhere ;
+}
+@media (max-width:900px) {
+body[data-page="casino"] .casino-shell .casino-economy, body[data-page="game"] .casino-shell .casino-economy {
+grid-template-columns:repeat(2,minmax(0,1fr)) ;
+}
+}
+@media (max-width:900px) {
+body[data-page="casino"] .casino-shell .casino-asset-strip, body[data-page="game"] .casino-shell .casino-asset-strip, body[data-page="casino"] .bxg-asset-strip, body[data-page="game"] .bxg-asset-strip {
+grid-template-columns:repeat(4,minmax(0,1fr)) ;
+}
+}
+@media (max-width:900px) {
+body[data-page="casino"] .bxg-main-grid, body[data-page="game"] .bxg-main-grid {
+grid-template-columns:minmax(0,1fr) ;
+}
+}
+@media (max-width:480px) {
+body[data-page="casino"] .casino-shell .casino-asset-strip, body[data-page="game"] .casino-shell .casino-asset-strip {
+grid-template-columns:repeat(4,minmax(0,1fr));gap:8px ;
+}
+}
+@media (max-width:480px) {
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency {
+min-height:92px;padding:9px 4px;border-radius:14px ;
+}
+}
+@media (max-width:480px) {
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency img, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency img {
+width:30px;height:30px ;
+}
+}
+@media (max-width:480px) {
+body[data-page="casino"] .casino-shell .casino-economy, body[data-page="game"] .casino-shell .casino-economy {
+gap:9px ;
+}
+}
+@media (max-width:480px) {
+body[data-page="casino"] .casino-shell .casino-economy-card, body[data-page="game"] .casino-shell .casino-economy-card {
+padding:14px ;
+}
+}
+@media (max-width:480px) {
+body[data-page="casino"] .bxg-game-art, body[data-page="game"] .bxg-game-art {
+width:58px;height:58px ;
+}
+}
+@media (max-width:480px) {
+body[data-page="casino"] .bxg-game-head, body[data-page="game"] .bxg-game-head, body[data-page="casino"] .bxg-stage-card, body[data-page="game"] .bxg-stage-card, body[data-page="casino"] .bxg-history-card, body[data-page="game"] .bxg-history-card, body[data-page="casino"] .bxg-play-card, body[data-page="game"] .bxg-play-card, body[data-page="casino"] .bxg-competition-card, body[data-page="game"] .bxg-competition-card {
+border-radius:17px ;
+}
+}
+@media (max-width:480px) {
+body[data-page="casino"] .bxg-asset-strip, body[data-page="game"] .bxg-asset-strip {
+grid-template-columns:repeat(4,minmax(0,1fr));gap:7px ;
+}
+}
+@media (max-width:480px) {
+body[data-page="casino"] .bxg-asset, body[data-page="game"] .bxg-asset {
+min-height:82px ;
+}
+}
+@media (max-width:480px) {
+body[data-page="casino"] .bxg-chart, body[data-page="game"] .bxg-chart {
+min-height:230px ;
+}
+}
+body[data-page="casino"] .casino-shell .casino-asset-strip, body[data-page="game"] .casino-shell .casino-asset-strip, body[data-page="casino"] .bxg-asset-strip, body[data-page="game"] .bxg-asset-strip {
+display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:stretch;
+}
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency, body[data-page="casino"] .bxg-asset-strip .bxg-asset, body[data-page="game"] .bxg-asset-strip .bxg-asset {
+box-sizing:border-box;width:100%;min-width:0;min-height:58px;height:58px;padding:8px 10px;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;text-align:left;border-radius:14px;
+}
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency img, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency img, body[data-page="casino"] .casino-shell .casino-asset-strip .casino-asset-fallback, body[data-page="game"] .casino-shell .casino-asset-strip .casino-asset-fallback, body[data-page="casino"] .bxg-asset-strip .bxg-asset-icon, body[data-page="game"] .bxg-asset-strip .bxg-asset-icon, body[data-page="casino"] .bxg-asset-strip .bxg-asset-icon img, body[data-page="game"] .bxg-asset-strip .bxg-asset-icon img {
+display:block;width:25px;height:25px;min-width:25px;max-width:25px;max-height:25px;object-fit:contain;flex:0 0 25px;
+}
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-asset-fallback, body[data-page="game"] .casino-shell .casino-asset-strip .casino-asset-fallback {
+display:flex;
+}
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency strong, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency strong, body[data-page="casino"] .bxg-asset-strip .bxg-asset strong, body[data-page="game"] .bxg-asset-strip .bxg-asset strong {
+display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:1.2;font-weight:700;
+}
+@media (max-width:480px) {
+body[data-page="casino"] .casino-shell .casino-asset-strip, body[data-page="game"] .casino-shell .casino-asset-strip, body[data-page="casino"] .bxg-asset-strip, body[data-page="game"] .bxg-asset-strip {
+grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;
+}
+}
+@media (max-width:480px) {
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency, body[data-page="casino"] .bxg-asset-strip .bxg-asset, body[data-page="game"] .bxg-asset-strip .bxg-asset {
+min-height:54px;height:54px;padding:7px 6px;gap:5px;border-radius:12px;
+}
+}
+@media (max-width:480px) {
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency img, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency img, body[data-page="casino"] .casino-shell .casino-asset-strip .casino-asset-fallback, body[data-page="game"] .casino-shell .casino-asset-strip .casino-asset-fallback, body[data-page="casino"] .bxg-asset-strip .bxg-asset-icon, body[data-page="game"] .bxg-asset-strip .bxg-asset-icon, body[data-page="casino"] .bxg-asset-strip .bxg-asset-icon img, body[data-page="game"] .bxg-asset-strip .bxg-asset-icon img {
+width:22px;height:22px;min-width:22px;max-width:22px;max-height:22px;flex-basis:22px;
+}
+}
+@media (max-width:480px) {
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency strong, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency strong, body[data-page="casino"] .bxg-asset-strip .bxg-asset strong, body[data-page="game"] .bxg-asset-strip .bxg-asset strong {
+font-size:10px;
+}
+}
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency:has(img:not([hidden])) .casino-asset-fallback, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency:has(img:not([hidden])) .casino-asset-fallback, body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency small, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency small, body[data-page="casino"] .bxg-asset-strip > .bxg-asset small, body[data-page="game"] .bxg-asset-strip > .bxg-asset small {
+display: none ;
+}
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency:not(:has(img:not([hidden]))) .casino-asset-fallback, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency:not(:has(img:not([hidden]))) .casino-asset-fallback {
+display: inline-flex ;
+}
+body[data-page="casino"] .casino-shell .casino-asset-strip, body[data-page="game"] .casino-shell .casino-asset-strip, body[data-page="casino"] .bxg-asset-strip, body[data-page="game"] .bxg-asset-strip {
+display: grid ;grid-template-columns: repeat(5, minmax(0, 1fr)) ;gap: 7px ;width: 100%;min-width: 0;overflow: visible ;align-items: stretch;
+}
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency, body[data-page="casino"] .bxg-asset-strip > .bxg-asset, body[data-page="game"] .bxg-asset-strip > .bxg-asset {
+box-sizing: border-box;flex: 0 1 auto ;width: 100% ;min-width: 0 ;min-height: 46px ;height: auto ;padding: 6px 5px ;display: flex ;flex-direction: row ;align-items: center ;justify-content: center ;gap: 6px ;overflow: hidden;border-radius: 12px;white-space: nowrap;
+}
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency > img, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency > img, body[data-page="casino"] .bxg-asset-strip > .bxg-asset .bxg-asset-icon, body[data-page="game"] .bxg-asset-strip > .bxg-asset .bxg-asset-icon {
+box-sizing: border-box;display: block ;flex: 0 0 22px ;width: 22px ;height: 22px ;min-width: 22px ;min-height: 22px ;max-width: 22px ;max-height: 22px ;object-fit: contain ;
+}
+body[data-page="casino"] .bxg-asset-strip > .bxg-asset .bxg-asset-icon img, body[data-page="game"] .bxg-asset-strip > .bxg-asset .bxg-asset-icon img {
+display: block ;width: 100% ;height: 100% ;max-width: 100% ;max-height: 100% ;object-fit: contain ;
+}
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency strong, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency strong, body[data-page="casino"] .bxg-asset-strip > .bxg-asset strong, body[data-page="game"] .bxg-asset-strip > .bxg-asset strong {
+display: block;flex: 0 1 auto;min-width: 0;max-width: 100%;margin: 0;overflow: hidden;font-size: 11px ;font-weight: 800;line-height: 1.15;text-overflow: ellipsis;white-space: nowrap;
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-shell .casino-asset-strip, body[data-page="game"] .casino-shell .casino-asset-strip, body[data-page="casino"] .bxg-asset-strip, body[data-page="game"] .bxg-asset-strip {
+grid-template-columns: repeat(5, minmax(0, 1fr)) ;gap: 6px ;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency, body[data-page="casino"] .bxg-asset-strip > .bxg-asset, body[data-page="game"] .bxg-asset-strip > .bxg-asset {
+min-height: 43px ;padding: 5px 3px ;gap: 4px ;border-radius: 10px;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency > img, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency > img, body[data-page="casino"] .bxg-asset-strip > .bxg-asset .bxg-asset-icon, body[data-page="game"] .bxg-asset-strip > .bxg-asset .bxg-asset-icon {
+flex-basis: 19px ;width: 19px ;height: 19px ;min-width: 19px ;min-height: 19px ;max-width: 19px ;max-height: 19px ;
+}
+}
+@media (max-width: 480px) {
+body[data-page="casino"] .casino-shell .casino-asset-strip .casino-currency strong, body[data-page="game"] .casino-shell .casino-asset-strip .casino-currency strong, body[data-page="casino"] .bxg-asset-strip > .bxg-asset strong, body[data-page="game"] .bxg-asset-strip > .bxg-asset strong {
+font-size: 10px ;
+}
+}
+body[data-page="casino"] .bxg-chart-svg, body[data-page="game"] .bxg-chart-svg, body[data-page="casino"] .bxp-chart-canvas, body[data-page="game"] .bxp-chart-canvas {
+display:block;width:100%;min-height:220px;height:250px;overflow:visible;
+}
+body[data-page="casino"] .bxg-chart svg, body[data-page="game"] .bxg-chart svg, body[data-page="casino"] .bxp-chart svg, body[data-page="game"] .bxp-chart svg {
+display:block;width:100%;
+}
+body[data-page="casino"] .bxp-mines-board, body[data-page="game"] .bxp-mines-board {
+display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;width:min(100%,430px);margin:16px auto;
+}
+body[data-page="casino"] .bxp-mine-cell, body[data-page="game"] .bxp-mine-cell {
+aspect-ratio:1;border:1px solid color-mix(in srgb, var(--bx-color-text-muted) 18%, transparent);border-radius:10px;background:var(--bx-color-surface-raised);color:var(--bx-color-text);font-size:18px;font-weight:800;
+}
+body[data-page="casino"] .bxp-mine-cell.is-safe, body[data-page="game"] .bxp-mine-cell.is-safe {
+background:var(--bx-color-surface-raised);border-color:var(--bx-color-success);
+}
+body[data-page="casino"] .bxp-mine-cell.is-mine, body[data-page="game"] .bxp-mine-cell.is-mine {
+background:var(--bx-color-surface-raised);border-color:var(--bx-color-danger);
+}
+body[data-page="casino"] .bxp-mine-cell:disabled, body[data-page="game"] .bxp-mine-cell:disabled {
+opacity:1;
+}
+body[data-page="casino"] .bxp-mine-note, body[data-page="game"] .bxp-mine-note {
+text-align:center;color:var(--bx-color-text-muted);font-size:12px;
+}
+body[data-page="casino"] .casino-game-card, body[data-page="game"] .casino-game-card {
+min-width: 0;overflow: hidden;border-radius: var(--radius-lg);transition: transform .18s ease, border-color .18s ease;
+}
+body[data-page="casino"] .casino-game-card:hover, body[data-page="game"] .casino-game-card:hover {
+transform: translateY(-3px);border-color: var(--bx-color-accent);
+}
+body[data-page="casino"] .casino-jackpot-card, body[data-page="game"] .casino-jackpot-card {
+min-width: 0;border-radius: var(--radius-lg);
+}
+body[data-page="game"] .bxg-main-grid {
+display: grid;grid-template-columns: minmax(0, 1.6fr) minmax(260px, .9fr);gap: 16px;
+}

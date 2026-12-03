@@ -1,0 +1,604 @@
+/* BLOXIO PAGE — SOCIAL / NEWS / REWARDS */
+/* ============ NEWS ============ */
+body[data-page="news"] .news-grid, body[data-page="reward"] .reward-grid {
+display: grid;grid-template-columns: repeat(3, minmax(0, 1fr));gap: 14px;
+}
+body[data-page="news"] .news-card {
+min-width: 0;overflow: hidden;border: 1px solid var(--bx-color-border);border-radius: var(--radius-lg);background: var(--bx-color-surface-raised);
+}
+body[data-page="news"] .news-feature {
+display: grid;grid-template-columns: 1.2fr 1fr;gap: 16px;
+}
+body[data-page="news"] .news-card-body {
+min-width: 0;padding: 14px;
+}
+body[data-page="news"] .news-tag {
+display: inline-flex;border-radius: var(--radius-pill);padding: 4px 8px;color: var(--bx-color-accent);background: var(--bx-color-accent-soft);
+}
+body[data-page="news"] .news-meta, body[data-page="news"] .news-date {
+color: var(--bx-color-text-muted);
+}
+/* ============ REWARDS ============ */
+body[data-page="reward"] #mint .mint-reward-row {
+display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--bx-color-border);font-size:12px ;
+}
+body[data-page="reward"] #mint .mint-reward-row span, body[data-page="mint"] #mint .mint-challenge-empty small {
+color:var(--bx-color-text-muted) ;
+}
+body[data-page="reward"] #mint .mint-reward-row strong {
+color:var(--bx-color-text);text-align:right ;
+}
+body[data-page="reward"] #mint .mint-reward-row {
+display: flex;align-items: flex-start;justify-content: space-between;gap: 12px;padding: 10px 0;border-bottom: 1px solid var(--bx-color-border);font-size: 13px;
+}
+body[data-page="reward"] #mint .mint-reward-row span {
+min-width: 0;color: var(--bx-color-text-muted);
+}
+body[data-page="reward"] #mint .mint-reward-row strong {
+min-width: 0;text-align: right;overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+body[data-page="mint"] #mint .mint-side-column, body[data-page="reward"] #app-shell .reward-page .reward-stats {
+grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+}
+body[data-page="mint"] #mint .mint-panel *, body[data-page="mint"] #mint .mint-panel-heading, body[data-page="reward"] #mint .mint-reward-row, body[data-page="mint"] #mint .mint-badge-placeholder, body[data-page="mint"] #mint .mint-creator-level, body[data-page="mint"] #mint .mint-challenge-empty {
+min-width: 0;max-width: 100%;
+}
+body[data-page="reward"] #mint .mint-reward-row {
+flex-wrap: wrap;align-items: flex-start;
+}
+body[data-page="reward"] #mint .mint-reward-row > span {
+flex: 1 1 42%;
+}
+body[data-page="reward"] #mint .mint-reward-row > strong {
+flex: 1 1 42%;overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+body[data-page="reward"] #mint .mint-reward-row {
+gap: 8px;
+}
+}
+body[data-page="reward"] #app-shell .reward-page, body[data-page="reward"] #app-shell .reward-page *, body[data-page="reward"] #app-shell .reward-page *::before, body[data-page="reward"] #app-shell .reward-page *::after {
+box-sizing: border-box;
+}
+body[data-page="reward"] #app-shell .reward-page {
+width: min(100%, 1250px);min-width: 0;margin-inline: auto;padding: clamp(16px, 2.4vw, 28px);color: var(--bx-color-text);
+}
+body[data-page="reward"] #app-shell .reward-page .reward-heading {
+display: flex;align-items: center;justify-content: space-between;gap: 16px;margin: 0 0 22px;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-heading h1 {
+margin: 0;color: var(--bx-color-text);font-size: clamp(1.55rem, 3vw, 2.15rem);line-height: 1.15;font-weight: 900;letter-spacing: -.035em;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-heading p {
+margin: 8px 0 0;color: var(--bx-color-text-muted);font-size: .92rem;line-height: 1.55;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-hero {
+position: relative;display: grid;grid-template-columns: minmax(0, 1.1fr) minmax(260px, .9fr);align-items: center;gap: clamp(18px, 3vw, 34px);min-width: 0;min-height: 270px;margin: 0 0 18px;padding: clamp(20px, 3vw, 34px);overflow: hidden;isolation: isolate;border: 1px solid var(--bx-color-border);border-radius: var(--radius-xl);background: radial-gradient(ellipse at 82% 12%, color-mix(in srgb, var(--bx-color-success) 12%, transparent), transparent 44%), radial-gradient(ellipse at 8% 100%, color-mix(in srgb, var(--bx-color-accent) 9%, transparent), transparent 48%), var(--bx-color-surface-raised);box-shadow: var(--shadow-card);
+}
+body[data-page="reward"] #app-shell .reward-page .reward-hero::after {
+content: "✧";position: absolute;z-index: -1;top: -28px;right: 24%;color: color-mix(in srgb, var(--bx-color-accent) 13%, transparent);font-size: clamp(90px, 13vw, 160px);line-height: 1;pointer-events: none;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-hero-copy {
+position: relative;z-index: 1;min-width: 0;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-kicker {
+color: var(--bx-color-accent);font-size: .7rem;font-weight: 900;letter-spacing: .16em;line-height: 1.4;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-hero h2 {
+margin: 10px 0 9px;color: var(--bx-color-text);font-size: clamp(1.55rem, 3.4vw, 2.35rem);font-weight: 900;line-height: 1.12;letter-spacing: -.035em;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-hero p {
+max-width: 570px;margin: 0;color: var(--bx-color-text-muted);font-size: .9rem;line-height: 1.7;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-total {
+display: flex;align-items: baseline;flex-wrap: wrap;gap: 8px 12px;margin-top: 22px;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-total strong {
+color: var(--bx-color-accent);font-family: var(--font-mono);font-size: clamp(1.8rem, 4vw, 2.65rem);font-weight: 900;line-height: 1;overflow-wrap: anywhere;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-total span {
+color: var(--bx-color-text-muted);font-size: .82rem;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-hero-art {
+display: flex;align-items: center;justify-content: center;min-width: 0;min-height: 190px;overflow: hidden;border: 1px solid color-mix(in srgb, var(--bx-color-accent) 18%, transparent);border-radius: var(--radius-lg);background: color-mix(in srgb, var(--bx-color-bg) 72%, transparent);
+}
+body[data-page="reward"] #app-shell .reward-page .reward-hero-art img {
+display: block;width: 100%;height: 100%;max-height: 235px;object-fit: contain;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-stats {
+display: grid;grid-template-columns: repeat(4, minmax(0, 1fr));gap: 12px;margin: 0 0 18px;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-stat {
+display: flex;flex-direction: column;justify-content: space-between;min-width: 0;min-height: 94px;padding: 15px 16px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-lg);background: linear-gradient(145deg, color-mix(in srgb, var(--bx-color-text) 3%, transparent), transparent 70%), var(--bx-color-surface-raised);
+}
+body[data-page="reward"] #app-shell .reward-page .reward-stat span {
+color: var(--bx-color-text-muted);font-size: .74rem;line-height: 1.4;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-stat strong {
+display: block;margin-top: 10px;color: var(--bx-color-text);font-family: var(--font-mono);font-size: clamp(1rem, 1.8vw, 1.35rem);font-weight: 850;line-height: 1.25;overflow-wrap: anywhere;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-eligibility {
+margin: 0 0 18px;padding: 14px 16px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-md);background: var(--bx-color-surface-raised);
+}
+body[data-page="reward"] #app-shell .reward-page .reward-eligibility summary {
+color: var(--bx-color-text);font-size: .86rem;font-weight: 800;cursor: pointer;list-style-position: inside;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-eligibility[open] summary {
+margin-bottom: 10px;color: var(--bx-color-accent);
+}
+body[data-page="reward"] #app-shell .reward-page .reward-eligibility ul {
+display: grid;gap: 8px;margin: 0;padding: 0 0 0 22px;color: var(--bx-color-text-muted);font-size: .8rem;line-height: 1.55;list-style: disc;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-section {
+min-width: 0;margin: 0 0 18px;padding: clamp(16px, 2.2vw, 22px);border: 1px solid var(--bx-color-border);border-radius: var(--radius-lg);background: var(--bx-color-surface-raised);box-shadow: var(--shadow-card);
+}
+body[data-page="reward"] #app-shell .reward-page .reward-section-head {
+display: flex;align-items: center;justify-content: space-between;gap: 12px;margin: 0 0 15px;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-section-head h3 {
+margin: 0;color: var(--bx-color-text);font-size: clamp(.98rem, 1.7vw, 1.12rem);font-weight: 850;line-height: 1.3;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-section-head > span {
+color: var(--bx-color-text-muted);font-size: .74rem;line-height: 1.45;text-align: right;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-feature {
+display: grid;grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);align-items: center;gap: 18px;min-width: 0;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-feature h4 {
+margin: 0 0 8px;color: var(--bx-color-accent);font-size: 1.08rem;font-weight: 850;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-feature p {
+margin: 0;color: var(--bx-color-text-muted);font-size: .86rem;line-height: 1.65;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-feature-art {
+display: flex;align-items: center;justify-content: center;min-width: 0;min-height: 180px;max-height: 300px;overflow: hidden;border: 1px solid color-mix(in srgb, var(--bx-color-accent) 16%, transparent);border-radius: var(--radius-md);background: var(--bx-color-bg);
+}
+body[data-page="reward"] #app-shell .reward-page .reward-feature-art img {
+display: block;width: 100%;height: 100%;max-height: 300px;object-fit: contain;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-allocation {
+display: grid;grid-template-columns: repeat(3, minmax(0, 1fr));gap: 12px;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-asset {
+display: flex;flex-direction: column;min-width: 0;padding: 16px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-md);background: linear-gradient(145deg, color-mix(in srgb, var(--bx-color-accent) 6%, transparent), transparent 72%), var(--bx-color-surface);
+}
+body[data-page="reward"] #app-shell .reward-page .reward-asset-label {
+display: flex;align-items: center;gap: 8px;color: var(--bx-color-text);font-size: .86rem;font-weight: 800;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-asset-label i {
+display: grid;width: 27px;height: 27px;flex: 0 0 27px;place-items: center;border: 1px solid var(--bx-color-border);border-radius: 50%;background: var(--bx-color-accent-soft);color: var(--bx-color-accent);font-size: .72rem;font-style: normal;font-weight: 900;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-asset > strong {
+margin-top: 14px;color: var(--bx-color-accent);font-family: var(--font-mono);font-size: clamp(1.15rem, 2vw, 1.5rem);font-weight: 900;line-height: 1.2;overflow-wrap: anywhere;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-asset small {
+margin-top: 5px;color: var(--bx-color-text-muted);font-size: .72rem;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-toolbar {
+display: flex;align-items: center;justify-content: space-between;flex-wrap: wrap;gap: 12px;margin: 0 0 14px;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-filters {
+display: flex;flex-wrap: wrap;gap: 7px;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-filter {
+min-height: 36px;padding: 7px 13px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-pill);background: var(--bx-color-surface);color: var(--bx-color-text-muted);font-size: .76rem;font-weight: 750;cursor: pointer;transition: border-color .18s ease, background .18s ease, color .18s ease;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-filter:hover, body[data-page="reward"] #app-shell .reward-page .reward-filter.active, body[data-page="reward"] #app-shell .reward-page .reward-filter[aria-pressed="true"] {
+border-color: var(--bx-color-accent);background: var(--bx-color-accent-soft);color: var(--bx-color-accent);
+}
+body[data-page="reward"] #app-shell .reward-page .reward-table-wrap {
+width: 100%;min-width: 0;overflow-x: auto;overscroll-behavior-x: contain;border: 1px solid color-mix(in srgb, var(--bx-color-border) 75%, transparent);border-radius: var(--radius-md);-webkit-overflow-scrolling: touch;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-table {
+width: 100%;min-width: 560px;border-collapse: collapse;text-align: left;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-table th, body[data-page="reward"] #app-shell .reward-page .reward-table td {
+padding: 14px 15px;border-bottom: 1px solid color-mix(in srgb, var(--bx-color-text-muted) 12%, transparent);font-size: .78rem;line-height: 1.45;white-space: nowrap;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-table th {
+background: color-mix(in srgb, var(--bx-color-text) 3%, transparent);color: var(--bx-color-text-muted);font-weight: 800;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-table tbody tr:last-child td {
+border-bottom: 0;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-empty {
+padding: 25px 15px;color: var(--bx-color-text-muted);font-size: .84rem;text-align: center;white-space: normal;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-empty-icon {
+display: inline-block;margin-right: 7px;color: var(--bx-color-accent);font-size: 1.2rem;vertical-align: -1px;
+}
+body[data-page="reward"] #app-shell .reward-page .reward-note {
+margin: 0 0 8px;padding: 14px 16px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-md);background: color-mix(in srgb, var(--bx-color-accent) 5%, var(--bx-color-surface-raised));color: var(--bx-color-text-muted);font-size: .78rem;line-height: 1.65;overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+body[data-page="reward"] #app-shell .reward-page .reward-hero {
+grid-template-columns: minmax(0, 1fr) minmax(220px, .8fr);
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page {
+padding: 14px 12px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-heading {
+margin-bottom: 16px;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-heading h1 {
+font-size: clamp(1.45rem, 7vw, 1.9rem);
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-heading p {
+font-size: .84rem;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-hero {
+grid-template-columns: minmax(0, 1fr);gap: 16px;min-height: 0;padding: 19px;border-radius: var(--radius-lg);
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-hero::after {
+right: 4px;top: -20px;font-size: 100px;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-hero h2 {
+font-size: clamp(1.45rem, 6.5vw, 1.9rem);
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-hero p {
+font-size: .84rem;line-height: 1.6;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-total {
+margin-top: 16px;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-hero-art {
+min-height: 150px;max-height: 210px;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-hero-art img {
+max-height: 205px;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-stats {
+grid-template-columns: repeat(2, minmax(0, 1fr));gap: 8px;margin-bottom: 14px;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-stat {
+min-height: 78px;padding: 12px;border-radius: var(--radius-md);
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-stat span {
+font-size: .69rem;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-stat strong {
+margin-top: 7px;font-size: 1.05rem;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-eligibility {
+margin-bottom: 14px;padding: 12px;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-section {
+margin-bottom: 14px;padding: 14px;border-radius: var(--radius-md);
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-section-head {
+align-items: flex-start;flex-direction: column;gap: 5px;margin-bottom: 12px;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-section-head > span {
+text-align: left;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-feature {
+grid-template-columns: minmax(0, 1fr);gap: 13px;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-feature-art {
+min-height: 0;max-height: none;aspect-ratio: 1.35 / 1;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-feature-art img {
+max-height: none;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-allocation {
+grid-template-columns: repeat(3, minmax(0, 1fr));gap: 7px;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-asset {
+padding: 11px 9px;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-asset-label {
+gap: 5px;font-size: .75rem;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-asset-label i {
+width: 23px;height: 23px;flex-basis: 23px;font-size: .65rem;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-asset > strong {
+margin-top: 11px;font-size: clamp(.95rem, 4vw, 1.2rem);
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-asset small {
+font-size: .62rem;line-height: 1.35;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-toolbar {
+margin-bottom: 10px;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-table {
+min-width: 540px;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-table th, body[data-page="reward"] #app-shell .reward-page .reward-table td {
+padding: 11px 10px;font-size: .72rem;
+}
+}
+@media (max-width: 680px) {
+body[data-page="reward"] #app-shell .reward-page .reward-note {
+padding: 12px;font-size: .73rem;line-height: 1.6;
+}
+}
+@media (max-width: 360px) {
+body[data-page="reward"] #app-shell .reward-page {
+padding-inline: 10px;
+}
+}
+@media (max-width: 360px) {
+body[data-page="reward"] #app-shell .reward-page .reward-stats {
+gap: 7px;
+}
+}
+@media (max-width: 360px) {
+body[data-page="reward"] #app-shell .reward-page .reward-stat {
+padding: 10px;
+}
+}
+@media (max-width: 360px) {
+body[data-page="reward"] #app-shell .reward-page .reward-allocation {
+grid-template-columns: minmax(0, 1fr);
+}
+}
+@media (max-width: 360px) {
+body[data-page="reward"] #app-shell .reward-page .reward-asset {
+display: grid;grid-template-columns: minmax(0, 1fr) auto;align-items: center;gap: 4px 10px;
+}
+}
+@media (max-width: 360px) {
+body[data-page="reward"] #app-shell .reward-page .reward-asset > strong {
+grid-column: 2;grid-row: 1 / span 2;margin: 0;text-align: right;
+}
+}
+@media (max-width: 360px) {
+body[data-page="reward"] #app-shell .reward-page .reward-asset small {
+margin: 0;
+}
+}
+body[data-page="reward"] .reward-card {
+min-width: 0;border: 1px solid var(--bx-color-border);border-radius: var(--radius-lg);background: var(--bx-color-surface-raised);transition: transform .18s ease, border-color .18s ease;
+}
+body[data-page="reward"] .reward-card:hover {
+transform: translateY(-2px);border-color: var(--bx-color-accent);
+}
+body[data-page="reward"] .reward-claim-btn {
+max-width: 100%;
+}
+body[data-page="reward"] .reward-progress {
+min-width: 0;overflow: hidden;border-radius: var(--radius-pill);
+}
+body[data-page="reward"] .reward-icon {
+width: 40px;height: 40px;object-fit: contain;
+}
+body[data-page="reward"] .reward-asset {
+display: inline-flex;align-items: center;gap: 8px;
+}
+/* ============ MINT COMMUNITY ============ */
+@media (max-width: 420px) {
+body[data-page="mint"] #mint .mint-panel {
+padding: 12px;
+}
+}
+body[data-page="mint"] #mint .mint-side-column {
+min-width:0 ;
+}
+body[data-page="mint"] #mint .mint-side-column {
+display:flex;flex-direction:column;gap:12px ;
+}
+body[data-page="mint"] #mint .mint-side-column .mint-panel {
+padding:16px;border:1px solid var(--bx-color-border);border-radius:10px;background:var(--bx-color-surface-raised);box-shadow:none ;
+}
+body[data-page="mint"] #mint .mint-side-column h2 {
+margin:4px 0 0;font-size:15px ;
+}
+body[data-page="mint"] #mint .mint-side-column input {
+width:100%;height:40px;padding:8px 12px;border:1px solid var(--bx-color-border);border-radius:8px;background:var(--bx-color-surface);color:var(--bx-color-text) ;
+}
+body[data-page="mint"] #mint .mint-discovery-links {
+display:flex;flex-direction:column;gap:10px;margin-top:12px ;
+}
+body[data-page="mint"] #mint .mint-discovery-links a {
+color:var(--bx-color-text-muted);font-size:12px;text-decoration:none ;
+}
+body[data-page="mint"] #mint .mint-discovery-links a:hover {
+color:var(--bx-color-accent) ;
+}
+body[data-page="mint"] #mint .mint-creator-level {
+display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:8px;background:var(--bx-color-surface) ;
+}
+body[data-page="mint"] #mint .mint-creator-level strong {
+font-size:20px ;
+}
+body[data-page="mint"] #mint .mint-challenge-empty {
+display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:8px;background:var(--bx-color-surface) ;
+}
+body[data-page="mint"] #mint .mint-challenge-empty>span {
+color:var(--bx-color-accent);font-size:22px ;
+}
+@media (max-width:900px) {
+body[data-page="mint"] #mint .mint-side-column {
+display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) ;
+}
+}
+@media (max-width:900px) {
+body[data-page="mint"] #mint .mint-side-column .mint-integrity-panel {
+grid-column:1/-1 ;
+}
+}
+@media (max-width:600px) {
+body[data-page="mint"] #mint .mint-side-column {
+grid-template-columns:1fr ;
+}
+}
+@media (max-width:600px) {
+body[data-page="mint"] #mint .mint-side-column .mint-integrity-panel {
+grid-column:auto ;
+}
+}
+body[data-page="mint"] #mint .mint-side-column {
+min-width: 0;width: 100%;
+}
+body[data-page="mint"] #mint .mint-side-column {
+display: grid;grid-template-columns: repeat(3, minmax(0, 1fr));align-items: stretch;gap: 16px;
+}
+body[data-page="mint"] #mint .mint-panel {
+display: flex;flex-direction: column;gap: 12px;min-width: 0;height: 100%;padding: 16px;overflow: hidden;border: 1px solid var(--bx-color-border);border-radius: var(--radius-lg);background: var(--bx-color-surface-raised);
+}
+body[data-page="mint"] #mint .mint-panel-heading {
+display: flex;align-items: center;justify-content: space-between;gap: 8px;min-width: 0;
+}
+body[data-page="mint"] #mint .mint-panel-heading h2 {
+margin: 4px 0 0;font-size: 16px;line-height: 1.35;overflow-wrap: anywhere;
+}
+body[data-page="mint"] #mint .mint-discovery-links {
+display: flex;flex-direction: column;gap: 8px;min-width: 0;margin: 0;padding: 0;list-style: none;
+}
+body[data-page="mint"] #mint .mint-discovery-links a {
+min-width: 0;color: var(--bx-color-text-muted);font-size: 13px;line-height: 1.5;overflow-wrap: anywhere;
+}
+body[data-page="mint"] #mint .mint-badge-placeholder, body[data-page="mint"] #mint .mint-creator-level, body[data-page="mint"] #mint .mint-challenge-empty {
+display: flex;flex-wrap: wrap;align-items: center;gap: 8px;min-width: 0;padding: 12px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-md);background: var(--bx-color-surface);
+}
+body[data-page="mint"] #mint .mint-badge-placeholder > div, body[data-page="mint"] #mint .mint-creator-level {
+min-width: 0;
+}
+body[data-page="mint"] #mint .mint-badge-placeholder strong, body[data-page="mint"] #mint .mint-badge-placeholder small, body[data-page="mint"] #mint .mint-creator-level strong, body[data-page="mint"] #mint .mint-creator-level small, body[data-page="mint"] #mint .mint-challenge-empty strong, body[data-page="mint"] #mint .mint-challenge-empty small {
+display: block;line-height: 1.5;overflow-wrap: anywhere;
+}
+body[data-page="mint"] #mint .mint-badge-placeholder small, body[data-page="mint"] #mint .mint-creator-level small, body[data-page="mint"] #mint .mint-challenge-empty small {
+color: var(--bx-color-text-muted);font-size: 12px;
+}
+body[data-page="mint"] #mint .mint-compact-module .mint-panel-heading {
+margin: 0;
+}
+@media (max-width: 768px) {
+body[data-page="mint"] #mint .mint-side-column {
+grid-template-columns: minmax(0, 1fr);gap: 12px;
+}
+}
+@media (max-width: 768px) {
+body[data-page="mint"] #mint .mint-panel, body[data-page="mint"] #mint .mint-side-column .mint-panel {
+padding: 16px;
+}
+}
+body[data-page="mint"] #mint .mint-side-column {
+display: grid ;grid-template-columns: minmax(0, 1fr) ;align-items: stretch ;justify-items: stretch ;gap: 16px ;width: 100% ;max-width: 100% ;min-width: 0 ;margin: 0 ;
+}
+body[data-page="mint"] #mint .mint-side-column > .mint-panel {
+display: flex ;flex-direction: column;width: 100% ;max-width: 100% ;min-width: 0 ;margin: 0 ;justify-self: stretch ;align-self: stretch ;padding: 16px ;overflow: hidden;
+}
+body[data-page="mint"] #mint .mint-creator-level {
+display: grid ;grid-template-columns: minmax(0, 1fr);justify-items: center;text-align: center;width: 100%;
+}
+body[data-page="mint"] #mint .mint-creator-level > * {
+display: block;max-width: 100%;overflow-wrap: anywhere;
+}
+@media (min-width: 769px) {
+body[data-page="mint"] #mint .mint-side-column {
+grid-template-columns: minmax(0, 1fr) ;
+}
+}
+@media (max-width: 768px) {
+body[data-page="mint"] #mint .mint-side-column {
+grid-template-columns: minmax(0, 1fr) ;gap: 12px ;
+}
+}
+@media (max-width: 768px) {
+body[data-page="mint"] #mint .mint-side-column > .mint-panel {
+width: 100% ;padding: 16px ;
+}
+}
+@media (max-width: 420px) {
+body[data-page="mint"] #mint .mint-side-column > .mint-panel {
+padding: 12px ;border-radius: var(--radius-md);
+}
+}
+@media (max-width: 1024px) {
+body[data-page="mint"] #mint .mint-side-column {
+display: grid;grid-template-columns: repeat(2, minmax(0, 1fr));align-items: start;
+}
+}
+@media (max-width: 768px) {
+body[data-page="mint"] #mint .mint-side-column {
+display: flex;
+}
+}
+@media (max-width: 480px) {
+body[data-page="mint"] #mint .mint-side-column {
+gap: 13px;
+}
+}
+@media (max-width: 768px) {
+body[data-page="mint"] #mint .mint-side-column {
+grid-template-columns: minmax(0, 1fr);
+}
+}
+body[data-page="mint"] .mint-side-column > .mint-panel {
+min-width: 0;border: 1px solid var(--bx-color-border);border-radius: var(--radius-lg);background: var(--bx-color-surface-raised);
+}
+body[data-page="mint"] .mint-side-column .mint-panel-heading {
+padding-block-end: 10px;border-bottom: 1px solid var(--bx-color-border);
+}
+body[data-page="mint"] .mint-side-column .mint-panel-heading::after {
+content: "";display: block;width: 34px;height: 2px;margin-block-start: 8px;background: var(--bx-color-accent);
+}
+body[data-page="mint"] .mint-discovery-links {
+display: grid;gap: 8px;
+}
