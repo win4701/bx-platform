@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "Bloxio",
+  "short_name": "Bloxio",
+  "description": "Bloxio digital asset platform",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#061A17",
+  "theme_color": "#061A17",
+  "icons": [
+    {
+      "src": "/assets/images/branding/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/images/branding/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
