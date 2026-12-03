@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,17 +13,21 @@ class BXNode {
 
     constructor() {
 
-        this.ready =
-            false;
+        this.ready = false;
 
-        this.status =
-            "offline";
+        this.status = "offline";
 
-        this.peers =
-            [];
+        this.peers = [];
 
-        this.statistics =
-            {};
+        this.statistics = {};
+
+        this.errors = [];
+
+        this.lastUpdated = null;
+
+        this.refreshButton = null;
+
+        this.refreshHandler = () => this.refresh();
 
         this.initialize();
 
@@ -38,13 +43,23 @@ class BXNode {
 
         this.bind();
 
-        await this.refresh();
+        try {
 
-        this.ready =
-            true;
+            await this.refresh();
 
-        this.status =
-            "online";
+            this.ready = true;
+
+            return this.state();
+
+        } catch (error) {
+
+            this.ready = true;
+
+            this.status = "error";
+
+            throw error;
+
+        }
 
     }
 
@@ -56,23 +71,29 @@ class BXNode {
 
     bind() {
 
-        document
+        const button = document.getElementById(
+            "refreshNodeBtn"
+        );
 
-            .getElementById(
+        if (this.refreshButton === button) {
+            return;
+        }
 
-                "refreshNodeBtn"
+        if (this.refreshButton) {
 
-            )
-
-            ?.addEventListener(
-
+            this.refreshButton.removeEventListener(
                 "click",
-
-                () =>
-
-                    this.refresh()
-
+                this.refreshHandler
             );
+
+        }
+
+        this.refreshButton = button;
+
+        this.refreshButton?.addEventListener(
+            "click",
+            this.refreshHandler
+        );
 
     }
 
@@ -84,7 +105,7 @@ class BXNode {
 
     async refresh() {
 
-        await Promise.all([
+        const tasks = [
 
             this.loadNode(),
 
@@ -104,7 +125,35 @@ class BXNode {
 
             this.loadHealth()
 
-        ]);
+        ];
+
+        const results = await Promise.allSettled(tasks);
+
+        this.errors = results
+            .filter(result => result.status === "rejected")
+            .map(result => ({
+                message: result.reason?.message || String(result.reason)
+            }));
+
+        this.lastUpdated = Date.now();
+
+        this.status = this.errors.length === 0
+            ? "online"
+            : "error";
+
+        if (this.errors.length > 0) {
+
+            const error = new Error(
+                "Node refresh completed with errors."
+            );
+
+            error.errors = this.errors;
+
+            throw error;
+
+        }
+
+        return this.state();
 
     }
 
@@ -116,7 +165,19 @@ class BXNode {
 
     async loadNode() {
 
-        return {};
+        const result = await NodeAPI.node();
+
+        if (
+            !result ||
+            typeof result !== "object" ||
+            Array.isArray(result)
+        ) {
+            throw new TypeError(
+                "Invalid node response."
+            );
+        }
+
+        return result;
 
     }
 
@@ -128,7 +189,11 @@ class BXNode {
 
     async loadPeers() {
 
-        return [];
+        const result = await NodePeer.load();
+
+        this.peers = result;
+
+        return result;
 
     }
 
@@ -140,7 +205,7 @@ class BXNode {
 
     async loadNetwork() {
 
-        return {};
+        return NodeNetwork.load();
 
     }
 
@@ -152,7 +217,7 @@ class BXNode {
 
     async loadBlockchain() {
 
-        return {};
+        return NodeBlockchain.load();
 
     }
 
@@ -164,7 +229,7 @@ class BXNode {
 
     async loadMempool() {
 
-        return [];
+        return NodeMempool.load();
 
     }
 
@@ -176,7 +241,7 @@ class BXNode {
 
     async loadValidator() {
 
-        return {};
+        return NodeValidator.load();
 
     }
 
@@ -188,7 +253,11 @@ class BXNode {
 
     async loadStatistics() {
 
-        return {};
+        const result = await NodeStatistics.load();
+
+        this.statistics = result;
+
+        return result;
 
     }
 
@@ -200,7 +269,7 @@ class BXNode {
 
     async loadMonitoring() {
 
-        return {};
+        return NodeMonitoring.load();
 
     }
 
@@ -212,7 +281,7 @@ class BXNode {
 
     async loadHealth() {
 
-        return {};
+        return NodeHealth.load();
 
     }
 
@@ -224,8 +293,9 @@ class BXNode {
 
     async start() {
 
-        this.status =
-            "online";
+        await NodeAPI.start();
+
+        this.status = "online";
 
         return true;
 
@@ -239,8 +309,9 @@ class BXNode {
 
     async stop() {
 
-        this.status =
-            "offline";
+        await NodeAPI.stop();
+
+        this.status = "offline";
 
         return true;
 
@@ -254,9 +325,13 @@ class BXNode {
 
     async restart() {
 
-        await this.stop();
+        await NodeAPI.restart();
 
-        await this.start();
+        this.status = "starting";
+
+        await this.refresh();
+
+        this.status = "online";
 
         return true;
 
@@ -272,17 +347,19 @@ class BXNode {
 
         return {
 
-            ready:
+            ready: this.ready,
 
-                this.ready,
+            status: this.status,
 
-            status:
+            peers: this.peers.length,
 
-                this.status,
+            statistics: {
+                ...this.statistics
+            },
 
-            peers:
+            errors: [...this.errors],
 
-                this.peers.length
+            lastUpdated: this.lastUpdated
 
         };
 
@@ -298,22 +375,30 @@ class BXNode {
 
         return {
 
-            module:
+            module: "node",
 
-                "node",
+            status: this.status,
 
-            status:
+            ready: this.ready,
 
-                this.status,
+            peers: this.peers.length,
 
-            ready:
+            errors: this.errors.length,
 
-                this.ready
+            lastUpdated: this.lastUpdated,
+
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.Node = new BXNode();
