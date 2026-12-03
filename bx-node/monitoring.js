@@ -1,10 +1,11 @@
+
 "use strict";
 
 /*
 ====================================================
 BXS NETWORK
 NODE MONITORING
-Version: 3.0.0
+Version: 4.2.0
 ====================================================
 */
 
@@ -12,8 +13,9 @@ class NodeMonitoring {
 
     constructor() {
 
-        this.monitoring =
-            {};
+        this.monitoring = {};
+
+        this.lastUpdated = null;
 
     }
 
@@ -25,9 +27,21 @@ class NodeMonitoring {
 
     async load() {
 
-        this.monitoring =
+        const result = await NodeAPI.monitoring();
 
-            await NodeAPI.monitoring();
+        if (
+            !result ||
+            typeof result !== "object" ||
+            Array.isArray(result)
+        ) {
+            throw new TypeError(
+                "Invalid monitoring response from Node API."
+            );
+        }
+
+        this.monitoring = result;
+
+        this.lastUpdated = Date.now();
 
         return this.monitoring;
 
@@ -53,7 +67,7 @@ class NodeMonitoring {
 
     details() {
 
-        return this.monitoring;
+        return { ...this.monitoring };
 
     }
 
@@ -65,11 +79,7 @@ class NodeMonitoring {
 
     status() {
 
-        return this.monitoring
-
-            .status ||
-
-            "offline";
+        return this.monitoring.status ?? "offline";
 
     }
 
@@ -81,11 +91,7 @@ class NodeMonitoring {
 
     cpu() {
 
-        return this.monitoring
-
-            .cpu ||
-
-            0;
+        return this.monitoring.cpu ?? 0;
 
     }
 
@@ -97,11 +103,7 @@ class NodeMonitoring {
 
     memory() {
 
-        return this.monitoring
-
-            .memory ||
-
-            0;
+        return this.monitoring.memory ?? 0;
 
     }
 
@@ -113,11 +115,7 @@ class NodeMonitoring {
 
     disk() {
 
-        return this.monitoring
-
-            .disk ||
-
-            0;
+        return this.monitoring.disk ?? 0;
 
     }
 
@@ -129,11 +127,15 @@ class NodeMonitoring {
 
     network() {
 
-        return this.monitoring
+        const value = this.monitoring.network;
 
-            .network ||
-
-            {};
+        return (
+            value &&
+            typeof value === "object" &&
+            !Array.isArray(value)
+        )
+            ? { ...value }
+            : {};
 
     }
 
@@ -145,11 +147,7 @@ class NodeMonitoring {
 
     latency() {
 
-        return this.monitoring
-
-            .latency ||
-
-            0;
+        return this.monitoring.latency ?? 0;
 
     }
 
@@ -162,11 +160,8 @@ class NodeMonitoring {
     async alerts() {
 
         return NodeAPI.request(
-
             "GET",
-
             "/monitoring/alerts"
-
         );
 
     }
@@ -180,11 +175,8 @@ class NodeMonitoring {
     async logs() {
 
         return NodeAPI.request(
-
             "GET",
-
             "/monitoring/logs"
-
         );
 
     }
@@ -198,11 +190,8 @@ class NodeMonitoring {
     async metrics() {
 
         return NodeAPI.request(
-
             "GET",
-
             "/monitoring/metrics"
-
         );
 
     }
@@ -217,26 +206,32 @@ class NodeMonitoring {
 
         return {
 
-            module:
+            module: "monitoring",
 
-                "monitoring",
+            status: this.status(),
 
-            status:
+            cpu: this.cpu(),
 
-                this.status(),
+            memory: this.memory(),
 
-            cpu:
+            disk: this.disk(),
 
-                this.cpu(),
+            latency: this.latency(),
 
-            memory:
+            lastUpdated: this.lastUpdated,
 
-                this.memory()
+            version: "4.2.0"
 
         };
 
     }
 
 }
+
+/*
+==========================================
+GLOBAL EXPORT
+==========================================
+*/
 
 window.NodeMonitoring = new NodeMonitoring();
