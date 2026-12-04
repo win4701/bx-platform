@@ -1165,3 +1165,36 @@ body[data-page="market"] .market-pair-list {
 max-height: 420px;
 }
 }
+/* =========================================================
+   BLOXIO WALLET RESPONSIVE FIXES
+   ========================================================= */
+
+@media (max-width: 480px) {
+  /* منع الأزرار من التداخل */
+  body[data-page="wallet"] #wallet .wallet-home-actions {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  
+  body[data-page="wallet"] #wallet .wallet-home-action {
+    min-width: 72px !important;
+  }
+  
+  /* ضبط أيقونات كروت التوكنز */
+  body[data-page="wallet"] #wallet .wallet-asset-card {
+    min-height: 52px !important;
+    padding: 6px 10px !important;
+  }
+  
+  body[data-page="wallet"] #wallet .wallet-asset-card .wallet-asset-icon {
+    width: 28px !important;
+    height: 28px !important;
+  }
+}
+
+/* إخفاء شريط التمرير للأزرار */
+body[data-page="wallet"] #wallet .wallet-home-actions::-webkit-scrollbar {
+  display: none;
+    }
