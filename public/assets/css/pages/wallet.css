@@ -692,3 +692,128 @@ display: grid;grid-template-columns: repeat(2, minmax(0, 1fr));gap: 14px;
 body[data-page="settings"] .toggle-switch {
 flex: 0 0 auto;
 }
+/* =========================================================
+   BLOXIO WALLET HOTFIX — V2 (Based on user feedback)
+   ========================================================= */
+
+/* 1. تصحيح ارتفاع كروت التوكنز (تقليل الارتفاع بنسبة 30%) */
+body[data-page="wallet"] #wallet .wallet-asset-card {
+  min-height: 56px !important; /* تقليل الارتفاع من 76px أو 84px */
+  padding: 8px 12px !important;
+  grid-template-columns: 36px minmax(0, 1fr) auto !important;
+  gap: 10px !important;
+}
+
+body[data-page="wallet"] #wallet .wallet-asset-card .wallet-asset-icon {
+  width: 32px !important;
+  height: 32px !important;
+}
+
+body[data-page="wallet"] #wallet .wallet-asset-card .asset-meta strong {
+  font-size: 0.85rem !important;
+}
+
+body[data-page="wallet"] #wallet .wallet-asset-card .asset-meta span {
+  font-size: 0.7rem !important;
+}
+
+body[data-page="wallet"] #wallet .wallet-asset-card .asset-balance {
+  font-size: 0.8rem !important;
+}
+
+/* 2. ضبط الأزرار السريعة (الإيداع، السحب، التحويل، P2P) */
+body[data-page="wallet"] #wallet .wallet-home-actions {
+  display: flex !important;
+  flex-direction: row !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+
+body[data-page="wallet"] #wallet .wallet-home-action {
+  flex: 1 1 0 !important;
+  min-height: 65px !important;
+  padding: 10px 5px !important;
+  border-radius: 14px !important;
+  background: linear-gradient(145deg, var(--bx-color-surface-raised), var(--bx-color-surface)) !important;
+  border: 1px solid color-mix(in srgb, var(--bx-color-text) 8%, transparent) !important;
+}
+
+body[data-page="wallet"] #wallet .wallet-home-action .bxi {
+  width: 22px !important;
+  height: 22px !important;
+  margin-bottom: 6px;
+}
+
+body[data-page="wallet"] #wallet .wallet-home-action span {
+  font-size: 0.75rem !important;
+  font-weight: 700 !important;
+  color: var(--bx-color-text) !important;
+}
+
+/* 3. تنسيق المنيو والبروفايل في الهيدر (للموبايل) */
+body[data-page="wallet"] .menu-btn {
+  display: none;
+  background: transparent;
+  border: none;
+  color: var(--bx-color-text);
+  cursor: pointer;
+  padding: 8px;
+}
+
+@media (max-width: 768px) {
+  body[data-page="wallet"] .menu-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  body[data-page="wallet"] .user-trigger {
+    padding: 4px;
+    border: none;
+    background: transparent;
+  }
+  
+  body[data-page="wallet"] .user-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+  }
+  
+  /* إخفاء العناصر غير الضرورية في الموبايل */
+  body[data-page="wallet"] .user-meta,
+  body[data-page="wallet"] .session-pill,
+  body[data-page="wallet"] .system-status {
+    display: none !important;
+  }
+}
+
+/* 4. تنسيق النماذج (Deposit/Withdraw) لتبدو أنظف */
+body[data-page="wallet"] .wallet-panel-grid {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+
+body[data-page="wallet"] .wallet-panel-grid select,
+body[data-page="wallet"] .wallet-panel-grid input {
+  width: 100% !important;
+  min-height: 48px !important;
+  padding: 0 16px !important;
+  border-radius: 12px !important;
+  background: var(--bx-color-surface) !important;
+  border: 1px solid var(--bx-color-border) !important;
+  color: var(--bx-color-text) !important;
+  font-size: 14px !important;
+}
+
+body[data-page="wallet"] .wallet-panel-grid .btn {
+  width: 100% !important;
+  min-height: 48px !important;
+  border-radius: 12px !important;
+  margin-top: 8px;
+  }
