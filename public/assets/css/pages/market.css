@@ -1211,3 +1211,61 @@ height: 270px;min-height: 250px;
 0%, 100% {opacity: 1;}
 50% {opacity: .5;}
 }
+
+/* =========================================================
+   BLOXIO — FLAT MARKET ASSET TABLE
+   Scope: Market asset directory only
+   Design: Binance-style continuous list
+========================================================= */
+
+/* Asset directory wrapper */
+body[data-page="market"] #market .market-assets-selector.bx-market-directory {
+    background-color: var(--bx-color-bg) !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+/* Asset list container */
+body[data-page="market"] #market #marketPairAssets,
+body[data-page="market"] #market .bx-market-pair-list {
+    background-color: var(--bx-color-bg) !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    gap: 0 !important;
+}
+
+/* Individual asset rows */
+body[data-page="market"] #market #marketPairAssets .market-asset,
+body[data-page="market"] #market #marketPairAssets .bx-market-asset,
+body[data-page="market"] #market .bx-market-pair-list .market-asset,
+body[data-page="market"] #market .bx-market-pair-list .bx-market-asset {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+
+    border-bottom:
+        1px solid rgba(163, 184, 176, 0.1) !important;
+}
+
+/* Remove card-style hover and active backgrounds */
+body[data-page="market"] #market #marketPairAssets .market-asset:hover,
+body[data-page="market"] #market #marketPairAssets .bx-market-asset:hover,
+body[data-page="market"] #market #marketPairAssets .market-asset.active,
+body[data-page="market"] #market #marketPairAssets .bx-market-asset.active,
+body[data-page="market"] #market .bx-market-pair-list .market-asset:hover,
+body[data-page="market"] #market .bx-market-pair-list .bx-market-asset:hover,
+body[data-page="market"] #market .bx-market-pair-list .market-asset.active,
+body[data-page="market"] #market .bx-market-pair-list .bx-market-asset.active {
+    background: transparent !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+/* Last row — no trailing divider */
+body[data-page="market"] #market #marketPairAssets > :last-child,
+body[data-page="market"] #market .bx-market-pair-list > :last-child {
+    border-bottom: 0 !important;
+}
