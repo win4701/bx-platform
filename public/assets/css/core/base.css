@@ -1,0 +1,144 @@
+/* BLOXIO — BASE */
+*,
+*::before,
+*::after {
+box-sizing: border-box;margin: 0;padding: 0;
+}
+
+html {
+width: 100%;min-height: 100%;scroll-behavior: smooth;scrollbar-color: var(--bx-color-accent) var(--bx-color-bg);
+}
+
+body {
+-webkit-text-size-adjust: 100%;text-size-adjust: 100%;position: relative;width: 100%;min-height: 100vh;overflow-x: clip;background: var(--bx-color-bg);color: var(--bx-color-text);font-family: var(--font-primary);font-size: 14px;line-height: 1.55;-webkit-font-smoothing: antialiased;
+}
+
+body.loading {
+overflow: hidden;
+}
+
+html {
+text-size-adjust: 100%;-webkit-text-size-adjust: 100%;
+}
+
+body {
+-webkit-text-size-adjust: 100%;text-size-adjust: 100%;text-rendering: optimizeLegibility;
+}
+
+img,
+svg,
+video,
+canvas {
+vertical-align: middle;
+}
+
+button,
+input,
+select,
+textarea {
+-webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+outline-color: var(--bx-color-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+html {
+scroll-behavior: auto;
+}
+}
+
+@media (prefers-reduced-motion: reduce) {
+*,
+*::before,
+*::after {
+animation-duration: .01ms ;animation-iteration-count: 1 ;transition-duration: .01ms ;
+}
+}
+
+html,
+body {
+overflow-x: clip;
+}
+
+*,
+*::before,
+*::after {
+box-sizing: border-box;
+}
+
+body {
+padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@supports (padding: max(0px)) {
+body {
+padding-inline: max(0px, env(safe-area-inset-left)) max(0px, env(safe-area-inset-right));
+}
+}
+
+:focus-visible {
+outline: 2px solid var(--bx-color-accent);outline-offset: 3px;
+}
+
+::selection {
+color: var(--bx-color-bg);background: var(--bx-color-accent);
+}
+
+html {
+scrollbar-color: var(--bx-color-accent) var(--bx-color-bg);scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+width: 8px;height: 8px;
+}
+
+::-webkit-scrollbar-track {
+background: var(--bx-color-bg);
+}
+
+::-webkit-scrollbar-thumb {
+background: var(--bx-color-border);border-radius: var(--radius-pill);
+}
+
+::-webkit-scrollbar-thumb:hover {
+background: var(--bx-color-accent);
+}
+
+@keyframes viewFadeIn {
+from  {opacity: 0;transform: translateY(5px);}
+to  {opacity: 1;transform: translateY(0);}
+}
+
+@keyframes spin {
+to  {transform: rotate(360deg);}
+}
+
+@keyframes slideUp {
+from  {opacity: 0;transform: translateY(25px);}
+to  {opacity: 1;transform: translateY(0);}
+}
+
+@keyframes pulse {
+0%, 100%  {opacity: 1;}
+50%  {opacity: .45;}
+}
+
+
+/* GLOBAL VIEW VISIBILITY — IDs are retained for existing navigation logic. */
+#wallet, #market, #casino, #mining, #airdrop, #settings { display: none; }
+#wallet.active, #market.active, #casino.active, #mining.active, #airdrop.active, #settings.active { display: block; }
+
+/* GLOBAL LOADER */
+#globalLoader {
+  opacity: 1; visibility: visible; pointer-events: auto; position: fixed; inset: 0;
+  z-index: 9999; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; background: var(--bx-color-bg);
+  transition: opacity var(--transition-smooth), visibility var(--transition-smooth);
+}
+#globalLoader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }

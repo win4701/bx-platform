@@ -1,0 +1,137 @@
+/* BLOXIO — SINGLE SOURCE OF TRUTH
+   Canonical design tokens and legacy compatibility aliases.
+*/
+:root {
+    /* 01. CANONICAL COLORS */
+    --bx-color-bg: #08747B;
+    --bx-color-surface: #0B8585;
+    --bx-color-surface-raised: #0D9290;
+    --bx-color-accent: #B8F56A;
+    --bx-color-accent-soft: rgba(184,245,106,.14);
+    --bx-color-border: rgba(210,245,235,.18);
+    --bx-color-text: #FFFFFF;
+    --bx-color-text-muted: #D0E9E5;
+    --bx-color-success: #35D6A0;
+    --bx-color-danger: #F05A70;
+    --bx-color-warning: #FFD166;
+    --bx-color-info: #7ADCE5;
+    /* BLOXIO IDENTITY — Proposal 1 */
+    --bx-color-header: #03464F;
+    --bx-color-secondary: #18265C;
+    --bx-color-on-accent: #173B38;
+    --bx-color-card-hover: #0D9290;
+    --bx-color-border-soft: rgba(210,245,235,.12);
+    --bx-color-positive: #35D6A0;
+    --bx-color-negative: #F05A70;
+    /* 02. INPUTS & ACCESSIBILITY */
+    --bx-input-bg: #03464F;
+    --bx-header-bg: var(--bx-color-header);
+    --bx-button-secondary-bg: var(--bx-color-secondary);
+    --bx-input-border: rgba(210,245,235,.22);
+    --bx-placeholder: #A8D2CC;
+    --bx-focus: #B8F56A;
+    --bx-border-strong: rgba(184,245,106,.48);
+    /* 03. SHAPE, DEPTH & MOTION */
+    --bx-radius-xs: 5px;
+    --radius-sm: 7px;
+    --radius-md: 11px;
+    --radius-lg: 16px;
+    --radius-xl: 22px;
+    --radius-pill: 999px;
+    --bx-shadow-sm: 0 4px 14px rgba(0,0,0,.16);
+    --bx-shadow-md: 0 10px 30px rgba(0,0,0,.22);
+    --shadow-card: 0 10px 30px rgba(0, 0, 0, .22);
+    --shadow-deep: 0 18px 50px rgba(0, 0, 0, .42);
+    --shadow-gold: 0 0 22px rgba(184, 245, 106, .16);
+    --transition-fast: .16s ease;
+    --transition-smooth: .3s ease;
+    /* 04. TYPOGRAPHY & LAYOUT */
+    --font-primary: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", "Fira Code", monospace;
+    --header-height: 70px;
+    --mobile-nav-height: 68px;
+    --bx-z-tooltip: 1600;
+    /* 05. TRADE SEMANTICS */
+    --trade-buy: var(--bx-color-success);
+    --trade-sell: var(--bx-color-danger);
+    --trade-bg: var(--bx-color-bg);
+    --trade-card: var(--bx-color-surface-raised);
+    --trade-border: var(--bx-color-border);
+    --trade-muted: var(--bx-color-text-muted);
+    --trade-positive: var(--bx-color-success);
+    --trade-negative: var(--bx-color-danger);
+    --trade-neutral: var(--bx-color-text-muted);
+    --trade-gold: var(--bx-color-accent);
+    --trade-gold-hover: var(--bx-color-accent);
+    --trade-text: var(--bx-color-text);
+    --trade-subtle: var(--bx-color-text-muted);
+    --trade-border-strong: var(--bx-border-strong);
+    --trade-border-soft: color-mix(in srgb, var(--bx-color-border) 35%, transparent);
+    --trade-gold-soft: var(--bx-color-accent-soft);
+    --trade-surface: var(--bx-color-surface);
+    --trade-surface-raised: var(--bx-color-surface-raised);
+    --trade-surface-deep: var(--bx-color-bg);
+    --trade-radius-sm: var(--radius-sm);
+    --trade-radius-md: var(--radius-md);
+    --trade-radius-lg: var(--radius-lg);
+    --trade-gap: 12px;
+    --trade-panel-padding: 14px;
+    --trade-shadow: 0 8px 24px rgba(0, 0, 0, .14);
+    --trade-transition: .18s ease;
+    /* 06. PAGE TOKENS */
+    --casino-border: var(--bx-color-border);
+    --casino-card-bg: var(--bx-color-surface-raised);
+    --casino-gap: 14px;
+    --casino-gold: var(--bx-color-accent);
+    --casino-panel-bg: var(--bx-color-surface);
+    --ia-panel: rgba(3,70,79,.88);
+    --ia-panel-soft: rgba(11,133,133,.72);
+    --ia-line: rgba(210,245,235,.16);
+    --ia-muted: var(--bx-color-text-muted);
+    --ia-text: var(--bx-color-text);
+    --ia-accent: var(--bx-color-accent);
+    --p2p-accent: var(--bx-color-accent);
+    --p2p-line: var(--bx-color-border);
+    --swap-bg: var(--bg-card);
+    --swap-bg-deep: var(--bg-base-deep);
+    --swap-bg-hover: var(--bg-base-core);
+    --swap-bg-panel: var(--bg-panel);
+    --swap-border: var(--gold-border);
+    --swap-border-strong: color-mix(in srgb, var(--gold-solid) 42.0%, transparent);
+    --swap-danger: var(--bx-color-danger);
+    --swap-gold: var(--bx-color-accent);
+    --swap-gold-gradient: linear-gradient(135deg, var(--bx-color-accent), #A4E957);
+    --swap-gold-light: var(--text-platinum);
+    --swap-muted: var(--bx-color-text-muted);
+    --swap-radius: 16px;
+    --swap-success: var(--bx-color-success);
+    --swap-text: var(--bx-color-text);
+    --swap-transition: .2s ease;
+    --swap-warning: var(--bx-color-warning);
+    /* 07. LEGACY COMPATIBILITY */
+    --bg-base-deep: var(--bx-color-bg);
+    --bg-base-core: var(--bx-color-surface);
+    --bg-card: var(--bx-color-surface-raised);
+    --bg-panel: var(--bx-color-surface);
+    --gold-solid: var(--bx-color-accent);
+    --gold-primary: var(--bx-color-accent);
+    --gold-border: var(--bx-color-border);
+    --gold-glow: var(--bx-color-accent-soft);
+    --text-platinum: var(--bx-color-text);
+    --text-metadata: var(--bx-color-text-muted);
+    --text-muted: #A8D2CC;
+    --signal-buy: var(--bx-color-success);
+    --signal-buy-glow: rgba(39, 214, 154, .13);
+    --signal-sell: var(--bx-color-danger);
+    --signal-sell-glow: rgba(255, 100, 114, .13);
+    --signal-warning: var(--bx-color-warning);
+    --signal-info: var(--bx-color-info);
+    color-scheme: dark;
+}
+
+@media (max-width: 768px) {
+  :root { --header-height: 62px; --mobile-nav-height: 66px; }
+}
+@media (max-width: 480px) {
+  :root { --header-height: 58px; --mobile-nav-height: 64px; --radius-lg: 13px; }
+}
