@@ -1,0 +1,1368 @@
+/* BLOXIO — RESPONSIVE */
+@media (max-width: 768px) {
+.enterprise-header {
+padding: 0 14px;
+}
+}
+
+@media (max-width: 768px) {
+.header-left {
+gap: 10px;
+}
+}
+
+@media (max-width: 768px) {
+.brand-logo {
+width: 32px;height: 32px;
+}
+}
+
+@media (max-width: 768px) {
+.brand-text strong {
+font-size: 1.15rem;
+}
+}
+
+@media (max-width: 768px) {
+.system-status {
+display: none;/* إخفاء حالة النظام في الموبايل لتوفير مساحة */
+}
+}
+
+@media (max-width: 480px) {
+.brand-logo {
+width: 28px;height: 28px;
+}
+}
+
+@media (max-width: 480px) {
+.brand-text strong {
+font-size: 1rem;
+}
+}
+
+@media (max-width: 480px) {
+.enterprise-brand {
+gap: 8px;/* تقليل المسافة قليلاً في الشاشات الصغيرة */
+}
+}
+
+@media (max-width: 768px) {
+.chart-time {
+flex: 0 0 auto;
+}
+}
+
+@media (max-width: 420px) {
+.chart-time {
+min-width: 38px;padding: 6px 8px;font-size: .67rem;
+}
+}
+
+.hero-left {
+display: flex;align-items: center;gap: 15px;min-width: 0;
+}
+
+.hero-left img {
+width: 55px;height: 55px;flex: 0 0 55px;object-fit: contain;
+}
+
+.hero-left h2 {
+color: var(--bx-color-accent);font-size: 1.3rem;
+}
+
+.hero-left p {
+margin-top: 5px;color: var(--bx-color-text-muted);font-size: .8rem;
+}
+
+.hero-right {
+display: grid;grid-template-columns: repeat(3, minmax(0, 1fr));gap: 9px;
+}
+
+.hero-stat {
+min-width: 0;padding: 11px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-md);background: color-mix(in srgb, var(--bx-color-text) 2.5%, transparent);
+}
+
+.hero-stat span,
+.hero-stat strong,
+.ref-stats span,
+.ref-stats strong {
+display: block;
+}
+
+.hero-stat span,
+.ref-stats span,
+.pwa-grid span,
+.storage-grid span {
+color: var(--bx-color-text-muted);font-size: .72rem;
+}
+
+.hero-stat strong {
+margin-top: 5px;color: var(--bx-color-accent);font-family: var(--font-mono);overflow-wrap: anywhere;
+}
+
+#claimAirdropBtn {
+align-self: stretch;min-width: 155px;
+}
+
+.task-grid {
+display: grid;grid-template-columns: repeat(2, minmax(0, 1fr));gap: 10px;min-width: 0;
+}
+
+.task-left img {
+width: 30px;height: 30px;object-fit: contain;
+}
+
+.ref-box {
+display: flex;gap: 8px;
+}
+
+.ref-box input {
+flex: 1;font-family: var(--font-mono);
+}
+
+.ref-box .btn {
+flex: 0 0 auto;
+}
+
+.ref-stats {
+display: grid;grid-template-columns: repeat(3, minmax(0, 1fr));gap: 9px;margin-top: 13px;
+}
+
+.ref-stats > div {
+min-width: 0;padding: 11px;border-radius: var(--radius-md);background: color-mix(in srgb, var(--bx-color-text) 2.5%, transparent);
+}
+
+.ref-stats strong {
+margin-top: 5px;color: var(--bx-color-accent);overflow-wrap: anywhere;
+}
+
+.utility-grid,
+.pwa-grid,
+.system-grid,
+.storage-grid {
+display: grid;grid-template-columns: repeat(2, minmax(0, 1fr));gap: 9px;
+}
+
+.utility-grid > div {
+padding: 12px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-md);background: color-mix(in srgb, var(--bx-color-text) 2.0%, transparent);color: var(--bx-color-text-muted);
+}
+
+.utility-grid strong {
+display: block;margin-top: 5px;color: var(--bx-color-success);
+}
+
+.settings-shell {
+display: flex;flex-direction: column;gap: 18px;min-width: 0;
+}
+
+.settings-top,
+#installPwaBtn,
+#clearCacheBtn {
+width: 100%;
+}
+
+.settings-hero {
+display: grid;grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);align-items: center;gap: 18px;padding: 22px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-lg);background: var(--bx-color-surface-raised);
+}
+
+.settings-hero-left {
+display: flex;align-items: center;gap: 14px;
+}
+
+.settings-hero-left img {
+width: 50px;height: 50px;object-fit: contain;
+}
+
+.settings-layout {
+display: grid;grid-template-columns: minmax(0, 1.2fr) minmax(260px, .8fr);gap: 15px;min-width: 0;
+}
+
+.settings-layout > *,
+.settings-grid > *,
+.settings-card {
+min-width: 0;
+}
+
+.settings-card {
+padding: 18px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-lg);background: var(--bx-color-surface-raised);
+}
+
+.settings-card h3 {
+margin-bottom: 13px;font-size: 1rem;
+}
+
+.settings-row {
+display: flex;align-items: center;justify-content: space-between;gap: 12px;padding: 12px 0;border-bottom: 1px solid color-mix(in srgb, var(--bx-color-text-muted) 10.0%, transparent);
+}
+
+.settings-row:last-child {
+border-bottom: 0;
+}
+
+.settings-row span,
+.footer-socials a {
+color: var(--bx-color-text-muted);
+}
+
+.pwa-grid > div,
+.system-grid > div,
+.storage-grid > div {
+display: flex;flex-direction: column;min-width: 0;padding: 12px;border: 1px solid var(--bx-color-border);border-radius: var(--radius-md);background: color-mix(in srgb, var(--bx-color-text) 2.0%, transparent);
+}
+
+.pwa-grid strong,
+.system-grid strong,
+.storage-grid strong {
+margin-top: 5px;color: var(--bx-color-success);font-family: var(--font-mono);font-size: .8rem;overflow-wrap: anywhere;
+}
+
+.performance-grid {
+display: flex;flex-direction: column;gap: 8px;
+}
+
+.remember-box,
+.terms-box {
+display: flex;align-items: center;gap: 8px;color: var(--bx-color-text-muted);font-size: .75rem;
+}
+
+.remember-box input,
+.terms-box input {
+width: 16px;min-height: 16px;accent-color: var(--bx-color-accent);
+}
+
+.terms-box {
+margin: 12px 0 16px;
+}
+
+.legal-footer {
+display: flex;align-items: center;justify-content: space-between;gap: 15px;width: 100%;max-width: 1480px;margin: 0 auto;padding: 18px 26px 25px;border-top: 1px solid var(--bx-color-border);color: var(--text-muted);font-size: .75rem;
+}
+
+.footer-socials {
+display: flex;flex-wrap: wrap;gap: 16px;
+}
+
+.footer-socials a:hover {
+color: var(--bx-color-accent);
+}
+
+.mobile-nav {
+display: none;
+}
+
+.nav-btn {
+border: 0;background: transparent;
+}
+
+table {
+width: 100%;border-collapse: collapse;
+}
+
+th,
+td {
+padding: 11px 12px;border-bottom: 1px solid color-mix(in srgb, var(--bx-color-text-muted) 10.0%, transparent);text-align: left;
+}
+
+th {
+color: var(--bx-color-text-muted);font-size: .75rem;font-weight: 800;
+}
+
+.positive,
+.buy,
+.success {
+color: var(--bx-color-success) ;
+}
+
+.negative,
+.sell,
+.danger {
+color: var(--bx-color-danger) ;
+}
+
+.warning {
+color: var(--bx-color-warning) ;
+}
+
+.muted {
+color: var(--bx-color-text-muted) ;
+}
+
+.empty-state,
+.no-data,
+.loading-state {
+padding: 25px 14px;color: var(--text-muted);text-align: center;
+}
+
+hr {
+height: 1px;border: 0;background: var(--bx-color-border);
+}
+
+@media (max-width: 1200px) {
+.app-container {
+padding-right: 20px;padding-left: 20px;
+}
+}
+
+@media (max-width: 768px) {
+.app-header,
+.enterprise-header {
+padding: 0 14px;gap: 8px;
+}
+}
+
+@media (max-width: 768px) {
+.header-left {
+gap: 12px;
+}
+}
+
+@media (max-width: 768px) {
+.system-status,
+.user-meta,
+.session-pill {
+display: none;
+}
+}
+
+@media (max-width: 768px) {
+.brand-text strong {
+font-size: 1rem;
+}
+}
+
+@media (max-width: 768px) {
+.header-center {
+margin-left: auto;
+}
+}
+
+@media (max-width: 768px) {
+.header-right {
+gap: 6px;
+}
+}
+
+@media (max-width: 768px) {
+.header-btn {
+min-height: 35px;padding: 7px 10px;font-size: .74rem;
+}
+}
+
+@media (max-width: 768px) {
+.user-trigger {
+padding: 5px;
+}
+}
+
+@media (max-width: 768px) {
+.app-container {
+padding: calc(var(--header-height) + 16px) 14px calc(var(--mobile-nav-height) + 25px);
+}
+}
+
+@media (max-width: 768px) {
+.settings-hero,
+.settings-layout {
+grid-template-columns: 1fr;
+}
+}
+
+@media (max-width: 768px) {
+.legal-footer {
+padding: 16px 14px 22px;
+}
+}
+
+@media (max-width: 768px) {
+.mobile-nav {
+position: fixed;inset: auto 0 0;z-index: 1200;display: grid;grid-template-columns: repeat(5, minmax(0, 1fr));min-height: var(--mobile-nav-height);padding: 6px 5px calc(6px + env(safe-area-inset-bottom));border-top: 1px solid var(--bx-color-border);background: color-mix(in srgb, var(--bx-color-header) 97%, transparent);backdrop-filter: blur(18px);-webkit-backdrop-filter: blur(18px);
+}
+}
+
+@media (max-width: 768px) {
+.nav-btn {
+display: flex;flex-direction: column;align-items: center;justify-content: center;gap: 4px;min-width: 0;border: 0;border-radius: var(--radius-md);background: transparent;color: var(--text-muted);font-size: .65rem;font-weight: 750;
+}
+}
+
+@media (max-width: 768px) {
+.mobile-nav .nav-btn > img {
+display: block;width: 22px;height: 22px;min-width: 22px;min-height: 22px;max-width: 22px;max-height: 22px;flex: 0 0 22px;object-fit: contain;opacity: .65;filter: grayscale(1);
+}
+}
+
+@media (max-width: 768px) {
+.mobile-nav .nav-btn {
+min-width: 0;min-height: 48px;overflow: hidden;
+}
+}
+
+@media (max-width: 768px) {
+.mobile-nav .nav-btn > span {
+max-width: 100%;overflow: hidden;text-overflow: ellipsis;white-space: nowrap;
+}
+}
+
+@media (max-width: 768px) {
+.nav-btn.active,
+.mobile-nav .nav-btn.active {
+background: var(--bx-color-accent-soft);color: var(--bx-color-accent);
+}
+}
+
+@media (max-width: 768px) {
+.nav-btn.active img {
+opacity: 1;filter: none;
+}
+}
+
+@media (max-width: 480px) {
+body {
+font-size: 13px;
+}
+}
+
+@media (max-width: 480px) {
+.app-header,
+.enterprise-header {
+padding: 0 10px;
+}
+}
+
+@media (max-width: 480px) {
+.brand-logo {
+width: 29px;height: 29px;
+}
+}
+
+@media (max-width: 480px) {
+.brand-text strong {
+font-size: .9rem;
+}
+}
+
+@media (max-width: 480px) {
+.locale-trigger {
+min-height: 33px;padding: 5px 8px;font-size: .72rem;
+}
+}
+
+@media (max-width: 480px) {
+.header-btn {
+min-height: 33px;padding: 6px 8px;font-size: .68rem;
+}
+}
+
+@media (max-width: 480px) {
+.app-container {
+padding-right: 10px;padding-left: 10px;
+}
+}
+
+@media (max-width: 480px) {
+.ledger-grid,
+#settings .locale-grid,
+#settings .security-grid,
+#settings .pwa-grid,
+#settings .system-grid,
+#settings .storage-grid {
+grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+}
+
+@media (max-width: 480px) {
+.hero-left img {
+width: 43px;height: 43px;flex-basis: 43px;
+}
+}
+
+@media (max-width: 480px) {
+.hero-left h2 {
+font-size: 1.05rem;
+}
+}
+
+@media (max-width: 480px) {
+.hero-right {
+grid-template-columns: repeat(3, minmax(0, 1fr));gap: 6px;
+}
+}
+
+@media (max-width: 480px) {
+.hero-stat,
+.ref-stats > div {
+padding: 8px 6px;
+}
+}
+
+@media (max-width: 480px) {
+.hero-stat span {
+font-size: .65rem;
+}
+}
+
+@media (max-width: 480px) {
+.hero-stat strong {
+font-size: .75rem;
+}
+}
+
+@media (max-width: 480px) {
+#claimAirdropBtn {
+width: 100%;
+}
+}
+
+@media (max-width: 480px) {
+.task-grid {
+grid-template-columns: 1fr;
+}
+}
+
+@media (max-width: 480px) {
+.ref-stats {
+gap: 6px;
+}
+}
+
+.settings-hero {
+padding: 15px;
+}
+
+.settings-card {
+padding: 14px;
+}
+
+.legal-footer {
+flex-direction: column;align-items: flex-start;gap: 10px;padding: 15px 10px 22px;
+}
+
+@media (max-width: 360px) {
+.brand-text,
+#bloxioSwap .bxs-swap-token-info small,
+.bx-more-content small {
+display: none;
+}
+}
+
+@media (max-width: 360px) {
+.header-btn {
+padding: 5px 6px;font-size: .64rem;
+}
+}
+
+@media (min-width: 601px) and (max-width: 900px) {
+#bloxioSwap .bxs-swap-card {
+padding: 17px;
+}
+}
+
+@media (min-width: 601px) and (max-width: 900px) {
+#bloxioSwap .bxs-swap-grid {
+gap: 10px;
+}
+}
+
+@media (min-width: 601px) and (max-width: 900px) {
+#bloxioSwap .bxs-swap-panel {
+padding: 12px;
+}
+}
+
+@media (min-width: 601px) and (max-width: 900px) {
+#bloxioSwap .bxs-swap-entry {
+padding: 10px;
+}
+}
+
+@media (min-width: 601px) and (max-width: 900px) {
+#bloxioSwap .bxs-swap-token {
+padding: 7px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap {
+margin: 12px auto;padding: 0 2px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-card {
+padding: 12px;border-radius: 16px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-header {
+gap: 8px;margin-bottom: 14px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-header h2 {
+font-size: 20px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-status {
+padding: 6px 8px;font-size: 9px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-grid {
+grid-template-columns: repeat(2, minmax(0, 1fr));gap: 8px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-panel {
+min-height: 165px;padding: 9px;border-radius: 12px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-panel-header {
+margin-bottom: 9px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-panel-header label,
+#bloxioSwap .bxs-swap-token-info strong,
+#bloxioSwap .bxs-swap-token > span:last-child,
+#bloxioSwap .bxs-swap-usd,
+#bloxioSwap .bxs-swap-quote-row span {
+font-size: 10px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-entry {
+min-height: 102px;gap: 9px;padding: 8px;border-radius: 10px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-entry input {
+font-size: 19px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-picker {
+width: 100%;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-token {
+min-height: 38px;padding: 5px;gap: 5px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-token img {
+width: 24px;height: 24px;flex-basis: 24px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-token-info small {
+font-size: 9px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-reverse-row {
+margin: 11px 0;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-reverse {
+width: 40px;height: 40px;font-size: 18px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-quote {
+grid-template-columns: repeat(2, minmax(0, 1fr));gap: 11px;padding: 12px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-quote-row strong {
+font-size: 11px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-execute {
+min-height: 51px;font-size: 13px;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-menu {
+position: fixed;top: 50%;left: 50%;right: auto;transform: translate(-50%, -50%);width: calc(100vw - 30px);max-width: 360px;max-height: 75vh;
+}
+}
+
+@media (max-width: 600px) {
+#bloxioSwap .bxs-swap-options {
+max-height: 52vh;
+}
+}
+
+@media (max-width: 360px) {
+#bloxioSwap .bxs-swap-card {
+padding: 8px;
+}
+}
+
+@media (max-width: 360px) {
+#bloxioSwap .bxs-swap-grid {
+gap: 6px;
+}
+}
+
+@media (max-width: 360px) {
+#bloxioSwap .bxs-swap-panel {
+min-height: 155px;padding: 7px;
+}
+}
+
+@media (max-width: 360px) {
+#bloxioSwap .bxs-swap-panel-header label,
+#bloxioSwap .bxs-swap-token-info strong {
+font-size: 9px;
+}
+}
+
+@media (max-width: 360px) {
+#bloxioSwap .bxs-swap-entry {
+padding: 6px;gap: 7px;
+}
+}
+
+@media (max-width: 360px) {
+#bloxioSwap .bxs-swap-entry input {
+font-size: 16px;
+}
+}
+
+@media (max-width: 360px) {
+#bloxioSwap .bxs-swap-token {
+gap: 4px;padding: 4px;
+}
+}
+
+@media (max-width: 360px) {
+#bloxioSwap .bxs-swap-token img {
+width: 24px;height: 24px;flex-basis: 24px;
+}
+}
+
+@media (max-width: 360px) {
+#bloxioSwap .bxs-swap-quote {
+gap: 8px;padding: 9px;
+}
+}
+
+@media (prefers-reduced-motion: reduce) {
+#bloxioSwap *,
+#bloxioSwap *::before,
+#bloxioSwap *::after {
+scroll-behavior: auto ;animation-duration: .01ms ;transition-duration: .01ms ;
+}
+}
+
+@media (max-width: 1024px) {
+.app-container {
+padding-left: 18px;padding-right: 18px;
+}
+}
+
+@media (max-width: 768px) {
+.app-container {
+padding-left: 12px;padding-right: 12px;
+}
+}
+
+@media (max-width: 380px) {
+.app-container {
+padding-left: 9px;padding-right: 9px;
+}
+}
+
+@supports (padding: max(0px)) {
+@media (max-width: 768px) {
+.app-container {
+padding-bottom: max(24px, env(safe-area-inset-bottom));
+}
+}
+}
+
+@media (max-width: 768px) {
+.bx-more-grid {
+grid-template-columns: repeat(2, minmax(0, 1fr));gap: 9px;
+}
+}
+
+@media (max-width: 768px) {
+.bx-more-link {
+min-height: 66px;gap: 9px;padding: 10px;border-radius: var(--radius-md);
+}
+}
+
+@media (max-width: 768px) {
+.bx-more-link .bx-more-icon {
+width: 29px;height: 29px;min-width: 29px;min-height: 29px;max-width: 29px;max-height: 29px;flex-basis: 29px;
+}
+}
+
+@media (max-width: 768px) {
+.bx-more-content strong {
+font-size: .82rem;
+}
+}
+
+@media (max-width: 768px) {
+.bx-more-content small {
+font-size: .65rem;
+}
+}
+
+@media (max-width: 768px) {
+.mobile-nav {
+grid-template-columns: repeat(5, minmax(0, 1fr));min-height: var(--mobile-nav-height);padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+}
+
+@media (max-width: 768px) {
+.mobile-nav .nav-btn {
+display: flex;flex-direction: column;align-items: center;justify-content: center;gap: 4px;min-width: 0;min-height: 48px;padding: 4px 2px;border-radius: var(--radius-md);overflow: hidden;
+}
+}
+
+@media (max-width: 768px) {
+.mobile-nav .nav-btn > img,
+.mobile-nav .nav-btn > svg {
+display: block;width: 21px;height: 21px;min-width: 21px;min-height: 21px;max-width: 21px;max-height: 21px;flex: 0 0 21px;object-fit: contain;
+}
+}
+
+@media (max-width: 768px) {
+.mobile-nav .nav-btn > span {
+display: block;max-width: 100%;font-size: .64rem;line-height: 1.2;overflow: hidden;text-overflow: ellipsis;white-space: nowrap;
+}
+}
+
+@media (max-width: 768px) {
+.mobile-nav .nav-more-icon {
+color: currentColor;
+}
+}
+
+@media (max-width: 360px) {
+.bx-more-grid {
+gap: 7px;
+}
+}
+
+@media (max-width: 360px) {
+.bx-more-link {
+gap: 7px;padding: 8px;
+}
+}
+
+@media (max-width: 360px) {
+.bx-more-link .bx-more-icon {
+width: 25px;height: 25px;min-width: 25px;min-height: 25px;max-width: 25px;max-height: 25px;flex-basis: 25px;
+}
+}
+
+@media (min-width: 769px) {
+.app-container {
+padding-bottom: 42px;
+}
+}
+
+@media (min-width: 769px) {
+.mobile-nav {
+display: none ;
+}
+}
+
+@media (max-width: 1024px) {
+#settings .settings-layout {
+grid-template-columns: minmax(0, 1fr);
+}
+}
+
+@media (max-width: 1024px) {
+#settings .settings-side {
+grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+}
+
+@media (max-width: 768px) {
+#settings .settings-side {
+grid-template-columns: minmax(0, 1fr);
+}
+}
+
+@media (max-width: 768px) {
+#settings .settings-hero {
+align-items: flex-start;flex-direction: column;
+}
+}
+
+@media (max-width: 768px) {
+#game {
+min-height: calc(100vh - var(--header-height) - var(--mobile-nav-height) - 30px);
+}
+}
+
+@media (max-width: 480px) {
+#p2p .bx-page-intro {
+padding: 17px;
+}
+}
+
+@media (max-width: 480px) {
+#p2p .bx-empty-state {
+min-height: 210px;padding: 22px 16px;
+}
+}
+
+@media (max-width: 480px) {
+#settings .enterprise-card {
+padding: 15px;
+}
+}
+
+@media (max-width: 480px) {
+#settings .settings-grid {
+grid-template-columns: minmax(0, 1fr);
+}
+}
+
+@media (max-width: 480px) {
+#game .bx-page-intro {
+align-items: flex-start;flex-direction: column;padding: 14px;
+}
+}
+
+@media (prefers-reduced-motion: reduce) {
+#mint *,
+#p2p *,
+#settings *,
+#game * {
+scroll-behavior: auto ;transition-duration: .01ms ;animation-duration: .01ms ;
+}
+}
+
+@media (max-width: 768px) {
+#mint,
+#p2p {
+min-width: 0;width: 100%;
+}
+}
+
+@media (max-width: 768px) {
+body[data-page="trade"] #tradeBox {
+max-width: none;padding: 14px;
+}
+}
+
+@media (min-width: 1024px) {
+.mobile-nav,
+.mobile-bottom-nav {
+display: none;
+}
+}
+
+@media (max-width: 1023.98px) {
+.desktop-sidebar,
+.app-sidebar {
+display: none;
+}
+}
+
+
+@media (max-width: 767.98px) {
+body[data-page="mint"] .mint-feed-shell,
+body[data-page="mint"] .mint-layout,
+body[data-page="mint"] .mint-main-layout,
+body[data-page="market"] .bx-trade-main-grid,
+body[data-page="market"] .trade-layout,
+body[data-page="news"] .news-grid,
+body[data-page="reward"] .reward-grid,
+body[data-page="market"] .bx-trade-layout,
+body[data-page="market"] .trade-form-orderbook,
+body[data-page="airdrop"] .airdrop-layout,
+body[data-page="market"] .bx-trade-workspace,
+body[data-page="market"] .bx-trade-workspace.trade-chart-mode {
+grid-template-columns: minmax(0, 1fr);
+}
+}
+
+@media (min-width: 768px) and (max-width: 1023.98px) {
+body[data-page="news"] .news-grid,
+body[data-page="reward"] .reward-grid {
+grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+}
+
+@media (min-width: 1024px) {
+body[data-page="news"] .news-grid,
+body[data-page="reward"] .reward-grid {
+grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+}
+
+@media (max-width: 699.98px) {
+body[data-page="ia"] .ia-orbit {
+display: none;
+}
+}
+
+@media (max-width: 767.98px) {
+body[data-page="airdrop"] .partners-grid {
+grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+}
+
+@media (min-width: 1024px) {
+body[data-page="airdrop"] .partners-grid {
+grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+}
+
+@media (max-width: 320px) {
+body[data-page="wallet"] .wallet-home-actions,
+body[data-page="market"] .market-stats-bar {
+grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+}
+
+@media (max-width: 479.98px) {
+body[data-page="wallet"] .wallet-assets-grid,
+body[data-page="market"] .market-assets-grid,
+body[data-page="market"] .asset-grid,
+body[data-page="airdrop"] .partners-grid {
+grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+}
+
+@media (max-width: 479.98px) {
+body[data-page="market"] .market-pair-list {
+max-height: 420px;
+}
+}
+
+@media (max-width: 479.98px) {
+body[data-page="news"] .news-grid,
+body[data-page="reward"] .reward-grid,
+body[data-page="news"] .news-feature {
+grid-template-columns: minmax(0, 1fr);
+}
+}
+
+@media (min-width: 480px) and (max-width: 767.98px) {
+body[data-page="wallet"] .wallet-assets-grid,
+body[data-page="market"] .market-assets-grid,
+body[data-page="market"] .asset-grid {
+grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+}
+
+@media (min-width: 480px) and (max-width: 767.98px) {
+body[data-page="news"] .news-grid,
+body[data-page="reward"] .reward-grid {
+grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+}
+
+@media (min-width: 768px) and (max-width: 819.98px) {
+body[data-page="wallet"] .wallet-assets-grid,
+body[data-page="market"] .market-assets-grid,
+body[data-page="market"] .asset-grid {
+grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+}
+
+@media (min-width: 820px) and (max-width: 1023.98px) {
+body[data-page="wallet"] .wallet-assets-grid,
+body[data-page="market"] .market-assets-grid,
+body[data-page="market"] .asset-grid {
+grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+}
+
+@media (min-width: 1024px) and (max-width: 1439.98px) {
+body[data-page="wallet"] .wallet-assets-grid,
+body[data-page="market"] .market-assets-grid,
+body[data-page="market"] .asset-grid {
+grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+}
+
+@media (min-width: 1440px) {
+body[data-page="wallet"] .wallet-assets-grid,
+body[data-page="market"] .market-assets-grid,
+body[data-page="market"] .asset-grid {
+grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+}
+
+@media (max-width: 767.98px) {
+body[data-page="ia"] .ia-hero {
+flex-direction: column;align-items: flex-start;
+}
+}
+
+@media (min-width: 768px) {
+body[data-page="news"] .news-grid,
+body[data-page="reward"] .reward-grid {
+grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+}
+
+@media (max-width: 767.98px) {
+body[data-page="wallet"] .wallet-asset-card img,
+body[data-page="wallet"] .wallet-token-icon {
+width: 24px;height: 24px;min-width: 24px;
+}
+}
+
+@media (min-width: 768px) and (max-width: 1023.98px) {
+body[data-page="wallet"] .wallet-asset-card img,
+body[data-page="wallet"] .wallet-token-icon {
+width: 28px;height: 28px;min-width: 28px;
+}
+}
+
+@media (min-width: 1024px) {
+body[data-page="wallet"] .wallet-asset-card img,
+body[data-page="wallet"] .wallet-token-icon {
+width: 32px;height: 32px;min-width: 32px;
+}
+}
+
+@media (max-width: 767.98px) {
+body[data-page="market"] .market-pair-list {
+max-height: 420px;
+}
+}
+/* =========================================================
+   BLOXIO WALLET RESPONSIVE FIXES
+   ========================================================= */
+
+@media (max-width: 480px) {
+  /* منع الأزرار من التداخل */
+  body[data-page="wallet"] #wallet .wallet-home-actions {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  
+  body[data-page="wallet"] #wallet .wallet-home-action {
+    min-width: 72px !important;
+  }
+  
+  /* ضبط أيقونات كروت التوكنز */
+  body[data-page="wallet"] #wallet .wallet-asset-card {
+    min-height: 52px !important;
+    padding: 6px 10px !important;
+  }
+  
+  body[data-page="wallet"] #wallet .wallet-asset-card .wallet-asset-icon {
+    width: 28px !important;
+    height: 28px !important;
+  }
+}
+
+/* إخفاء شريط التمرير للأزرار */
+body[data-page="wallet"] #wallet .wallet-home-actions::-webkit-scrollbar {
+  display: none;
+    }
+
+
+/* =========================================================
+   BLOXIO — UNIFIED MOBILE HEADER (Logo / More / Language / Auth)
+   The More menu remains available to guests and signed-in users.
+========================================================= */
+@media (max-width: 767.98px) {
+  .enterprise-header {
+    height: var(--header-height);
+    padding-inline: 10px;
+    gap: 6px;
+  }
+
+  .enterprise-header .header-left {
+    order: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 0;
+  }
+
+  .enterprise-header .system-status {
+    display: none !important;
+  }
+
+  .enterprise-header .enterprise-brand {
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .enterprise-header .brand-icon {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+  }
+
+  .enterprise-header .brand-text-img {
+    width: auto;
+    height: 19px;
+    max-width: clamp(64px, 21vw, 92px);
+  }
+
+  .enterprise-header .header-center {
+    display: flex !important;
+    order: 2;
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    gap: 4px;
+    margin: 0;
+  }
+
+  .enterprise-header .header-more-menu > summary {
+    display: inline-flex !important;
+    width: 38px;
+    min-width: 38px;
+    min-height: 38px;
+    justify-content: center;
+    padding: 7px;
+  }
+
+  .enterprise-header .header-more-menu > summary img,
+  .enterprise-header .header-more-menu > summary .bxi {
+    display: block;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+  }
+
+  .enterprise-header .locale-trigger {
+    min-width: 48px;
+    min-height: 38px;
+    padding: 6px 7px;
+    gap: 4px;
+    font-size: 11px;
+  }
+
+  .enterprise-header .locale-icon {
+    width: 14px;
+    height: 14px;
+    flex-basis: 14px;
+  }
+
+  .enterprise-header .header-right {
+    order: 3;
+    flex: 0 0 auto;
+    gap: 4px;
+    margin-inline-start: 0;
+  }
+
+  .enterprise-header .auth-toolbar {
+    display: flex;
+    gap: 4px;
+  }
+
+  .enterprise-header .header-btn {
+    min-height: 36px;
+    padding: 7px 9px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .enterprise-header .user-trigger {
+    min-height: 38px;
+    padding: 4px;
+  }
+
+  .enterprise-header .user-meta,
+  .enterprise-header .session-pill {
+    display: none !important;
+  }
+
+  .enterprise-header .header-more-dropdown {
+    left: 0;
+    right: auto;
+    max-width: min(88vw, 300px);
+  }
+
+  html[dir="rtl"] .enterprise-header .header-more-dropdown {
+    left: auto;
+    right: 0;
+  }
+}
+
+@media (max-width: 380px) {
+  .enterprise-header { padding-inline: 7px; gap: 4px; }
+  .enterprise-header .brand-text-img { max-width: 64px; }
+  .enterprise-header .header-more-menu > summary { width: 34px; min-width: 34px; padding-inline: 6px; }
+  .enterprise-header .locale-trigger { min-width: 44px; padding-inline: 5px; }
+  .enterprise-header .header-btn { padding-inline: 7px; font-size: 10px; }
+}
+
+
+/* BLOXIO IDENTITY — RESPONSIVE SIZING */
+@media (max-width: 768px) {
+    .btn,
+    .header-btn,
+    .auth-submit,
+    .wallet-action-card {
+        min-height: 44px;
+        border-radius: 11px;
+    }
+
+    .bx-token-icon,
+    .bx-token-icon img,
+    .market-asset .token-icon,
+    .bx-market-asset .token-icon {
+        width: 24px;
+        height: 24px;
+        min-width: 24px;
+        min-height: 24px;
+        max-width: 24px;
+        max-height: 24px;
+        flex-basis: 24px;
+    }
+
+    #marketPairAssets .market-asset,
+    #marketPairAssets .bx-market-asset,
+    .bx-market-pair-list .market-asset,
+    .bx-market-pair-list .bx-market-asset {
+        min-height: 68px;
+    }
+
+    .mobile-nav {
+        background: color-mix(in srgb, var(--bx-color-header) 97%, transparent);
+        border-top-color: var(--bx-color-border);
+    }
+}
+
+@media (max-width: 380px) {
+    .header-btn {
+        min-height: 40px;
+        border-radius: 10px;
+    }
+}
