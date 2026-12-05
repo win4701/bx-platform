@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="ar" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bitget Trading Interface Clone</title>
+<style>
+    :root {
+        --bg-color: #0b0e11;
+        --panel-bg: #1e2329;
+        --text-main: #eaecef;
+        --text-muted: #848e9c;
+        --green: #0ecb81;
+        --red: #f6465d;
+        --border-color: #2b3139;
+        --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+    }
+
+    body {
+        background-color: var(--bg-color);
+        color: var(--text-main);
+        font-family: var(--font-family);
+        font-size: 12px;
+        padding-bottom: 60px; /* Space for bottom nav */
+    }
+
+    /* Top Navigation & Tabs */
+    .top-nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 15px;
+        background-color: var(--bg-color);
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .main-tabs {
+        display: flex;
+        gap: 15px;
+        padding: 10px 15px;
+        font-size: 16px;
+        font-weight: bold;
+        color: var(--text-muted);
+    }
+
+    .main-tabs .active {
+        color: var(--text-main);
+    }
+
+    /* Header Info Section */
+    .header-info {
+        padding: 10px 15px;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .pair-title {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+    }
+
+    .pair-name {
+        font-size: 18px;
+        font-weight: bold;
+    }
+
+    .toggle-buttons {
+        display: flex;
+        background-color: var(--panel-bg);
+        border-radius: 5px;
+        overflow: hidden;
+    }
+
+    .toggle-buttons div {
+        padding: 5px 15px;
+        color: var(--text-muted);
+        cursor: pointer;
+    }
+
+    .toggle-buttons .active {
+        background-color: #2b3139;
+        color: var(--text-main);
+    }
+
+    .price-section {
+        display: flex;
+        justify-content: space-between;
+    }
+
+    .main-price {
+        font-size: 28px;
+        font-weight: bold;
+        color: var(--green);
+    }
+
+    .price-change {
+        color: var(--red);
+        font-size: 12px;
+        margin-top: 5px;
+    }
+
+    .market-stats {
+        text-align: right;
+        font-size: 11px;
+        color: var(--text-muted);
+        line-height: 1.6;
+    }
+
+    .market-stats span {
+        color: var(--text-main);
+        float: right;
+        margin-left: 10px;
+    }
+
+    /* Sub Tabs */
+    .sub-tabs {
+        display: flex;
+        padding: 10px 15px;
+        border-bottom: 1px solid var(--border-color);
+        gap: 20px;
+        color: var(--text-muted);
+    }
+
+    .sub-tabs .active {
+        color: var(--text-main);
+        border-bottom: 2px solid var(--text-main);
+        padding-bottom: 5px;
+    }
+
+    /* Info Content */
+    .info-content {
+        padding: 15px;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        margin: 15px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--text-muted);
+    }
+
+    .info-content .icon {
+        font-size: 16px;
+    }
+
+    /* Chart / Market Trades Section */
+    .chart-area {
+        height: 250px;
+        background: linear-gradient(to bottom, #1e2329, #0b0e11);
+        position: relative;
+        border-bottom: 1px solid var(--border-color);
+    }
+    
+    .chart-mockup {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-muted);
+    }
+
+    /* Order Book / Trades List */
+    .trades-list {
+        padding: 10px 15px;
+    }
+
+    .list-header {
+        display: flex;
+        justify-content: space-between;
+        color: var(--text-muted);
+        margin-bottom: 10px;
+        font-size: 11px;
+    }
+
+    .trade-row {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 5px;
+        font-size: 12px;
+    }
+
+    .trade-row .price.red { color: var(--red); }
+    .trade-row .price.green { color: var(--green); }
+    .trade-row .time { color: var(--text-muted); }
+
+    /* Order Form Section */
+    .order-form {
+        padding: 15px;
+        background-color: var(--bg-color);
+    }
+
+    .form-controls {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 15px;
+    }
+
+    .control-group {
+        display: flex;
+        gap: 10px;
+    }
+
+    .btn-control {
+        background-color: var(--panel-bg);
+        color: var(--text-main);
+        border: none;
+        padding: 6px 12px;
+        border-radius: 4px;
+        font-size: 12px;
+        cursor: pointer;
+    }
+
+    .btn-control.active {
+        background-color: #2b3139;
+    }
+
+    .input-group {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 10px;
+    }
+
+    .input-field {
+        flex: 1;
+        background-color: var(--panel-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        padding: 8px 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        color: var(--text-main);
+    }
+
+    .input-field span {
+        color: var(--text-muted);
+    }
+
+    .btn-bbo {
+        background-color: var(--panel-bg);
+        color: var(--text-main);
+        border: none;
+        padding: 0 15px;
+        border-radius: 4px;
+    }
+
+    .slider-container {
+        display: flex;
+        align-items: center;
+        margin: 15px 0;
+        gap: 10px;
+    }
+    
+    .slider-line {
+        flex: 1;
+        height: 2px;
+        background-color: var(--border-color);
+        position: relative;
+    }
+    
+    .slider-dot {
+        width: 12px;
+        height: 12px;
+        background-color: var(--text-main);
+        border-radius: 50%;
+        position: absolute;
+        top: -5px;
+        left: 0;
+    }
+
+    .btn-primary {
+        width: 100%;
+        padding: 12px;
+        border-radius: 4px;
+        border: none;
+        font-size: 14px;
+        font-weight: bold;
+        cursor: pointer;
+        margin-bottom: 10px;
+    }
+
+    .btn-buy { background-color: var(--green); color: white; }
+    .btn-sell { background-color: var(--red); color: white; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+        position: fixed;
+        bottom: 0;
+        width: 100%;
+        background-color: #1e2329;
+        display: flex;
+        justify-content: space-around;
+        padding: 10px 0;
+        border-top: 1px solid var(--border-color);
+        z-index: 100;
+    }
+
+    .nav-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        color: var(--text-muted);
+        font-size: 10px;
+        gap: 4px;
+    }
+
+    .nav-item.active {
+        color: var(--text-main);
+    }
+
+    .nav-icon {
+        width: 20px;
+        height: 20px;
+        background-color: currentColor;
+        mask-size: cover;
+        -webkit-mask-size: cover;
+    }
+</style>
+</head>
+<body>
+
+    <!-- Top Navigation -->
+    <div class="top-nav">
+        <div>⌂</div>
+        <div style="background: #2b3139; padding: 5px 15px; border-radius: 20px;">🔍 bitget.com/futures</div>
+        <div>⋮</div>
+    </div>
+
+    <!-- Main Tabs -->
+    <div class="main-tabs">
+        <div class="active">Futures</div>
+        <div>Spot</div>
+        <div>Onchain</div>
+    </div>
+
+    <!-- Header Info -->
+    <div class="header-info">
+        <div class="pair-title">
+            <div class="pair-name">BTCUSDT ▾</div>
+            <div class="toggle-buttons">
+                <div>Trade</div>
+                <div class="active">Chart</div>
+            </div>
+        </div>
+        
+        <div class="price-section">
+            <div>
+                <div class="main-price">42,785.1</div>
+                <div class="price-change">-8,491.0 -16.56%</div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-top: 5px;">Mark price 42,791.6</div>
+            </div>
+            <div class="market-stats">
+                <div>24h high <span>51,480.0</span></div>
+                <div>24h low <span>40,791.6</span></div>
+                <div>24h volume (BTC) <span>210,971.8126</span></div>
+                <div>24h turnover (USDT) <span>9.58B</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sub Tabs -->
+    <div class="sub-tabs">
+        <div>Chart</div>
+        <div class="active">Market trades</div>
+        <div>Info</div>
+    </div>
+
+    <!-- Trades List (From Image 2) -->
+    <div class="trades-list">
+        <div class="list-header">
+            <div>Price (USDT)</div>
+            <div>Quantity (BTC)</div>
+            <div>Time</div>
+        </div>
+        
+        <!-- Mock Rows -->
+        <div class="trade-row">
+            <div class="price red">42,744.3 ↓</div>
+            <div class="qty">0.0003</div>
+            <div class="time">16:06:26</div>
+        </div>
+        <div class="trade-row">
+            <div class="price red">42,750.2 ↓</div>
+            <div class="qty">0.0002</div>
+            <div class="time">16:06:26</div>
+        </div>
+        <div class="trade-row">
+            <div class="price red">42,766.6 ↓</div>
+            <div class="qty">0.0002</div>
+            <div class="time">16:06:25</div>
+        </div>
+        <div class="trade-row">
+            <div class="price red">42,778.2 ↓</div>
+            <div class="qty">0.2570</div>
+            <div class="time">16:06:25</div>
+        </div>
+        <div class="trade-row">
+            <div class="price green">42,779.2 ↑</div>
+            <div class="qty">0.0002</div>
+            <div class="time">16:06:25</div>
+        </div>
+        <div class="trade-row">
+            <div class="price red">42,785.6 ↓</div>
+            <div class="qty">0.0002</div>
+            <div class="time">16:06:24</div>
+        </div>
+    </div>
+
+    <!-- Order Form (From Image 4 & 5) -->
+    <div class="order-form">
+        <div class="form-controls">
+            <div class="control-group">
+                <button class="btn-control">Isolated</button>
+                <button class="btn-control">1x</button>
+            </div>
+            <div class="control-group">
+                <button class="btn-control">Limit order ▾</button>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <div class="input-field">
+                <span>Price</span>
+                <span>42675.4</span>
+            </div>
+            <button class="btn-bbo">BBO</button>
+        </div>
+
+        <div class="input-group">
+            <div class="input-field">
+                <span>Quantity</span>
+                <span>BTC ▾</span>
+            </div>
+        </div>
+
+        <div class="slider-container">
+            <div class="slider-line"><div class="slider-dot"></div></div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 15px;">
+            <span>Available</span>
+            <span>--</span>
+        </div>
+
+        <!-- Log In Buttons instead of Buy/Sell as per Image 4 -->
+        <button class="btn-primary btn-buy">Log in</button>
+        <button class="btn-primary btn-sell">Log in</button>
+        
+        <!-- Order Book Mini Section -->
+        <div style="margin-top: 20px;">
+            <div style="display: flex; justify-content: space-between; font-size: 10px; color: var(--text-muted); margin-bottom: 5px;">
+                <span>Price (USDT)</span>
+                <span>Quantity (BTC)</span>
+            </div>
+            <!-- Mock Red Orders -->
+            <div style="display: flex; justify-content: space-between; color: var(--red); margin-bottom: 2px;">
+                <span>42,725.7</span><span>0.0002</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; color: var(--red); margin-bottom: 2px;">
+                <span>42,724.8</span><span>0.0002</span>
+            </div>
+            <div style="color: var(--green); font-size: 16px; font-weight: bold; text-align: center; margin: 10px 0;">
+                42,751.8
+            </div>
+            <!-- Mock Green Orders -->
+            <div style="display: flex; justify-content: space-between; color: var(--green); margin-bottom: 2px;">
+                <span>42,717.8</span><span>0.2473</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <div class="bottom-nav">
+        <div class="nav-item">
+            <div class="nav-icon">🏠</div>
+            <span>Home</span>
+        </div>
+        <div class="nav-item">
+            <div class="nav-icon">📊</div>
+            <span>Markets</span>
+        </div>
+        <div class="nav-item active">
+            <div class="nav-icon">⚡</div>
+            <span>Trade</span>
+        </div>
+        <div class="nav-item">
+            <div class="nav-icon">💼</div>
+            <span>TradFi</span>
+        </div>
+        <div class="nav-item">
+            <div class="nav-icon">💳</div>
+            <span>Assets</span>
+        </div>
+    </div>
+
+</body>
+</html>
