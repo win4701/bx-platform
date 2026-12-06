@@ -1,393 +1,469 @@
 /* =========================================================
-   BLOXIO TRADE UI ENHANCEMENTS — MODULAR V11
-   public/bx/trade/trade.js
-
-   - Converts native <select> into accessible custom dropdowns.
-   - Mirrors the select's value; select stays the source of truth.
-   - Syncs market.js state (order type, pair, units).
-   - Does NOT touch order execution or market data (owned by market.js).
-
-   Depends on:
-   - window.MARKET (market.js)
-   - window.BLOXIO_ICONS (optional icon library)
+   BLOXIO TRADE — UI controller
+   public/bx/trade.js
+   - Integrates with window.BLOXIO_SPOT and window.BLOXIO_FUTURES
+   - Handles side, mode, order type, price/amount/total, margin
+   - Percent slider, BBO, market price sync, pair switching
 ========================================================= */
-
 "use strict";
 
 (() => {
-
-  /* ---------- Guard: avoid double-init ---------- */
-  if (window.__BLOXIO_TRADE_UI_V11__) return;
-  window.__BLOXIO_TRADE_UI_V11__ = true;
-
-  /* =========================================================
-     HELPERS
-  ========================================================= */
-
   const $ = (id) => document.getElementById(id);
+  const root = document.body;
+  if (!root || root.dataset.page !== "trade" || window.__BLOXIO_TRADE_TERMINAL__) return;
+  window.__BLOXIO_TRADE_TERMINAL__ = true;
 
-  const COMMODITY_SYMBOLS = new Set([
-    "XAU", "XAG", "XPT", "XPD",
-    "COPPER", "OIL", "BRENT", "NG", "RHODIUM", "IRIDIUM"
-  ]);
+  /* ---------- DOM refs ---------- */
+  const pairSelect     = $("tradePairSelect");
+  const priceInput     = $("orderPrice");
+  const amountInput    = $("orderAmount");
+  const totalInput     = $("orderTotal");
+  const percentInput   = $("bxTradePercent");
+  const actionButton   = $("actionBtn");
+  const actionSellBtn  = $("actionSellBtn");
+  const orderTypeSel   = $("bxOrderType");
+  const leverageSel    = $("bxLeverage");
+  const marginModeSel  = $("bxMarginMode");
+  const riskBadge      = $("bxRiskMode");
 
-  const COMMODITY_ALIASES = {
-    XAU: "gold",
-    XAG: "silver",
-    XPT: "platinum",
-    XPD: "palladium"
+  /* ---------- state ---------- */
+  let orderSide = "buy";
+  let tradeMode = "futures"; // "futures" | "spot"
+
+  /* ---------- helpers ---------- */
+  const number = (value) => {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : 0;
   };
 
-  /**
-   * Resolve the icon path for a given pair value (e.g., "BX_USDT").
-   * Uses window.BLOXIO_ICONS if available, else falls back to a static path.
-   */
-  function iconForPair(value) {
-    const rawBase = String(value || "").split(/[_/]/)[0].toUpperCase();
-    if (!rawBase) return "";
-
-    const fileName = COMMODITY_ALIASES[rawBase] || rawBase.toLowerCase();
-    const folder = COMMODITY_SYMBOLS.has(rawBase) ? "commodities" : "coins";
-    const fallback = `/assets/images/${folder}/${fileName}.png`;
-
-    const icons = window.BLOXIO_ICONS;
-    if (icons && typeof icons === "object") {
-      try {
-        const resolved = COMMODITY_SYMBOLS.has(rawBase)
-          ? icons.commodity?.(rawBase)
-          : icons.token?.(rawBase, { extension: "png" });
-        if (resolved) return resolved;
-      } catch (_) { /* ignore icon library errors */ }
-    }
-    return fallback;
-  }
-
-  /* =========================================================
-     CUSTOM SELECT ENHANCEMENT
-  ========================================================= */
-
-  /**
-   * Wraps a native <select> with a custom accessible dropdown.
-   * - Keeps the native select as the source of truth.
-   * - Reflects value changes both ways.
-   * - Skips if already wrapped.
-   */
-  function enhanceSelect(select) {
-    if (!select || select.dataset.customized === "1") return;
-    if (select.closest(".bx-custom-select")) return;
-
-    select.dataset.customized = "1";
-
-    const wrapper = document.createElement("div");
-    wrapper.className = "bx-custom-select";
-    wrapper.dataset.customSelect = select.id || "select";
-
-    const trigger = document.createElement("button");
-    trigger.type = "button";
-    trigger.className = "bx-custom-select-trigger";
-    trigger.setAttribute("aria-haspopup", "listbox");
-    trigger.setAttribute("aria-expanded", "false");
-
-    const valueEl = document.createElement("span");
-    valueEl.className = "bx-custom-select-value";
-
-    const chevron = document.createElement("span");
-    chevron.className = "bx-custom-select-chevron";
-    chevron.setAttribute("aria-hidden", "true");
-    chevron.textContent = "⌄";
-
-    trigger.append(valueEl, chevron);
-
-    const menu = document.createElement("div");
-    menu.className = "bx-custom-select-menu";
-    menu.setAttribute("role", "listbox");
-    menu.hidden = true;
-
-    const isPairSelect = select.id === "tradePairSelect";
-
-    /* ---------- Render current value ---------- */
-    const renderValue = () => {
-      const option = select.options[select.selectedIndex];
-      valueEl.replaceChildren();
-      if (!option) return;
-
-      if (isPairSelect) {
-        const img = document.createElement("img");
-        img.className = "bx-select-token-icon";
-        img.src = iconForPair(option.value);
-        img.alt = "";
-        img.onerror = () => { img.hidden = true; };
-        valueEl.append(img);
-      }
-
-      const label = document.createElement("span");
-      label.textContent = option.textContent.trim();
-      valueEl.append(label);
-
-      // Sync selected state in menu
-      [...menu.children].forEach((item) => {
-        const selected = item.dataset.value === select.value;
-        item.classList.toggle("selected", selected);
-        item.setAttribute("aria-selected", String(selected));
-      });
-    };
-
-    /* ---------- Build menu items ---------- */
-    [...select.options].forEach((option) => {
-      const item = document.createElement("button");
-      item.type = "button";
-      item.className = "bx-custom-select-option";
-      item.dataset.value = option.value;
-      item.setAttribute("role", "option");
-      item.setAttribute("aria-selected", String(option.selected));
-
-      if (isPairSelect) {
-        const img = document.createElement("img");
-        img.className = "bx-select-token-icon";
-        img.src = iconForPair(option.value);
-        img.alt = "";
-        img.onerror = () => { img.hidden = true; };
-        item.append(img);
-      }
-
-      const text = document.createElement("span");
-      text.textContent = option.textContent.trim();
-      item.append(text);
-
-      item.addEventListener("click", () => {
-        if (select.value !== option.value) {
-          select.value = option.value;
-          select.dispatchEvent(new Event("change", { bubbles: true }));
-        }
-        renderValue();
-        closeMenu();
-        trigger.focus();
-      });
-
-      menu.append(item);
+  const format = (value, digits = 8) =>
+    number(value).toLocaleString(undefined, {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: digits,
     });
 
-    /* ---------- Open / close ---------- */
-    function openMenu() {
-      // Close any other open custom selects
-      document.querySelectorAll(".bx-custom-select.is-open").forEach((other) => {
-        if (other !== wrapper) {
-          other.classList.remove("is-open");
-          const otherMenu = other.querySelector(".bx-custom-select-menu");
-          const otherTrigger = other.querySelector(".bx-custom-select-trigger");
-          if (otherMenu) otherMenu.hidden = true;
-          otherTrigger?.setAttribute("aria-expanded", "false");
-        }
-      });
-      wrapper.classList.add("is-open");
-      menu.hidden = false;
-      trigger.setAttribute("aria-expanded", "true");
-    }
-    function closeMenu() {
-      wrapper.classList.remove("is-open");
-      menu.hidden = true;
-      trigger.setAttribute("aria-expanded", "false");
-    }
+  const pairParts = () => {
+    const parts = String(pairSelect?.value || "BTC_USDT").split(/[_/]/);
+    return [parts[0] || "BTC", parts[1] || "USDT"];
+  };
 
-    trigger.addEventListener("click", () => (menu.hidden ? openMenu() : closeMenu()));
-    trigger.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") { closeMenu(); return; }
-      if (event.key === "ArrowDown") {
-        event.preventDefault();
-        openMenu();
-        menu.querySelector(".bx-custom-select-option")?.focus();
-      }
-    });
-    menu.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") { closeMenu(); trigger.focus(); }
-    });
+  const marketPrice = () => {
+    const value = Number(window.MARKET?.price);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  };
 
-    // React to native select changes (from market.js or programmatic updates)
-    select.addEventListener("change", renderValue);
+  const iconPath = (pair) => {
+    const base = String(pair || "").split(/[_/]/)[0].toLowerCase();
+    return `/assets/images/coins/${base}.png`;
+  };
 
-    // Mount the native select INSIDE the wrapper. This is required for the
-    // .bx-custom-select > select clipping rule to hide the duplicate native UI.
-    // The native select remains the source of truth for all market/order logic.
-    select.parentNode.insertBefore(wrapper, select);
-    wrapper.append(select, trigger, menu);
-    select.classList.add("bx-native-select");
+  const getEngine = () => tradeMode === "futures" ? window.BLOXIO_FUTURES : window.BLOXIO_SPOT;
 
-    renderValue();
-  }
+  const engineReady = () => {
+    const engine = getEngine();
+    return typeof engine?.submitOrder === "function";
+  };
 
-  /* =========================================================
-     SYNC HELPERS
-  ========================================================= */
+  /* ---------- pair sync ---------- */
+  function syncPair() {
+    if (!pairSelect) return;
+    const [base = "BTC", quote = "USDT"] = pairParts();
 
-  /**
-   * Sync the header pair icon when the pair select changes.
-   */
-  function syncPairIcon() {
-    const pairSelect = $("tradePairSelect");
     const icon = $("tradeBaseIcon");
-    if (!pairSelect || !icon) return;
-    icon.src = iconForPair(pairSelect.value);
-    icon.alt = String(pairSelect.value || "").split(/[_/]/)[0];
-  }
-
-  /**
-   * Sync the unit labels (bxBaseSymbol, bxQuoteSymbol, bxTotalSymbol)
-   * with the currently selected pair.
-   */
-  function syncUnitLabels() {
-    const pairSelect = $("tradePairSelect");
-    const displayPair = window.MARKET?.displayPair
-      || pairSelect?.selectedOptions?.[0]?.textContent
-      || "BX/USDT";
-    const [baseCode, quoteCode] = String(displayPair).split("/");
-
-    const base = $("bxBaseSymbol");
-    const quote = $("bxQuoteSymbol");
-    const totalSymbol = $("bxTotalSymbol");
-
-    if (base) base.textContent = baseCode || "BX";
-    if (quote) quote.textContent = quoteCode || "USDT";
-    if (totalSymbol) totalSymbol.textContent = quoteCode || "USDT";
-
-    const price = $("orderPrice");
-    const quantity = $("orderAmount");
-    const total = $("orderTotal");
-    if (price) price.dataset.unit = quoteCode || "USDT";
-    if (quantity) quantity.dataset.unit = baseCode || "BX";
-    if (total) total.dataset.unit = quoteCode || "USDT";
-  }
-
-  /**
-   * Apply order type: disable price input in market mode, fill current price.
-   */
-  function applyOrderType() {
-    const orderType = $("bxOrderType");
-    const market = window.MARKET;
-    if (!orderType) return;
-
-    if (market) market.orderType = orderType.value;
-
-    const price = $("orderPrice");
-    if (price) {
-      price.disabled = orderType.value === "market";
-      if (price.disabled && market?.price > 0) {
-        price.value = String(market.price);
-      }
+    if (icon) {
+      icon.hidden = false;
+      icon.onload  = () => { icon.hidden = false; };
+      icon.onerror = () => { icon.hidden = true; };
+      icon.src = iconPath(pairSelect.value);
+      icon.alt = base;
     }
-    market?.updateOrderTotal?.();
+
+    [
+      ["bxBaseSymbol", base], ["tradeQuantityUnit", base],
+      ["bxQuoteSymbol", quote], ["bxTotalSymbol", quote], ["tradeTotalUnit", quote],
+    ].forEach(([id, value]) => {
+      const node = $(id);
+      if (node) node.textContent = value;
+    });
+
+    const pairText = `${base}/${quote}`;
+    if ($("marketPair")) $("marketPair").textContent = pairText;
+    if ($("tradeTitle")) {
+      $("tradeTitle").textContent =
+        `${base}${quote} ${tradeMode === "futures" ? "Perpetual" : "Spot"}`;
+    }
+    if ($("tradeContractLabel")) {
+      $("tradeContractLabel").textContent = tradeMode === "futures" ? "Perpetual" : "Spot";
+    }
+    syncTotal();
+    updateRequiredMargin();
   }
 
-  /* =========================================================
-     INPUT FRAME DECORATION
-     Wraps .market-input with a unit suffix (.bx-input-unit)
-  ========================================================= */
+  /* ---------- total / margin ---------- */
+  function syncTotal() {
+    if (!priceInput || !amountInput || !totalInput) return;
+    const price = number(priceInput.value);
+    const amount = number(amountInput.value);
+    totalInput.value = price > 0 && amount > 0
+      ? (price * amount).toFixed(8).replace(/0+$/, "").replace(/\.$/, "")
+      : "";
+  }
 
-  function decorateInputs() {
-    document.querySelectorAll(".bx-trade-field").forEach((field) => {
-      const input = field.querySelector("input.market-input");
-      const unit = field.querySelector("span small");
-      if (!input || !unit) return;
-      if (field.querySelector(".bx-input-frame")) return;
+  function updateRequiredMargin() {
+    if (tradeMode !== "futures") {
+      if ($("tradeRequiredMargin")) $("tradeRequiredMargin").textContent = "—";
+      return;
+    }
+    const amount = number(amountInput?.value);
+    const price = number(priceInput?.value) || marketPrice();
+    const leverage = number(leverageSel?.value) || 1;
+    const margin = amount > 0 && price > 0 ? (amount * price) / leverage : 0;
+    if ($("tradeRequiredMargin")) {
+      $("tradeRequiredMargin").textContent = margin > 0
+        ? `${format(margin, 2)} USDT`
+        : "—";
+    }
+  }
 
-      const frame = document.createElement("div");
-      frame.className = "bx-input-frame";
-      input.parentNode.insertBefore(frame, input);
-      frame.append(input);
+  /* ---------- side ---------- */
+  function setSide(side) {
+    orderSide = side === "sell" ? "sell" : "buy";
+    const buy  = $("buyTab");
+    const sell = $("sellTab");
+    const isBuy = orderSide === "buy";
 
-      const suffix = document.createElement("span");
-      suffix.className = "bx-input-unit";
-      suffix.textContent = unit.textContent.trim();
-      frame.append(suffix);
+    buy?.classList.toggle("buy-active",  isBuy);
+    sell?.classList.toggle("sell-active", !isBuy);
+    buy?.classList.toggle("active",  isBuy);
+    sell?.classList.toggle("active", !isBuy);
+    buy?.setAttribute("aria-pressed",  String(isBuy));
+    sell?.setAttribute("aria-selected", String(isBuy));
+    sell?.setAttribute("aria-pressed", String(!isBuy));
+    sell?.setAttribute("aria-selected", String(!isBuy));
+
+    if (actionButton)  actionButton.textContent  = isBuy ? "Buy / Long" : "Sell / Short";
+    if (actionSellBtn) actionSellBtn.textContent = isBuy ? "Sell / Short" : "Buy / Long";
+
+    refreshActionButtons();
+  }
+
+  /* ---------- engine readiness ---------- */
+  function refreshActionButtons() {
+    const ready = engineReady();
+    const reason = tradeMode === "futures"
+      ? "Futures execution engine is not connected yet."
+      : "Spot execution engine is not connected yet.";
+
+    [actionButton, actionSellBtn].forEach((btn) => {
+      if (!btn) return;
+      btn.disabled = !ready;
+      btn.title = ready ? "" : reason;
+      btn.setAttribute("aria-disabled", String(!ready));
     });
   }
 
-  /* =========================================================
-     INIT
-  ========================================================= */
+  /* ---------- active group ---------- */
+  function setActiveGroup(selector, activeElement) {
+    document.querySelectorAll(selector).forEach((element) => {
+      const active = element === activeElement;
+      element.classList.toggle("active", active);
+      if (element.hasAttribute("aria-selected")) element.setAttribute("aria-selected", String(active));
+      if (element.hasAttribute("aria-pressed"))  element.setAttribute("aria-pressed",  String(active));
+    });
+  }
 
-  function initTradeEnhancements() {
-    const page = document.body?.dataset.page;
-    if (!["trade", "market"].includes(page)) return;
+  /* ---------- percent slider ---------- */
+  function applyPercentToAmount(pct) {
+    if (pct <= 0) return;
+    const available = number(window.BLOXIO_AVAILABLE_BALANCE);
+    const leverage = tradeMode === "futures" ? (number(leverageSel?.value) || 1) : 1;
+    const price = number(priceInput?.value) || marketPrice();
+    if (available <= 0 || price <= 0) {
+      // No trusted balance yet — leave amount untouched.
+      return;
+    }
+    const amount = (available * (pct / 100) * leverage) / price;
+    if (amountInput) {
+      amountInput.value = amount.toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
+    }
+    syncTotal();
+    updateRequiredMargin();
+  }
 
-    // 1. Enhance native selects
-    ["tradePairSelect", "bxOrderType", "bxTimeInForce", "bxMarketQuote"]
-      .forEach((id) => enhanceSelect($(id)));
-
-    // 2. Pair select → connect market + sync icon/units
-    const pairSelect = $("tradePairSelect");
-    pairSelect?.addEventListener("change", () => {
-      const market = window.MARKET;
-      if (market?.connectPair) {
-        market.connectPair(pairSelect.value);
+  /* ---------- submit ---------- */
+  async function submitOrder(side) {
+    const engine = getEngine();
+    if (typeof engine?.submitOrder !== "function") {
+      refreshActionButtons();
+      return;
+    }
+    const isFutures = tradeMode === "futures";
+    const payload = {
+      pair: pairSelect?.value || "BTC_USDT",
+      side,
+      type: orderTypeSel?.value || "limit",
+      timeInForce: $("bxTimeInForce")?.value || "GTC",
+      price: number(priceInput?.value),
+      amount: number(amountInput?.value),
+    };
+    if (isFutures) {
+      payload.leverage   = number(leverageSel?.value) || 1;
+      payload.marginMode = marginModeSel?.value || "isolated";
+    }
+    try {
+      const result = await engine.submitOrder(payload);
+      if (result?.ok) {
+        if (amountInput) amountInput.value = "";
+        syncTotal();
+        updateRequiredMargin();
       }
-      syncPairIcon();
-      syncUnitLabels();
-    });
-    syncPairIcon();
-    syncUnitLabels();
-
-    // 3. Order type → disable price + sync market.orderType
-    const orderType = $("bxOrderType");
-    orderType?.addEventListener("change", applyOrderType);
-    applyOrderType();
-
-    // 4. Time in force — UI preference only until backend supports it
-    const tif = $("bxTimeInForce");
-    tif?.addEventListener("change", () => {
-      tif.dataset.selectedTif = tif.value;
-    });
-
-    // 5. Decorate inputs with unit suffixes
-    decorateInputs();
-
-    // 6. Click outside → close any open custom select
-    document.addEventListener("click", (event) => {
-      if (event.target.closest(".bx-custom-select")) return;
-      document.querySelectorAll(".bx-custom-select.is-open").forEach((wrapper) => {
-        wrapper.classList.remove("is-open");
-        const menu = wrapper.querySelector(".bx-custom-select-menu");
-        const trigger = wrapper.querySelector(".bx-custom-select-trigger");
-        if (menu) menu.hidden = true;
-        trigger?.setAttribute("aria-expanded", "false");
-      });
-    });
-
-    // 7. React to market.js pair changes (watchlist click, quick pairs)
-    document.addEventListener("bloxio:market-pair-changed", () => {
-      syncPairIcon();
-      syncUnitLabels();
-      // Sync custom select display to the new pair
-      const select = $("tradePairSelect");
-      if (select) {
-        const current = select.value;
-        const next = window.MARKET?.pair;
-        if (next && select.value !== next) {
-          select.value = next;
-        }
-        // Re-render custom trigger
-        select.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-    });
-
-    // 8. React to market.js price changes (to sync price input in market mode)
-    document.addEventListener("bloxio:market-price", (event) => {
-      const price = $("orderPrice");
-      const market = window.MARKET;
-      if (!price || !market) return;
-      if (market.orderType === "market" && market.price > 0) {
-        price.value = String(market.price);
-      }
-    });
+    } catch (err) {
+      console.error("[BLOXIO TRADE] submitOrder failed", err);
+    }
   }
 
-  /* =========================================================
-     BOOT
-  ========================================================= */
+  /* ---------- mode switch ---------- */
+  function setMode(mode) {
+    tradeMode = mode === "spot" ? "spot" : "futures";
+    document.querySelectorAll("[data-bx-trade-mode]").forEach((btn) => {
+      const active = btn.dataset.bxTradeMode === tradeMode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initTradeEnhancements, { once: true });
-  } else {
-    initTradeEnhancements();
+    // Keep sidebar Spot/Futures tabs in sync.
+    document.querySelectorAll("[data-bx-market-mode]").forEach((btn) => {
+      const active = btn.dataset.bxMarketMode === tradeMode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+
+    if (window.MARKET) window.MARKET.marketMode = tradeMode;
+
+    // Update leverage visibility (Spot has no leverage).
+    const modeControls = document.querySelector(".trade-mode-controls");
+    if (modeControls) modeControls.hidden = tradeMode === "spot";
+
+    syncPair();
+    refreshActionButtons();
   }
 
+  /* ---------- bind: side tabs ---------- */
+  $("buyTab")?.addEventListener("click",  () => setSide("buy"));
+  $("sellTab")?.addEventListener("click", () => setSide("sell"));
+
+  /* ---------- bind: price / amount ---------- */
+  [priceInput, amountInput].forEach((input) => {
+    input?.addEventListener("input", () => {
+      syncTotal();
+      updateRequiredMargin();
+    });
+  });
+
+  /* ---------- bind: BBO ---------- */
+  $("tradeBboBtn")?.addEventListener("click", () => {
+    const value = marketPrice();
+    if (value && priceInput) {
+      priceInput.value = String(value);
+      syncTotal();
+      updateRequiredMargin();
+    }
+  });
+
+  /* ---------- bind: percent slider ---------- */
+  percentInput?.addEventListener("input", () => {
+    const pct = number(percentInput.value);
+    const output = $("tradePercentOutput");
+    if (output) output.textContent = `${pct}%`;
+    percentInput.style.setProperty("--trade-progress", `${pct}%`);
+    applyPercentToAmount(pct);
+  });
+
+  /* ---------- bind: order type ---------- */
+  orderTypeSel?.addEventListener("change", (event) => {
+    const isMarket = event.target.value === "market";
+    if (priceInput) {
+      priceInput.disabled = isMarket;
+      if (isMarket && marketPrice()) priceInput.value = String(marketPrice());
+    }
+    syncTotal();
+    updateRequiredMargin();
+  });
+
+  /* ---------- bind: pair ---------- */
+  pairSelect?.addEventListener("change", () => {
+    syncPair();
+    if (window.MARKET?.connectPair) window.MARKET.connectPair(pairSelect.value);
+  });
+
+  /* ---------- external pair changes ---------- */
+  document.addEventListener("bloxio:market-pair-changed", (event) => {
+    const nextPair = event.detail?.pair || window.MARKET?.pair;
+    if (!pairSelect || !nextPair) return;
+    const exists = [...pairSelect.options].some((option) => option.value === nextPair);
+    if (exists) {
+      pairSelect.value = nextPair;
+      syncPair();
+    }
+  });
+
+  /* ---------- external price ticks ---------- */
+  document.addEventListener("bloxio:market-price", () => {
+    const price = marketPrice();
+    if (!price) return;
+    if ($("tradeMarkPrice")) {
+      $("tradeMarkPrice").textContent = format(price);
+    }
+    if (orderTypeSel?.value === "market" && priceInput) {
+      priceInput.value = String(price);
+      syncTotal();
+      updateRequiredMargin();
+    }
+  });
+
+  /* ---------- bind: trade mode tabs ---------- */
+  document.querySelectorAll("[data-bx-trade-mode]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const mode = button.dataset.bxTradeMode;
+      if (!["futures", "spot"].includes(mode)) return;
+      setMode(mode);
+    });
+  });
+
+  /* ---------- bind: view toggle ---------- */
+  document.querySelectorAll("[data-trade-view]").forEach((button) => {
+    button.addEventListener("click", () => {
+      setActiveGroup("[data-trade-view]", button);
+      const chart = button.dataset.tradeView === "chart";
+      $("tradeChartPanel")?.toggleAttribute("hidden", !chart);
+      $("tradeRecentPanel")?.toggleAttribute("hidden", chart);
+    });
+  });
+
+  /* ---------- bind: content tabs ---------- */
+  document.querySelectorAll("[data-trade-content]").forEach((button) => {
+    button.addEventListener("click", () => {
+      setActiveGroup("[data-trade-content]", button);
+      const tab = button.dataset.tradeContent;
+      $("tradeRecentPanel")?.toggleAttribute("hidden", tab !== "recent");
+      $("tradeChartPanel")?.toggleAttribute("hidden", tab !== "chart");
+      $("tradeInfoPanel")?.toggleAttribute("hidden", tab !== "info");
+    });
+  });
+
+  /* ---------- bind: misc tab groups ---------- */
+  document.querySelectorAll("[data-tf]").forEach((button) => {
+    button.addEventListener("click", () => setActiveGroup("[data-tf]", button));
+  });
+  document.querySelectorAll("[data-market-category]").forEach((button) => {
+    button.addEventListener("click", () => setActiveGroup("[data-market-category]", button));
+  });
+  document.querySelectorAll("[data-trade-panel]").forEach((button) => {
+    button.addEventListener("click", () => setActiveGroup("[data-trade-panel]", button));
+  });
+
+  /* ---------- bind: market search ---------- */
+  $("marketSearch")?.addEventListener("input", (event) => {
+    const query = event.target.value.trim().toLowerCase();
+    document.querySelectorAll("#marketPairAssets [role='listitem']").forEach((row) => {
+      row.hidden = query !== "" && !row.textContent.toLowerCase().includes(query);
+    });
+  });
+
+  /* ---------- bind: leverage / margin mode ---------- */
+  leverageSel?.addEventListener("change", () => {
+    updateRequiredMargin();
+    const pct = number(percentInput?.value);
+    if (pct > 0) applyPercentToAmount(pct);
+    const engine = window.BLOXIO_FUTURES;
+    if (engine?.setLeverage && engineReady()) {
+      engine.setLeverage(number(leverageSel.value));
+    }
+  });
+
+  marginModeSel?.addEventListener("change", () => {
+    const mode = marginModeSel.value || "isolated";
+    if (riskBadge) riskBadge.textContent = mode === "cross" ? "Cross" : "Isolated";
+    const engine = window.BLOXIO_FUTURES;
+    if (engine?.setMarginMode && engineReady()) {
+      engine.setMarginMode(mode);
+    }
+  });
+
+  /* ---------- bind: submit ---------- */
+  actionButton?.addEventListener("click",  () => submitOrder("buy"));
+  actionSellBtn?.addEventListener("click", () => submitOrder("sell"));
+
+  /* ---------- bind: balance updates ---------- */
+  document.addEventListener("bloxio:spot-balance", (event) => {
+    const data = event.detail?.balance;
+    if (!data) return;
+    if ($("bxTradeAvailable")) {
+      const amount = window.BLOXIO_SPOT?.getAvailableBalance?.(data);
+      $("bxTradeAvailable").textContent = amount > 0
+        ? `${format(amount, 8)}`
+        : "—";
+    }
+  });
+
+  document.addEventListener("bloxio:futures-balance", (event) => {
+    const data = event.detail?.balance;
+    if (!data) return;
+    if ($("bxTradeAvailable")) {
+      const amount = window.BLOXIO_FUTURES?.getAvailableBalance?.(data);
+      $("bxTradeAvailable").textContent = amount > 0
+        ? `${format(amount, 8)}`
+        : "—";
+    }
+  });
+
+  document.addEventListener("bloxio:futures-funding", (event) => {
+    const funding = event.detail?.funding;
+    if (!funding) return;
+    if ($("tradeFundingRate")) {
+      const rate = number(funding.rate ?? funding.fundingRate);
+      $("tradeFundingRate").textContent = rate !== 0
+        ? `${(rate * 100).toFixed(4)}%`
+        : "—";
+    }
+  });
+
+  document.addEventListener("bloxio:futures-open-interest", (event) => {
+    const oi = number(event.detail?.openInterest);
+    if ($("tradeOpenInterest")) {
+      $("tradeOpenInterest").textContent = oi > 0 ? format(oi, 2) : "—";
+    }
+  });
+
+  document.addEventListener("bloxio:futures-positions", (event) => {
+    const positions = event.detail?.positions || [];
+    const empty = $("tradeActivityEmpty");
+    if (empty) empty.hidden = positions.length > 0;
+  });
+
+  document.addEventListener("bloxio:futures-orders", (event) => {
+    const orders = event.detail?.orders || [];
+    const empty = $("tradeActivityEmpty");
+    if (empty && tradeMode === "futures") empty.hidden = orders.length > 0;
+  });
+
+  /* ---------- engine availability retry ---------- */
+  let retries = 0;
+  const retryTimer = setInterval(() => {
+    refreshActionButtons();
+    if (engineReady() || ++retries > 20) clearInterval(retryTimer);
+  }, 250);
+
+  /* ---------- init ---------- */
+  syncPair();
+  setSide("buy");
+  setMode(tradeMode);
+  if ($("tradePercentOutput")) $("tradePercentOutput").textContent = "0%";
+
+  const initialPrice = marketPrice();
+  if (initialPrice && $("tradeMarkPrice")) {
+    $("tradeMarkPrice").textContent = format(initialPrice);
+  }
+
+  console.log("[BLOXIO TRADE] READY");
 })();
