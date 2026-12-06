@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1210">
-  <title>BLOXIO | Trade</title>
+  <!-- FIX: use Bloxio brand color, not Binance black -->
+  <meta name="theme-color" content="#08747B">
+  <title>BLOXIO | Futures</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/images/branding/logo.png">
   <link rel="stylesheet" href="/assets/css/core/variables.css">
@@ -30,20 +31,22 @@
 
     <main id="app" class="app-container">
       <section class="bx-trade-terminal" aria-label="Bloxio trading terminal">
+
+        <!-- FIX: single source of truth for mode -->
         <nav class="trade-main-tabs" aria-label="Trading products">
           <button class="active" type="button" data-bx-trade-mode="futures" aria-pressed="true">Futures</button>
           <button type="button" data-bx-trade-mode="spot" aria-pressed="false">Spot</button>
-          <button type="button" data-trade-product="onchain" aria-pressed="false">Onchain</button>
-          <button class="trade-more" type="button" aria-label="More">•••</button>
+          <button type="button" data-trade-product="onchain" disabled title="Coming soon">Onchain</button>
+          <button class="trade-more" type="button" aria-label="More options" aria-haspopup="menu">•••</button>
         </nav>
 
-        <section class="trade-market-overview">
+        <section class="trade-market-overview" aria-label="Market overview">
           <div class="trade-overview-top">
             <div class="trade-pair-select">
               <img id="tradeBaseIcon" src="/assets/images/coins/btc.png" alt="">
               <label class="sr-only" for="tradePairSelect">Trading pair</label>
               <select id="tradePairSelect">
-                <option value="BTC_USDT" selected>BTCUSDT</option>
+                <option value="BTC_USDT" selected>BTC/USDT</option>
                 <option value="BX_USDT">BX/USDT</option>
                 <option value="EUBX_USDT">EUBX/USDT</option>
                 <option value="USDC_EUBX">USDC/EUBX</option>
@@ -57,7 +60,7 @@
                 <option value="XAU_EUBX">XAU/EUBX</option>
                 <option value="XAG_EUBX">XAG/EUBX</option>
               </select>
-              <span class="trade-contract-label" id="tradeContractLabel">Futures</span>
+              <span class="trade-contract-label" id="tradeContractLabel">Perpetual</span>
             </div>
             <div class="trade-view-toggle" role="group" aria-label="Trading view">
               <button type="button" class="active" data-trade-view="trade" aria-pressed="true">Trade</button>
@@ -78,6 +81,7 @@
               <div><dt>24h turnover</dt><dd id="tradeTurnover">—</dd></div>
             </dl>
           </div>
+
           <div class="trade-announcement" id="tradeAnnouncement">
             <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
             <span>Trade securely on the Bloxio digital asset markets</span>
@@ -115,8 +119,9 @@
 
         <section class="trade-data-panel trade-info-panel" id="tradeInfoPanel" hidden>
           <div class="trade-info-card"><strong>Market information</strong><span id="marketConnectionStatus">Connecting…</span></div>
-          <div class="trade-info-card"><strong>Trading parameters</strong><span>Contract and risk parameters are provided by the connected market service.</span></div>
-          <div class="trade-info-card"><strong>Market status</strong><span id="marketStatus" role="status">Awaiting market service.</span></div>
+          <div class="trade-info-card"><strong>Funding rate</strong><span id="tradeFundingRate">—</span></div>
+          <div class="trade-info-card"><strong>Open interest</strong><span id="tradeOpenInterest">—</span></div>
+          <div class="trade-info-card"><strong>Market status</strong><span id="marketStatus" role="status" aria-live="polite">Awaiting market service.</span></div>
         </section>
 
         <section class="trade-workspace">
@@ -135,15 +140,21 @@
               </label>
               <label class="trade-pill-control">Leverage
                 <select id="bxLeverage" aria-label="Leverage">
-                  <option value="1">1x</option><option value="2">2x</option><option value="5">5x</option><option value="10">10x</option>
+                  <option value="1">1x</option>
+                  <option value="2">2x</option>
+                  <option value="5">5x</option>
+                  <option value="10">10x</option>
+                  <option value="20">20x</option>
+                  <option value="50">50x</option>
                 </select>
               </label>
-              <button type="button" class="trade-pill-control" id="bxRiskMode">S</button>
+              <!-- FIX: replace dead "S" button with a status indicator -->
+              <span class="trade-pill-control" id="bxRiskMode" role="status" aria-live="polite">Cross</span>
             </div>
 
             <div class="trade-side-tabs" role="tablist" aria-label="Order side">
-              <button type="button" class="active buy-active" id="buyTab" aria-pressed="true">Buy / Long</button>
-              <button type="button" id="sellTab" aria-pressed="false">Sell / Short</button>
+              <button type="button" class="active buy-active" id="buyTab" role="tab" aria-selected="true" aria-pressed="true">Buy / Long</button>
+              <button type="button" id="sellTab" role="tab" aria-selected="false" aria-pressed="false">Sell / Short</button>
             </div>
 
             <div class="trade-form-controls">
@@ -155,7 +166,10 @@
               </label>
               <label class="trade-order-type">Time in force
                 <select id="bxTimeInForce">
-                  <option value="GTC">GTC</option><option value="IOC">IOC</option><option value="FOK">FOK</option>
+                  <option value="GTC">GTC</option>
+                  <option value="IOC">IOC</option>
+                  <option value="FOK">FOK</option>
+                  <option value="PostOnly">Post Only</option>
                 </select>
               </label>
             </div>
@@ -163,7 +177,7 @@
             <label class="trade-input-label" for="orderPrice">Price <span id="bxQuoteSymbol">USDT</span></label>
             <div class="trade-input-row">
               <input class="market-input" id="orderPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter price">
-              <button type="button" id="tradeBboBtn">BBO</button>
+              <button type="button" id="tradeBboBtn" aria-label="Fill with best bid/offer">BBO</button>
             </div>
 
             <label class="trade-input-label" for="orderAmount">Quantity <span id="bxBaseSymbol">BTC</span></label>
@@ -175,7 +189,7 @@
             <div class="trade-slider-wrap">
               <input id="bxTradePercent" type="range" min="0" max="100" step="25" value="0" aria-label="Order size percentage">
               <div class="trade-slider-labels"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
-              <output id="tradePercentOutput">0%</output>
+              <output id="tradePercentOutput" for="bxTradePercent">0%</output>
             </div>
 
             <label class="trade-input-label" for="orderTotal">Total <span id="bxTotalSymbol">USDT</span></label>
@@ -184,13 +198,28 @@
               <span class="trade-input-unit" id="tradeTotalUnit">USDT</span>
             </div>
 
-            <div class="trade-balance-row"><span>Available</span><strong id="bxTradeAvailable">Sign in to view</strong></div>
-            <div class="trade-balance-row"><span>Max</span><strong id="tradeMaxAmount">—</strong></div>
-            <div class="trade-submit-row">
-              <button type="button" class="trade-submit buy-submit" id="actionBtn">Buy / Long</button>
-              <button type="button" class="trade-submit sell-submit" id="actionSellBtn">Sell / Short</button>
+            <!-- FIX: show real position margin requirement when futures is selected -->
+            <div class="trade-balance-row">
+              <span>Available margin</span>
+              <strong id="bxTradeAvailable">Sign in to view</strong>
             </div>
-            <p class="trade-disclaimer">Order execution requires authentication, sufficient balance, and server-side risk validation. Futures trading remains unavailable until its dedicated backend is connected.</p>
+            <div class="trade-balance-row">
+              <span>Required margin</span>
+              <strong id="tradeRequiredMargin">—</strong>
+            </div>
+            <div class="trade-balance-row">
+              <span>Max amount</span>
+              <strong id="tradeMaxAmount">—</strong>
+            </div>
+
+            <div class="trade-submit-row">
+              <button type="button" class="trade-submit buy-submit" id="actionBtn" disabled aria-describedby="marketStatus">Buy / Long</button>
+              <button type="button" class="trade-submit sell-submit" id="actionSellBtn" disabled aria-describedby="marketStatus">Sell / Short</button>
+            </div>
+
+            <p class="trade-disclaimer" id="tradeDisclaimer">
+              Order execution requires authentication, sufficient balance, and server-side risk validation.
+            </p>
           </section>
 
           <aside class="trade-market-side">
@@ -198,24 +227,29 @@
               <div class="trade-side-heading"><h2>Order book</h2><span>Price / Quantity</span></div>
               <div id="orderBookGrid"><p class="trade-empty">Waiting for order book…</p></div>
             </section>
+
             <section class="trade-side-card trade-pairs-card">
               <div class="trade-side-heading"><h2>Market pairs</h2><span>Markets</span></div>
               <div class="trade-market-category" role="tablist" aria-label="Asset categories">
-                <button type="button" class="active" data-market-category="crypto">Crypto</button>
-                <button type="button" data-market-category="fan-tokens">Fan tokens</button>
-                <button type="button" data-market-category="companies">Companies</button>
-                <button type="button" data-market-category="commodities">Commodities</button>
+                <button type="button" class="active" data-market-category="crypto" role="tab" aria-selected="true">Crypto</button>
+                <button type="button" data-market-category="fan-tokens" role="tab" aria-selected="false">Fan tokens</button>
+                <button type="button" data-market-category="companies" role="tab" aria-selected="false">Companies</button>
+                <button type="button" data-market-category="commodities" role="tab" aria-selected="false">Commodities</button>
               </div>
-              <input class="market-search" id="marketSearch" type="search" placeholder="Search market pairs" autocomplete="off">
+              <input class="market-search" id="marketSearch" type="search" placeholder="Search market pairs" autocomplete="off" aria-label="Search market pairs">
               <div class="trade-market-filters">
-                <div class="bx-market-modes">
-                  <button type="button" class="active" data-bx-market-mode="spot" aria-pressed="true">Spot</button>
-                  <button type="button" data-bx-market-mode="futures" aria-pressed="false">Futures</button>
+                <div class="bx-market-modes" role="tablist" aria-label="Market type">
+                  <button type="button" class="active" data-bx-market-mode="spot" role="tab" aria-selected="true">Spot</button>
+                  <button type="button" data-bx-market-mode="futures" role="tab" aria-selected="false">Futures</button>
                 </div>
                 <label>Quote
                   <select id="bxMarketQuote">
-                    <option value="ALL">All</option><option value="BX">BX</option><option value="EUBX">EUBX</option>
-                    <option value="USDT">USDT</option><option value="USDC">USDC</option><option value="SOL">SOL</option>
+                    <option value="ALL">All</option>
+                    <option value="BX">BX</option>
+                    <option value="EUBX">EUBX</option>
+                    <option value="USDT">USDT</option>
+                    <option value="USDC">USDC</option>
+                    <option value="SOL">SOL</option>
                   </select>
                 </label>
               </div>
@@ -223,9 +257,12 @@
               <div class="bx-market-pair-list" id="marketPairAssets" role="list"></div>
               <p class="bx-market-empty" id="bxMarketEmpty" hidden>No matching markets.</p>
               <p class="trade-feed-note" id="bxMarketFeedLabel">Market data appears when the feed is connected.</p>
-              <div id="marketBaseAssets" hidden aria-hidden="true"></div>
-              <p id="marketCategoryDescription" hidden></p><strong id="marketPairsTitle" hidden>Markets</strong><span id="marketPairsCount" hidden>0</span>
+              <div id="marketBaseAssets" hidden></div>
+              <p id="marketCategoryDescription" hidden></p>
+              <strong id="marketPairsTitle" hidden>Markets</strong>
+              <span id="marketPairsCount" hidden>0</span>
             </section>
+
             <section class="trade-side-card">
               <div class="trade-side-heading"><h2>Recent trades</h2><span class="trade-live-dot">Live feed</span></div>
               <div class="trade-table-head"><span>Price</span><span>Amount</span><span>Time</span></div>
@@ -237,10 +274,13 @@
         <section class="trade-positions-panel">
           <div class="trade-side-heading"><h2>Positions &amp; orders</h2><span>Account activity</span></div>
           <div class="bx-trade-position-tabs" role="tablist" aria-label="Account activity">
-            <button type="button" class="active" data-trade-panel="positions" aria-selected="true">Positions</button>
-            <button type="button" data-trade-panel="orders" aria-selected="false">Open orders</button>
-            <button type="button" data-trade-panel="assets" aria-selected="false">Assets</button>
+            <button type="button" class="active" data-trade-panel="positions" role="tab" aria-selected="true">Positions</button>
+            <button type="button" data-trade-panel="orders" role="tab" aria-selected="false">Open orders</button>
+            <button type="button" data-trade-panel="assets" role="tab" aria-selected="false">Assets</button>
           </div>
+          <div id="tradePositionsContent" hidden></div>
+          <div id="tradeOrdersContent" hidden></div>
+          <div id="tradeAssetsContent" hidden></div>
           <p id="tradeActivityEmpty">Position data appears when the account API is connected.</p>
         </section>
       </section>
@@ -249,8 +289,8 @@
     <nav class="mobile-nav" aria-label="Primary navigation">
       <a href="/index.html" data-view="wallet"><img src="/assets/icons/wallet.svg" alt=""><span>Home</span></a>
       <a href="/pages/market.html" data-view="market"><img src="/assets/icons/chart-histogram.svg" alt=""><span>Markets</span></a>
-      <a href="/pages/trade.html" data-view="trade" class="active"><img src="/assets/icons/chart-line-up.svg" alt=""><span>Trade</span></a>
-      <a href="/pages/p2p.html" data-view="p2p"><img src="/assets/icons/swap.svg" alt=""><span>TradFi</span></a>
+      <a href="/pages/trade.html" data-view="trade" class="active" aria-current="page"><img src="/assets/icons/chart-line-up.svg" alt=""><span>Trade</span></a>
+      <a href="/pages/p2p.html" data-view="p2p"><img src="/assets/icons/checkout.svg" alt=""><span>TradFi</span></a>
       <a href="/pages/wallet.html" data-view="wallet"><img src="/assets/icons/wallet.svg" alt=""><span>Assets</span></a>
     </nav>
   </div>
