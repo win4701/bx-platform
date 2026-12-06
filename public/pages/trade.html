@@ -16,17 +16,92 @@
 </head>
 <body data-page="trade" data-theme="dark">
   <div id="app-shell">
-    <header class="app-header trade-app-header">
-      <a class="trade-brand" href="/index.html" aria-label="Bloxio home">
-        <img src="/assets/images/branding/logo.svg" alt="Bloxio">
-        <span>BLOXIO</span>
-      </a>
-      <div class="trade-header-tools">
-        <a href="/pages/market.html" aria-label="Markets"><i class="fa-solid fa-magnifying-glass"></i></a>
-        <button type="button" id="headerLoginBtn">Login</button>
-        <button type="button" id="headerRegisterBtn">Register</button>
+   <header class="app-header enterprise-header">
+      <div class="header-left">
+        <a class="enterprise-brand" href="/index.html" aria-label="BLOXIO Home">
+          <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
+          <img class="brand-text-img" src="/assets/images/branding/bloxio.svg" alt="BLOXIO">
+        </a>
+        <div class="system-status" id="systemStatus">
+          <span class="status-dot" aria-hidden="true"></span>
+          <div class="status-meta">
+            <strong>SYSTEM ONLINE</strong>
+            <small id="networkLatency">Connecting...</small>
+          </div>
+        </div>
       </div>
-    </header>
+      <nav class="header-center" aria-label="Global controls">
+        <div class="header-more-menu-wrap">
+          <details class="header-more-menu" id="headerMoreMenu">
+            <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
+              <span>More</span>
+            </summary>
+            <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
+              <a href="/pages/trade.html" data-view="trade">
+                <img src="/assets/icons/chart-line-up.svg" alt="" aria-hidden="true">
+                <span>Trade</span> </a>
+              <a href="/pages/ia.html" data-view="ia">
+                <img src="/assets/icons/ia.svg" alt="" aria-hidden="true">
+                <span>IA</span> </a>
+              <a href="/pages/airdrop.html" data-view="airdrop">
+                <img src="/assets/icons/airdrop.svg" alt="" aria-hidden="true">
+                <span>Airdrop</span> </a>
+              <a href="/pages/mint.html" data-view="mint">
+                <img src="/assets/icons/mint.svg" alt="" aria-hidden="true">
+                <span>Mint</span> </a>
+              <a href="/pages/p2p.html" data-view="p2p">
+                <img src="/assets/icons/checkout.svg" alt="" aria-hidden="true">
+                <span>P2P</span> </a>
+              <a href="/pages/settings.html" data-view="settings">
+                <img src="/assets/icons/settings.svg" alt="" aria-hidden="true">
+                <span>Settings</span> </a>
+              <a href="/pages/profile.html" data-view="profile">
+                <img src="/assets/icons/profile.svg" alt="" aria-hidden="true">
+                <span>Profile</span> </a>
+              <a href="/pages/reward.html" data-view="reward">
+                <img src="/assets/icons/reward%20.svg" alt="" aria-hidden="true">
+                <span>Rewards</span></a>
+              <div class="user-toolbar hidden" id="userToolbar">
+                <button class="user-trigger" id="userMenuTrigger" type="button"
+                        aria-controls="userDropdown" aria-expanded="false"
+                        aria-haspopup="menu">
+                  <span id="vipTier">Account</span>
+                  <span class="account-caret" aria-hidden="true">⌄</span>
+                </button>
+                <ul class="user-dropdown" id="userDropdown" role="menu">
+                  <li role="none"><a role="menuitem" href="/pages/settings.html">Security &amp; Settings</a></li>
+                  <li role="none"><button role="menuitem" id="logoutBtn" type="button">Logout</button></li>
+                </ul>
+              </div>
+            </nav>
+          </details>
+        </div>
+        <div class="locale-box">
+          <button class="locale-trigger" id="localeTrigger" type="button"
+                  aria-controls="localeMenu" aria-expanded="false"
+                  aria-haspopup="menu">
+            <span id="currentLocale">EN</span>
+          </button>
+          <ul class="locale-menu" id="localeMenu" role="menu">
+            <li role="none"><button role="menuitem" type="button" data-lang="EN">EN</button></li>
+            <li role="none"><button role="menuitem" type="button" data-lang="AR">AR</button></li>
+            <li role="none"><button role="menuitem" type="button" data-lang="FR">FR</button></li>
+            <li role="none"><button role="menuitem" type="button" data-lang="ES">ES</button></li>
+            <li role="none"><button role="menuitem" type="button" data-lang="DE">DE</button></li>
+            <li role="none"><button role="menuitem" type="button" data-lang="ZH">ZH</button></li>
+            <li role="none"><button role="menuitem" type="button" data-lang="RU">RU</button></li>
+            <li role="none"><button role="menuitem" type="button" data-lang="JA">JA</button></li>
+            <li role="none"><button role="menuitem" type="button" data-lang="TR">TR</button></li>
+          </ul>
+        </div>
+      </nav>
+      <div class="header-right">
+        <div class="auth-toolbar" id="guestToolbar">
+          <button class="header-btn secondary" id="headerLoginBtn" type="button">Login</button>
+          <button class="header-btn primary" id="headerRegisterBtn" type="button">Register</button>
+        </div>
+      </div>
+    </header> 
 
     <main id="app" class="app-container">
       <section class="bx-trade-terminal" aria-label="Bloxio trading terminal">
