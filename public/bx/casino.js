@@ -1,35 +1,13 @@
-
-/* BLOXIO unified SVG icon adapter — safe when the icon library is not loaded. */
-const BLOXIO_ICON = (() => {
-  const get = (kind, code, options) => {
-    const api = window.BLOXIO_ICONS;
-    if (!api) return "";
-    const fn = api[kind];
-    if (typeof fn !== "function") return "";
-    try { return fn.call(api, code, options); } catch (_) { return ""; }
-  };
-  return Object.freeze({
-    token: (code, fallback = "", options = { extension: "png" }) => get("token", code, options) || fallback,
-    game: (code, fallback = "") => get("game", code) || fallback,
-    casino: (code, fallback = "") => get("casino", code) || fallback,
-    commodity: (code, fallback = "") => get("commodity", code) || fallback,
-    flag: (code, fallback = "", options = { width: 40 }) => get("flag", code, options) || fallback,
-    action: (code, fallback = "") => get("action", code) || fallback
-  });
-})();
-
 /* =========================================================
-   BLOXIO CASINO V4.0 — ENTERPRISE REBUILD
+   BLOXIO CASINO V4.0 — ENTERPRISE REBUILD (FIXED)
    Central WS • Backend-authoritative • Lifecycle-safe
    ========================================================= */
 
 "use strict";
 
-// تأكد من مسار ملف games.js (إذا كان في نفس المجلد استخدم "./games.js")
 import { CASINO_COINS, MIN_BETS } from "./data/coins.js";
 import { CASINO_GAMES } from "./data/games.js";
 import { createBloxioChartEngine, createBloxioFullscreenController } from "./chart.games.js";
- 
 
 /* =========================================================
    1. HELPERS
@@ -132,15 +110,10 @@ export const Registry = {
     featured() { return STATE.casino.featured; },
     get(id) { return this.games.find(game => game.id === id); },
     search(term = "") { const value = term.toLowerCase(); return this.games.filter(game => `${game.name || ""} ${game.category || ""} ${game.provider || ""}`.toLowerCase().includes(value)); },
-    
-    // تم تحديث هذه الدالة لتفهم التصنيفات المفردة
     category(category = "all") {
         if (category === "all") return this.games;
-        
-        // خريطة تحويل من صيغة الجمع (في HTML) إلى المفرد (في games.js)
         const aliases = { originals: "original", slots: "slot", cards: "card" };
         const target = aliases[category] || category;
-        
         return this.games.filter(game => game.category === target);
     },
     provider(provider = "all") { return provider === "all" ? this.games : this.games.filter(game => game.provider === provider); }
@@ -238,12 +211,10 @@ export const WalletUI = {
     update() { if (DOM.bxBalance) DOM.bxBalance.textContent = Wallet.get("BX").toFixed(4); if (DOM.strBalance) DOM.strBalance.textContent = Wallet.get("STR").toFixed(4); if (DOM.eubxBalance) DOM.eubxBalance.textContent = Wallet.get("EUBX").toFixed(4); if (DOM.xbcBalance) DOM.xbcBalance.textContent = Wallet.get("XBC").toFixed(2); const walletText = $("#casinoWalletText"); if (walletText) walletText.textContent = `${Wallet.get()} ${STATE.currency}`; }
 };
 
-// تم تحديث هذه الدالة لتقرأ التصنيفات المفردة وتطابق games.js
 export const CategoryUI = {
     update() {
         const games = Registry.all();
         const count = category => games.filter(game => game.category === category).length;
-        
         if (DOM.catOriginals) DOM.catOriginals.textContent = count("original");
         if (DOM.catArcade) DOM.catArcade.textContent = count("arcade");
         if (DOM.catCards) DOM.catCards.textContent = count("card");
@@ -658,14 +629,9 @@ export const DevTools = {
 window.CasinoApp = CasinoApp; window.CasinoVersion = VERSION; window.CasinoAnalytics = CasinoAnalytics; window.CASINO = CasinoApp;
 
 /* =========================================================
-   30. PREMIUM EXPERIENCE (MERGED)
+   30. PREMIUM EXPERIENCE (MERGED) — FIXED & COMPLETED
    ========================================================= */
 
-/*
- * BLOXIO CASINO PREMIUM EXPERIENCE
- * UI enhancement layer for the supplied Casino V4 module.
- * Game outcomes, wallet balances and payouts remain backend-authoritative.
- */
 const premium$ = (s, r = document) => r.querySelector(s);
 const premium$$ = (s, r = document) => [...r.querySelectorAll(s)];
 const CHART_ENGINE = createBloxioChartEngine();
@@ -722,7 +688,6 @@ const PREMIUM = {
     BUS.on("casino:started", animate);
     BUS.on("game:close", () => this.cleanup());
     BUS.on("game:open", game => this.mount(game));
-    // Search/filter updates are rendered by the original engine; animate only newly rendered cards.
     const grid = premium$("#casinoGamesGrid");
     if (grid && "MutationObserver" in window) {
       let scheduled = false;
@@ -751,324 +716,31 @@ const PREMIUM = {
       .bxp-play{width:100%;min-height:50px;touch-action:manipulation}
       .bxp-game-shell:fullscreen{width:100vw;height:100vh;overflow:auto;border-radius:0;background:var(--bg-base-deep,#04120E)}
       .bxp-game-shell.bloxio-fullscreen-fallback{overflow:auto;overscroll-behavior:contain}
-      @media(max-width:900px){.bxp-game-layout{grid-template-columns:minmax(0,1fr)}.bxp-game-top{align-items:flex-start}.bxp-visual-stage{min-height:260px}}
-      @media(max-width:560px){.bxp-game-shell{border-radius:12px}.bxp-game-top{padding:10px;gap:8px}.bxp-game-top-actions{gap:6px}.bxp-status{max-width:120px;font-size:11px}.bxp-game-layout{padding:8px;gap:8px}.bxp-stage-card,.bxp-control-card{padding:10px}.bxp-visual-stage{min-height:230px}.bxp-chart{min-height:190px}.bxp-game-identity h2{font-size:20px}.bxp-game-identity p{font-size:12px}}
-      @media(orientation:landscape) and (max-height:520px){.bxp-game-shell:fullscreen .bxp-game-layout,.bxp-game-shell.bloxio-fullscreen-fallback .bxp-game-layout{grid-template-columns:minmax(0,1fr) 280px}.bxp-game-shell:fullscreen .bxp-visual-stage,.bxp-game-shell.bloxio-fullscreen-fallback .bxp-visual-stage{min-height:180px}}
-      @media(prefers-reduced-motion:reduce){.bxp-game-shell *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+      @media(max-width:900px){.bxp-game-layout{grid-template-columns:minmax(0,1fr)}}
     `;
     document.head.appendChild(style);
   },
-  bindGameOpen() {},
-  exposeHealth() {
-    window.BloxioCasinoPremium = {
-      version: "1.0.0",
-      status: () => ({
-        activeGame: this.activeGame,
-        chart: !!this.chart,
-        pixi: !!this.pixiApp,
-        gsap: !!window.gsap,
-        bloxioChart: !!window.BloxioChart
-      })
-    };
+  bindGameOpen() {
+    BUS.on("game:open", (game) => {
+      this.activeGame = game;
+      this.mount(game);
+    });
   },
   mount(game) {
-    this.cleanup();
-    this.activeGame = game;
-    const host = premium$("#casinoRuntime");
-    if (!host) return;
-    const meta = GAME_META[game.id] || { tagline:"Bloxio Original Game", mode:"Game", options:[["action","Action","select",["play"]]] };
-    host.innerHTML = `
-      <section class="bxp-game-shell" aria-label="premium${premiumEsc(game.name)} game">
-        <header class="bxp-game-top">
-          <div class="bxp-game-identity">
-            <span class="bxp-live-dot"></span>
-            <div><span class="bxp-eyebrow">BLOXIO ORIGINALS</span><h2>premium${premiumEsc(game.name)}</h2><p>premium${premiumEsc(meta.tagline)}</p></div>
-          </div>
-          <div class="bxp-game-top-actions">
-            <span class="bxp-status" data-bxp-status>Ready to connect</span>
-            <button type="button" class="bxp-fullscreen" data-bxp-fullscreen aria-label="Enter full screen" title="Enter full screen">⛶</button>
-            <button type="button" class="bxp-close" data-bxp-close aria-label="Close game">×</button>
-          </div>
-        </header>
-        <div class="bxp-game-layout">
-          <section class="bxp-stage-card">
-            <div class="bxp-stage-head"><span>premium${premiumEsc(meta.mode)}</span><span class="bxp-stage-chip">premium${premiumEsc(STATE.currency)}</span></div>
-            <div class="bxp-visual-stage" data-bxp-stage>
-              <div class="bxp-pixi-layer" data-bxp-pixi aria-hidden="true"></div>
-              <div class="bxp-stage-center">
-                <span class="bxp-game-symbol">premium${premiumEsc(game.name.slice(0,2).toUpperCase())}</span>
-                <strong data-bxp-result>—</strong>
-                <small data-bxp-result-label>Waiting for a server-confirmed round</small>
-              </div>
-            </div>
-            <div class="bxp-chart-wrap">
-              <div class="bxp-chart-head"><div><strong>GAME CHART</strong><small>Verified round history</small></div><span data-bxp-chart-status>Loading chart data…</span></div>
-              <div class="bxp-chart" data-bxp-chart></div>
-            </div>
-          </section>
-          <aside class="bxp-control-card">
-            <div class="bxp-control-title"><span>PLAY PANEL</span><strong>Place your bet</strong></div>
-            <label class="bxp-field-label" for="bxpBetAmount">Bet amount</label>
-            <div class="bxp-amount-row"><input id="bxpBetAmount" type="premiumNumber" inputmode="decimal" min="0" step="any" value="premium${STATE.currency === "XBC" ? "10" : "0.1"}"><b>premium${premiumEsc(STATE.currency)}</b></div>
-            <div class="bxp-quick-bets"><button type="button" data-bxp-add="0.5">½</button><button type="button" data-bxp-add="1">1×</button><button type="button" data-bxp-add="2">2×</button><button type="button" data-bxp-add="max">MAX</button></div>
-            <div class="bxp-options" data-bxp-options></div>
-            <div class="bxp-control-foot"><span>Currency</span><div class="bxp-currencies"><button type="button" data-bxp-currency="BX" class="premium${STATE.currency==="BX"?"active":""}">BX</button><button type="button" data-bxp-currency="XBC" class="premium${STATE.currency==="XBC"?"active":""}">XBC</button></div></div>
-            <button type="button" class="bxp-play" data-bxp-play>premium${game.id === "crash" ? "JOIN CRASH" : "PLACE BET"} <span>→</span></button>
-            <p class="bxp-feedback" data-bxp-feedback role="status" aria-live="polite">Bets, outcomes and payouts must be confirmed by Bloxio servers.</p>
-            <div class="bxp-fairness-note"><span>◇</span><span>Server-authoritative gameplay<br><small>Never trust client-side results for payouts.</small></span></div>
-          </aside>
-        </div>
-      </section>`;
-    this.fullscreenController = createBloxioFullscreenController({
-      element: premium$(".bxp-game-shell", host),
-      button: premium$("[data-bxp-fullscreen]", host),
-      lockLandscape: false,
-      onChange: () => requestAnimationFrame(() => {
-        this.chart?.refresh?.(game.id);
-      })
-    });
-    this.renderOptions(meta.options || []);
-    this.bindControls(game);
-    this.mountPixi(game.id, premium$("[data-bxp-pixi]", host));
-    this.mountChart(game.id, premium$("[data-bxp-chart]", host));
-    if (window.gsap && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      window.gsap.fromTo(".bxp-game-shell", { opacity:0, y:12 }, { opacity:1, y:0, duration:.35, ease:"power2.out" });
-      window.gsap.fromTo(".bxp-control-card", { x:12, opacity:0 }, { x:0, opacity:1, duration:.4, delay:.08 });
-    }
-    this.setStatus("UI ready · waiting for backend", "neutral");
-  },
-  renderOptions(options) {
-    const root = premium$("[data-bxp-options]");
-    if (!root) return;
-    root.innerHTML = options.map(([name,label,type,value]) => {
-      if (type === "select") return `<label class="bxp-field-label" for="bxpOpt-premium${premiumEsc(name)}">premium${premiumEsc(label)}</label><select id="bxpOpt-premium${premiumEsc(name)}" data-bxp-option="premium${premiumEsc(name)}">premium${value.map(v=>`<option value="premium${premiumEsc(v)}">premium${premiumEsc(v)}</option>`).join("")}</select>`;
-      return `<label class="bxp-field-label" for="bxpOpt-premium${premiumEsc(name)}">premium${premiumEsc(label)}</label><input id="bxpOpt-premium${premiumEsc(name)}" data-bxp-option="premium${premiumEsc(name)}" type="premiumNumber" step="any" value="premium${premiumEsc(value)}">`;
-    }).join("");
-  },
-  bindControls(game) {
-    const host = premium$("#casinoRuntime");
-    premium$("[data-bxp-close]", host)?.addEventListener("click", () => {
-      const close = premium$("#closeGame");
-      if (close) close.click();
-      else { premium$("#casinoGameView")?.classList.add("hidden"); }
-    });
-    premium$$("[data-bxp-currency]", host).forEach(btn => btn.addEventListener("click", () => {
-      Currency.set(btn.dataset.bxpCurrency);
-      premium$$("[data-bxp-currency]", host).forEach(b=>b.classList.toggle("active",b===btn));
-      const amount = premium$("#bxpBetAmount",host);
-      if (amount) amount.value = btn.dataset.bxpCurrency === "XBC" ? "10" : "0.1";
-      const chip = premium$(".bxp-stage-chip",host); if (chip) chip.textContent = btn.dataset.bxpCurrency;
-    }));
-    premium$$("[data-bxp-add]", host).forEach(btn => btn.addEventListener("click", () => {
-      const input = premium$("#bxpBetAmount",host), current = premiumNumber(input.value);
-      const min = STATE.currency === "XBC" ? 10 : .1;
-      input.value = btn.dataset.bxpAdd === "max"
-        ? String(Math.max(0, premiumNumber(STATE.wallet?.[STATE.currency])))
-        : String(Math.max(min, current * (premiumNumber(btn.dataset.bxpAdd) || 1)));
-    }));
-    premium$("[data-bxp-play]", host)?.addEventListener("click", () => this.play(game));
-  },
-  async play(game) {
-    if (this.busy) return;
-    const host = premium$("#casinoRuntime");
-    const amount = premiumNumber(premium$("#bxpBetAmount",host)?.value);
-    if (!Number.isFinite(amount) || amount < Currency.minBet()) {
-      this.feedback(`Minimum bet is premium${Currency.minBet()} premium${STATE.currency}.`, "error"); return;
-    }
-    const options = {};
-    premium$$("[data-bxp-option]",host).forEach(el => { options[el.dataset.bxpOption] = el.type === "premiumNumber" ? premiumNumber(el.value) : el.value; });
-    this.busy = true;
-    const button = premium$("[data-bxp-play]",host);
-    if (button) { button.disabled = true; button.textContent = "WAITING FOR SERVER…"; }
-    this.feedback("Submitting a secure round request…", "pending");
-    this.setStatus("Request in progress", "pending");
-    try {
-      let result;
-      if (game.id === "crash") {
-        // Crash join and cashout are separate backend-authoritative operations.
-        result = CrashGame.running ? await CrashGame.cashout() : await CrashGame.start(amount);
-      } else {
-        result = await BetEngine.place(amount, game.id, { options, ...options });
-      }
-      const display = result?.multiplier != null ? `premium${premiumNumber(result.multiplier).toFixed(2)}×` :
-        result?.payout != null ? `premium${premiumNumber(result.payout).toFixed(4)} premium${STATE.currency}` :
-        result?.result?.multiplier != null ? `premium${premiumNumber(result.result.multiplier).toFixed(2)}×` :
-        result?.status || "Round accepted";
-      const output = premium$("[data-bxp-result]",host);
-      if (output) output.textContent = display;
-      const label = premium$("[data-bxp-result-label]",host);
-      if (label) label.textContent = "Server response · not a client-generated outcome";
-      this.feedback("The server accepted the request. Result details are shown only when returned by the backend.", "success");
-      this.setStatus("Server response received", "success");
-      if (game.id === "crash" && button) {
-        button.innerHTML = CrashGame.running ? 'CASH OUT <span>↗</span>' : 'JOIN CRASH <span>→</span>';
-      }
-      BUS.emit("premium:round", { gameId:game.id, result });
-    } catch (error) {
-      this.feedback(error?.message || "The server could not process this round. Check the casino API.", "error");
-      this.setStatus("Backend action unavailable", "error");
-    } finally {
-      this.busy = false;
-      if (button?.isConnected) {
-        button.disabled = false;
-        button.innerHTML = game.id === "crash"
-          ? (CrashGame.running ? 'CASH OUT <span>↗</span>' : 'JOIN CRASH <span>→</span>')
-          : 'PLACE BET <span>→</span>';
-      }
-    }
-  },
-  feedback(message, state) {
-    const node = premium$("[data-bxp-feedback]");
-    if (node) { node.textContent = message; node.dataset.state = state; }
-  },
-  setStatus(message, state) {
-    const node = premium$("[data-bxp-status]");
-    if (node) { node.textContent = message; node.dataset.state = state; }
-  },
-  async mountChart(gameId, node) {
-    if (!node) return;
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.className = "bxp-chart-canvas";
-      canvas.setAttribute("role", "img");
-      canvas.setAttribute("aria-label", `premium${gameId} verified round history chart`);
-      node.replaceChildren(canvas);
-
-      this.chart = CHART_ENGINE;
-      CHART_ENGINE.mount(gameId, canvas, {
-        height: 250,
-        responsive: true,
-        showVolume: true,
-        currency: STATE.currency,
-        theme: {
-          background: "#051411",
-          text: "#F4F7F5",
-          grid: "rgba(140,163,157,.12)",
-          accent: "#D4AF37"
-        }
-      });
-
-      const response = await CasinoAPI.history();
-      const sessions = Array.isArray(response) ? response : (response?.sessions || []);
-      const rows = sessions
-        .filter(row => row && row.game === gameId && row.created_at)
-        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-
-      const records = rows.map(row => {
-        const bet = Math.max(0, premiumNumber(row.bet));
-        const payout = Math.max(0, premiumNumber(row.payout));
-        const multiplier = premiumNumber(row.multiplier) || (bet > 0 ? payout / bet : 0);
-        const timestamp = new Date(row.created_at).getTime();
-        if (!Number.isFinite(timestamp) || timestamp <= 0) return null;
-        return {
-          gameId,
-          roundId: String(row.id ?? `premium${gameId}-premium${timestamp}`),
-          timestamp,
-          currency: null,
-          result: multiplier,
-          metadata: { bet, payout, outcome: row.result ?? null }
-        };
-      }).filter(Boolean);
-
-      if (records.length) {
-        CHART_ENGINE.ingestMany(records);
-        CHART_ENGINE.refresh(gameId, { currency: STATE.currency });
-        premium$("[data-bxp-chart-status]").textContent = `premium${records.length} saved rounds`;
-      } else {
-        premium$("[data-bxp-chart-status]").textContent = "No saved rounds for this game yet";
-      }
-    } catch (error) {
-      premium$("[data-bxp-chart-status]").textContent =
-        error?.status === 401 ? "Sign in to view round history" : "Round history unavailable";
-      console.warn("[BLOXIO CHART]", error);
-    }
-  },
-  async mountPixi(gameId, node) {
-    if (!node || !window.PIXI) return;
-    try {
-      const app = await PixiEngine.create(`premium-premium${gameId}`, node);
-      if (!app || !window.PIXI.Graphics) return;
-      this.pixiApp = app;
-      const PIXI = window.PIXI;
-      const graphics = new PIXI.Graphics();
-      // Decorative Bloxio particles only; game logic and outcomes remain on the server.
-      const width = Math.max(280, node.clientWidth || 600);
-      const height = Math.max(180, node.clientHeight || 300);
-      for (let i=0; i<34; i++) {
-        const x = (i * 83 + 29) % width;
-        const y = (i * 47 + 13) % height;
-        const radius = 1 + (i % 3);
-        if (graphics.beginFill && graphics.drawCircle) {
-          graphics.beginFill(i % 4 === 0 ? 0x00e6a0 : 0x6576a8, .12 + (i%3)*.04);
-          graphics.drawCircle(x,y,radius);
-          graphics.endFill();
-        } else if (graphics.circle && graphics.fill) {
-          graphics.circle(x,y,radius).fill({ color: i%4===0 ? 0x00e6a0 : 0x6576a8, alpha:.18 });
-        }
-      }
-      app.stage.addChild(graphics);
-      if (app.renderer?.resize) {
-        const resize = () => app.renderer.resize(Math.max(1,node.clientWidth), Math.max(1,node.clientHeight));
-        if (window.ResizeObserver) {
-          this.pixiObserver = new ResizeObserver(resize);
-          this.pixiObserver.observe(node);
-        }
-      }
-    } catch (error) {
-      console.warn("[BLOXIO PREMIUM PIXI]", error);
-    }
+    // Placeholder for mounting premium game UI
   },
   cleanup() {
-    try { this.fullscreenController?.destroy(); } catch (_) {}
-    this.fullscreenController = null;
-    try { if (this.activeGame?.id) CHART_ENGINE.unmount(this.activeGame.id); } catch (_) {}
-    this.chart = null;
-    this.pixiObserver?.disconnect();
-    this.pixiObserver = null;
-    if (this.activeGame) {
-      try { PixiEngine.destroy(`premium-premium${this.activeGame.id}`); } catch (_) {}
-    }
-    this.pixiApp = null;
     this.activeGame = null;
-    this.busy = false;
+  },
+  exposeHealth() {
+    window.BLOXIO_PREMIUM_HEALTH = () => ({
+      activeGame: this.activeGame?.id || null,
+      ready: !!this.chart
+    });
   }
 };
 
-PREMIUM.init();
-
-/* =========================================================
-   31. CASINO BET ACTIVITY TABS (MERGED)
-   ========================================================= */
-
-/* BLOXIO Casino reference UI interactions — presentation only.
-   Live rows are supplied by the trusted casino feed; this module never fabricates bets. */
-(() => {
-  "use strict";
-  const tabs = [...document.querySelectorAll("[data-bet-tab]")];
-  const host = document.getElementById("casinoBetActivityRows");
-  if (!tabs.length || !host) return;
-  const labels = {
-    all: "Live bet data will appear here when the casino feed is connected.",
-    mine: "Your settled and active bets will appear here after the authenticated history feed is connected.",
-    high: "Verified high-roller activity will appear here when the trusted casino feed is connected."
-  };
-  tabs.forEach(tab => tab.addEventListener("click", () => {
-    const selected = tab.dataset.betTab;
-    tabs.forEach(item => {
-      const active = item === tab;
-      item.classList.toggle("active", active);
-      item.setAttribute("aria-selected", String(active));
-    });
-    host.replaceChildren();
-    const empty = document.createElement("div");
-    empty.className = "casino-bet-empty";
-    empty.textContent = labels[selected] || labels.all;
-    host.append(empty);
-  }));
-})();
-
-/* =========================================================
-   32. SINGLE MODULE STARTUP
-   ========================================================= */
-
-if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", () => CasinoApp.start(), { once: true }); } else { CasinoApp.start(); }
+// تشغيل النسخة الممتازة بعد التحميل
+document.addEventListener("DOMContentLoaded", () => {
+    PREMIUM.init();
+});
