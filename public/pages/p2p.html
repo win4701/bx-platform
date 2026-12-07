@@ -165,11 +165,11 @@ Mint
 <main class="app-container" id="app">
 <section class="view active p2p-page" id="p2p" aria-label="BLOXIO P2P marketplace">
 
-  <!-- Top Bar -->
+  <!-- Top Header -->
   <header class="p2p-topbar">
     <div class="p2p-brandline">
       <h1>P2P Trading</h1>
-      <a class="p2p-help-link" href="/pages/settings.html" aria-label="P2P help and settings">Help <span aria-hidden="true">?</span></a>
+      <a class="p2p-help-link" href="/pages/settings.html">Help ?</a>
     </div>
     <nav class="p2p-section-tabs" aria-label="P2P trading sections">
       <button class="p2p-section-tab" data-p2p-section="express" type="button" aria-pressed="false">Express</button>
@@ -177,67 +177,56 @@ Mint
     </nav>
   </header>
 
-  <!-- Market View (P2P Account) -->
+  <!-- Market View -->
   <div class="p2p-market-view" data-p2p-view="market">
     
     <div class="p2p-trade-toolbar">
-      <div class="p2p-side-switch" role="group" aria-label="Choose buy or sell">
-        <button class="p2p-side-button active" data-p2p-side="buy" type="button" aria-pressed="true">Buy</button>
-        <button class="p2p-side-button" data-p2p-side="sell" type="button" aria-pressed="false">Sell</button>
+      <div class="p2p-side-switch" role="group">
+        <button class="p2p-side-button active" data-p2p-side="buy" type="button">Buy</button>
+        <button class="p2p-side-button" data-p2p-side="sell" type="button">Sell</button>
       </div>
-      <button class="p2p-filter-trigger" id="p2pFilterOpen" type="button" aria-controls="p2pFilterDrawer" aria-haspopup="dialog">
-        <span class="p2p-filter-icon" aria-hidden="true">☷</span>
+      <button class="p2p-filter-trigger" id="p2pFilterOpen" type="button">
+        <span class="p2p-filter-icon">☷</span>
         <span>Filters</span>
-        <i aria-hidden="true"></i>
       </button>
     </div>
 
     <div class="p2p-query-bar">
-      <div class="p2p-crypto-selector" aria-label="Select crypto asset">
-        <button class="p2p-crypto-btn active" data-p2p-currency-code="BX" type="button" aria-pressed="true">
-          <img class="p2p-token-icon" src="/assets/images/coins/bx.png" alt="" loading="lazy" width="28" height="28">
+      <div class="p2p-crypto-selector">
+        <button class="p2p-crypto-btn active" data-p2p-currency-code="BX" type="button">
+          <img class="p2p-token-icon" src="/assets/images/coins/bx.png" alt="" width="20" height="20">
           <strong>BX</strong>
         </button>
-        <button class="p2p-crypto-btn" data-p2p-currency-code="USDC" type="button" aria-pressed="false">
-          <img class="p2p-token-icon" src="/assets/images/coins/usdc.png" alt="" loading="lazy" width="28" height="28">
+        <button class="p2p-crypto-btn" data-p2p-currency-code="USDC" type="button">
+          <img class="p2p-token-icon" src="/assets/images/coins/usdc.png" alt="" width="20" height="20">
           <strong>USDC</strong>
         </button>
-        <button class="p2p-crypto-btn" data-p2p-currency-code="EUBX" type="button" aria-pressed="false">
-          <img class="p2p-token-icon" src="/assets/images/coins/eubx.png" alt="" loading="lazy" width="28" height="28">
+        <button class="p2p-crypto-btn" data-p2p-currency-code="EUBX" type="button">
+          <img class="p2p-token-icon" src="/assets/images/coins/eubx.png" alt="" width="20" height="20">
           <strong>EUBX</strong>
         </button>
-        <button class="p2p-crypto-btn" data-p2p-currency-code="BTC" type="button" aria-pressed="false">
-          <img class="p2p-token-icon" src="/assets/images/coins/btc.png" alt="" loading="lazy" width="28" height="28">
+        <button class="p2p-crypto-btn" data-p2p-currency-code="BTC" type="button">
+          <img class="p2p-token-icon" src="/assets/images/coins/btc.png" alt="" width="20" height="20">
           <strong>BTC</strong>
-        </button>
-        <button class="p2p-crypto-btn" data-p2p-currency-code="SOL" type="button" aria-pressed="false">
-          <img class="p2p-token-icon" src="/assets/images/coins/sol.png" alt="" loading="lazy" width="28" height="28">
-          <strong>SOL</strong>
-        </button>
-        <button class="p2p-crypto-btn" data-p2p-currency-code="ETH" type="button" aria-pressed="false">
-          <img class="p2p-token-icon" src="/assets/images/coins/eth.png" alt="" loading="lazy" width="28" height="28">
-          <strong>ETH</strong>
         </button>
       </div>
 
       <label class="p2p-amount-field">
-        <span class="p2p-sr-only">Amount in fiat currency</span>
-        <input id="p2pAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="Amount">
+        <span class="p2p-sr-only">Amount</span>
+        <input id="p2pAmount" type="number" placeholder="Amount in fiat currency">
       </label>
 
       <button class="p2p-select-control p2p-fiat-select" data-p2p-open-currency="fiat" type="button">
         <img id="p2pFiatFlag" src="https://flagcdn.com/eu.svg" alt="EUR" width="20" height="15">
         <strong id="p2pFiatLabel">EUR</strong>
-        <span class="p2p-chevron"></span>
+        <span class="p2p-chevron">▼</span>
       </button>
     </div>
 
     <div class="p2p-method-strip">
       <span>Payment</span>
-      <button class="p2p-method-chip active" data-p2p-payment="all" type="button" aria-pressed="true">All methods</button>
-      <button class="p2p-method-chip" data-p2p-payment="bank" type="button" aria-pressed="false">Bank transfer</button>
-      <button class="p2p-method-chip" data-p2p-payment="postal" type="button" aria-pressed="false">Postal</button>
-      <button class="p2p-method-chip" data-p2p-payment="wallet" type="button" aria-pressed="false">E-wallet</button>
+      <button class="p2p-method-chip active" data-p2p-payment="all" type="button">All methods</button>
+      <button class="p2p-method-chip" data-p2p-payment="bank" type="button">Bank transfer</button>
     </div>
 
     <div class="p2p-list-heading">
@@ -245,12 +234,12 @@ Mint
         <h2 id="p2pOffersTitle">Buy BX with EUR</h2>
         <p>Compare merchant terms before starting a trade.</p>
       </div>
-      <span class="p2p-sort-label">Sort: <strong>Best match</strong></span>
+      <span class="p2p-sort-label" style="font-size: 12px; color: var(--bx-color-text-muted);">Sort: <strong>Best</strong></span>
     </div>
 
     <div class="p2p-offer-list" id="p2pOfferList" aria-live="polite">
       <div class="p2p-empty-state" id="p2pEmptyState">
-        <div class="p2p-empty-icon" aria-hidden="true">⇄</div>
+        <div class="p2p-empty-icon">⇄</div>
         <h3>Offers will appear here</h3>
         <p>Live merchant offers are not connected yet. Trading stays disabled until verified offers, escrow, payment confirmation and dispute handling are available.</p>
       </div>
@@ -262,108 +251,100 @@ Mint
     </div>
   </div>
 
-  <!-- Express View -->
+  <!-- Express View (Exactly like Binance) -->
   <section class="p2p-express-view" data-p2p-view="express" hidden>
     <div class="p2p-express-heading">
       <h2>P2P Express</h2>
-      <p>Sell USDT with AED<br><small style="font-size: 12px; opacity: 0.7;">Buy and sell USDT on Binance P2P through different payment methods</small></p>
+      <p>Sell USDT with AED<br><small>Buy and sell USDT on Binance P2P through different payment methods</small></p>
     </div>
 
     <div class="p2p-express-card">
-      <div class="p2p-express-switch" role="group" aria-label="Express transaction type">
-        <button class="active" data-p2p-express-side="buy" type="button" aria-pressed="true">Buy</button>
-        <button data-p2p-express-side="sell" type="button" aria-pressed="false">Sell</button>
+      <div class="p2p-express-switch" id="p2pExpressSwitch" data-side="buy">
+        <button class="active" data-p2p-express-side="buy" type="button">Acheter</button>
+        <button data-p2p-express-side="sell" type="button">Vendre</button>
       </div>
 
-      <label class="p2p-express-field">
-        <span id="p2pPayLabel">You pay</span>
-        <span class="p2p-express-field-row">
-          <input id="p2pPayAmount" type="number" inputmode="decimal" min="0" placeholder="2.72 - 5000.00">
-          <button data-p2p-open-currency="fiat" type="button">
-            <img id="p2pExpressFiatFlag" class="p2p-flag-icon" src="https://flagcdn.com/eu.svg" alt="EUR" width="20" height="15">
-            <strong id="p2pExpressFiat">EUR</strong>
-            <span class="p2p-chevron"></span>
-          </button>
-        </span>
-      </label>
+      <div class="p2p-express-body">
+        <label class="p2p-express-field">
+          <span id="p2pPayLabel">Vous payez</span>
+          <span class="p2p-express-field-row">
+            <input id="p2pPayAmount" type="text" placeholder="100,00 – 500 000,00">
+            <button data-p2p-open-currency="fiat" type="button">
+              <img id="p2pExpressFiatFlag" class="p2p-flag-icon" src="https://flagcdn.com/eu.svg" alt="EUR" width="20" height="15">
+              <strong id="p2pExpressFiat">AED</strong>
+              <span class="p2p-chevron">▼</span>
+            </button>
+          </span>
+        </label>
 
-      <label class="p2p-express-field">
-        <span id="p2pReceiveLabel">You receive</span>
-        <span class="p2p-express-field-row">
-          <input id="p2pReceiveAmount" type="text" placeholder="100.00 - 7000000.00" readonly>
-          <button data-p2p-open-currency="asset" type="button">
-            <img id="p2pExpressAssetIcon" class="p2p-token-icon" src="/assets/images/coins/bx.png" alt="" width="24" height="24">
-            <strong id="p2pExpressAsset">BX</strong>
-            <span class="p2p-chevron"></span>
-          </button>
-        </span>
-      </label>
+        <label class="p2p-express-field">
+          <span id="p2pReceiveLabel">Vous recevez</span>
+          <span class="p2p-express-field-row">
+            <input id="p2pReceiveAmount" type="text" placeholder="2,27 – 5 000,00">
+            <button data-p2p-open-currency="asset" type="button">
+              <img id="p2pExpressAssetIcon" class="p2p-token-icon" src="/assets/images/coins/bx.png" alt="" width="20" height="20">
+              <strong id="p2pExpressAsset">USDT</strong>
+              <span class="p2p-chevron">▼</span>
+            </button>
+          </span>
+        </label>
 
-      <div class="p2p-express-summary">
-        <div>
-          <span>Estimated Price</span>
-          <strong id="p2pEstimatedPrice">1 USDT ≈ 3.700 AED</strong>
+        <div class="p2p-express-summary">
+          <div>
+            <span>Prix estimé <span class="p2p-info-icon">i</span></span>
+            <strong id="p2pEstimatedPrice">1 USDT ≈ 3,713 AED</strong>
+          </div>
+          <div>
+            <span>Frais <span class="p2p-info-icon">i</span></span>
+            <strong id="p2pExpressFee">0,1000%</strong>
+          </div>
         </div>
-        <div>
-          <span>Fee</span>
-          <strong id="p2pExpressFee">0.1000%</strong>
-        </div>
+
+        <button class="p2p-express-submit" type="button" disabled>Sélectionnez un mode de paiement</button>
       </div>
-
-      <button class="p2p-express-submit" type="button" disabled>Select a payment method</button>
     </div>
   </section>
 
-  <!-- Modals & Drawers (Kept exactly the same to preserve JS logic) -->
+  <!-- Modals (Kept intact for JS functionality) -->
   <div class="p2p-modal-backdrop" id="p2pCurrencyBackdrop" hidden></div>
-
-  <section class="p2p-bottom-sheet" id="p2pCurrencySheet" role="dialog" aria-modal="true" aria-labelledby="p2pCurrencyTitle" hidden>
-    <div class="p2p-sheet-handle"></div>
+  <section class="p2p-bottom-sheet" id="p2pCurrencySheet" hidden>
     <div class="p2p-sheet-header">
       <h2 id="p2pCurrencyTitle">Select currency</h2>
-      <button type="button" data-p2p-close-sheet aria-label="Close">×</button>
+      <button type="button" data-p2p-close-sheet>×</button>
     </div>
     <label class="p2p-sheet-search">
-      <span aria-hidden="true">⌕</span>
+      <span>⌕</span>
       <input id="p2pCurrencySearch" type="search" placeholder="Search currency">
     </label>
     <div class="p2p-currency-list" id="p2pCurrencyList"></div>
   </section>
 
   <div class="p2p-modal-backdrop" id="p2pFilterBackdrop" hidden></div>
-
-  <section class="p2p-bottom-sheet p2p-filter-sheet" id="p2pFilterDrawer" role="dialog" aria-modal="true" aria-labelledby="p2pFilterTitle" hidden>
-    <div class="p2p-sheet-handle"></div>
+  <section class="p2p-bottom-sheet p2p-filter-sheet" id="p2pFilterDrawer" hidden>
     <div class="p2p-sheet-header">
-      <h2 id="p2pFilterTitle">Filters</h2>
-      <button type="button" data-p2p-close-filter aria-label="Close">×</button>
+      <h2>Filters</h2>
+      <button type="button" data-p2p-close-filter>×</button>
     </div>
-    <div class="p2p-filter-content">
-      <label>
-        Payment method
-        <select id="p2pFilterPayment">
+    <div class="p2p-filter-content" style="display: flex; flex-direction: column; gap: 12px;">
+      <label>Payment method
+        <select id="p2pFilterPayment" style="width: 100%; padding: 8px; border-radius: 8px; margin-top: 4px;">
           <option value="all">All methods</option>
           <option value="bank">Bank transfer</option>
-          <option value="postal">Postal</option>
-          <option value="wallet">E-wallet</option>
         </select>
       </label>
-      <label>
-        Minimum order amount
-        <input id="p2pMinAmount" type="number" min="0" placeholder="Minimum">
+      <label>Minimum order amount
+        <input id="p2pMinAmount" type="number" placeholder="Minimum" style="width: 100%; padding: 8px; border-radius: 8px; margin-top: 4px;">
       </label>
-      <label>
-        Maximum order amount
-        <input id="p2pMaxAmount" type="number" min="0" placeholder="Maximum">
+      <label>Maximum order amount
+        <input id="p2pMaxAmount" type="number" placeholder="Maximum" style="width: 100%; padding: 8px; border-radius: 8px; margin-top: 4px;">
       </label>
-      <label>
-        Merchant
-        <input id="p2pMerchantSearch" type="search" placeholder="Merchant name">
+      <label>Merchant
+        <input id="p2pMerchantSearch" type="search" placeholder="Merchant name" style="width: 100%; padding: 8px; border-radius: 8px; margin-top: 4px;">
       </label>
     </div>
-    <div class="p2p-filter-actions">
-      <button class="p2p-filter-reset" id="p2pFilterReset" type="button">Reset</button>
-      <button class="p2p-filter-apply" id="p2pFilterApply" type="button">Apply filters</button>
+    <div style="display: flex; gap: 12px; margin-top: 16px;">
+      <button id="p2pFilterReset" type="button" style="flex: 1; padding: 12px; border-radius: 8px; border: 1px solid var(--bx-color-border); background: transparent; color: var(--bx-color-text);">Reset</button>
+      <button id="p2pFilterApply" type="button" style="flex: 1; padding: 12px; border-radius: 8px; border: none; background: var(--bx-color-accent); color: #000; font-weight: bold;">Apply filters</button>
     </div>
   </section>
 </section>
