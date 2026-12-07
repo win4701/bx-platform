@@ -3,132 +3,123 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#08747B">
+  <meta name="theme-color" content="#061A17">
   <title>BLOXIO | Sign In / Register</title>
 
   <link rel="manifest" href="/manifest.json">
-  <link rel="icon" href="/assets/images/branding/logo.svg">
+  <link rel="icon" href="/assets/images/branding/logo.png">
   
   <!-- Core Styles -->
   <link rel="stylesheet" href="/assets/css/core/variables.css">
   <link rel="stylesheet" href="/assets/css/core/base.css">
   
-  <!-- Auth Page Styles -->
+  <!-- Auth Page Styles (الملف الجديد) -->
   <link rel="stylesheet" href="/assets/css/pages/auth.css">
 </head>
 <body data-page="auth" data-theme="dark">
 
-  <!-- Background Elements -->
-  <div class="auth-bg-layer" aria-hidden="true"></div>
-  <div class="auth-grid-overlay" aria-hidden="true"></div>
+  <!-- تأثيرات الخلفية -->
+  <div class="auth-bg" aria-hidden="true"></div>
   <div class="auth-glow" aria-hidden="true"></div>
 
-  <main class="auth-container">
+  <main class="auth-wrapper">
     
-    <!-- Header / Brand -->
+    <!-- الشعار -->
     <header class="auth-header">
-      <a href="/index.html" class="auth-brand" aria-label="BLOXIO Home">
-        <img src="/assets/images/branding/logo.svg" alt="BLOXIO Logo" class="auth-logo">
-        <span class="auth-brand-text">BLOXIO</span>
+      <a href="/index.html" class="auth-brand">
+        <img src="/assets/images/branding/logo.png" alt="BLOXIO" class="auth-logo">
+        <span>BLOXIO</span>
       </a>
-      <a href="/index.html" class="auth-close-btn" aria-label="Close">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      <a href="/index.html" class="auth-close" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </a>
     </header>
 
-    <!-- Main Auth Card -->
+    <!-- البطاقة الرئيسية -->
     <div class="auth-card">
       
-      <!-- Tabs (Login / Register) -->
+      <!-- التبويبات -->
       <div class="auth-tabs" role="tablist">
         <button class="auth-tab active" data-tab="login" role="tab" aria-selected="true">Sign In</button>
-        <button class="auth-tab" data-tab="register" role="tab" aria-selected="false">Create Account</button>
+        <button class="auth-tab" data-tab="register" role="tab" aria-selected="false">Register</button>
       </div>
 
-      <!-- Form Container -->
-      <div class="auth-content">
+      <div class="auth-body">
         
-        <!-- Error/Success Messages -->
+        <!-- رسائل الخطأ -->
         <div class="auth-message" id="authMessage" role="alert" aria-live="polite"></div>
 
-        <!-- 1. Email & Password (Login) -->
-        <form class="auth-form active" id="loginForm" data-form="login">
-          <div class="input-group">
-            <label for="loginEmail">Email Address</label>
+        <!-- نموذج تسجيل الدخول -->
+        <form class="auth-form active" id="loginForm">
+          <div class="form-group">
+            <label for="loginEmail">Email</label>
             <input type="email" id="loginEmail" placeholder="name@example.com" required>
           </div>
-          <div class="input-group">
+          <div class="form-group">
             <label for="loginPassword">Password</label>
             <input type="password" id="loginPassword" placeholder="••••••••" required>
-            <a href="#" class="forgot-password">Forgot?</a>
           </div>
-          <button type="submit" class="btn-primary" id="loginSubmitBtn">
-            <span>Sign In</span>
-            <svg class="spinner hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" stroke-dasharray="60" stroke-dashoffset="20"></circle></svg>
-          </button>
+          <div class="form-actions">
+            <label class="checkbox-wrap">
+              <input type="checkbox" id="rememberDevice">
+              <span>Remember device</span>
+            </label>
+            <a href="#" class="text-link">Forgot password?</a>
+          </div>
+          <button type="submit" class="btn-primary" id="loginBtn">Sign In</button>
         </form>
 
-        <!-- 2. Email & Password (Register) -->
-        <form class="auth-form" id="registerForm" data-form="register">
-          <div class="input-group">
-            <label for="registerEmail">Email Address</label>
+        <!-- نموذج التسجيل -->
+        <form class="auth-form" id="registerForm">
+          <div class="form-group">
+            <label for="registerEmail">Email</label>
             <input type="email" id="registerEmail" placeholder="name@example.com" required>
           </div>
-          <div class="input-group">
+          <div class="form-group">
             <label for="registerPassword">Password</label>
-            <input type="password" id="registerPassword" placeholder="Create a strong password" required>
+            <input type="password" id="registerPassword" placeholder="Create a password" required>
           </div>
-          <button type="submit" class="btn-primary" id="registerSubmitBtn">
-            <span>Create Account</span>
-            <svg class="spinner hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" stroke-dasharray="60" stroke-dashoffset="20"></circle></svg>
-          </button>
+          <button type="submit" class="btn-primary" id="registerBtn">Create Account</button>
         </form>
 
-        <!-- Divider -->
+        <!-- فاصل -->
         <div class="auth-divider">
-          <span>Or continue with</span>
+          <span>or continue with</span>
         </div>
 
-        <!-- 3. Social Logins -->
-        <div class="social-logins">
-          <button class="btn-social google" id="btnGoogle" type="button" aria-label="Continue with Google">
+        <!-- تسجيل الدخول الاجتماعي -->
+        <div class="social-grid">
+          <button class="social-btn google">
             <svg viewBox="0 0 24 24"><path fill="#EA4335" d="M5.266 9.765A7.077 7.077 0 0 1 12 4.077c1.92 0 3.653.693 4.986 1.828l3.547-3.547C18.349.879 15.353 0 12 0 7.354 0 3.34 2.636 1.373 6.516l3.893 3.249z"/><path fill="#34A853" d="M16.04 15.345c-1.077.733-2.452 1.17-4.04 1.17a7.077 7.077 0 0 1-6.734-4.75L1.373 15.014C3.34 18.894 7.354 21.53 12 21.53c3.353 0 6.349-.879 8.533-2.358l-3.547-3.547a7.115 7.115 0 0 1-.946-.28z"/><path fill="#4A90E2" d="M20.533 10.75c0-.65-.054-1.29-.163-1.91H12v3.856h4.814a4.153 4.153 0 0 1-1.774 2.649l3.547 3.547c2.084-1.925 3.306-4.75 3.306-8.142z"/><path fill="#FBBC05" d="M5.266 14.235a7.115 7.115 0 0 1 0-4.47L1.373 6.516a12.077 12.077 0 0 0 0 11.484l3.893-3.765z"/></svg>
             <span>Google</span>
           </button>
-          
-          <button class="btn-social apple" id="btnApple" type="button" aria-label="Continue with Apple">
+          <button class="social-btn apple">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.53 4.08zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
             <span>Apple</span>
           </button>
-
-          <button class="btn-social wallet" id="btnWallet" type="button" aria-label="Connect Wallet">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
-            <span>Wallet</span>
-          </button>
         </div>
 
-        <!-- 4. Advanced Options (Passkey, Phone OTP) -->
-        <div class="advanced-logins">
-          <button class="btn-advanced" id="btnPasskey" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
-            <span>Use Passkey</span>
+        <!-- المتقدم (محفظة، Passkey، هاتف) -->
+        <div class="advanced-grid">
+          <button class="adv-btn wallet">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+            Wallet
           </button>
-
-          <button class="btn-advanced" id="btnPhoneOtp" type="button">
+          <button class="adv-btn passkey">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>
+            Passkey
+          </button>
+          <button class="adv-btn phone">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-            <span>Login with Phone (OTP)</span>
+            Phone OTP
           </button>
         </div>
 
-        <!-- Footer (Terms) -->
-        <div class="auth-footer">
-          <p>By continuing, you agree to BLOXIO's <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.</p>
-        </div>
-
+        <p class="auth-legal">By continuing, you agree to BLOXIO's Terms & Privacy.</p>
       </div>
     </div>
   </main>
 
-  <script src="/bx/auth.js" type="module"></script>
+  <script src="/bx/auth.js"></script>
 </body>
 </html>
