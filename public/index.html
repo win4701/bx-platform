@@ -496,10 +496,12 @@
         </div>
         <div class="auth-right">
           <div class="auth-card">
-            <div class="auth-topbar">
-              <button class="auth-tab active" id="loginBtn" type="button">Login</button>
-              <button class="auth-tab" id="registerBtn" type="button">Register</button>
+            <div class="header-right">
+            <div class="auth-toolbar" id="guestToolbar">
+            <a href="/pages/auth.html#login" class="header-btn secondary">Login</a>
+            <a href="/pages/auth.html#register" class="header-btn primary">Register</a>
             </div>
+           </div>
             <div class="auth-error" id="authError" aria-live="polite" role="alert"></div>
             <div class="auth-box" id="loginBox">
               <form id="loginForm" novalidate>
