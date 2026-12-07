@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BLOXIO | Wallet</title>
+  <meta name="theme-color" content="#061A17">
+  <meta name="description" content="BLOXIO Wallet — manage assets, deposits, withdrawals, transfers and swaps.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Bloxio">
+  
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/assets/images/branding/logo.svg">
+  
+  <!-- Core Styles -->
+  <link rel="stylesheet" href="/assets/css/core/variables.css">
+  <link rel="stylesheet" href="/assets/css/core/base.css">
+  <link rel="stylesheet" href="/assets/css/core/components.css">
+  <link rel="stylesheet" href="/assets/css/pages/wallet.css">
+  <link rel="stylesheet" href="/assets/css/core/responsive.css">
+  <!-- تم إزالة auth.css لأنها أصبحت في صفحة مستقلة -->
+</head>
+
+<body class="app-ready" data-motion="on" data-page="wallet" data-sound="on" data-theme="dark" data-ui="enterprise">
+  
+  <!-- Background Effects -->
+  <div class="bg-layer"></div>
+  <div class="grid-overlay"></div>
+  <div class="ambient-glow"></div>
+
+  <div id="app-shell">
+    <!-- Header -->
+    <header class="app-header enterprise-header">
+      <div class="header-left">
+        <a class="enterprise-brand" href="/index.html" aria-label="BLOXIO Home">
+          <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
+          <img class="brand-text-img" src="/assets/images/branding/bloxio.svg" alt="BLOXIO">
+        </a>
+        <div class="system-status" id="systemStatus">
+          <span class="status-dot" aria-hidden="true"></span>
+          <div class="status-meta">
+            <strong>SYSTEM ONLINE</strong>
+            <small id="networkLatency">Connecting...</small>
+          </div>
+        </div>
+      </div>
+
+      <nav class="header-center" aria-label="Global controls">
+        <div class="header-more-menu-wrap">
+          <details class="header-more-menu" id="headerMoreMenu">
+            <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
+              <span>More</span>
+            </summary>
+            <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
+              <a href="/pages/trade.html" data-view="trade">
+                <img src="/assets/icons/trade.svg" alt="" aria-hidden="true">
+                <span>Trade</span>
+              </a>
+              <a href="/pages/ia.html" data-view="ia">
+                <img src="/assets/icons/ai.svg" alt="" aria-hidden="true">
+                <span>IA</span>
+              </a>
+              <a href="/pages/airdrop.html" data-view="airdrop">
+                <img src="/assets/icons/airdrop.svg" alt="" aria-hidden="true">
+                <span>Airdrop</span>
+              </a>
+              <a href="/pages/mint.html" data-view="mint">
+                <img src="/assets/icons/mint.svg" alt="" aria-hidden="true">
+                <span>Mint</span>
+              </a>
+              <a href="/pages/p2p.html" data-view="p2p">
+                <img src="/assets/icons/p2p.svg" alt="" aria-hidden="true">
+                <span>P2P</span>
+              </a>
+              <a href="/pages/settings.html" data-view="settings">
+                <img src="/assets/icons/settings.svg" alt="" aria-hidden="true">
+                <span>Settings</span>
+              </a>
+              <a href="/pages/profile.html" data-view="profile">
+                <img src="/assets/icons/profile.svg" alt="" aria-hidden="true">
+                <span>Profile</span>
+              </a>
+              <a href="/pages/reward.html" data-view="reward">
+                <img src="/assets/icons/rewards.svg" alt="" aria-hidden="true">
+                <span>Rewards</span>
+              </a>
+
+              <div class="user-toolbar hidden" id="userToolbar">
+                <button class="user-trigger" id="userMenuTrigger" type="button"
+                        aria-controls="userDropdown" aria-expanded="false">
+                  <span id="vipTier">Account</span>
+                  <span class="account-caret" aria-hidden="true">⌄</span>
+                </button>
+                <ul class="user-dropdown" id="userDropdown">
+                  <li><a href="/pages/settings.html">Security &amp; Settings</a></li>
+                  <li><button id="logoutBtn" type="button">Logout</button></li>
+                </ul>
+              </div>
+            </nav>
+          </details>
+        </div>
+
+        <div class="locale-box">
+          <button class="locale-trigger" id="localeTrigger" type="button"
+                  aria-controls="localeMenu" aria-expanded="false">
+            <span id="currentLocale">EN</span>
+          </button>
+          <ul class="locale-menu" id="localeMenu">
+            <li><button type="button" data-lang="EN">EN</button></li>
+            <li><button type="button" data-lang="AR">AR</button></li>
+            <li><button type="button" data-lang="FR">FR</button></li>
+            <li><button type="button" data-lang="ES">ES</button></li>
+            <li><button type="button" data-lang="DE">DE</button></li>
+            <li><button type="button" data-lang="ZH">ZH</button></li>
+            <li><button type="button" data-lang="RU">RU</button></li>
+            <li><button type="button" data-lang="JA">JA</button></li>
+            <li><button type="button" data-lang="TR">TR</button></li>
+          </ul>
+        </div>
+      </nav>
+
+      <!-- تم تحديث أزرار الدخول لتكون روابط لصفحة مستقلة -->
+      <div class="header-right">
+        <div class="auth-toolbar" id="guestToolbar">
+          <a href="/pages/auth.html#login" class="header-btn secondary">Login</a>
+          <a href="/pages/auth.html#register" class="header-btn primary">Register</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Sidebar -->
+    <aside class="desktop-sidebar" aria-label="Bloxio sections">
+      <div class="sidebar-label">Workspace</div>
+      <a data-view="wallet" href="/index">
+        <img src="/assets/icons/wallet.svg" alt="" aria-hidden="true"> Wallet
+      </a>
+      <a data-view="market" href="/pages/market">
+        <img src="/assets/icons/market.svg" alt="" aria-hidden="true"> Market
+      </a>
+      <a data-view="casino" href="/pages/casino">
+        <img src="/assets/icons/casino.svg" alt="" aria-hidden="true"> Casino
+      </a>
+      <a data-view="mining" href="/pages/mining">
+        <img src="/assets/icons/mining.svg" alt="" aria-hidden="true"> Mining
+      </a>
+      <a data-view="mint" href="/pages/mint">
+        <span class="sidebar-glyph" aria-hidden="true"><img src="/assets/icons/mint.svg" alt=""></span> Mint
+      </a>
+    </aside>
+
+    <!-- Main Content (Wallet) -->
+    <main class="app-container" id="app">
+      <section class="view active" id="wallet">
+        
+        <!-- Overview -->
+        <section class="wallet-overview wallet-overview-compact">
+          <div class="wallet-balance-card">
+            <div class="wallet-balance-topline">
+              <span class="wallet-caption">TOTAL WALLET VALUE</span>
+              <span class="wallet-currency-label">EUR</span>
+            </div>
+            <h1><span id="walletTotal">—</span></h1>
+            <div class="wallet-balance-foot">
+              <span id="walletPnL">€0.00</span>
+              <span class="wallet-balance-period">Portfolio</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Quick Actions -->
+        <section class="wallet-action-launcher wallet-action-launcher-compact" aria-label="Wallet quick actions">
+          <div class="wallet-home-actions">
+            <button class="wallet-home-action" data-wallet-open="depositPanel" type="button">
+              <svg class="bxi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5"></path><path d="M5 17v3h14v-3"></path></svg>
+              <span>Receive</span>
+            </button>
+            <button class="wallet-home-action" data-wallet-open="withdrawPanel" type="button">
+              <svg class="bxi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9m0 0 5 5m-5-5-5 5"></path><path d="M5 7V4h14v3"></path></svg>
+              <span>Send</span>
+            </button>
+            <button class="wallet-home-action" data-wallet-home-swap type="button">
+              <svg class="bxi" viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4"></path><path d="M3 11V9a3 3 0 0 1 3-3h15"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v2a3 3 0 0 1-3 3H3"></path></svg>
+              <span>Swap</span>
+            </button>
+            <button class="wallet-home-action" data-wallet-open="transferPanel" type="button">
+              <svg class="bxi" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h13m0 0-4-4m4 4-4 4"></path><path d="M17 17H4m0 0 4 4m-4-4 4-4"></path></svg>
+              <span>Transfer</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Swap Section (Hidden by default) -->
+        <section class="bloxio-swap" id="bloxioSwap" aria-labelledby="bloxioSwapTitle" hidden>
+          <div class="bxs-swap-card">
+            <header class="bxs-swap-header">
+              <div>
+                <span class="bxs-swap-eyebrow">BLOXIO SWAP</span>
+                <h3 id="bloxioSwapTitle"></h3>
+              </div>
+              <span class="bxs-swap-live"><i></i></span>
+            </header>
+            <div class="bxs-swap-grid">
+              <section class="bxs-swap-panel" aria-label="Asset to send">
+                <div class="bxs-swap-panel-head">
+                  <label for="bxsSwapAmount">From</label>
+                  <span>YOU PAY</span>
+                </div>
+                <div class="bxs-swap-entry">
+                  <input id="bxsSwapAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00" autocomplete="off" aria-label="Amount to swap">
+                  <div class="bxs-swap-picker">
+                    <button class="bxs-swap-token" id="bxsFromTrigger" type="button" aria-controls="bxsFromMenu" aria-expanded="false">
+                      <img id="bxsFromIcon" src="/assets/images/coins/bx.png" alt="">
+                      <span>
+                        <strong id="bxsFromSymbol">BX</strong>
+                        <small id="bxsFromName">Bloxio</small>
+                      </span>
+                      <b aria-hidden="true">⌄</b>
+                    </button>
+                    <div class="bxs-swap-menu" id="bxsFromMenu" hidden>
+                      <input class="bxs-swap-search" id="bxsFromSearch" type="search" placeholder="Search..." autocomplete="off" aria-label="Search source assets">
+                      <div class="bxs-swap-options" id="bxsFromOptions" role="listbox"></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="bxs-swap-panel-foot">
+                  <span>Reference value</span>
+                  <strong id="bxsFromUsd">—</strong>
+                </div>
+              </section>
+              <section class="bxs-swap-panel" aria-label="Asset to receive">
+                <div class="bxs-swap-panel-head">
+                  <label for="bxsSwapReceive">To</label>
+                  <span>YOU RECEIVE</span>
+                </div>
+                <div class="bxs-swap-entry">
+                  <input id="bxsSwapReceive" type="text" value="0.00" readonly aria-label="Estimated amount to receive">
+                  <div class="bxs-swap-picker">
+                    <button class="bxs-swap-token" id="bxsToTrigger" type="button" aria-controls="bxsToMenu" aria-expanded="false">
+                      <img id="bxsToIcon" src="/assets/images/coins/xbc.png" alt="">
+                      <span>
+                        <strong id="bxsToSymbol">XBC</strong>
+                        <small id="bxsToName">Bloxio Casino</small>
+                      </span>
+                      <b aria-hidden="true">⌄</b>
+                    </button>
+                    <div class="bxs-swap-menu" id="bxsToMenu" hidden>
+                      <input class="bxs-swap-search" id="bxsToSearch" type="search" placeholder="Search..." autocomplete="off" aria-label="Search destination assets">
+                      <div class="bxs-swap-options" id="bxsToOptions" role="listbox"></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="bxs-swap-panel-foot">
+                  <span>Estimated value</span>
+                  <strong id="bxsToUsd">—</strong>
+                </div>
+              </section>
+            </div>
+            <div class="bxs-swap-reverse-row">
+              <button class="bxs-swap-reverse" id="bxsSwapReverse" type="button" title="Reverse pair" aria-label="Reverse swap direction">⇅</button>
+            </div>
+            <div class="bxs-swap-quote">
+              <div><span>Exchange rate</span><strong id="bxsSwapRate">—</strong></div>
+              <div><span>Trading fee</span><strong>0.30%</strong></div>
+              <div><span>Slippage allowance</span><strong>0.50%</strong></div>
+              <div><span>Total quote adjustment</span><strong id="bxsSwapDeduction">0.7985%</strong></div>
+            </div>
+            <p class="bxs-swap-message" id="bxsSwapMessage" data-state="info" role="status" aria-live="polite"></p>
+            <button class="bxs-swap-execute" id="bxsSwapExecute" type="button" disabled>EXECUTE SWAP</button>
+          </div>
+        </section>
+
+        <!-- Operation Panels (Deposit, Withdraw, Transfer) -->
+        <div class="wallet-panels wallet-operation-layer">
+          <section class="wallet-panel wallet-operation-panel wallet-hidden" id="depositPanel" role="dialog" aria-modal="true" aria-hidden="true">
+            <div class="wallet-panel-head">
+              <div><span class="wallet-operation-eyebrow">WALLET / RECEIVE</span><h4>Receive crypto</h4></div>
+              <button class="wallet-panel-close" data-wallet-close="depositPanel" type="button" aria-label="Close">×</button>
+            </div>
+            <p class="wallet-operation-description">Choose the asset and network to generate your deposit address.</p>
+            <div class="wallet-panel-grid">
+              <div class="wallet-field"><label for="depositAsset">Asset</label><select id="depositAsset"></select></div>
+              <div class="wallet-field"><label for="depositNetwork">Network</label><select id="depositNetwork"></select></div>
+              <button class="btn primary wallet-operation-submit" id="generateDepositBtn" type="button">Generate deposit address</button>
+            </div>
+            <div class="wallet-address-box wallet-hidden" id="wallet-address-box">
+              <div class="wallet-address-top">
+                <div><span class="wallet-address-label">Your deposit address</span><small>Send only the selected asset.</small></div>
+                <button class="btn secondary" id="copyDepositBtn" type="button">Copy</button>
+              </div>
+              <code id="depositAddressText">—</code>
+            </div>
+            <div class="wallet-qr hidden" id="depositQR"></div>
+            <div class="wallet-status hidden" id="depositStatus" role="status"></div>
+          </section>
+
+          <section class="wallet-panel wallet-operation-panel wallet-hidden" id="withdrawPanel" role="dialog" aria-modal="true" aria-hidden="true">
+            <div class="wallet-panel-head">
+              <div><span class="wallet-operation-eyebrow">WALLET / SEND</span><h4>Send crypto</h4></div>
+              <button class="wallet-panel-close" data-wallet-close="withdrawPanel" type="button" aria-label="Close">×</button>
+            </div>
+            <p class="wallet-operation-description">Review the asset, network and destination carefully before sending.</p>
+            <div class="wallet-panel-grid">
+              <div class="wallet-field"><label for="withdrawAsset">Asset</label><select id="withdrawAsset"></select></div>
+              <div class="wallet-field"><label for="withdrawNetwork">Network</label><select id="withdrawNetwork"></select></div>
+              <div class="wallet-field"><label for="withdrawAmount">Amount</label><input class="wallet-input" id="withdrawAmount" type="number" step="any" placeholder="0.00"></div>
+              <div class="wallet-field"><label for="withdrawAddress">Destination address</label><input class="wallet-input" id="withdrawAddress" type="text" placeholder="Enter wallet address"></div>
+              <p class="wallet-field-hint">Transfers to an incompatible network may be irreversible.</p>
+              <button class="btn primary wallet-operation-submit" id="submitWithdrawBtn" type="button">Confirm withdrawal</button>
+            </div>
+            <div class="wallet-status hidden" id="withdrawStatus" role="status"></div>
+          </section>
+
+          <section class="wallet-panel wallet-operation-panel wallet-hidden" id="transferPanel" role="dialog" aria-modal="true" aria-hidden="true">
+            <div class="wallet-panel-head">
+              <div><span class="wallet-operation-eyebrow">WALLET / INTERNAL</span><h4>Internal transfer</h4></div>
+              <button class="wallet-panel-close" data-wallet-close="transferPanel" type="button" aria-label="Close">×</button>
+            </div>
+            <p class="wallet-operation-description">Send assets to another BLOXIO account.</p>
+            <div class="wallet-panel-grid">
+              <div class="wallet-field"><label for="transferAsset">Asset</label><select id="transferAsset"></select></div>
+              <div class="wallet-field"><label for="transferUser">Recipient</label><input class="wallet-input" id="transferUser" type="text" placeholder="Email or UID"></div>
+              <div class="wallet-field"><label for="transferAmount">Amount</label><input class="wallet-input" id="transferAmount" type="number" step="any" placeholder="0.00"></div>
+              <button class="btn primary wallet-operation-submit" id="submitTransferBtn" type="button">Confirm transfer</button>
+            </div>
+            <div class="wallet-status hidden" id="transferStatus" role="status"></div>
+          </section>
+        </div>
+
+        <!-- Assets List -->
+        <section class="wallet-assets">
+          <div class="wallet-assets-head">
+            <h3>Assets</h3>
+            <input class="wallet-input" id="walletAssetSearch" placeholder="Search BTC, ETH, USDT ...">
+          </div>
+          <div class="wallet-filters">
+            <button class="wallet-filter active" id="walletTabMain" type="button">Main</button>
+            <button class="wallet-filter" id="walletTabMarket" type="button">Market</button>
+            <button class="wallet-filter" id="walletTabStable" type="button">Stable</button>
+            <button class="wallet-filter" id="walletTabDefi" type="button">DeFi</button>
+            <button class="wallet-filter" id="walletTabGaming" type="button">Gaming</button>
+            <button class="wallet-filter" id="walletTabAll" type="button">All</button>
+          </div>
+          <div class="wallet-assets-grid" id="walletAssetsContainer"></div>
+        </section>
+
+        <!-- Recent Activity -->
+        <section class="wallet-activity">
+          <div class="wallet-section-head">
+            <h3>Recent Activity</h3>
+            <span>Live</span>
+          </div>
+          <div id="walletTransactions"></div>
+        </section>
+
+        <!-- Analytics -->
+        <section class="wallet-analytics">
+          <div class="wallet-section-head">
+            <h3>Wallet Analytics</h3>
+          </div>
+          <div class="wallet-analytics-grid">
+            <div class="wallet-analytics-card">
+              <span>Asset Allocation</span>
+              <canvas id="walletAllocationChart"></canvas>
+            </div>
+            <div class="wallet-analytics-card">
+              <span>Portfolio Distribution</span>
+              <canvas id="walletDistributionChart"></canvas>
+            </div>
+            <div class="wallet-analytics-card">
+              <span>Activity Score</span>
+              <strong id="walletActivityScore">0</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- Quick Sheet (Mobile) -->
+        <div class="wallet-quick-sheet wallet-hidden" id="walletQuickSheet">
+          <div class="wallet-quick-card">
+            <h4 id="walletQuickAssetName">Asset</h4>
+            <div class="wallet-quick-actions">
+              <button class="btn primary" id="walletQuickDeposit" type="button">Deposit</button>
+              <button class="btn" id="walletQuickWithdraw" type="button">Withdraw</button>
+              <button class="btn" id="walletQuickTransfer" type="button">Transfer</button>
+              <button class="btn secondary" id="walletQuickSwap" type="button">Swap</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Navigation -->
+    <nav class="mobile-nav" aria-label="Primary navigation">
+      <a class="nav-btn" data-view="wallet" href="/index">
+        <img src="/assets/icons/wallet.svg" alt=""><span>Wallet</span>
+      </a>
+      <a class="nav-btn" data-view="market" href="/pages/market">
+        <img src="/assets/icons/market.svg" alt=""><span>Market</span>
+      </a>
+      <a class="nav-btn" data-view="casino" href="/pages/casino">
+        <img src="/assets/icons/casino.svg" alt=""><span>Casino</span>
+      </a>
+      <a class="nav-btn" data-view="mining" href="/pages/mining">
+        <img src="/assets/icons/mining.svg" alt=""><span>Mining</span>
+      </a>
+      <a class="nav-btn" data-view="mint" href="/pages/mint">
+        <img class="bxi" src="/assets/icons/mint.svg" alt=""><span>Mint</span>
+      </a>
+    </nav>
+
+    <!-- تم حذف Auth Overlay بالكامل من هنا -->
+
+    <!-- Footer -->
+    <footer class="legal-footer">
+      <div class="footer-socials">
+        <a href="/terms.html">Terms</a>
+        <a href="/privacy.html">Privacy</a>
+        <a href="/risk.html">Risk</a>
+      </div>
+      <p>© 2026 BLOXIO</p>
+    </footer>
+  </div>
+
+  <!-- Scripts -->
+  <audio id="snd-click" src="/assets/sounds/click.mp3" preload="auto"></audio>
+  <audio id="snd-notification" src="/assets/sounds/notification.mp3" preload="auto"></audio>
+
+  <script src="/vendor/socket.io.min.js"></script>
+  <script src="/core/language.js"></script>
+  <script src="/core/translator.js"></script>
+  <script src="/core/rtl.js"></script>
+  <script src="/bx/auth.js"></script>
+  <script src="/bx/core.js"></script>
+  <script src="/bx/state.js"></script>
+  <script src="/bx/services/api.js"></script>
+  <script src="/bx/services/ws.js"></script>
+  <script src="/bx/pages.js"></script>
+  <script src="/bx/main.js"></script>
+  <script src="/core/auto-i18n.js"></script>
+  <script src="/bx/wallet.js"></script>
+  <script type="module" src="/bx/swap.js"></script>
+</body>
+</html>
