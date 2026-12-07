@@ -1,310 +1,266 @@
 /* =========================================================
-   BLOXIO AUTH — Standalone Minimal Page
+   BLOXIO AUTH — Standalone Minimal Page (Fixed Overlap)
    ========================================================= */
 
 body[data-page="auth"] {
     margin: 0;
     padding: 0;
-    background-color: var(--bx-color-bg, #0B1210);
-    color: var(--bx-color-text, #FFFFFF);
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--bx-color-bg, #061A17);
+    color: #FFFFFF;
+    font-family: 'Inter', system-ui, sans-serif;
     min-height: 100vh;
     display: flex;
-    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     overflow-x: hidden;
 }
 
-/* 1. الخلفية (Background Effects) */
-.auth-bg-layer {
+/* 1. الخلفية */
+.auth-bg {
     position: fixed;
     inset: 0;
-    background: radial-gradient(circle at 15% 50%, rgba(8, 116, 123, 0.15), transparent 50%),
-                radial-gradient(circle at 85% 30%, rgba(184, 245, 106, 0.08), transparent 50%);
+    background: radial-gradient(circle at 50% 50%, rgba(13, 146, 144, 0.3), transparent 60%);
     z-index: -1;
-    pointer-events: none;
 }
-
-.auth-grid-overlay {
+.auth-glow {
     position: fixed;
     inset: 0;
-    background-image: linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-                      linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-    background-size: 40px 40px;
+    background: radial-gradient(circle at 10% 10%, rgba(184, 245, 106, 0.1), transparent 40%);
     z-index: -1;
-    pointer-events: none;
-    mask-image: radial-gradient(circle at center, black, transparent 80%);
-    -webkit-mask-image: radial-gradient(circle at center, black, transparent 80%);
 }
 
-/* 2. الحاوية الرئيسية (Container) */
-.auth-container {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
+/* 2. الحاوية الرئيسية */
+.auth-wrapper {
+    width: 100%;
+    max-width: 420px;
     padding: 24px;
-    width: 100%;
-    max-width: 440px;
-    margin: 0 auto;
-    position: relative;
+    box-sizing: border-box;
 }
 
-/* 3. الرأس (Header) */
+/* 3. الرأس */
 .auth-header {
-    width: 100%;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 32px;
+    margin-bottom: 24px;
 }
-
 .auth-brand {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     text-decoration: none;
-}
-
-.auth-logo {
-    width: 32px;
-    height: 32px;
-    object-fit: contain;
-}
-
-.auth-brand-text {
-    font-size: 20px;
-    font-weight: 800;
-    color: var(--bx-color-text);
-    letter-spacing: 0.05em;
-}
-
-.auth-close-btn {
-    color: #91A49A;
-    transition: color 0.2s;
-}
-
-.auth-close-btn:hover {
     color: #FFF;
+    font-weight: 800;
+    font-size: 18px;
+}
+.auth-logo {
+    width: 28px;
+    height: 28px;
+}
+.auth-close {
+    color: #91A49A;
 }
 
-/* 4. البطاقة (Auth Card) */
+/* 4. البطاقة */
 .auth-card {
-    width: 100%;
-    background: rgba(16, 32, 26, 0.6);
+    background: rgba(16, 32, 26, 0.7);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 20px;
-    padding: 32px;
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+    overflow: hidden; /* يمنع خروج أي عنصر */
 }
 
-/* 5. التبويبات (Tabs) */
+/* 5. التبويبات */
 .auth-tabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    background: rgba(0, 0, 0, 0.2);
     padding: 6px;
-    border-radius: 12px;
-    margin-bottom: 24px;
+    background: rgba(0, 0, 0, 0.2);
 }
-
 .auth-tab {
     background: transparent;
     border: none;
     color: #91A49A;
-    padding: 10px;
+    padding: 12px;
     font-size: 14px;
     font-weight: 600;
-    border-radius: 8px;
     cursor: pointer;
-    transition: all 0.3s ease;
+    border-radius: 8px;
+    transition: 0.2s;
 }
-
 .auth-tab.active {
     background: var(--bx-color-accent, #B8F56A);
-    color: #0B1210;
-    box-shadow: 0 4px 12px rgba(184, 245, 106, 0.2);
+    color: #061A17;
 }
 
-/* 6. الحقول (Forms & Inputs) */
+/* 6. محتوى البطاقة */
+.auth-body {
+    padding: 24px;
+}
+
+/* 7. النماذج */
 .auth-form {
     display: none;
     flex-direction: column;
     gap: 16px;
 }
-
 .auth-form.active {
     display: flex;
-    animation: fadeIn 0.3s ease;
 }
 
-.input-group {
+.form-group {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    position: relative;
 }
-
-.input-group label {
+.form-group label {
     font-size: 12px;
-    font-weight: 600;
     color: #91A49A;
 }
-
-.input-group input {
+.form-group input {
     width: 100%;
+    box-sizing: border-box;
     background: rgba(0, 0, 0, 0.2);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    padding: 14px 16px;
+    padding: 14px;
     border-radius: 10px;
     color: #FFF;
     font-size: 14px;
     outline: none;
-    transition: border-color 0.2s;
-    box-sizing: border-box;
 }
-
-.input-group input:focus {
+.form-group input:focus {
     border-color: var(--bx-color-accent, #B8F56A);
 }
 
-.forgot-password {
-    position: absolute;
-    right: 0;
-    top: 0;
-    font-size: 11px;
+.form-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+}
+.checkbox-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #91A49A;
+    cursor: pointer;
+}
+.text-link {
     color: var(--bx-color-accent, #B8F56A);
     text-decoration: none;
 }
 
-/* 7. الأزرار (Buttons) */
+/* 8. الأزرار */
 .btn-primary {
     background: var(--bx-color-accent, #B8F56A);
-    color: #0B1210;
+    color: #061A17;
     border: none;
     padding: 16px;
     border-radius: 10px;
     font-size: 15px;
     font-weight: 700;
     cursor: pointer;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 8px;
-    transition: transform 0.2s, background 0.2s;
-    margin-top: 8px;
+    transition: 0.2s;
 }
-
 .btn-primary:hover {
     background: #c9ff7a;
-    transform: translateY(-1px);
 }
 
-/* 8. الفاصل (Divider) */
+/* 9. الفاصل */
 .auth-divider {
-    display: flex;
-    align-items: center;
     text-align: center;
     margin: 24px 0;
-    color: #91A49A;
     font-size: 12px;
+    color: #91A49A;
+    position: relative;
 }
-
-.auth-divider::before,
-.auth-divider::after {
-    content: '';
-    flex: 1;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-
 .auth-divider span {
-    padding: 0 12px;
+    background: #10201A; /* لون مطابق للبطاقة */
+    padding: 0 10px;
+    position: relative;
+    z-index: 1;
+}
+.auth-divider::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.1);
+    z-index: 0;
 }
 
-/* 9. تسجيل الدخول الاجتماعي (Social Logins) */
-.social-logins {
+/* 10. التسجيل الاجتماعي */
+.social-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: 1fr 1fr;
     gap: 12px;
-    margin-bottom: 16px;
 }
-
-.btn-social {
+.social-btn {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #FFF;
     padding: 12px;
     border-radius: 10px;
-    color: #FFF;
+    cursor: pointer;
     font-size: 13px;
     font-weight: 600;
-    cursor: pointer;
-    transition: background 0.2s;
 }
-
-.btn-social:hover {
+.social-btn svg {
+    width: 18px;
+    height: 18px;
+}
+.social-btn:hover {
     background: rgba(255, 255, 255, 0.1);
 }
 
-.btn-social svg {
-    width: 18px;
-    height: 18px;
-}
-
-/* 10. الخيارات المتقدمة (Advanced) */
-.advanced-logins {
-    display: flex;
-    flex-direction: column;
+/* 11. الخيارات المتقدمة */
+.advanced-grid {
+    display: grid;
+    grid-template-columns: 1fr;
     gap: 10px;
+    margin-top: 12px;
 }
-
-.btn-advanced {
+.adv-btn {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
+    gap: 8px;
     background: transparent;
     border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #91A49A;
     padding: 12px;
     border-radius: 10px;
-    color: #91A49A;
+    cursor: pointer;
     font-size: 13px;
     font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s;
 }
-
-.btn-advanced:hover {
+.adv-btn:hover {
     color: #FFF;
     border-color: rgba(255, 255, 255, 0.3);
 }
-
-.btn-advanced svg {
+.adv-btn svg {
     width: 18px;
     height: 18px;
 }
 
-/* 11. التذييل (Footer) */
-.auth-footer {
-    margin-top: 24px;
-    text-align: center;
-    font-size: 11px;
+/* 12. الحقوق */
+.auth-legal {
+    font-size: 10px;
     color: #91A49A;
-    line-height: 1.5;
+    text-align: center;
+    margin-top: 24px;
+    line-height: 1.4;
 }
 
-.auth-footer a {
-    color: var(--bx-color-accent, #B8F56A);
-    text-decoration: none;
-}
-
-/* 12. الرسائل والأخطاء (Messages) */
+/* 13. الرسائل */
 .auth-message {
     display: none;
     padding: 12px;
@@ -313,42 +269,9 @@ body[data-page="auth"] {
     margin-bottom: 16px;
     text-align: center;
 }
-
 .auth-message.error {
     display: block;
     background: rgba(246, 70, 93, 0.1);
     color: #F6465D;
     border: 1px solid rgba(246, 70, 93, 0.2);
-}
-
-.auth-message.success {
-    display: block;
-    background: rgba(163, 230, 53, 0.1);
-    color: #A3E635;
-    border: 1px solid rgba(163, 230, 53, 0.2);
-}
-
-/* 13. الرسوم المتحركة (Animations) */
-@keyframes fadeIn {
-    from { opacity: 0; transform: translateY(5px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-.spinner {
-    animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-    100% { transform: rotate(360deg); }
-}
-
-.hidden {
-    display: none !important;
-}
-
-/* 14. التجاوب (Responsive) */
-@media (max-width: 480px) {
-    .auth-card { padding: 24px; }
-    .social-logins { grid-template-columns: 1fr; }
-    .auth-container { padding: 16px; }
-  }
+   }
