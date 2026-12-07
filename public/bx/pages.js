@@ -23,14 +23,16 @@
       "/assets/css/core/responsive.css"
     ],
     branding: {
-      logo: "/assets/images/branding/logo.png",
-      wordmark: "/assets/images/branding/bloxio.png"
+      logo: "/assets/images/branding/logo.svg",
+      wordmark: "/assets/images/branding/bloxio.svg"
     },
     manifest: "/manifest.json"
   };
 
   const sharedRuntime = {
     scripts: [
+      "/vendor/chart.bloxio.js",
+      "/vendor/chart.games.js",
       "/vendor/socket.io.min.js",
       "/core/language.js",
       "/core/translator.js",
