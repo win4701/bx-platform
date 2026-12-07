@@ -1,0 +1,708 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BLOXIO | Rewards</title>
+  <meta name="theme-color" content="#0a0f0d">
+  <meta name="description" content="Manage your BLOXIO rewards and reward history.">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/assets/images/branding/logo.svg">
+  <link rel="stylesheet" href="/assets/css/core/variables.css">
+  <link rel="stylesheet" href="/assets/css/core/base.css">
+  <link rel="stylesheet" href="/assets/css/core/components.css">
+  <link rel="stylesheet" href="/assets/css/core/responsive.css">
+
+  <style>
+    .reward-page {
+      width: 100%;
+      max-width: 1250px;
+      margin: 0 auto;
+      padding: 24px 20px 36px;
+    }
+
+    .reward-heading {
+      margin-bottom: 22px;
+    }
+
+    .reward-heading h1 {
+      margin: 0;
+      font-size: clamp(1.4rem, 3vw, 2rem);
+    }
+
+    .reward-heading p {
+      margin: 7px 0 0;
+      color: var(--text-metadata);
+      font-size: .88rem;
+    }
+
+    .reward-hero {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      overflow: hidden;
+      min-height: 220px;
+      padding: 28px;
+      border: 1px solid var(--gold-border, rgba(217,180,59,.24));
+      border-radius: var(--radius-xl);
+      background: radial-gradient(circle at 15% 20%, rgba(217,180,59,.12), transparent 45%), var(--bg-card);
+      box-shadow: var(--shadow-deep);
+    }
+
+    .reward-hero-copy {
+      position: relative;
+      z-index: 1;
+      max-width: 650px;
+    }
+
+    .reward-kicker {
+      color: var(--gold, #d9b43b);
+      font-size: .72rem;
+      font-weight: 800;
+      letter-spacing: .12em;
+    }
+
+    .reward-hero h2 {
+      margin: 12px 0;
+      font-size: clamp(1.5rem, 3vw, 2.25rem);
+    }
+
+    .reward-hero p {
+      max-width: 580px;
+      margin: 0;
+      color: var(--text-metadata);
+      font-size: .88rem;
+      line-height: 1.7;
+    }
+
+    .reward-total {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 22px;
+    }
+
+    .reward-total strong {
+      font-size: 1.5rem;
+      color: var(--gold, #d9b43b);
+    }
+
+    .reward-total span {
+      color: var(--text-metadata);
+      font-size: .78rem;
+    }
+
+    .reward-hero-art {
+      display: grid;
+      width: 150px;
+      height: 150px;
+      flex-shrink: 0;
+      place-items: center;
+    }
+
+    .reward-hero-art img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .reward-stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin: 20px 0;
+    }
+
+    .reward-stat,
+    .reward-asset {
+      min-width: 0;
+      padding: 18px;
+      border: 1px solid var(--gold-border, rgba(217,180,59,.2));
+      border-radius: var(--radius-lg);
+      background: var(--bg-card);
+    }
+
+    .reward-stat span,
+    .reward-asset small {
+      display: block;
+      color: var(--text-metadata);
+      font-size: .76rem;
+    }
+
+    .reward-stat strong {
+      display: block;
+      margin-top: 10px;
+      font-size: 1.25rem;
+      overflow-wrap: anywhere;
+    }
+
+    .reward-section {
+      margin-top: 22px;
+      padding: 20px;
+      border: 1px solid var(--gold-border, rgba(217,180,59,.2));
+      border-radius: var(--radius-lg);
+      background: var(--bg-card);
+    }
+
+    .reward-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .reward-section-head h3 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .reward-section-head > span {
+      color: var(--text-metadata);
+      font-size: .74rem;
+      text-align: right;
+    }
+
+    .reward-feature {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      overflow: hidden;
+      padding: 18px;
+      border: 1px solid rgba(217,180,59,.16);
+      border-radius: var(--radius-md);
+      background: rgba(255,255,255,.025);
+    }
+
+    .reward-feature h4 {
+      margin: 0 0 8px;
+      font-size: 1.1rem;
+    }
+
+    .reward-feature p {
+      max-width: 620px;
+      margin: 0;
+      color: var(--text-metadata);
+      font-size: .82rem;
+      line-height: 1.65;
+    }
+
+    .reward-feature-art {
+      width: 100px;
+      height: 100px;
+      flex-shrink: 0;
+    }
+
+    .reward-feature-art img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .reward-allocation {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .reward-asset-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      font-size: .85rem;
+      font-weight: 800;
+    }
+
+    .reward-asset-label i {
+      display: grid;
+      width: 28px;
+      height: 28px;
+      place-items: center;
+      border-radius: 50%;
+      background: rgba(217,180,59,.12);
+      color: var(--gold, #d9b43b);
+      font-size: .8rem;
+      font-style: normal;
+    }
+
+    .reward-asset > strong {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 1.25rem;
+    }
+
+    .reward-eligibility {
+      margin-top: 20px;
+      padding: 16px 18px;
+      border: 1px solid var(--gold-border, rgba(217,180,59,.2));
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+    }
+
+    .reward-eligibility summary {
+      cursor: pointer;
+      font-size: .86rem;
+      font-weight: 700;
+    }
+
+    .reward-eligibility ul {
+      display: grid;
+      gap: 10px;
+      margin: 16px 0 0;
+      padding-inline-start: 20px;
+      color: var(--text-metadata);
+      font-size: .8rem;
+      line-height: 1.6;
+    }
+
+    .reward-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: var(--radius-md);
+    }
+
+    .reward-table {
+      width: 100%;
+      min-width: 600px;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    .reward-table th,
+    .reward-table td {
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      font-size: .8rem;
+    }
+
+    .reward-table th {
+      color: var(--text-metadata);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .reward-table td {
+      color: inherit;
+    }
+
+    .reward-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .reward-empty {
+      padding: 28px 12px;
+      color: var(--text-metadata);
+      text-align: center;
+    }
+
+    .reward-empty-icon {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--gold, #d9b43b);
+      font-size: 1.4rem;
+    }
+
+    .reward-note {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border: 1px solid rgba(0,224,255,.15);
+      border-radius: var(--radius-md);
+      background: rgba(217,180,59,.035);
+      color: var(--text-metadata);
+      font-size: .78rem;
+      line-height: 1.7;
+    }
+
+    @media (max-width: 760px) {
+      .reward-page {
+        padding: 18px 14px 30px;
+      }
+
+      .reward-hero {
+        min-height: 0;
+        padding: 20px;
+      }
+
+      .reward-hero-art {
+        width: 100px;
+        height: 100px;
+      }
+
+      .reward-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .reward-allocation {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .reward-hero {
+        align-items: flex-start;
+      }
+
+      .reward-hero-art {
+        width: 70px;
+        height: 70px;
+      }
+
+      .reward-section {
+        padding: 15px;
+      }
+
+      .reward-section-head {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .reward-section-head > span {
+        text-align: left;
+      }
+
+      .reward-feature {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .reward-feature-art {
+        align-self: flex-end;
+        width: 76px;
+        height: 76px;
+      }
+    }
+
+    @media (max-width: 340px) {
+      .reward-stats {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body class="app-ready" data-motion="on" data-page="reward" data-sound="on" data-theme="dark" data-ui="enterprise">
+  <div aria-hidden="true" class="hidden" id="globalLoader">
+    <div class="loader-ring"></div>
+    <h1 class="loader-title">BLOXIO</h1>
+    <div class="loader-progress">
+      <div class="loader-progress-fill" id="loaderProgress"></div>
+    </div>
+  </div>
+
+  <div class="bg-layer"></div>
+  <div class="grid-overlay"></div>
+  <div class="ambient-glow"></div>
+
+  <div id="app-shell">
+    <header class="app-header enterprise-header">
+  <div class="header-left">
+    <a class="enterprise-brand" href="/index.html" aria-label="BLOXIO Home">
+      <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
+      <img class="brand-text-img" src="/assets/images/branding/bloxio.svg" alt="BLOXIO">
+    </a>
+    <div class="system-status" id="systemStatus">
+      <span class="status-dot" aria-hidden="true"></span>
+      <div class="status-meta">
+        <strong>SYSTEM ONLINE</strong>
+        <small id="networkLatency">Connecting...</small>
+      </div>
+    </div>
+  </div>
+
+  <nav class="header-center" aria-label="Global controls">
+    <div class="header-more-menu-wrap">
+      <details class="header-more-menu" id="headerMoreMenu">
+        <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
+          <span>More</span>
+        </summary>
+        <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
+          <a href="/pages/trade.html" data-view="trade">
+            <img src="/assets/icons/trade.svg" alt="" aria-hidden="true">
+            <span>Trade</span>
+          </a>
+          <a href="/pages/ia.html" data-view="ia">
+            <img src="/assets/icons/ai.svg" alt="" aria-hidden="true">
+            <span>IA</span>
+          </a>
+          <a href="/pages/airdrop.html" data-view="airdrop">
+            <img src="/assets/icons/airdrop.svg" alt="" aria-hidden="true">
+            <span>Airdrop</span>
+          </a>
+          <a href="/pages/mint.html" data-view="mint">
+            <img src="/assets/icons/mint.svg" alt="" aria-hidden="true">
+            <span>Mint</span>
+          </a>
+          <a href="/pages/p2p.html" data-view="p2p">
+            <img src="/assets/icons/p2p.svg" alt="" aria-hidden="true">
+            <span>P2P</span>
+          </a>
+          <a href="/pages/settings.html" data-view="settings">
+            <img src="/assets/icons/settings.svg" alt="" aria-hidden="true">
+            <span>Settings</span>
+          </a>
+          <a href="/pages/profile.html" data-view="profile">
+            <img src="/assets/icons/profile.svg" alt="" aria-hidden="true">
+            <span>Profile</span>
+          </a>
+          <a href="/pages/reward.html" data-view="reward">
+            <img src="/assets/icons/rewards.svg" alt="" aria-hidden="true">
+            <span>Rewards</span>
+          </a>
+
+          <div class="user-toolbar hidden" id="userToolbar">
+            <button class="user-trigger" id="userMenuTrigger" type="button"
+                    aria-controls="userDropdown" aria-expanded="false">
+              <span id="vipTier">Account</span>
+              <span class="account-caret" aria-hidden="true">⌄</span>
+            </button>
+            <ul class="user-dropdown" id="userDropdown">
+              <li><a href="/pages/settings.html">Security &amp; Settings</a></li>
+              <li><button id="logoutBtn" type="button">Logout</button></li>
+            </ul>
+          </div>
+        </nav>
+      </details>
+    </div>
+
+    <div class="locale-box">
+      <button class="locale-trigger" id="localeTrigger" type="button"
+              aria-controls="localeMenu" aria-expanded="false">
+        <span id="currentLocale">EN</span>
+      </button>
+      <ul class="locale-menu" id="localeMenu">
+        <li><button type="button" data-lang="EN">EN</button></li>
+        <li><button type="button" data-lang="AR">AR</button></li>
+        <li><button type="button" data-lang="FR">FR</button></li>
+        <li><button type="button" data-lang="ES">ES</button></li>
+        <li><button type="button" data-lang="DE">DE</button></li>
+        <li><button type="button" data-lang="ZH">ZH</button></li>
+        <li><button type="button" data-lang="RU">RU</button></li>
+        <li><button type="button" data-lang="JA">JA</button></li>
+        <li><button type="button" data-lang="TR">TR</button></li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="header-right">
+    <div class="auth-toolbar" id="guestToolbar">
+      <a class="header-btn secondary" href="/pages/auth.html#login">Login</a>
+      <a class="header-btn primary" href="/pages/auth.html#register">Register</a>
+    </div>
+  </div>
+</header>
+
+    <aside class="desktop-sidebar" aria-label="BLOXIO sections">
+      <div class="sidebar-label">Workspace</div>
+
+      <a data-view="wallet" href="/index.html">
+        <img src="/assets/icons/home.svg" alt="">
+        Wallet
+      </a>
+      <a data-view="market" href="/pages/market.html">
+        <img src="/assets/icons/chart-line-up.svg" alt="">
+        Market
+      </a>
+      <a data-view="casino" href="/pages/casino.html">
+        <img src="/assets/icons/casino.svg" alt="">
+        Casino
+      </a>
+      <a data-view="mining" href="/pages/mining.html">
+        <img src="/assets/icons/mining.svg" alt="">
+        Mining
+      </a>
+      <a data-view="mint" href="/pages/mint.html">
+        <img src="/assets/icons/mint.svg" alt="">
+        Mint
+      </a>
+    </aside>
+
+    <main class="app-container" id="app">
+      <section class="reward-page">
+        <div class="reward-heading">
+          <h1>Rewards Center</h1>
+          <p>Explore and manage your BLOXIO rewards.</p>
+        </div>
+
+        <section class="reward-hero">
+          <div class="reward-hero-copy">
+            <div class="reward-kicker">BLOXIO REWARD PROGRAM</div>
+            <h2>Make every move count.</h2>
+            <p>Explore weekly rewards, follow your progress and take part in BLOXIO campaigns built around eligible platform activity.</p>
+            <div class="reward-total">
+              <strong id="rewardAvailableTotal">—</strong>
+              <span>Available rewards</span>
+            </div>
+          </div>
+
+          <div class="reward-hero-art" aria-hidden="true">
+            <img src="/assets/images/commodities/gold.png" alt="" loading="lazy">
+          </div>
+        </section>
+
+        <section class="reward-stats" aria-label="Reward statistics">
+          <div class="reward-stat">
+            <span>Available Rewards</span>
+            <strong id="rewardAvailableCount">—</strong>
+          </div>
+          <div class="reward-stat">
+            <span>Claimed Rewards</span>
+            <strong id="rewardClaimedCount">—</strong>
+          </div>
+          <div class="reward-stat">
+            <span>Pending Rewards</span>
+            <strong id="rewardPendingCount">—</strong>
+          </div>
+          <div class="reward-stat">
+            <span>Total Reward Value</span>
+            <strong id="rewardTotalValue">—</strong>
+          </div>
+        </section>
+
+        <details class="reward-eligibility">
+          <summary>Eligibility &amp; reward rules</summary>
+          <ul>
+            <li>Account must pass BLOXIO identity and security checks.</li>
+            <li>Only eligible completed activities count.</li>
+            <li>Weekly participation must span at least four different days.</li>
+            <li>One eligible account may claim once per reward cycle.</li>
+            <li>Automated, duplicate or abusive activity may be disqualified.</li>
+            <li>Unusual activity may place a reward on hold for review.</li>
+          </ul>
+        </details>
+
+        <section class="reward-section" aria-labelledby="campaignTitle">
+          <div class="reward-section-head">
+            <h3 id="campaignTitle">Weekly competition</h3>
+            <span>Recurring campaign</span>
+          </div>
+
+          <div class="reward-feature">
+            <div>
+              <h4>Compete. Climb. Earn.</h4>
+              <p>Join eligible platform activities, build your score and follow your position when the competition service is connected.</p>
+            </div>
+            <div class="reward-feature-art" aria-hidden="true">
+              <img src="/assets/images/casino/wheel.webp" alt="" loading="lazy">
+            </div>
+          </div>
+        </section>
+
+        <section class="reward-section" aria-labelledby="weeklyRewardTitle">
+          <div class="reward-section-head">
+            <h3 id="weeklyRewardTitle">Weekly reward pool</h3>
+            <span>Planned weekly allocation · 30,000 units</span>
+          </div>
+
+          <div class="reward-allocation">
+            <article class="reward-asset">
+              <div class="reward-asset-label"><i>S</i> STR</div>
+              <strong>10,000</strong>
+              <small>Weekly allocation</small>
+            </article>
+            <article class="reward-asset">
+              <div class="reward-asset-label"><i>X</i> XBC</div>
+              <strong>10,000</strong>
+              <small>Weekly allocation</small>
+            </article>
+            <article class="reward-asset">
+              <div class="reward-asset-label"><i>E</i> EUBX</div>
+              <strong>10,000</strong>
+              <small>Weekly allocation</small>
+            </article>
+          </div>
+        </section>
+
+        <section class="reward-section" aria-labelledby="rewardHistoryTitle">
+          <div class="reward-section-head">
+            <h3 id="rewardHistoryTitle">Reward History</h3>
+            <span id="rewardHistoryCount">0 Records</span>
+          </div>
+
+          <div class="reward-table-wrap">
+            <table class="reward-table">
+              <thead>
+                <tr>
+                  <th scope="col">Reward</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Amount</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="rewardHistoryBody">
+                <tr>
+                  <td colspan="5">
+                    <div class="reward-empty">
+                      <span class="reward-empty-icon" aria-hidden="true">✧</span>
+                      No reward records available.
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="reward-note">
+          Weekly figures represent the planned campaign allocation, not a personal balance or guaranteed payout. Eligibility, final results and token credits must be confirmed by authenticated BLOXIO services.
+        </div>
+      </section>
+    </main>
+
+    <nav class="mobile-nav" aria-label="Primary navigation">
+      <a class="nav-btn" data-view="wallet" href="/index.html">
+        <img src="/assets/icons/home.svg" alt="">
+        <span>Wallet</span>
+      </a>
+      <a class="nav-btn" data-view="market" href="/pages/market.html">
+        <img src="/assets/icons/chart-line-up.svg" alt="">
+        <span>Market</span>
+      </a>
+      <a class="nav-btn" data-view="casino" href="/pages/casino.html">
+        <img src="/assets/icons/casino.svg" alt="">
+        <span>Casino</span>
+      </a>
+      <a class="nav-btn" data-view="mining" href="/pages/mining.html">
+        <img src="/assets/icons/mining.svg" alt="">
+        <span>Mining</span>
+      </a>
+      <a class="nav-btn" data-view="mint" href="/pages/mint.html">
+        <img src="/assets/icons/mint.svg" alt="">
+        <span>Mint</span>
+      </a>
+    </nav>
+
+    <footer class="legal-footer">
+      <div class="footer-socials">
+        <a href="/terms.html">Terms</a>
+        <a href="/privacy.html">Privacy</a>
+        <a href="/risk.html">Risk</a>
+      </div>
+      <p>© 2026 BLOXIO</p>
+    </footer>
+  </div>
+
+  <audio id="snd-click" preload="none" src="/assets/sounds/click.mp3"></audio>
+  <audio id="snd-success" preload="none" src="/assets/sounds/success.mp3"></audio>
+  <audio id="snd-notification" preload="none" src="/assets/sounds/notification.mp3"></audio>
+
+  <script src="/vendor/socket.io.min.js"></script>
+  <script src="/core/language.js"></script>
+  <script src="/core/translator.js"></script>
+  <script src="/core/rtl.js"></script>
+  <script src="/bx/auth.js"></script>
+  <script src="/bx/core.js"></script>
+  <script src="/bx/state.js"></script>
+  <script src="/bx/services/api.js"></script>
+  <script src="/bx/services/ws.js"></script>
+  <script src="/bx/pages.js"></script>
+  <script src="/bx/main.js"></script>
+  <script src="/core/auto-i18n.js"></script>
+</body>
+</html>

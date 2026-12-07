@@ -1,0 +1,324 @@
+
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BLOXIO | More</title>
+<meta name="theme-color" content="#061A17">
+<meta name="description" content="BLOXIO Wallet • Market • Mining • Casino • Airdrop • Mint">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bloxio">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/assets/images/branding/logo.svg">
+<link rel="stylesheet" href="/assets/css/core/variables.css">
+<link rel="stylesheet" href="/assets/css/core/base.css">
+<link rel="stylesheet" href="/assets/css/core/components.css">
+<link rel="stylesheet" href="/assets/css/core/responsive.css">
+</head>
+
+<body data-page="more" data-motion="on" data-sound="on" data-theme="dark" data-ui="enterprise">
+<div class="bg-layer"></div>
+<div class="grid-overlay"></div>
+<div class="ambient-glow"></div>
+
+<div id="app-shell">
+
+<header class="app-header enterprise-header">
+  <div class="header-left">
+    <a class="enterprise-brand" href="/index.html" aria-label="BLOXIO Home">
+      <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
+      <img class="brand-text-img" src="/assets/images/branding/bloxio.svg" alt="BLOXIO">
+    </a>
+    <div class="system-status" id="systemStatus">
+      <span class="status-dot" aria-hidden="true"></span>
+      <div class="status-meta">
+        <strong>SYSTEM ONLINE</strong>
+        <small id="networkLatency">Connecting...</small>
+      </div>
+    </div>
+  </div>
+
+  <nav class="header-center" aria-label="Global controls">
+    <div class="header-more-menu-wrap">
+      <details class="header-more-menu" id="headerMoreMenu">
+        <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
+          <span>More</span>
+        </summary>
+        <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
+          <a href="/pages/trade.html" data-view="trade">
+            <img src="/assets/icons/chart-line-up.svg" alt="" aria-hidden="true">
+            <span>Trade</span>
+          </a>
+          <a href="/pages/ia.html" data-view="ia">
+            <img src="/assets/icons/ia.svg" alt="" aria-hidden="true">
+            <span>IA</span>
+          </a>
+          <a href="/pages/airdrop.html" data-view="airdrop">
+            <img src="/assets/icons/airdrop.svg" alt="" aria-hidden="true">
+            <span>Airdrop</span>
+          </a>
+          <a href="/pages/mint.html" data-view="mint">
+            <img src="/assets/icons/mint.svg" alt="" aria-hidden="true">
+            <span>Mint</span>
+          </a>
+          <a href="/pages/p2p.html" data-view="p2p">
+            <img src="/assets/icons/checkout.svg" alt="" aria-hidden="true">
+            <span>P2P</span>
+          </a>
+          <a href="/pages/settings.html" data-view="settings">
+            <img src="/assets/icons/settings.svg" alt="" aria-hidden="true">
+            <span>Settings</span>
+          </a>
+          <a href="/pages/profile.html" data-view="profile">
+            <img src="/assets/icons/profile.svg" alt="" aria-hidden="true">
+            <span>Profile</span>
+          </a>
+          <a href="/pages/reward.html" data-view="reward">
+            <img src="/assets/icons/reward%20.svg" alt="" aria-hidden="true">
+            <span>Rewards</span>
+          </a>
+
+          <div class="user-toolbar hidden" id="userToolbar">
+            <button class="user-trigger" id="userMenuTrigger" type="button"
+                    aria-controls="userDropdown" aria-expanded="false">
+              <span id="vipTier">Account</span>
+              <span class="account-caret" aria-hidden="true">⌄</span>
+            </button>
+            <ul class="user-dropdown" id="userDropdown">
+              <li><a href="/pages/settings.html">Security &amp; Settings</a></li>
+              <li><button id="logoutBtn" type="button">Logout</button></li>
+            </ul>
+          </div>
+        </nav>
+      </details>
+    </div>
+
+    <div class="locale-box">
+      <button class="locale-trigger" id="localeTrigger" type="button"
+              aria-controls="localeMenu" aria-expanded="false">
+        <span id="currentLocale">EN</span>
+      </button>
+      <ul class="locale-menu" id="localeMenu">
+        <li><button type="button" data-lang="EN">EN</button></li>
+        <li><button type="button" data-lang="AR">AR</button></li>
+        <li><button type="button" data-lang="FR">FR</button></li>
+        <li><button type="button" data-lang="ES">ES</button></li>
+        <li><button type="button" data-lang="DE">DE</button></li>
+        <li><button type="button" data-lang="ZH">ZH</button></li>
+        <li><button type="button" data-lang="RU">RU</button></li>
+        <li><button type="button" data-lang="JA">JA</button></li>
+        <li><button type="button" data-lang="TR">TR</button></li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="header-right">
+    <div class="auth-toolbar" id="guestToolbar">
+      <a class="header-btn secondary" href="/pages/auth.html#login">Login</a>
+      <a class="header-btn primary" href="/pages/auth.html#register">Register</a>
+    </div>
+  </div>
+</header>
+
+<aside class="desktop-sidebar" aria-label="Bloxio sections">
+<div class="sidebar-label">Workspace</div>
+
+<a href="/index.html" data-view="wallet">
+<img class="sidebar-glyph" src="/assets/icons/home.svg" alt="" aria-hidden="true">
+Wallet
+</a>
+
+<a href="/pages/market.html" data-view="market">
+<img class="sidebar-glyph" src="/assets/icons/chart-histogram.svg" alt="" aria-hidden="true">
+Market
+</a>
+
+<a href="/pages/casino.html" data-view="casino">
+<img class="sidebar-glyph" src="/assets/icons/casino.svg" alt="" aria-hidden="true">
+Casino
+</a>
+
+<a href="/pages/mining.html" data-view="mining">
+<img class="sidebar-glyph" src="/assets/icons/mining.svg" alt="" aria-hidden="true">
+Mining
+</a>
+
+<a href="/pages/mint.html" data-view="mint">
+<img class="sidebar-glyph" src="/assets/icons/mint.svg" alt="" aria-hidden="true">
+Mint
+</a>
+</aside>
+
+<main class="app-container" id="app">
+<section class="view active more-page" id="more" aria-labelledby="moreTitle">
+
+<div class="bx-page-intro">
+<div>
+<h1 id="moreTitle">More</h1>
+<p>Explore BLOXIO services and account tools.</p>
+</div>
+</div>
+
+<div class="bx-more-grid" id="moreServicesGrid" aria-label="BLOXIO services">
+
+<a class="card bx-more-link bx-more-trade-link" href="/pages/trade.html" aria-label="Open Trade terminal">
+<img class="bx-more-icon" src="/assets/icons/chart-line-up.svg" alt="" aria-hidden="true">
+<span class="bx-more-content">
+<strong>Trade</strong>
+<small>Spot orders, order book and trading history</small>
+</span>
+</a>
+
+<a class="card bx-more-link" href="/pages/ia.html" data-view="ia">
+<img class="bx-more-icon" src="/assets/icons/intelligence.svg" alt="" aria-hidden="true">
+<span class="bx-more-content">
+<strong>IA</strong>
+<small>Intelligent workspace and platform guidance</small>
+</span>
+</a>
+
+<a class="card bx-more-link" href="/index.html" data-view="wallet">
+<img class="bx-more-icon" src="/assets/icons/home.svg" alt="" aria-hidden="true">
+<span class="bx-more-content">
+<strong>Wallet</strong>
+<small>Balances, assets and transactions</small>
+</span>
+</a>
+
+<a class="card bx-more-link" href="/pages/market.html" data-view="market">
+<img class="bx-more-icon" src="/assets/icons/chart-histogram.svg" alt="" aria-hidden="true">
+<span class="bx-more-content">
+<strong>Market</strong>
+<small>Markets and digital assets</small>
+</span>
+</a>
+
+<a class="card bx-more-link" href="/pages/casino.html" data-view="casino">
+<img class="bx-more-icon" src="/assets/icons/casino.svg" alt="" aria-hidden="true">
+<span class="bx-more-content">
+<strong>Casino</strong>
+<small>Games and entertainment</small>
+</span>
+</a>
+
+<a class="card bx-more-link" href="/pages/mining.html" data-view="mining">
+<img class="bx-more-icon" src="/assets/icons/mining.svg" alt="" aria-hidden="true">
+<span class="bx-more-content">
+<strong>Mining</strong>
+<small>Mining plans and rewards</small>
+</span>
+</a>
+
+<a class="card bx-more-link" href="/pages/airdrop.html" data-view="airdrop">
+<img class="bx-more-icon" src="/assets/icons/airdrop.svg" alt="" aria-hidden="true">
+<span class="bx-more-content">
+<strong>Airdrop</strong>
+<small>Tasks, referrals and rewards</small>
+</span>
+</a>
+
+<a class="card bx-more-link" href="/pages/mint.html" data-view="mint">
+<img class="bx-more-icon" src="/assets/icons/mint.svg" alt="" aria-hidden="true">
+<span class="bx-more-content">
+<strong>Mint</strong>
+<small>Moments and community</small>
+</span>
+</a>
+
+<a class="card bx-more-link" href="/pages/p2p.html" data-view="p2p">
+<img class="bx-more-icon" src="/assets/icons/swap.svg" alt="" aria-hidden="true">
+<span class="bx-more-content">
+<strong>P2P</strong>
+<small>Peer-to-peer wallet service</small>
+</span>
+</a>
+
+<a class="card bx-more-link" href="/pages/settings.html" data-view="settings">
+<img class="bx-more-icon" src="/assets/icons/settings.svg" alt="" aria-hidden="true">
+<span class="bx-more-content">
+<strong>Settings</strong>
+<small>Preferences and security</small>
+</span>
+</a>
+
+<a class="card bx-more-link" href="/pages/profile.html" data-view="profile">
+<img class="bx-more-icon" src="/assets/icons/user.svg" alt="" aria-hidden="true">
+<span class="bx-more-content">
+<strong>Profile</strong>
+<small>Personal account information</small>
+</span>
+</a>
+
+<a class="card bx-more-link" href="/pages/reward.html" data-view="reward">
+<img class="bx-more-icon" src="/assets/icons/reward%20.svg" alt="" aria-hidden="true">
+<span class="bx-more-content">
+<strong>Rewards</strong>
+<small>Reward eligibility and history</small>
+</span>
+</a>
+
+</div>
+</section>
+</main>
+
+<nav class="mobile-nav" aria-label="Primary navigation">
+<a class="nav-btn" href="/index.html" data-view="wallet">
+<img class="sidebar-glyph" src="/assets/icons/home.svg" alt="" aria-hidden="true">
+<span>Wallet</span>
+</a>
+
+<a class="nav-btn" href="/pages/market.html" data-view="market">
+<img class="sidebar-glyph" src="/assets/icons/chart-histogram.svg" alt="" aria-hidden="true">
+<span>Market</span>
+</a>
+
+<a class="nav-btn" href="/pages/casino.html" data-view="casino">
+<img class="sidebar-glyph" src="/assets/icons/casino.svg" alt="" aria-hidden="true">
+<span>Casino</span>
+</a>
+
+<a class="nav-btn" href="/pages/mining.html" data-view="mining">
+<img class="sidebar-glyph" src="/assets/icons/mining.svg" alt="" aria-hidden="true">
+<span>Mining</span>
+</a>
+
+<a class="nav-btn" href="/pages/mint.html" data-view="mint">
+<img class="sidebar-glyph" src="/assets/icons/mint.svg" alt="" aria-hidden="true">
+<span>Mint</span>
+</a>
+</nav>
+
+
+
+<footer class="legal-footer">
+<div class="footer-socials">
+<a href="/terms.html">Terms</a>
+<a href="/privacy.html">Privacy</a>
+<a href="/risk.html">Risk</a>
+</div>
+<p>© 2026 BLOXIO</p>
+</footer>
+
+</div>
+
+<audio id="snd-click" src="/assets/sounds/click.mp3" preload="auto"></audio>
+<audio id="snd-success" src="/assets/sounds/success.mp3" preload="auto"></audio>
+<audio id="snd-notification" src="/assets/sounds/notification.mp3" preload="auto"></audio>
+
+<script src="/vendor/socket.io.min.js"></script>
+<script src="/core/language.js"></script>
+<script src="/core/translator.js"></script>
+<script src="/core/rtl.js"></script>
+<script src="/bx/auth.js"></script>
+<script src="/bx/core.js"></script>
+<script src="/bx/state.js"></script>
+<script src="/bx/services/api.js"></script>
+<script src="/bx/services/ws.js"></script>
+<script src="/bx/pages.js"></script>
+<script src="/bx/main.js"></script>
+<script src="/core/auto-i18n.js"></script>
+</body>
+</html>
