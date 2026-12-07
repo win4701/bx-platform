@@ -1,11 +1,11 @@
 /* =========================================================
-   BLOXIO AUTH ENGINE V11.0 — Vanilla JS (Frontend Only)
+   BLOXIO AUTH LOGIC — Standalone Page Handler
    ========================================================= */
 
-(function() {
+(function () {
     "use strict";
 
-    // 1. عناصر DOM
+    // 1. تحديد العناصر
     const tabs = document.querySelectorAll('.auth-tab');
     const forms = {
         login: document.getElementById('loginForm'),
@@ -15,21 +15,18 @@
 
     // 2. التبديل بين التبويبات
     function switchTab(tabName) {
-        // تحديث الأزرار
         tabs.forEach(tab => {
             const isTarget = tab.dataset.tab === tabName;
             tab.classList.toggle('active', isTarget);
             tab.setAttribute('aria-selected', String(isTarget));
         });
 
-        // تحديث النماذج
         Object.keys(forms).forEach(key => {
             if (forms[key]) {
                 forms[key].classList.toggle('active', key === tabName);
             }
         });
 
-        // مسح الرسائل
         hideMessage();
     }
 
@@ -50,84 +47,70 @@
         msgBox.textContent = '';
     }
 
-    // 4. محاكاة تسجيل الدخول (Email)
-    forms.login.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const email = document.getElementById('loginEmail').value.trim();
-        const pass = document.getElementById('loginPassword').value;
+    // 4. منطق تسجيل الدخول (Email)
+    if (forms.login) {
+        forms.login.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value.trim();
+            const pass = document.getElementById('loginPassword').value;
 
-        if (!email || !pass) {
-            return showMessage("Please fill in all fields.", "error");
-        }
+            if (!email || !pass) {
+                return showMessage("Please fill in all fields.", "error");
+            }
 
-        const btn = document.getElementById('loginSubmitBtn');
-        const spinner = btn.querySelector('.spinner');
-        const label = btn.querySelector('span');
+            const btn = document.getElementById('loginBtn');
+            btn.textContent = "Signing in...";
+            btn.disabled = true;
 
-        btn.disabled = true;
-        spinner.classList.remove('hidden');
-        label.textContent = "Signing in...";
-
-        // Simulate API Call
-        setTimeout(() => {
-            btn.disabled = false;
-            spinner.classList.add('hidden');
-            label.textContent = "Sign In";
-            
-            // Simulated success
-            showMessage("Login successful! Redirecting...", "success");
+            // محاكاة الاتصال بالخادم
             setTimeout(() => {
-                window.location.href = "/index.html"; // Redirect
+                btn.textContent = "Sign In";
+                btn.disabled = false;
+                showMessage("Login successful! Redirecting...", "success");
+                setTimeout(() => { window.location.href = "/index.html"; }, 1200);
             }, 1500);
-        }, 1500);
-    });
+        });
+    }
 
-    // 5. محاكاة إنشاء حساب (Email)
-    forms.register.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const email = document.getElementById('registerEmail').value.trim();
-        const pass = document.getElementById('registerPassword').value;
+    // 5. منطق إنشاء حساب (Email)
+    if (forms.register) {
+        forms.register.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('registerEmail').value.trim();
+            const pass = document.getElementById('registerPassword').value;
 
-        if (!email || !pass) {
-            return showMessage("Please fill in all fields.", "error");
-        }
+            if (!email || !pass) {
+                return showMessage("Please fill in all fields.", "error");
+            }
 
-        const btn = document.getElementById('registerSubmitBtn');
-        const spinner = btn.querySelector('.spinner');
-        const label = btn.querySelector('span');
+            const btn = document.getElementById('registerBtn');
+            btn.textContent = "Creating account...";
+            btn.disabled = true;
 
-        btn.disabled = true;
-        spinner.classList.remove('hidden');
-        label.textContent = "Creating account...";
-
-        // Simulate API Call
-        setTimeout(() => {
-            btn.disabled = false;
-            spinner.classList.add('hidden');
-            label.textContent = "Create Account";
-            
-            showMessage("Account created successfully!", "success");
+            // محاكاة الاتصال بالخادم
             setTimeout(() => {
-                window.location.href = "/index.html"; // Redirect
+                btn.textContent = "Create Account";
+                btn.disabled = false;
+                showMessage("Account created! Please sign in.", "success");
+                setTimeout(() => switchTab('login'), 1500);
             }, 1500);
-        }, 1500);
-    });
+        });
+    }
 
-    // 6. أزرار تسجيل الدخول الأخرى (Mock)
+    // 6. أزرار تسجيل الدخول الأخرى (محاكاة)
     const socialBtns = {
-        btnGoogle: "Google",
-        btnApple: "Apple",
-        btnWallet: "Wallet",
-        btnPasskey: "Passkey",
-        btnPhoneOtp: "Phone OTP"
+        'btnGoogle': 'Google',
+        'btnApple': 'Apple',
+        'btnWallet': 'Wallet Connect',
+        'btnPasskey': 'Passkey',
+        'btnPhoneOtp': 'Phone OTP'
     };
 
     Object.keys(socialBtns).forEach(id => {
         const btn = document.getElementById(id);
         if (btn) {
             btn.addEventListener('click', () => {
-                showMessage(`Redirecting to ${socialBtns[id]} authentication...`, "success");
-                // In a real app: window.location.href = `/auth/oauth/${id.toLowerCase()}`;
+                showMessage(`Redirecting to ${socialBtns[id]}...`, "success");
                 setTimeout(() => hideMessage(), 3000);
             });
         }
