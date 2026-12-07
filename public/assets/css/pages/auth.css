@@ -290,9 +290,9 @@ body[data-page="auth"] {
     }
 
     .auth-logo {
-        flex-basis: 28px;
-        width: 28px;
-        height: 28px;
+        flex-basis: 33px;
+        width: 33px;
+        height: 33px;
     }
 
     .auth-text-logo {
