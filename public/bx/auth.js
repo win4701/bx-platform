@@ -1,11 +1,8 @@
 /* =========================================================
-   BLOXIO AUTH LOGIC — Standalone Page Handler
+   BLOXIO AUTH PAGE LOGIC
    ========================================================= */
 
-(function () {
-    "use strict";
-
-    // 1. تحديد العناصر
+document.addEventListener("DOMContentLoaded", () => {
     const tabs = document.querySelectorAll('.auth-tab');
     const forms = {
         login: document.getElementById('loginForm'),
@@ -13,7 +10,7 @@
     };
     const msgBox = document.getElementById('authMessage');
 
-    // 2. التبديل بين التبويبات
+    // 1. التبديل بين التبويبات بناءً على الرابط (Hash)
     function switchTab(tabName) {
         tabs.forEach(tab => {
             const isTarget = tab.dataset.tab === tabName;
@@ -26,15 +23,25 @@
                 forms[key].classList.toggle('active', key === tabName);
             }
         });
-
         hideMessage();
     }
 
+    // قراءة الرابط لمعرفة أي تبويب يجب فتحه
+    if (window.location.hash === '#register') {
+        switchTab('register');
+    } else {
+        switchTab('login');
+    }
+
+    // ربط أحداث النقر
     tabs.forEach(tab => {
-        tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+        tab.addEventListener('click', () => {
+            window.location.hash = tab.dataset.tab;
+            switchTab(tab.dataset.tab);
+        });
     });
 
-    // 3. إدارة الرسائل
+    // 2. إدارة الرسائل
     function showMessage(text, type = 'error') {
         if (!msgBox) return;
         msgBox.textContent = text;
@@ -47,73 +54,49 @@
         msgBox.textContent = '';
     }
 
-    // 4. منطق تسجيل الدخول (Email)
+    // 3. محاكاة تسجيل الدخول
     if (forms.login) {
         forms.login.addEventListener('submit', (e) => {
             e.preventDefault();
             const email = document.getElementById('loginEmail').value.trim();
             const pass = document.getElementById('loginPassword').value;
 
-            if (!email || !pass) {
-                return showMessage("Please fill in all fields.", "error");
-            }
+            if (!email || !pass) return showMessage("Please fill in all fields.", "error");
 
-            const btn = document.getElementById('loginBtn');
-            btn.textContent = "Signing in...";
+            const btn = forms.login.querySelector('button[type="submit"]');
+            btn.textContent = "Logging in...";
             btn.disabled = true;
 
-            // محاكاة الاتصال بالخادم
             setTimeout(() => {
-                btn.textContent = "Sign In";
+                btn.textContent = "Login Securely";
                 btn.disabled = false;
                 showMessage("Login successful! Redirecting...", "success");
-                setTimeout(() => { window.location.href = "/index.html"; }, 1200);
+                setTimeout(() => window.location.href = "/index.html", 1500);
             }, 1500);
         });
     }
 
-    // 5. منطق إنشاء حساب (Email)
+    // 4. محاكاة إنشاء حساب
     if (forms.register) {
         forms.register.addEventListener('submit', (e) => {
             e.preventDefault();
             const email = document.getElementById('registerEmail').value.trim();
             const pass = document.getElementById('registerPassword').value;
+            const terms = document.getElementById('agreeTerms').checked;
 
-            if (!email || !pass) {
-                return showMessage("Please fill in all fields.", "error");
-            }
+            if (!email || !pass) return showMessage("Please fill in all fields.", "error");
+            if (!terms) return showMessage("Please accept the Terms & Privacy.", "error");
 
-            const btn = document.getElementById('registerBtn');
-            btn.textContent = "Creating account...";
+            const btn = forms.register.querySelector('button[type="submit"]');
+            btn.textContent = "Creating...";
             btn.disabled = true;
 
-            // محاكاة الاتصال بالخادم
             setTimeout(() => {
                 btn.textContent = "Create Account";
                 btn.disabled = false;
-                showMessage("Account created! Please sign in.", "success");
-                setTimeout(() => switchTab('login'), 1500);
+                showMessage("Account created! Redirecting...", "success");
+                setTimeout(() => window.location.href = "/index.html", 1500);
             }, 1500);
         });
     }
-
-    // 6. أزرار تسجيل الدخول الأخرى (محاكاة)
-    const socialBtns = {
-        'btnGoogle': 'Google',
-        'btnApple': 'Apple',
-        'btnWallet': 'Wallet Connect',
-        'btnPasskey': 'Passkey',
-        'btnPhoneOtp': 'Phone OTP'
-    };
-
-    Object.keys(socialBtns).forEach(id => {
-        const btn = document.getElementById(id);
-        if (btn) {
-            btn.addEventListener('click', () => {
-                showMessage(`Redirecting to ${socialBtns[id]}...`, "success");
-                setTimeout(() => hideMessage(), 3000);
-            });
-        }
-    });
-
-})();
+});
