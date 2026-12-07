@@ -1,5 +1,3 @@
-/* BLOXIO CORE — SHARED COMPONENTS */
-
 /* ============ 00. SHARED PRIMITIVES ============ */
 
 .bx-more-link img {
@@ -65,14 +63,6 @@ position: fixed;inset: 0;z-index: -1;pointer-events: none;background-size: 42px 
 
 .ambient-glow {
 position: fixed;display: none;top: -220px;left: -180px;z-index: -1;width: 550px;height: 550px;border-radius: 50%;pointer-events: none;background: radial-gradient(circle, color-mix(in srgb, var(--bx-color-success) 6.5%, transparent), transparent 70%);
-}
-
-.loader-logo {
-display: grid;width: 76px;height: 76px;margin-bottom: 20px;place-items: center;
-}
-
-.loader-logo img {
-width: 100%;height: 100%;object-fit: contain;
 }
 
 .loader-ring {
