@@ -820,7 +820,6 @@ body[data-page="wallet"] .wallet-asset-card .asset-balance { text-align:right; }
   body[data-page="wallet"] .enterprise-header .header-center { display:contents; }
   body[data-page="wallet"] .enterprise-header .header-more-menu-wrap,
   body[data-page="wallet"] .enterprise-header .header-more-menu { position:static; }
-  body[data-page="wallet"] .enterprise-header .header-more-menu > summary { display:none; }
   body[data-page="wallet"] .enterprise-header .header-more-dropdown {
     position:absolute;top:calc(100% + 6px);right:12px;left:auto;
     width:min(260px,calc(100vw - 24px));max-height:min(70vh,440px);overflow-y:auto;
@@ -841,6 +840,39 @@ body[data-page="wallet"] .wallet-asset-card .asset-balance { text-align:right; }
 
 /* Preserve hidden state for the QR panel until an address is generated. */
 body[data-page="wallet"] .wallet-qr.hidden { display:none !important; }
+
+/* HEADER MORE — SVG ICON FIX */
+body[data-page="wallet"] .enterprise-header
+.header-more-menu > summary {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+body[data-page="wallet"] .enterprise-header
+.header-more-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+body[data-page="wallet"] .enterprise-header
+.header-more-menu > summary::marker {
+  content: "";
+}
+
+body[data-page="wallet"] .enterprise-header
+.header-more-icon {
+  display: block !important;
+  width: 36px !important;
+  height: 36px !important;
+  object-fit: contain;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
 
 
 /* =========================================================
