@@ -250,7 +250,7 @@ Mint
     </div>
   </div>
 
-  <!-- Express View (Exactly like Binance) -->
+  <!-- Express View -->
   <section class="p2p-express-view" data-p2p-view="express" hidden>
     <div class="p2p-express-heading">
       <h2>P2P Express</h2>
@@ -304,7 +304,7 @@ Mint
     </div>
   </section>
 
-  <!-- Modals (Kept intact for JS functionality) -->
+  <!-- Modals -->
   <div class="p2p-modal-backdrop" id="p2pCurrencyBackdrop" hidden></div>
   <section class="p2p-bottom-sheet" id="p2pCurrencySheet" hidden>
     <div class="p2p-sheet-header">
@@ -318,32 +318,33 @@ Mint
     <div class="p2p-currency-list" id="p2pCurrencyList"></div>
   </section>
 
+  <!-- Filter Modal -->
   <div class="p2p-modal-backdrop" id="p2pFilterBackdrop" hidden></div>
   <section class="p2p-bottom-sheet p2p-filter-sheet" id="p2pFilterDrawer" hidden>
     <div class="p2p-sheet-header">
       <h2>Filters</h2>
       <button type="button" data-p2p-close-filter>×</button>
     </div>
-    <div class="p2p-filter-content" style="display: flex; flex-direction: column; gap: 12px;">
+    <div class="p2p-filter-content">
       <label>Payment method
-        <select id="p2pFilterPayment" style="width: 100%; padding: 8px; border-radius: 8px; margin-top: 4px;">
+        <select id="p2pFilterPayment">
           <option value="all">All methods</option>
           <option value="bank">Bank transfer</option>
         </select>
       </label>
       <label>Minimum order amount
-        <input id="p2pMinAmount" type="number" placeholder="Minimum" style="width: 100%; padding: 8px; border-radius: 8px; margin-top: 4px;">
+        <input id="p2pMinAmount" type="number" placeholder="Minimum">
       </label>
       <label>Maximum order amount
-        <input id="p2pMaxAmount" type="number" placeholder="Maximum" style="width: 100%; padding: 8px; border-radius: 8px; margin-top: 4px;">
+        <input id="p2pMaxAmount" type="number" placeholder="Maximum">
       </label>
       <label>Merchant
-        <input id="p2pMerchantSearch" type="search" placeholder="Merchant name" style="width: 100%; padding: 8px; border-radius: 8px; margin-top: 4px;">
+        <input id="p2pMerchantSearch" type="search" placeholder="Merchant name">
       </label>
     </div>
-    <div style="display: flex; gap: 12px; margin-top: 16px;">
-      <button id="p2pFilterReset" type="button" style="flex: 1; padding: 12px; border-radius: 8px; border: 1px solid var(--bx-color-border); background: transparent; color: var(--bx-color-text);">Reset</button>
-      <button id="p2pFilterApply" type="button" style="flex: 1; padding: 12px; border-radius: 8px; border: none; background: var(--bx-color-accent); color: #000; font-weight: bold;">Apply filters</button>
+    <div class="p2p-filter-actions">
+      <button class="p2p-filter-reset" id="p2pFilterReset" type="button">Reset</button>
+      <button class="p2p-filter-apply" id="p2pFilterApply" type="button">Apply filters</button>
     </div>
   </section>
 </section>
