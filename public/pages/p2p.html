@@ -57,42 +57,17 @@
           <span>More</span>
         </summary>
         <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
-          <a href="/pages/trade.html" data-view="trade">
-            <img src="/assets/icons/trade.svg" alt="" aria-hidden="true">
-            <span>Trade</span>
-          </a>
-          <a href="/pages/ia.html" data-view="ia">
-            <img src="/assets/icons/ai.svg" alt="" aria-hidden="true">
-            <span>IA</span>
-          </a>
-          <a href="/pages/airdrop.html" data-view="airdrop">
-            <img src="/assets/icons/airdrop.svg" alt="" aria-hidden="true">
-            <span>Airdrop</span>
-          </a>
-          <a href="/pages/mint.html" data-view="mint">
-            <img src="/assets/icons/mint.svg" alt="" aria-hidden="true">
-            <span>Mint</span>
-          </a>
-          <a href="/pages/p2p.html" data-view="p2p">
-            <img src="/assets/icons/p2p.svg" alt="" aria-hidden="true">
-            <span>P2P</span>
-          </a>
-          <a href="/pages/settings.html" data-view="settings">
-            <img src="/assets/icons/settings.svg" alt="" aria-hidden="true">
-            <span>Settings</span>
-          </a>
-          <a href="/pages/profile.html" data-view="profile">
-            <img src="/assets/icons/profile.svg" alt="" aria-hidden="true">
-            <span>Profile</span>
-          </a>
-          <a href="/pages/reward.html" data-view="reward">
-            <img src="/assets/icons/rewards.svg" alt="" aria-hidden="true">
-            <span>Rewards</span>
-          </a>
+          <a href="/pages/trade.html" data-view="trade"><img src="/assets/icons/trade.svg" alt=""><span>Trade</span></a>
+          <a href="/pages/ia.html" data-view="ia"><img src="/assets/icons/ai.svg" alt=""><span>IA</span></a>
+          <a href="/pages/airdrop.html" data-view="airdrop"><img src="/assets/icons/airdrop.svg" alt=""><span>Airdrop</span></a>
+          <a href="/pages/mint.html" data-view="mint"><img src="/assets/icons/mint.svg" alt=""><span>Mint</span></a>
+          <a href="/pages/p2p.html" data-view="p2p"><img src="/assets/icons/p2p.svg" alt=""><span>P2P</span></a>
+          <a href="/pages/settings.html" data-view="settings"><img src="/assets/icons/settings.svg" alt=""><span>Settings</span></a>
+          <a href="/pages/profile.html" data-view="profile"><img src="/assets/icons/profile.svg" alt=""><span>Profile</span></a>
+          <a href="/pages/reward.html" data-view="reward"><img src="/assets/icons/rewards.svg" alt=""><span>Rewards</span></a>
 
           <div class="user-toolbar hidden" id="userToolbar">
-            <button class="user-trigger" id="userMenuTrigger" type="button"
-                    aria-controls="userDropdown" aria-expanded="false">
+            <button class="user-trigger" id="userMenuTrigger" type="button" aria-controls="userDropdown" aria-expanded="false">
               <span id="vipTier">Account</span>
               <span class="account-caret" aria-hidden="true">⌄</span>
             </button>
@@ -106,8 +81,7 @@
     </div>
 
     <div class="locale-box">
-      <button class="locale-trigger" id="localeTrigger" type="button"
-              aria-controls="localeMenu" aria-expanded="false">
+      <button class="locale-trigger" id="localeTrigger" type="button" aria-controls="localeMenu" aria-expanded="false">
         <span id="currentLocale">EN</span>
       </button>
       <ul class="locale-menu" id="localeMenu">
@@ -134,21 +108,21 @@
 
 <aside class="desktop-sidebar" aria-label="Bloxio sections">
 <div class="sidebar-label">Workspace</div>
-<a href="/index.html" data-view="wallet"><img class="sidebar-glyph" src="/assets/icons/home.svg" alt="" aria-hidden="true">Wallet</a>
-<a href="/pages/market.html" data-view="market"><img class="sidebar-glyph" src="/assets/icons/chart-histogram.svg" alt="" aria-hidden="true">Market</a>
-<a href="/pages/casino.html" data-view="casino"><img class="sidebar-glyph" src="/assets/icons/casino.svg" alt="" aria-hidden="true">Casino</a>
-<a href="/pages/mining.html" data-view="mining"><img class="sidebar-glyph" src="/assets/icons/mining.svg" alt="" aria-hidden="true">Mining</a>
-<a href="/pages/mint.html" data-view="mint"><img class="sidebar-glyph" src="/assets/icons/mint.svg" alt="" aria-hidden="true">Mint</a>
+<a href="/index.html" data-view="wallet"><img class="sidebar-glyph" src="/assets/icons/home.svg" alt="">Wallet</a>
+<a href="/pages/market.html" data-view="market"><img class="sidebar-glyph" src="/assets/icons/chart-histogram.svg" alt="">Market</a>
+<a href="/pages/casino.html" data-view="casino"><img class="sidebar-glyph" src="/assets/icons/casino.svg" alt="">Casino</a>
+<a href="/pages/mining.html" data-view="mining"><img class="sidebar-glyph" src="/assets/icons/mining.svg" alt="">Mining</a>
+<a href="/pages/mint.html" data-view="mint"><img class="sidebar-glyph" src="/assets/icons/mint.svg" alt="">Mint</a>
 </aside>
 
 <main class="app-container" id="app">
 <section class="view active p2p-page" id="p2p" aria-label="BLOXIO P2P marketplace">
 
-  <!-- Top Bar & Tabs -->
+  <!-- 1. Top Bar & Tabs -->
   <header class="p2p-topbar">
     <div class="p2p-brandline">
       <h1>P2P Trading</h1>
-      <a class="p2p-help-link" href="/pages/settings.html" aria-label="P2P help and settings">Help <span aria-hidden="true">?</span></a>
+      <a class="p2p-help-link" href="/pages/settings.html" aria-label="P2P help and settings">Help ?</a>
     </div>
     <nav class="p2p-section-tabs" aria-label="P2P trading sections">
       <button class="p2p-section-tab" data-p2p-section="express" type="button" aria-pressed="false">Express</button>
@@ -156,7 +130,7 @@
     </nav>
   </header>
 
-  <!-- Market View -->
+  <!-- 2. Market View (P2P Account) -->
   <div class="p2p-market-view" data-p2p-view="market">
     
     <!-- Buy/Sell & Filter -->
@@ -171,30 +145,33 @@
       </button>
     </div>
 
-    <!-- Crypto Selector & Amount -->
+    <!-- Query Bar (Crypto + Amount + Fiat) -->
     <div class="p2p-query-bar">
+      <!-- Crypto Selector (USDT Added) -->
       <div class="p2p-crypto-selector" aria-label="Select crypto asset">
         <button class="p2p-crypto-btn active" data-p2p-currency-code="BX" type="button" aria-pressed="true">
-          <img class="p2p-token-icon" src="/assets/images/coins/bx.png" alt="" loading="lazy" width="24" height="24">
-          <strong>BX</strong>
+          <img class="p2p-token-icon" src="/assets/images/coins/bx.png" alt="" loading="lazy" width="24" height="24"><strong>BX</strong>
         </button>
         <button class="p2p-crypto-btn" data-p2p-currency-code="USDC" type="button" aria-pressed="false">
-          <img class="p2p-token-icon" src="/assets/images/coins/usdc.png" alt="" loading="lazy" width="24" height="24">
-          <strong>USDC</strong>
+          <img class="p2p-token-icon" src="/assets/images/coins/usdc.png" alt="" loading="lazy" width="24" height="24"><strong>USDC</strong>
         </button>
         <button class="p2p-crypto-btn" data-p2p-currency-code="EUBX" type="button" aria-pressed="false">
-          <img class="p2p-token-icon" src="/assets/images/coins/eubx.png" alt="" loading="lazy" width="24" height="24">
-          <strong>EUBX</strong>
+          <img class="p2p-token-icon" src="/assets/images/coins/eubx.png" alt="" loading="lazy" width="24" height="24"><strong>EUBX</strong>
         </button>
         <button class="p2p-crypto-btn" data-p2p-currency-code="BTC" type="button" aria-pressed="false">
-          <img class="p2p-token-icon" src="/assets/images/coins/btc.png" alt="" loading="lazy" width="24" height="24">
-          <strong>BTC</strong>
+          <img class="p2p-token-icon" src="/assets/images/coins/btc.png" alt="" loading="lazy" width="24" height="24"><strong>BTC</strong>
+        </button>
+        <button class="p2p-crypto-btn" data-p2p-currency-code="SOL" type="button" aria-pressed="false">
+          <img class="p2p-token-icon" src="/assets/images/coins/sol.png" alt="" loading="lazy" width="24" height="24"><strong>SOL</strong>
+        </button>
+        <button class="p2p-crypto-btn" data-p2p-currency-code="ETH" type="button" aria-pressed="false">
+          <img class="p2p-token-icon" src="/assets/images/coins/eth.png" alt="" loading="lazy" width="24" height="24"><strong>ETH</strong>
         </button>
       </div>
 
       <label class="p2p-amount-field">
         <span class="p2p-sr-only">Amount in fiat currency</span>
-        <input id="p2pAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="Amount">
+        <input id="p2pAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="Amount in fiat currency">
       </label>
 
       <button class="p2p-select-control p2p-fiat-select" data-p2p-open-currency="fiat" type="button">
@@ -219,10 +196,10 @@
         <h2 id="p2pOffersTitle">Buy BX with EUR</h2>
         <p>Compare merchant terms before starting a trade.</p>
       </div>
-      <span class="p2p-sort-label">Sort: <strong>Best</strong></span>
+      <span class="p2p-sort-label">Sort: <strong>Best match</strong></span>
     </div>
 
-    <!-- Offers List -->
+    <!-- Offers List (Empty State) -->
     <div class="p2p-offer-list" id="p2pOfferList" aria-live="polite">
       <div class="p2p-empty-state" id="p2pEmptyState">
         <div class="p2p-empty-icon" aria-hidden="true">⇄</div>
@@ -237,7 +214,7 @@
     </div>
   </div>
 
-  <!-- Express View -->
+  <!-- 3. Express View -->
   <section class="p2p-express-view" data-p2p-view="express" hidden>
     <div class="p2p-express-heading">
       <h2>P2P Express</h2>
@@ -292,7 +269,7 @@
     </div>
   </section>
 
-  <!-- Modals -->
+  <!-- 4. Modals (Filter & Currency) -->
   <div class="p2p-modal-backdrop" id="p2pCurrencyBackdrop" hidden></div>
   <section class="p2p-bottom-sheet" id="p2pCurrencySheet" role="dialog" aria-modal="true" aria-labelledby="p2pCurrencyTitle" hidden>
     <div class="p2p-sheet-handle"></div>
@@ -347,11 +324,11 @@
 </main>
 
 <nav class="mobile-nav" aria-label="Primary navigation">
-<a class="nav-btn" href="/index.html" data-view="wallet"><img class="sidebar-glyph" src="/assets/icons/home.svg" alt="" aria-hidden="true"><span>Wallet</span></a>
-<a class="nav-btn" href="/pages/market.html" data-view="market"><img class="sidebar-glyph" src="/assets/icons/chart-histogram.svg" alt="" aria-hidden="true"><span>Market</span></a>
-<a class="nav-btn" href="/pages/casino.html" data-view="casino"><img class="sidebar-glyph" src="/assets/icons/casino.svg" alt="" aria-hidden="true"><span>Casino</span></a>
-<a class="nav-btn" href="/pages/mining.html" data-view="mining"><img class="sidebar-glyph" src="/assets/icons/mining.svg" alt="" aria-hidden="true"><span>Mining</span></a>
-<a class="nav-btn" href="/pages/mint.html" data-view="mint"><img class="sidebar-glyph" src="/assets/icons/mint.svg" alt="" aria-hidden="true"><span>Mint</span></a>
+<a class="nav-btn" href="/index.html" data-view="wallet"><img class="sidebar-glyph" src="/assets/icons/home.svg" alt=""><span>Wallet</span></a>
+<a class="nav-btn" href="/pages/market.html" data-view="market"><img class="sidebar-glyph" src="/assets/icons/chart-histogram.svg" alt=""><span>Market</span></a>
+<a class="nav-btn" href="/pages/casino.html" data-view="casino"><img class="sidebar-glyph" src="/assets/icons/casino.svg" alt=""><span>Casino</span></a>
+<a class="nav-btn" href="/pages/mining.html" data-view="mining"><img class="sidebar-glyph" src="/assets/icons/mining.svg" alt=""><span>Mining</span></a>
+<a class="nav-btn" href="/pages/mint.html" data-view="mint"><img class="sidebar-glyph" src="/assets/icons/mint.svg" alt=""><span>Mint</span></a>
 </nav>
 
 <footer class="legal-footer">
@@ -383,7 +360,7 @@
 <script src="/core/auto-i18n.js"></script>
 <script src="/bx/p2p.js" defer></script>
 
-<!-- سكربت صغير لتشغيل حركة التبويب في Express فقط (لا يمس منطق p2p.js) -->
+<!-- سكربت صغير جداً لتشغيل حركة التبويب في Express فقط (لا يمس منطق p2p.js) -->
 <script>
   document.addEventListener('DOMContentLoaded', () => {
     const switchContainer = document.getElementById('p2pExpressSwitch');
@@ -402,6 +379,5 @@
     });
   });
 </script>
-
 </body>
 </html>
