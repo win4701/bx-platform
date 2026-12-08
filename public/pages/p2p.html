@@ -403,19 +403,5 @@ Mint
 <script src="/bx/main.js"></script>
 <script src="/core/auto-i18n.js"></script>
 <script src="/bx/p2p.js" defer></script>
-<script>
-  document.addEventListener('DOMContentLoaded', () => {
-    const switchContainer = document.getElementById('p2pExpressSwitch');
-    const buttons = switchContainer?.querySelectorAll('button');
-    buttons?.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const side = btn.dataset.p2pExpressSide;
-        switchContainer.dataset.side = side;
-        buttons.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-      });
-    });
-  });
-</script>
 </body>
 </html>
