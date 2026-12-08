@@ -1,0 +1,323 @@
+/* BLOXIO — Rewards (Clean Enterprise Layout) */
+
+body[data-page="reward"] .reward-page {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 32px 20px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* --- Header --- */
+body[data-page="reward"] .reward-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+body[data-page="reward"] .reward-heading h1 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 700;
+  color: var(--bx-color-text);
+}
+
+body[data-page="reward"] .reward-heading p {
+  margin: 8px 0 0;
+  color: var(--bx-color-text-muted);
+  font-size: 15px;
+}
+
+/* --- Hero Section --- */
+body[data-page="reward"] .reward-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  overflow: hidden;
+  padding: 32px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--bx-color-surface) 0%, var(--bx-color-surface-raised) 100%);
+}
+
+body[data-page="reward"] .reward-hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 600px;
+}
+
+body[data-page="reward"] .reward-kicker {
+  color: var(--bx-color-accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+body[data-page="reward"] .reward-hero h2 {
+  margin: 12px 0;
+  font-size: clamp(24px, 3vw, 32px);
+  color: var(--bx-color-text);
+}
+
+body[data-page="reward"] .reward-hero p {
+  margin: 0;
+  color: var(--bx-color-text-muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+body[data-page="reward"] .reward-hero-art {
+  width: 140px;
+  height: 140px;
+  flex-shrink: 0;
+}
+
+body[data-page="reward"] .reward-hero-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* --- Stats Grid --- */
+body[data-page="reward"] .reward-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+body[data-page="reward"] .reward-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: 12px;
+  background: var(--bx-color-surface);
+}
+
+body[data-page="reward"] .reward-stat span {
+  color: var(--bx-color-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+body[data-page="reward"] .reward-stat strong {
+  color: var(--bx-color-text);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+/* --- Actions (Claim Buttons) --- */
+body[data-page="reward"] .reward-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+body[data-page="reward"] .reward-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: opacity 0.2s;
+}
+
+body[data-page="reward"] .reward-btn:hover {
+  opacity: 0.9;
+}
+
+body[data-page="reward"] .reward-btn.primary {
+  background: var(--bx-color-accent);
+  color: #000;
+}
+
+body[data-page="reward"] .reward-btn.secondary {
+  background: var(--bx-color-surface-raised);
+  color: var(--bx-color-text);
+  border: 1px solid var(--bx-color-border);
+}
+
+/* --- Sections (Campaigns & Allocation) --- */
+body[data-page="reward"] .reward-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: 16px;
+  background: var(--bx-color-surface);
+}
+
+body[data-page="reward"] .reward-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+body[data-page="reward"] .reward-section-head h3 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--bx-color-text);
+}
+
+body[data-page="reward"] .reward-section-head span {
+  font-size: 13px;
+  color: var(--bx-color-text-muted);
+}
+
+body[data-page="reward"] .reward-allocation {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+body[data-page="reward"] .reward-asset {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: 12px;
+  background: var(--bx-color-surface-raised);
+}
+
+body[data-page="reward"] .reward-asset-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--bx-color-text);
+}
+
+body[data-page="reward"] .reward-asset-label i {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bx-color-accent-soft);
+  color: var(--bx-color-accent);
+  font-size: 11px;
+  font-style: normal;
+}
+
+body[data-page="reward"] .reward-asset strong {
+  font-size: 20px;
+  color: var(--bx-color-text);
+}
+
+body[data-page="reward"] .reward-asset small {
+  font-size: 12px;
+  color: var(--bx-color-text-muted);
+}
+
+/* --- Table (History) --- */
+body[data-page="reward"] .reward-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--bx-color-border);
+  border-radius: 12px;
+}
+
+body[data-page="reward"] .reward-table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+body[data-page="reward"] .reward-table th,
+body[data-page="reward"] .reward-table td {
+  padding: 16px;
+  border-bottom: 1px solid var(--bx-color-border);
+  font-size: 14px;
+}
+
+body[data-page="reward"] .reward-table th {
+  background: var(--bx-color-surface-raised);
+  color: var(--bx-color-text-muted);
+  font-weight: 600;
+}
+
+body[data-page="reward"] .reward-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+body[data-page="reward"] .reward-empty {
+  padding: 32px;
+  text-align: center;
+  color: var(--bx-color-text-muted);
+}
+
+body[data-page="reward"] .reward-empty-icon {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 24px;
+  color: var(--bx-color-accent);
+}
+
+/* --- Eligibility (Details) --- */
+body[data-page="reward"] .reward-eligibility {
+  padding: 16px 20px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: 12px;
+  background: var(--bx-color-surface-raised);
+}
+
+body[data-page="reward"] .reward-eligibility summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--bx-color-text);
+}
+
+body[data-page="reward"] .reward-eligibility ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding-left: 20px;
+  color: var(--bx-color-text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* --- Responsive --- */
+@media (max-width: 900px) {
+  body[data-page="reward"] .reward-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  body[data-page="reward"] .reward-allocation {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  body[data-page="reward"] .reward-hero {
+    flex-direction: column-reverse;
+    text-align: center;
+    padding: 24px 16px;
+  }
+  body[data-page="reward"] .reward-hero-art {
+    width: 100px;
+    height: 100px;
+  }
+  body[data-page="reward"] .reward-actions {
+    justify-content: center;
+  }
+}
