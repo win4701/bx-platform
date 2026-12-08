@@ -286,7 +286,7 @@ body[data-page="p2p"] #p2p .p2p-express-card {
   background: var(--bx-color-surface);
   border: 1px solid var(--bx-color-border);
   border-radius: 16px;
-  padding: 0; /* Padding removed for the tab styling */
+  padding: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -316,7 +316,6 @@ body[data-page="p2p"] #p2p .p2p-express-switch button.active {
   color: var(--bx-color-text);
 }
 
-/* Create the tab effect */
 body[data-page="p2p"] #p2p .p2p-express-switch::before {
   content: "";
   position: absolute;
@@ -336,7 +335,6 @@ body[data-page="p2p"] #p2p .p2p-express-switch[data-side="sell"]::before {
   transform: translateX(100%);
 }
 
-/* Inputs inside Express */
 body[data-page="p2p"] #p2p .p2p-express-body {
   padding: 16px;
   display: flex;
@@ -388,7 +386,6 @@ body[data-page="p2p"] #p2p .p2p-express-field-row button {
   cursor: pointer;
 }
 
-/* Summary (Price and Fee) */
 body[data-page="p2p"] #p2p .p2p-express-summary {
   display: flex;
   flex-direction: column;
@@ -412,7 +409,6 @@ body[data-page="p2p"] #p2p .p2p-express-summary strong {
   gap: 6px;
 }
 
-/* Info Icon styling */
 body[data-page="p2p"] #p2p .p2p-info-icon {
   display: inline-flex;
   justify-content: center;
@@ -425,13 +421,12 @@ body[data-page="p2p"] #p2p .p2p-info-icon {
   font-weight: bold;
 }
 
-/* Submit Button (Disabled State matching Binance) */
 body[data-page="p2p"] #p2p .p2p-express-submit {
   width: 100%;
   padding: 16px;
   border-radius: 8px;
   border: none;
-  background: rgba(239, 68, 68, 0.2); /* Faded red */
+  background: rgba(239, 68, 68, 0.2);
   color: rgba(255, 255, 255, 0.4);
   font-size: 16px;
   font-weight: 600;
@@ -439,19 +434,45 @@ body[data-page="p2p"] #p2p .p2p-express-submit {
   margin-top: 8px;
 }
 
-/* --- Modals & Bottom Sheet --- */
+/* --- Modals & Bottom Sheet (Fixing the Filters Overlay) --- */
+body[data-page="p2p"] #p2p .p2p-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 1299;
+}
+
+/* Base style for both sheets */
 body[data-page="p2p"] #p2p .p2p-bottom-sheet {
-  width: 100%;
-  max-height: 85vh;
+  position: fixed;
   background: var(--bx-color-surface);
-  border-radius: 20px 20px 0 0;
   display: flex;
   flex-direction: column;
-  padding: 16px;
-  position: fixed;
+  z-index: 1300;
+  box-shadow: 0 -4px 24px rgba(0,0,0,0.2);
+}
+
+/* Currency Sheet (Bottom) */
+body[data-page="p2p"] #p2p #p2pCurrencySheet {
+  width: 100%;
+  max-height: 85vh;
   bottom: 0;
   left: 0;
-  z-index: 1300;
+  border-radius: 20px 20px 0 0;
+  padding: 16px;
+}
+
+/* Filter Sheet (Centered Modal like Binance) */
+body[data-page="p2p"] #p2p #p2pFilterDrawer {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(100% - 32px);
+  max-width: 400px;
+  max-height: 90vh;
+  border-radius: 16px;
+  padding: 20px;
 }
 
 body[data-page="p2p"] #p2p .p2p-sheet-header {
@@ -464,6 +485,15 @@ body[data-page="p2p"] #p2p .p2p-sheet-header {
 body[data-page="p2p"] #p2p .p2p-sheet-header h2 {
   font-size: 18px;
   margin: 0;
+  color: var(--bx-color-text);
+}
+
+body[data-page="p2p"] #p2p .p2p-sheet-header button {
+  background: transparent;
+  border: none;
+  color: var(--bx-color-text-muted);
+  font-size: 24px;
+  cursor: pointer;
 }
 
 body[data-page="p2p"] #p2p .p2p-sheet-search {
@@ -518,8 +548,57 @@ body[data-page="p2p"] #p2p .p2p-currency-region-label {
   padding-left: 12px;
 }
 
-/* Responsive adjustments */
-@media (max-width: 480px) {
-  body[data-page="p2p"] #p2p .p2p-express-card { border-radius: 12px; }
-  body[data-page="p2p"] #p2p .p2p-express-switch::before { border-top-left-radius: 12px; border-top-right-radius: 12px; }
+/* Filter Form Content */
+body[data-page="p2p"] #p2p .p2p-filter-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+}
+
+body[data-page="p2p"] #p2p .p2p-filter-content label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--bx-color-text);
+}
+
+body[data-page="p2p"] #p2p .p2p-filter-content select,
+body[data-page="p2p"] #p2p .p2p-filter-content input {
+  width: 100%;
+  padding: 12px;
+  background: var(--bx-color-bg);
+  border: 1px solid var(--bx-color-border);
+  border-radius: 8px;
+  color: var(--bx-color-text);
+  font-size: 14px;
+  outline: none;
+}
+
+body[data-page="p2p"] #p2p .p2p-filter-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+body[data-page="p2p"] #p2p .p2p-filter-actions button {
+  flex: 1;
+  padding: 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+body[data-page="p2p"] #p2p .p2p-filter-reset {
+  background: transparent;
+  border: 1px solid var(--bx-color-border);
+  color: var(--bx-color-text);
+}
+
+body[data-page="p2p"] #p2p .p2p-filter-apply {
+  background: var(--bx-color-accent);
+  border: none;
+  color: #000;
   }
