@@ -22,7 +22,7 @@ body[data-page="p2p"] #p2p .p2p-brandline {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 body[data-page="p2p"] #p2p .p2p-brandline h1 {
@@ -38,11 +38,11 @@ body[data-page="p2p"] #p2p .p2p-help-link {
   text-decoration: none;
 }
 
-/* Section Tabs (Express / P2P Account) */
+/* Section Tabs */
 body[data-page="p2p"] #p2p .p2p-section-tabs {
   display: flex;
   gap: 24px;
-  border-bottom: none;
+  border-bottom: 1px solid var(--bx-color-border);
 }
 
 body[data-page="p2p"] #p2p .p2p-section-tab {
@@ -64,7 +64,7 @@ body[data-page="p2p"] #p2p .p2p-section-tab.active {
 body[data-page="p2p"] #p2p .p2p-section-tab.active::after {
   content: "";
   position: absolute;
-  bottom: 0;
+  bottom: -1px;
   left: 0;
   width: 100%;
   height: 3px;
@@ -80,7 +80,7 @@ body[data-page="p2p"] #p2p .p2p-market-view {
   gap: 16px;
 }
 
-/* Toolbar: Buy/Sell & Filters */
+/* Toolbar */
 body[data-page="p2p"] #p2p .p2p-trade-toolbar {
   display: flex;
   flex-direction: column;
@@ -127,7 +127,7 @@ body[data-page="p2p"] #p2p .p2p-filter-trigger {
   cursor: pointer;
 }
 
-/* Query Bar (Crypto Chips + Amount + Fiat) */
+/* Query Bar */
 body[data-page="p2p"] #p2p .p2p-query-bar {
   display: flex;
   flex-direction: column;
@@ -138,12 +138,14 @@ body[data-page="p2p"] #p2p .p2p-query-bar {
   border: 1px solid var(--bx-color-border);
 }
 
+/* Crypto Selector */
 body[data-page="p2p"] #p2p .p2p-crypto-selector {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding-bottom: 8px;
   scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 body[data-page="p2p"] #p2p .p2p-crypto-selector::-webkit-scrollbar { display: none; }
 
@@ -159,15 +161,23 @@ body[data-page="p2p"] #p2p .p2p-crypto-btn {
   font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 body[data-page="p2p"] #p2p .p2p-crypto-btn.active {
   border-color: var(--bx-color-accent);
-  color: var(--bx-color-accent);
+  color: var(--bx-color-text);
   background: rgba(var(--bx-color-accent-rgb, 255, 193, 7), 0.1);
 }
 
-/* Amount & Fiat Select Row */
+body[data-page="p2p"] #p2p .p2p-token-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: contain;
+}
+
+/* Amount & Fiat Inputs */
 body[data-page="p2p"] #p2p .p2p-amount-field,
 body[data-page="p2p"] #p2p .p2p-fiat-select {
   display: flex;
@@ -177,7 +187,7 @@ body[data-page="p2p"] #p2p .p2p-fiat-select {
   border: 1px solid var(--bx-color-border);
   border-radius: 8px;
   padding: 0 16px;
-  height: 52px;
+  height: 56px;
   min-width: 0;
 }
 
@@ -200,7 +210,7 @@ body[data-page="p2p"] #p2p .p2p-fiat-select strong {
   color: var(--bx-color-text);
 }
 
-/* Payment Methods Strip */
+/* Payment Methods */
 body[data-page="p2p"] #p2p .p2p-method-strip {
   display: flex;
   align-items: center;
@@ -208,6 +218,7 @@ body[data-page="p2p"] #p2p .p2p-method-strip {
   padding: 8px 0;
   overflow-x: auto;
   scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 body[data-page="p2p"] #p2p .p2p-method-strip::-webkit-scrollbar { display: none; }
 body[data-page="p2p"] #p2p .p2p-method-strip > span {
@@ -225,6 +236,7 @@ body[data-page="p2p"] #p2p .p2p-method-chip {
   font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 body[data-page="p2p"] #p2p .p2p-method-chip.active {
@@ -252,7 +264,12 @@ body[data-page="p2p"] #p2p .p2p-list-heading p {
   margin: 0;
 }
 
-/* --- Express View (Binance Style exactly) --- */
+body[data-page="p2p"] #p2p .p2p-sort-label {
+  font-size: 12px;
+  color: var(--bx-color-text-muted);
+}
+
+/* --- Express View (Binance Style) --- */
 body[data-page="p2p"] #p2p .p2p-express-view {
   padding: 24px 16px;
   display: flex;
@@ -292,7 +309,6 @@ body[data-page="p2p"] #p2p .p2p-express-card {
   overflow: hidden;
 }
 
-/* Buy/Sell Toggle inside Express (Binance Tabs Style) */
 body[data-page="p2p"] #p2p .p2p-express-switch {
   display: flex;
   background: var(--bx-color-bg);
@@ -434,7 +450,14 @@ body[data-page="p2p"] #p2p .p2p-express-submit {
   margin-top: 8px;
 }
 
-/* --- Modals & Bottom Sheet (Fixing Overlap Issue) --- */
+body[data-page="p2p"] #p2p .p2p-disclaimer {
+  font-size: 12px;
+  color: var(--bx-color-text-muted);
+  text-align: center;
+  margin-top: 8px;
+}
+
+/* --- Modals & Bottom Sheet (Fix) --- */
 body[data-page="p2p"] #p2p .p2p-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -452,13 +475,12 @@ body[data-page="p2p"] #p2p .p2p-bottom-sheet {
   box-shadow: 0 10px 40px rgba(0,0,0,0.5);
 }
 
-/* !! CRITICAL FIX: Force hidden elements to be completely invisible and remove them from layout !! */
+/* إخفاء forcefully */
 body[data-page="p2p"] #p2p .p2p-bottom-sheet[hidden],
 body[data-page="p2p"] #p2p .p2p-modal-backdrop[hidden] {
   display: none !important;
 }
 
-/* Filter Sheet (Centered Modal like Binance) */
 body[data-page="p2p"] #p2p #p2pFilterDrawer {
   top: 50%;
   left: 50%;
@@ -471,7 +493,6 @@ body[data-page="p2p"] #p2p #p2pFilterDrawer {
   overflow-y: auto;
 }
 
-/* Currency Sheet (Bottom Sheet) */
 body[data-page="p2p"] #p2p #p2pCurrencySheet {
   bottom: 0;
   left: 0;
@@ -554,7 +575,6 @@ body[data-page="p2p"] #p2p .p2p-currency-region-label {
   padding-left: 12px;
 }
 
-/* Filter Form Content */
 body[data-page="p2p"] #p2p .p2p-filter-content {
   display: flex;
   flex-direction: column;
@@ -606,4 +626,4 @@ body[data-page="p2p"] #p2p .p2p-filter-apply {
   background: var(--bx-color-accent);
   border: none;
   color: #000;
-  }
+    }
