@@ -1420,34 +1420,12 @@ position: fixed;inset: 0;z-index: 1400;
   display: none;
 }
 
-.enterprise-header .header-more-menu > summary::after,
-.enterprise-header .locale-trigger::after,
-.enterprise-header .account-caret {
-  content: "⌄";
-  display: inline-block;
-  color: currentColor;
-  font-size: .9em;
-  line-height: 1;
-  transition: transform var(--transition-fast);
-}
-
-.enterprise-header .header-more-menu[open] > summary::after,
-.enterprise-header .locale-trigger[aria-expanded="true"]::after,
-.enterprise-header .user-trigger[aria-expanded="true"] .account-caret {
-  transform: rotate(180deg);
-}
+/* تم حذف السهم النصي وإخفاء الأيقونات القديمة */
 
 .enterprise-header .header-more-menu > summary:hover,
 .enterprise-header .locale-trigger:hover {
   border-color: var(--bx-color-accent);
   background: var(--bx-color-accent-soft);
-}
-
-.enterprise-header .header-more-menu > summary img,
-.enterprise-header .header-more-menu > summary svg,
-.enterprise-header .locale-trigger img,
-.enterprise-header .locale-trigger svg {
-  display: none !important;
 }
 
 .enterprise-header .header-more-dropdown {
@@ -1522,4 +1500,46 @@ position: fixed;inset: 0;z-index: 1400;
 
 .enterprise-header .auth-toolbar.hidden {
   display: none !important;
+}
+
+/* =========================================================
+   GLOBAL HEADER ICONS — More & Translate (All Pages)
+========================================================= */
+
+/* 1. إجبار الأيقونات على الظهور وتلوينها باللون الرئيسي */
+.enterprise-header .header-more-menu > summary img,
+.enterprise-header .header-more-menu > summary svg,
+.enterprise-header .locale-trigger img,
+.enterprise-header .locale-trigger svg {
+  display: block !important;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  
+  /* تلوين الأيقونة باللون الرئيسي B8F56A */
+  color: #B8F56A; 
+  fill: #B8F56A; 
+  
+  /* فلتر لتحويل الصور السوداء إلى اللون الأخضر B8F56A */
+  filter: brightness(0) saturate(100%) invert(85%) sepia(20%) saturate(1000%) hue-rotate(40deg) brightness(105%) contrast(95%);
+}
+
+/* 2. إخفاء السهم النصي قسرياً */
+.enterprise-header .header-more-menu > summary::after,
+.enterprise-header .locale-trigger::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* 3. كلاس مساعد لإخفاء النص بصرياً */
+.enterprise-header .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
