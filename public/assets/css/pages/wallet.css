@@ -1230,66 +1230,58 @@ body[data-page="wallet"] #wallet .wallet-home-action:focus-visible {
   body[data-page="wallet"] .wallet-operation-panel:not(.wallet-hidden) { transition: none; animation: none; }
 }
 /* =========================================================
-   HEADER SVG ICONS — More & Translate (Fixed)
+   HEADER SVG ICONS — More & Translate (Final Fix)
 ========================================================= */
 
-/* 1. إخفاء السهم الافتراضي لزر More بجميع الطرق الممكنة */
-body[data-page="wallet"] .enterprise-header .header-more-menu > summary {
-  list-style: none !important; /* إخفاء النقطة أو السهم */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  cursor: pointer;
-  padding: 8px 12px;
-  border-radius: 8px;
-  transition: background 0.2s ease;
-  outline: none;
-}
-
-/* إخفاء السهم في Webkit (Chrome, Safari, Edge) */
-body[data-page="wallet"] .enterprise-header .header-more-menu > summary::-webkit-details-marker {
-  display: none !important;
-}
-body[data-page="wallet"] .enterprise-header .header-more-menu > summary::marker {
-  display: none !important;
-  content: "";
-}
-
-body[data-page="wallet"] .enterprise-header .header-more-menu > summary:hover {
-  background: rgba(255, 255, 255, 0.05);
-}
-
-/* 2. تنسيق أيقونات الهيدر (SVG) لضمان الظهور باللون الأبيض */
-body[data-page="wallet"] .enterprise-header .header-icon-svg {
+/* 1. إجبار الأيقونات على الظهور وإخفاء أي سهم نصي */
+body[data-page="wallet"] .enterprise-header .header-more-menu > summary img,
+body[data-page="wallet"] .enterprise-header .header-more-menu > summary svg,
+body[data-page="wallet"] .enterprise-header .locale-trigger img,
+body[data-page="wallet"] .enterprise-header .locale-trigger svg {
+  display: block !important;
   width: 20px;
   height: 20px;
-  display: block;
   object-fit: contain;
-  /* إذا كانت الأيقونة سوداء، هذا الفلتر يجعلها بيضاء لتظهر على الخلفية الداكنة */
+  /* لجعل الأيقونات السوداء بيضاء لتظهر على الخلفية الداكنة */
   filter: invert(1) brightness(2); 
 }
 
-/* 3. تنسيق زر اللغة (Translate) لضمان التوسيط */
+body[data-page="wallet"] .enterprise-header .header-more-menu > summary::after,
+body[data-page="wallet"] .enterprise-header .locale-trigger::after {
+  display: none !important; /* إخفاء السهم النصي قسرياً */
+  content: none !important;
+}
+
+/* 2. تنسيق الأزرار (More & Translate) لضمان التوسيط */
+body[data-page="wallet"] .enterprise-header .header-more-menu > summary,
 body[data-page="wallet"] .enterprise-header .locale-trigger {
-  display: flex;
+  display: flex !important;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  cursor: pointer;
   padding: 8px 12px;
   border-radius: 8px;
-  cursor: pointer;
-  transition: background 0.2s ease;
   background: transparent;
-  border: 1px solid transparent;
+  border: 1px solid var(--bx-color-border);
   color: var(--bx-color-text);
+  transition: background 0.2s ease;
 }
 
+/* إخفاء المثلث الافتراضي لـ details/summary */
+body[data-page="wallet"] .enterprise-header .header-more-menu > summary {
+  list-style: none !important;
+}
+body[data-page="wallet"] .enterprise-header .header-more-menu > summary::-webkit-details-marker {
+  display: none !important;
+}
+
+body[data-page="wallet"] .enterprise-header .header-more-menu > summary:hover,
 body[data-page="wallet"] .enterprise-header .locale-trigger:hover {
   background: rgba(255, 255, 255, 0.05);
 }
 
-/* 4. كلاس مساعد لإخفاء النص بصرياً */
+/* 3. كلاس مساعد لإخفاء النص بصرياً */
 body[data-page="wallet"] .enterprise-header .visually-hidden {
   position: absolute;
   width: 1px;
