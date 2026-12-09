@@ -152,61 +152,71 @@ body[data-page="wallet"] .wallet-home-action:focus-visible .bxi {
 }
 
 /* =========================================
-   3. SWAP SECTION (Clean & Simple)
+   3. SWAP SECTION (Simple & Modern - No Keypad)
    ========================================= */
 body[data-page="wallet"] .bloxio-swap {
     width: 100%;
     margin: 16px 0;
+    background: transparent !important;
 }
 
 body[data-page="wallet"] #bloxioSwap .bxs-swap-card {
-    background: #0b1717;
-    color: #fff;
+    background: var(--bx-color-surface-raised);
+    border: 1px solid var(--bx-color-border);
     border-radius: 24px;
     padding: 20px;
     display: flex;
     flex-direction: column;
-    gap: 15px;
+    gap: 12px;
     width: 100%;
     box-sizing: border-box;
-    border: 1px solid rgba(163, 230, 53, 0.14);
+    box-shadow: var(--bx-shadow-sm);
 }
 
 body[data-page="wallet"] .bxs-swap-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    margin-bottom: 5px;
 }
 
 body[data-page="wallet"] .bxs-swap-header h3 {
     font-size: 1.2rem;
-    font-weight: 600;
+    font-weight: 800;
+    color: var(--bx-color-text);
     margin: 0;
 }
 
 body[data-page="wallet"] .bxs-swap-icon-btn {
     background: transparent;
     border: none;
-    color: #fff;
+    color: var(--bx-color-text-muted);
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 5px;
+    transition: color 0.2s;
+}
+
+body[data-page="wallet"] .bxs-swap-icon-btn:hover {
+    color: var(--bx-color-text);
 }
 
 /* Panels */
 body[data-page="wallet"] .bxs-swap-panel-box {
-    background: #1a1f24;
-    border-radius: 16px;
-    padding: 15px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 18px;
+    padding: 16px;
 }
 
 body[data-page="wallet"] .bxs-swap-label-row {
-    color: #87909A;
+    color: var(--bx-color-text-muted);
     font-size: 0.85rem;
     text-align: right;
     margin-bottom: 10px;
+    font-weight: 600;
 }
 
 body[data-page="wallet"] .bxs-swap-input-row {
@@ -214,150 +224,120 @@ body[data-page="wallet"] .bxs-swap-input-row {
     justify-content: space-between;
     align-items: center;
     flex-direction: row-reverse;
+    gap: 10px;
 }
 
 body[data-page="wallet"] .bxs-swap-input-row input {
     background: transparent;
     border: none;
-    color: #fff;
-    font-size: 2rem;
-    font-weight: 600;
+    color: var(--bx-color-text);
+    font-size: 2.2rem;
+    font-weight: 700;
     text-align: left;
     width: 100%;
     outline: none;
     padding: 0;
+    font-family: var(--font-mono);
 }
 
 body[data-page="wallet"] .bxs-swap-input-row input::placeholder {
-    color: #444;
+    color: rgba(255, 255, 255, 0.1);
+}
+
+body[data-page="wallet"] .bxs-swap-input-row input::-webkit-outer-spin-button,
+body[data-page="wallet"] .bxs-swap-input-row input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
 }
 
 body[data-page="wallet"] .bxs-swap-token-btn {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     background: transparent;
     border: none;
-    color: #fff;
+    color: var(--bx-color-text);
     font-size: 1.1rem;
     cursor: pointer;
     padding: 5px;
+    flex-shrink: 0;
+}
+
+body[data-page="wallet"] .bxs-swap-token-btn svg {
+    color: var(--bx-color-text-muted);
 }
 
 body[data-page="wallet"] .bxs-swap-token-btn img {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
+    margin-left: 4px;
 }
 
 body[data-page="wallet"] .bxs-swap-balance-row {
     text-align: left;
-    color: #87909A;
+    color: var(--bx-color-text-muted);
     font-size: 0.8rem;
     margin-top: 10px;
+    font-family: var(--font-mono);
 }
 
 /* Reverse Button */
 body[data-page="wallet"] .bxs-swap-reverse-row {
     display: flex;
     justify-content: center;
-    margin: -25px 0;
+    margin: -26px 0;
     z-index: 2;
+    position: relative;
 }
 
 body[data-page="wallet"] .bxs-swap-reverse {
-    background: #1a1f24;
-    border: 2px solid #0b1717;
-    color: #fff;
-    width: 40px;
-    height: 40px;
+    background: var(--bx-color-surface-raised);
+    border: 4px solid var(--bx-color-bg);
+    color: var(--bx-color-accent);
+    width: 42px;
+    height: 42px;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
+    transition: transform 0.3s ease;
 }
 
-/* Percentages */
-body[data-page="wallet"] .bxs-swap-percentages {
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
+body[data-page="wallet"] .bxs-swap-reverse:hover {
+    transform: rotate(180deg);
+}
+
+/* Execute Button */
+body[data-page="wallet"] .bxs-swap-execute-btn {
+    width: 100%;
+    min-height: 54px;
     margin-top: 10px;
-}
-
-body[data-page="wallet"] .bxs-swap-percentages button {
-    flex: 1;
-    background: #1a1f24;
-    border: 1px solid #333;
-    color: #fff;
-    padding: 10px;
-    border-radius: 10px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: 0.18s;
-}
-
-body[data-page="wallet"] .bxs-swap-percentages button:hover {
-    border-color: #B8F56A;
-    color: #B8F56A;
-}
-
-/* Numeric Keypad */
-body[data-page="wallet"] .bxs-swap-keypad {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-    margin-top: 5px;
-}
-
-body[data-page="wallet"] .bxs-swap-keypad button {
-    background: #1a1f24;
     border: none;
-    color: #fff;
-    font-size: 1.5rem;
-    font-weight: 600;
-    padding: 15px 0;
-    border-radius: 10px;
+    border-radius: 16px;
+    background: var(--bx-color-accent); /* اللون الأخضر B8F56A */
+    color: #0b1717;
+    font-size: 1rem;
+    font-weight: 800;
     cursor: pointer;
-    transition: background 0.1s, color 0.1s;
+    transition: filter 0.2s, opacity 0.2s;
 }
 
-body[data-page="wallet"] .bxs-swap-keypad button:hover {
-    background: #333;
-    color: #B8F56A;
-}
-
-body[data-page="wallet"] .bxs-swap-keypad .key-action {
-    background: #fff;
-    color: #000;
-}
-
-body[data-page="wallet"] .bxs-swap-keypad .key-action:hover {
-    background: #ddd;
-    color: #000;
-}
-
-body[data-page="wallet"] .bxs-swap-keypad .key-ok {
-    grid-row: span 2;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #B8F56A !important;
-    color: #0b1717 !important;
-}
-
-body[data-page="wallet"] .bxs-swap-keypad .key-ok:hover {
+body[data-page="wallet"] .bxs-swap-execute-btn:hover:not(:disabled) {
     filter: brightness(1.05);
 }
 
-body[data-page="wallet"] .bxs-swap-keypad .key-empty {
-    background: transparent;
-    pointer-events: none;
+body[data-page="wallet"] .bxs-swap-execute-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
+/* إخفاء أي عناصر قديمة للآلة الحاسبة إن وجدت */
+body[data-page="wallet"] .bxs-swap-keypad,
+body[data-page="wallet"] .bxs-swap-percentages,
 body[data-page="wallet"] .bxs-swap-execute {
-    display: none; /* Hidden as it's triggered by OK */
+    display: none !important;
 }
 
 /* =========================================
@@ -720,8 +700,9 @@ body[data-page="wallet"] .wallet-toast {
     }
 }
 
-/* الأقسام السابقة الخاصة بالـ Operation Panels (Deposit/Withdraw/Transfer) 
-   تم الاحتفاظ بها كما هي لأنها تعمل بشكل جيد */
+/* =========================================
+   8. OPERATION PANELS (Deposit/Withdraw/Transfer)
+   ========================================= */
 body[data-page="wallet"] .wallet-operation-layer {
     position: fixed;
     inset: 0;
@@ -896,4 +877,4 @@ body[data-page="wallet"] .wallet-operation-panel .wallet-status {
         transition: none;
         animation: none;
     }
-  }
+   }
