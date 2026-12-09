@@ -194,6 +194,7 @@
         </section>
 
         <!-- Swap Section (Hidden by default) -->
+         <!-- Swap Section (Clean & Simple) -->
 <section class="bloxio-swap" id="bloxioSwap" aria-labelledby="bloxioSwapTitle" hidden>
   <div class="bxs-swap-card">
     
@@ -211,22 +212,19 @@
     <!-- From Panel -->
     <div class="bxs-swap-panel-box">
       <div class="bxs-swap-label-row">
-        <span>انت تدفع</span>
+        <span>Pay </span>
       </div>
       <div class="bxs-swap-input-row">
         <button class="bxs-swap-token-btn" id="bxsFromTrigger" type="button">
-          <img id="bxsFromIcon" src="/assets/images/coins/bx.png" alt="">
-          <strong id="bxsFromSymbol">BTC</strong>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+          <strong id="bxsFromSymbol">BTC</strong>
+          <img id="bxsFromIcon" src="/assets/images/coins/bx.png" alt="">
         </button>
-        <input id="bxsSwapAmount" type="text" inputmode="decimal" placeholder="0" readonly>
+        <input id="bxsSwapAmount" type="number" inputmode="decimal" placeholder="0" autocomplete="off">
       </div>
       <div class="bxs-swap-balance-row">
-        <span>الرصيد: 0</span>
+        <span>Balance: <span id="bxsFromBalance">0</span></span>
       </div>
-      
-      <!-- Hidden native select for JS logic -->
-      <select id="bxsFromSelect" style="display:none;"></select>
     </div>
 
     <!-- Reverse Button -->
@@ -239,56 +237,28 @@
     <!-- To Panel -->
     <div class="bxs-swap-panel-box">
       <div class="bxs-swap-label-row">
-        <span> Reseve</span>
+        <span> Receive</span>
       </div>
       <div class="bxs-swap-input-row">
         <button class="bxs-swap-token-btn" id="bxsToTrigger" type="button">
-          <img id="bxsToIcon" src="/assets/images/coins/xbc.png" alt="">
-          <strong id="bxsToSymbol">BNB</strong>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+          <strong id="bxsToSymbol">BNB</strong>
+          <img id="bxsToIcon" src="/assets/images/coins/xbc.png" alt="">
         </button>
         <input id="bxsSwapReceive" type="text" value="0" readonly>
       </div>
       <div class="bxs-swap-balance-row">
-        <span>Balance: 0</span>
+        <span>Balance: <span id="bxsToBalance">0</span></span>
       </div>
     </div>
 
-    <!-- Percentage Buttons -->
-    <div class="bxs-swap-percentages">
-      <button type="button" data-percent="100">100%</button>
-      <button type="button" data-percent="50">50%</button>
-      <button type="button" data-percent="25">25%</button>
-    </div>
-
-    <!-- Numeric Keypad (Custom) -->
-    <div class="bxs-swap-keypad">
-      <button type="button" data-key="1">1</button>
-      <button type="button" data-key="2">2</button>
-      <button type="button" data-key="3">3</button>
-      <button type="button" class="key-action" data-key="backspace">⌫</button>
-      
-      <button type="button" data-key="4">4</button>
-      <button type="button" data-key="5">5</button>
-      <button type="button" data-key="6">6</button>
-      <button type="button" class="key-action key-ok" data-key="ok">OK</button>
-      
-      <button type="button" data-key="7">7</button>
-      <button type="button" data-key="8">8</button>
-      <button type="button" data-key="9">9</button>
-      <button type="button" class="key-action" data-key=".">.</button>
-      
-      <button type="button" class="key-empty"></button>
-      <button type="button" data-key="0">0</button>
-      <button type="button" class="key-empty"></button>
-      <button type="button" class="key-empty"></button>
-    </div>
-
-    <!-- Hidden Execute Button (Triggered by OK) -->
-    <button class="bxs-swap-execute" id="bxsSwapExecute" type="button" disabled style="display:none;">EXECUTE SWAP</button>
+    <!-- Execute Button -->
+    <button class="bxs-swap-execute-btn" id="bxsSwapExecute" type="button" disabled>
+      Confirm
+    </button>
+    
   </div>
-  </section>
-
+</section>
         <!-- Operation Panels (Deposit, Withdraw, Transfer) -->
         <div class="wallet-panels wallet-operation-layer">
           <section class="wallet-panel wallet-operation-panel wallet-hidden" id="depositPanel" role="dialog" aria-modal="true" aria-hidden="true">
