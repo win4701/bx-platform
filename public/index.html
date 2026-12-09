@@ -48,13 +48,13 @@
       </div>
 
       <nav class="header-center" aria-label="Global controls">
-      <div class="header-more-menu-wrap">
-       <details class="header-more-menu" id="headerMoreMenu">
-        <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
-      <img src="/assets/icons/more.svg" alt="" aria-hidden="true" class="header-icon-svg">
-      <span class="visually-hidden"></span>More<span>
-      </summary>
-        <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
+        <div class="header-more-menu-wrap">
+          <details class="header-more-menu" id="headerMoreMenu">
+            <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
+              <img src="public/assets/icons/more.svg" alt="" aria-hidden="true" class="header-icon-svg">
+              <span class="visually-hidden">More</span>
+            </summary>
+            <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
               <a href="/pages/trade.html" data-view="trade">
                 <img src="/assets/icons/trade.svg" alt="" aria-hidden="true">
                 <span>Trade</span>
@@ -106,7 +106,8 @@
         <div class="locale-box">
           <button class="locale-trigger" id="localeTrigger" type="button"
                   aria-controls="localeMenu" aria-expanded="false">
-            <span id="currentLocale">EN</span>
+            <img src="public/assets/icons/translate.svg" alt="" aria-hidden="true" class="header-icon-svg">
+            <span id="currentLocale" class="visually-hidden">EN</span>
           </button>
           <ul class="locale-menu" id="localeMenu">
             <li><button type="button" data-lang="EN">EN</button></li>
