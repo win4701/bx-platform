@@ -39,80 +39,81 @@
       </div>
     </div>
   </div>
+   <nav class="header-center" aria-label="Global controls">
+        <div class="header-more-menu-wrap">
+          <details class="header-more-menu" id="headerMoreMenu">
+            <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
+              <img src="/assets/icons/more.svg" alt="" aria-hidden="true" class="header-icon-svg">
+              <span class="visually-hidden"></span>
+            </summary>
+            <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
+              <a href="/pages/trade.html" data-view="trade">
+                <img src="/assets/icons/trade.svg" alt="" aria-hidden="true">
+                <span>Trade</span>
+              </a>
+              <a href="/pages/ia.html" data-view="ia">
+                <img src="/assets/icons/ai.svg" alt="" aria-hidden="true">
+                <span>IA</span>
+              </a>
+              <a href="/pages/airdrop.html" data-view="airdrop">
+                <img src="/assets/icons/airdrop.svg" alt="" aria-hidden="true">
+                <span>Airdrop</span>
+              </a>
+              <a href="/pages/mint.html" data-view="mint">
+                <img src="/assets/icons/mint.svg" alt="" aria-hidden="true">
+                <span>Mint</span>
+              </a>
+              <a href="/pages/p2p.html" data-view="p2p">
+                <img src="/assets/icons/p2p.svg" alt="" aria-hidden="true">
+                <span>P2P</span>
+              </a>
+              <a href="/pages/settings.html" data-view="settings">
+                <img src="/assets/icons/settings.svg" alt="" aria-hidden="true">
+                <span>Settings</span>
+              </a>
+              <a href="/pages/profile.html" data-view="profile">
+                <img src="/assets/icons/profile.svg" alt="" aria-hidden="true">
+                <span>Profile</span>
+              </a>
+              <a href="/pages/reward.html" data-view="reward">
+                <img src="/assets/icons/rewards.svg" alt="" aria-hidden="true">
+                <span>Rewards</span>
+              </a>
 
-  <nav class="header-center" aria-label="Global controls">
-    <div class="header-more-menu-wrap">
-      <details class="header-more-menu" id="headerMoreMenu">
-        <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
-          <span>More</span>
-        </summary>
-        <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
-          <a href="/pages/trade.html" data-view="trade">
-            <img src="/assets/icons/trade.svg" alt="" aria-hidden="true">
-            <span>Trade</span>
-          </a>
-          <a href="/pages/ia.html" data-view="ia">
-            <img src="/assets/icons/ai.svg" alt="" aria-hidden="true">
-            <span>IA</span>
-          </a>
-          <a href="/pages/airdrop.html" data-view="airdrop">
-            <img src="/assets/icons/airdrop.svg" alt="" aria-hidden="true">
-            <span>Airdrop</span>
-          </a>
-          <a href="/pages/mint.html" data-view="mint">
-            <img src="/assets/icons/mint.svg" alt="" aria-hidden="true">
-            <span>Mint</span>
-          </a>
-          <a href="/pages/p2p.html" data-view="p2p">
-            <img src="/assets/icons/p2p.svg" alt="" aria-hidden="true">
-            <span>P2P</span>
-          </a>
-          <a href="/pages/settings.html" data-view="settings">
-            <img src="/assets/icons/settings.svg" alt="" aria-hidden="true">
-            <span>Settings</span>
-          </a>
-          <a href="/pages/profile.html" data-view="profile">
-            <img src="/assets/icons/profile.svg" alt="" aria-hidden="true">
-            <span>Profile</span>
-          </a>
-          <a href="/pages/reward.html" data-view="reward">
-            <img src="/assets/icons/rewards.svg" alt="" aria-hidden="true">
-            <span>Rewards</span>
-          </a>
+              <div class="user-toolbar hidden" id="userToolbar">
+                <button class="user-trigger" id="userMenuTrigger" type="button"
+                        aria-controls="userDropdown" aria-expanded="false">
+                  <span id="vipTier">Account</span>
+                  <span class="account-caret" aria-hidden="true">⌄</span>
+                </button>
+                <ul class="user-dropdown" id="userDropdown">
+                  <li><a href="/pages/settings.html">Security &amp; Settings</a></li>
+                  <li><button id="logoutBtn" type="button">Logout</button></li>
+                </ul>
+              </div>
+            </nav>
+          </details>
+        </div>
 
-          <div class="user-toolbar hidden" id="userToolbar">
-            <button class="user-trigger" id="userMenuTrigger" type="button"
-                    aria-controls="userDropdown" aria-expanded="false">
-              <span id="vipTier">Account</span>
-              <span class="account-caret" aria-hidden="true">⌄</span>
-            </button>
-            <ul class="user-dropdown" id="userDropdown">
-              <li><a href="/pages/settings.html">Security &amp; Settings</a></li>
-              <li><button id="logoutBtn" type="button">Logout</button></li>
-            </ul>
-          </div>
-        </nav>
-      </details>
-    </div>
-
-    <div class="locale-box">
-      <button class="locale-trigger" id="localeTrigger" type="button"
-              aria-controls="localeMenu" aria-expanded="false">
-        <span id="currentLocale">EN</span>
-      </button>
-      <ul class="locale-menu" id="localeMenu">
-        <li><button type="button" data-lang="EN">EN</button></li>
-        <li><button type="button" data-lang="AR">AR</button></li>
-        <li><button type="button" data-lang="FR">FR</button></li>
-        <li><button type="button" data-lang="ES">ES</button></li>
-        <li><button type="button" data-lang="DE">DE</button></li>
-        <li><button type="button" data-lang="ZH">ZH</button></li>
-        <li><button type="button" data-lang="RU">RU</button></li>
-        <li><button type="button" data-lang="JA">JA</button></li>
-        <li><button type="button" data-lang="TR">TR</button></li>
-      </ul>
-    </div>
-  </nav>
+        <div class="locale-box">
+          <button class="locale-trigger" id="localeTrigger" type="button"
+                  aria-controls="localeMenu" aria-expanded="false">
+            <img src="/assets/icons/translate.svg" alt="" aria-hidden="true" class="header-icon-svg">
+            <span id="currentLocale" class="visually-hidden"></span>
+          </button>
+          <ul class="locale-menu" id="localeMenu">
+            <li><button type="button" data-lang="EN">EN</button></li>
+            <li><button type="button" data-lang="AR">AR</button></li>
+            <li><button type="button" data-lang="FR">FR</button></li>
+            <li><button type="button" data-lang="ES">ES</button></li>
+            <li><button type="button" data-lang="DE">DE</button></li>
+            <li><button type="button" data-lang="ZH">ZH</button></li>
+            <li><button type="button" data-lang="RU">RU</button></li>
+            <li><button type="button" data-lang="JA">JA</button></li>
+            <li><button type="button" data-lang="TR">TR</button></li>
+          </ul>
+        </div>
+      </nav>
 
   <div class="header-right">
     <div class="auth-toolbar" id="guestToolbar">
