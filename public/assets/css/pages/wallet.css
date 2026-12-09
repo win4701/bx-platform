@@ -1230,29 +1230,34 @@ body[data-page="wallet"] #wallet .wallet-home-action:focus-visible {
   body[data-page="wallet"] .wallet-operation-panel:not(.wallet-hidden) { transition: none; animation: none; }
 }
 /* =========================================================
-   HEADER SVG ICONS — More & Translate (Final Fix)
+   HEADER SVG ICONS — More & Translate (Final Color Fix)
 ========================================================= */
 
-/* 1. إجبار الأيقونات على الظهور وإخفاء أي سهم نصي */
+/* 1. إجبار الأيقونات على الظهور وتلوينها باللون الرئيسي */
 body[data-page="wallet"] .enterprise-header .header-more-menu > summary img,
 body[data-page="wallet"] .enterprise-header .header-more-menu > summary svg,
 body[data-page="wallet"] .enterprise-header .locale-trigger img,
 body[data-page="wallet"] .enterprise-header .locale-trigger svg {
   display: block !important;
-  width: 20px;
-  height: 20px;
+  width: 26px;
+  height: 26px;
   object-fit: contain;
-  /* لجعل الأيقونات السوداء بيضاء لتظهر على الخلفية الداكنة */
-  filter: invert(1) brightness(2); 
+  
+  /* تلوين الأيقونة باللون الرئيسي B8F56A */
+  color: #B8F56A;
+  
+  /* إذا كانت الأيقونة صورة (img) سوداء، هذا الفلتر سيحولها إلى لون قريب جداً من B8F56A */
+  filter: brightness(0) saturate(100%) invert(85%) sepia(20%) saturate(1000%) hue-rotate(40deg) brightness(105%) contrast(95%);
 }
 
+/* إخفاء السهم النصي قسرياً */
 body[data-page="wallet"] .enterprise-header .header-more-menu > summary::after,
 body[data-page="wallet"] .enterprise-header .locale-trigger::after {
-  display: none !important; /* إخفاء السهم النصي قسرياً */
+  display: none !important;
   content: none !important;
 }
 
-/* 2. تنسيق الأزرار (More & Translate) لضمان التوسيط */
+/* 2. تنسيق الأزرار لضمان التوسيط */
 body[data-page="wallet"] .enterprise-header .header-more-menu > summary,
 body[data-page="wallet"] .enterprise-header .locale-trigger {
   display: flex !important;
@@ -1264,7 +1269,6 @@ body[data-page="wallet"] .enterprise-header .locale-trigger {
   border-radius: 8px;
   background: transparent;
   border: 1px solid var(--bx-color-border);
-  color: var(--bx-color-text);
   transition: background 0.2s ease;
 }
 
@@ -1278,18 +1282,6 @@ body[data-page="wallet"] .enterprise-header .header-more-menu > summary::-webkit
 
 body[data-page="wallet"] .enterprise-header .header-more-menu > summary:hover,
 body[data-page="wallet"] .enterprise-header .locale-trigger:hover {
-  background: rgba(255, 255, 255, 0.05);
-}
-
-/* 3. كلاس مساعد لإخفاء النص بصرياً */
-body[data-page="wallet"] .enterprise-header .visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  background: rgba(184, 245, 106, 0.1); /* خلفية خفيفة بلون الأيقونة عند التمرير */
+  border-color: #B8F56A;
 }
