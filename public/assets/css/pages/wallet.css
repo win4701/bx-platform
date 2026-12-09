@@ -1239,12 +1239,9 @@ body[data-page="wallet"] .enterprise-header .header-more-menu > summary svg,
 body[data-page="wallet"] .enterprise-header .locale-trigger img,
 body[data-page="wallet"] .enterprise-header .locale-trigger svg {
   display: block !important;
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 20px;
   object-fit: contain;
-  
-  /* تلوين الأيقونة باللون الرئيسي B8F56A */
-  color: #B8F56A;
   
   /* إذا كانت الأيقونة صورة (img) سوداء، هذا الفلتر سيحولها إلى لون قريب جداً من B8F56A */
   filter: brightness(0) saturate(100%) invert(85%) sepia(20%) saturate(1000%) hue-rotate(40deg) brightness(105%) contrast(95%);
