@@ -1239,7 +1239,7 @@ body[data-page="wallet"] .enterprise-header .header-more-menu > summary svg,
 body[data-page="wallet"] .enterprise-header .locale-trigger img,
 body[data-page="wallet"] .enterprise-header .locale-trigger svg {
   display: block !important;
-  width: 20px;
+  width: 18px;
   height: 20px;
   object-fit: contain;
 }
@@ -1259,7 +1259,7 @@ body[data-page="wallet"] .enterprise-header .locale-trigger {
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-  padding: 8px 12px;
+  padding: 8px 10px;
   border-radius: 8px;
   background: transparent;
   border: 1px solid var(--bx-color-border);
@@ -1277,5 +1277,4 @@ body[data-page="wallet"] .enterprise-header .header-more-menu > summary::-webkit
 body[data-page="wallet"] .enterprise-header .header-more-menu > summary:hover,
 body[data-page="wallet"] .enterprise-header .locale-trigger:hover {
   background: rgba(184, 245, 106, 0.1); /* خلفية خفيفة بلون الأيقونة عند التمرير */
-  border-color: #B8F56A;
 }
