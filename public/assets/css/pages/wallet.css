@@ -1230,42 +1230,47 @@ body[data-page="wallet"] #wallet .wallet-home-action:focus-visible {
   body[data-page="wallet"] .wallet-operation-panel:not(.wallet-hidden) { transition: none; animation: none; }
 }
 /* =========================================================
-   HEADER SVG ICONS — More & Translate
+   HEADER SVG ICONS — More & Translate (Fixed)
 ========================================================= */
 
-/* تنسيق أيقونات الهيدر (SVG) */
-body[data-page="wallet"] .enterprise-header .header-icon-svg {
-  width: 20px;
-  height: 20px;
-  display: block;
-  object-fit: contain;
-  /* إذا كانت الأيقونات سوداء وتحتاج لتغيير لونها للون النص الحالي */
-  filter: invert(1) brightness(1.5); 
-}
-
-/* تنسيق زر More (Summary) لضمان التوسيط */
+/* 1. إخفاء السهم الافتراضي لزر More بجميع الطرق الممكنة */
 body[data-page="wallet"] .enterprise-header .header-more-menu > summary {
+  list-style: none !important; /* إخفاء النقطة أو السهم */
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-  list-style: none; /* إخفاء المثلث الافتراضي في المتصفحات */
   padding: 8px 12px;
   border-radius: 8px;
   transition: background 0.2s ease;
+  outline: none;
 }
 
-/* إخفاء المثلث الافتراضي في Safari/Chrome */
+/* إخفاء السهم في Webkit (Chrome, Safari, Edge) */
 body[data-page="wallet"] .enterprise-header .header-more-menu > summary::-webkit-details-marker {
-  display: none;
+  display: none !important;
+}
+body[data-page="wallet"] .enterprise-header .header-more-menu > summary::marker {
+  display: none !important;
+  content: "";
 }
 
 body[data-page="wallet"] .enterprise-header .header-more-menu > summary:hover {
   background: rgba(255, 255, 255, 0.05);
 }
 
-/* تنسيق زر اللغة (Translate) لضمان التوسيط */
+/* 2. تنسيق أيقونات الهيدر (SVG) لضمان الظهور باللون الأبيض */
+body[data-page="wallet"] .enterprise-header .header-icon-svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+  object-fit: contain;
+  /* إذا كانت الأيقونة سوداء، هذا الفلتر يجعلها بيضاء لتظهر على الخلفية الداكنة */
+  filter: invert(1) brightness(2); 
+}
+
+/* 3. تنسيق زر اللغة (Translate) لضمان التوسيط */
 body[data-page="wallet"] .enterprise-header .locale-trigger {
   display: flex;
   align-items: center;
@@ -1284,7 +1289,7 @@ body[data-page="wallet"] .enterprise-header .locale-trigger:hover {
   background: rgba(255, 255, 255, 0.05);
 }
 
-/* كلاس مساعد لإخفاء النص بصرياً مع إبقائه لقارئات الشاشة */
+/* 4. كلاس مساعد لإخفاء النص بصرياً */
 body[data-page="wallet"] .enterprise-header .visually-hidden {
   position: absolute;
   width: 1px;
