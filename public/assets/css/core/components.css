@@ -1512,13 +1512,9 @@ position: fixed;inset: 0;z-index: 1400;
 .enterprise-header .locale-trigger img,
 .enterprise-header .locale-trigger svg {
   display: block !important;
-  width: 20px;
+  width: 18px;
   height: 20px;
   object-fit: contain;
-  
-  /* تلوين الأيقونة باللون الرئيسي B8F56A */
-  color: #B8F56A; 
-  fill: #B8F56A; 
   
   /* فلتر لتحويل الصور السوداء إلى اللون الأخضر B8F56A */
   filter: brightness(0) saturate(100%) invert(85%) sepia(20%) saturate(1000%) hue-rotate(40deg) brightness(105%) contrast(95%);
