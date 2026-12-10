@@ -5,7 +5,7 @@
 /* 1. الأساسيات (متغيرات الصفحة) */
 body[data-page="trade"] {
   margin: 0;
-  background: var(--bx-color-bg); /* لون الخلفية الموحد */
+  background: var(--bx-color-bg);
   color: var(--bx-color-text);
   font-family: var(--font-primary);
   overflow-x: hidden;
@@ -48,11 +48,15 @@ body[data-page="trade"] .trade-header-tools button:last-child {
 body[data-page="trade"] .trade-main-tabs {
   display: flex; align-items: center; gap: 24px; min-height: 52px;
   border-bottom: 1px solid var(--bx-color-border); overflow-x: auto; white-space: nowrap;
+  scrollbar-width: none; /* إخفاء شريط التمرير */
 }
+body[data-page="trade"] .trade-main-tabs::-webkit-scrollbar { display: none; }
+
 body[data-page="trade"] .trade-main-tabs button, 
 body[data-page="trade"] .trade-content-tabs button {
   position: relative; flex: 0 0 auto; border: 0; background: none;
   color: var(--bx-color-text-muted); padding: 14px 2px; font-size: 15px; font-weight: 700; cursor: pointer;
+  transition: color 0.2s;
 }
 body[data-page="trade"] .trade-main-tabs button.active, 
 body[data-page="trade"] .trade-content-tabs button.active { color: var(--bx-color-text); }
@@ -67,19 +71,17 @@ body[data-page="trade"] .trade-main-tabs .trade-more { margin-left: auto; font-w
 body[data-page="trade"] .trade-market-overview { padding: 14px 0 10px; border-bottom: 1px solid var(--bx-color-border); }
 body[data-page="trade"] .trade-overview-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
-/* ** إصلاح قائمة اختيار العملة ** */
+/* قائمة اختيار العملة */
 body[data-page="trade"] .trade-pair-select { display: flex; align-items: center; gap: 8px; min-width: 0; }
 body[data-page="trade"] .trade-pair-select img { width: 28px; height: 28px; object-fit: contain; border-radius: 50%; background: rgba(255,255,255,0.1); padding: 2px; }
 body[data-page="trade"] .trade-pair-select select {
   appearance: none; -webkit-appearance: none;
   max-width: 170px; min-width: 0; border: 0; background: transparent;
   color: var(--bx-color-text); font-size: 20px; font-weight: 800; outline: 0; cursor: pointer;
-  /* سهم مخصص */
   background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23B8F56A%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
   background-repeat: no-repeat; background-position: right center; background-size: 12px;
   padding-right: 20px;
 }
-/* خيارات القائمة المنسدلة */
 body[data-page="trade"] .trade-pair-select select option {
   background-color: var(--bx-color-surface);
   color: var(--bx-color-text);
@@ -91,7 +93,7 @@ body[data-page="trade"] .trade-contract-label { color: var(--bx-color-text-muted
 
 /* أزرار Trade / Chart */
 body[data-page="trade"] .trade-view-toggle { display: flex; gap: 3px; padding: 3px; background: var(--bx-color-surface); border-radius: 10px; }
-body[data-page="trade"] .trade-view-toggle button { border: 0; border-radius: 8px; padding: 7px 14px; background: transparent; color: var(--bx-color-text-muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+body[data-page="trade"] .trade-view-toggle button { border: 0; border-radius: 8px; padding: 7px 14px; background: transparent; color: var(--bx-color-text-muted); font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.2s; }
 body[data-page="trade"] .trade-view-toggle button.active { background: var(--bx-color-accent-soft); color: var(--bx-color-accent); }
 
 /* إحصائيات السعر */
@@ -112,7 +114,8 @@ body[data-page="trade"] .trade-announcement i { color: var(--bx-color-accent); }
 body[data-page="trade"] .trade-announcement span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 5. تبويبات المحتوى والبيانات */
-body[data-page="trade"] .trade-content-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--bx-color-border); overflow-x: auto; }
+body[data-page="trade"] .trade-content-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--bx-color-border); overflow-x: auto; scrollbar-width: none; }
+body[data-page="trade"] .trade-content-tabs::-webkit-scrollbar { display: none; }
 body[data-page="trade"] .trade-content-tabs button { font-size: 13px; padding: 12px 0; }
 body[data-page="trade"] .trade-data-panel { min-width: 0; padding: 10px 0 14px; }
 
@@ -120,7 +123,7 @@ body[data-page="trade"] .trade-data-panel { min-width: 0; padding: 10px 0 14px; 
 body[data-page="trade"] #marketChart { min-height: 300px; width: 100%; overflow: hidden; background: var(--bx-color-surface); border-radius: 12px; margin-top: 10px; }
 body[data-page="trade"] .trade-chart-toolbar { display: flex; justify-content: space-between; align-items: center; color: var(--bx-color-text-muted); font-size: 11px; }
 body[data-page="trade"] .trade-timeframes { display: flex; gap: 8px; }
-body[data-page="trade"] .trade-timeframes button { border: 0; background: none; color: var(--bx-color-text-muted); padding: 8px 2px; font-weight: 600; cursor: pointer; }
+body[data-page="trade"] .trade-timeframes button { border: 0; background: none; color: var(--bx-color-text-muted); padding: 8px 2px; font-weight: 600; cursor: pointer; transition: color 0.2s; }
 body[data-page="trade"] .trade-timeframes button.active { color: var(--bx-color-accent); }
 
 /* لوحة المعلومات Info */
@@ -135,6 +138,7 @@ body[data-page="trade"] .trade-side-card,
 body[data-page="trade"] .trade-positions-panel {
   min-width: 0; padding: 16px; background: var(--bx-color-surface); 
   border: 1px solid var(--bx-color-border); border-radius: 14px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
 }
 
 body[data-page="trade"] .trade-panel-heading, 
@@ -151,7 +155,7 @@ body[data-page="trade"] .trade-pill-control { display: flex; align-items: center
 body[data-page="trade"] .trade-pill-control select { max-width: 80px; border: 0; outline: 0; color: var(--bx-color-text); background: transparent; font-size: 11px; font-weight: 700; cursor: pointer; }
 body[data-page="trade"] .trade-pill-control option { background: var(--bx-color-surface); }
 
-/* أزرار الشراء والبيع Buy/Sell */
+/* أزرار الشراء والبيع Buy/Sell (تم إصلاح التداخل) */
 body[data-page="trade"] .trade-side-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 16px; background: var(--bx-color-surface-raised); border-radius: 10px; }
 body[data-page="trade"] .trade-side-tabs button { min-height: 42px; border: 0; border-radius: 8px; background: transparent; color: var(--bx-color-text-muted); font-size: 14px; font-weight: 700; cursor: pointer; transition: 0.2s; }
 body[data-page="trade"] .trade-side-tabs button.buy-active { background: var(--trade-buy); color: var(--bx-color-on-accent); }
@@ -165,17 +169,37 @@ body[data-page="trade"] .trade-order-type option { background: var(--bx-color-su
 
 body[data-page="trade"] .trade-input-label { display: flex; justify-content: space-between; gap: 8px; margin: 12px 0 6px; color: var(--bx-color-text-muted); font-size: 11px; font-weight: 600; }
 body[data-page="trade"] .trade-input-label span { color: var(--bx-color-text); }
-body[data-page="trade"] .trade-input-row { display: flex; align-items: center; min-height: 48px; gap: 8px; padding: 0 12px; border: 1px solid var(--bx-color-border); border-radius: 10px; background: var(--bx-color-surface-raised); }
+body[data-page="trade"] .trade-input-row { display: flex; align-items: center; min-height: 48px; gap: 8px; padding: 0 12px; border: 1px solid var(--bx-color-border); border-radius: 10px; background: var(--bx-color-surface-raised); transition: border-color 0.2s; }
 body[data-page="trade"] .trade-input-row:focus-within { border-color: var(--bx-color-accent); }
 body[data-page="trade"] .trade-input-row input { flex: 1; width: 100%; min-width: 0; min-height: 46px; border: 0; outline: 0; background: transparent; color: var(--bx-color-text); font-family: var(--font-mono); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 body[data-page="trade"] .trade-input-row input::placeholder { color: var(--bx-placeholder); }
-body[data-page="trade"] .trade-input-row button { border: 0; border-radius: 6px; padding: 8px 12px; background: var(--bx-color-accent-soft); color: var(--bx-color-accent); font-size: 11px; font-weight: 800; cursor: pointer; }
+body[data-page="trade"] .trade-input-row button { border: 0; border-radius: 6px; padding: 8px 12px; background: var(--bx-color-accent-soft); color: var(--bx-color-accent); font-size: 11px; font-weight: 800; cursor: pointer; transition: 0.2s; }
+body[data-page="trade"] .trade-input-row button:hover { background: var(--bx-color-accent); color: var(--bx-color-on-accent); }
 body[data-page="trade"] .trade-input-unit { color: var(--bx-color-text-muted); font-size: 11px; font-weight: 600; }
 
-/* شريط النسبة المئوية */
+/* شريط النسبة المئوية (Slider) - تنسيق محسن */
 body[data-page="trade"] .trade-slider-wrap { position: relative; padding: 16px 0 20px; }
-body[data-page="trade"] .trade-slider-wrap input { width: 100%; accent-color: var(--bx-color-accent); cursor: pointer; }
-body[data-page="trade"] .trade-slider-labels { display: flex; justify-content: space-between; color: var(--bx-color-text-muted); font-size: 10px; font-weight: 600; }
+body[data-page="trade"] .trade-slider-wrap input[type="range"] {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 4px; background: var(--bx-color-border);
+  border-radius: 2px; outline: none; cursor: pointer;
+}
+body[data-page="trade"] .trade-slider-wrap input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--bx-color-accent);
+  border: 2px solid var(--bx-color-surface);
+  box-shadow: 0 0 4px rgba(0,0,0,0.3);
+  cursor: pointer;
+}
+body[data-page="trade"] .trade-slider-wrap input[type="range"]::-moz-range-thumb {
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--bx-color-accent);
+  border: 2px solid var(--bx-color-surface);
+  box-shadow: 0 0 4px rgba(0,0,0,0.3);
+  cursor: pointer;
+}
+body[data-page="trade"] .trade-slider-labels { display: flex; justify-content: space-between; color: var(--bx-color-text-muted); font-size: 10px; font-weight: 600; margin-top: 6px; }
 body[data-page="trade"] #tradePercentOutput { position: absolute; right: 0; top: 0; color: var(--bx-color-accent); font-size: 11px; font-weight: 800; }
 
 /* الرصيد */
@@ -185,29 +209,32 @@ body[data-page="trade"] .trade-balance-row strong { color: var(--bx-color-text);
 /* أزرار الإرسال */
 body[data-page="trade"] .trade-submit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
 body[data-page="trade"] .trade-submit { width: 100%; min-height: 48px; border: 0; border-radius: 10px; color: var(--bx-color-on-accent); background: var(--trade-buy); font-size: 15px; font-weight: 800; cursor: pointer; transition: 0.2s; }
-body[data-page="trade"] .trade-submit:hover { opacity: 0.9; }
+body[data-page="trade"] .trade-submit:hover { opacity: 0.9; transform: translateY(-1px); }
+body[data-page="trade"] .trade-submit:active { transform: translateY(0); }
 body[data-page="trade"] .trade-submit.sell-submit { color: #fff; background: var(--trade-sell); }
-body[data-page="trade"] .trade-submit:disabled { opacity: .4; cursor: not-allowed; }
+body[data-page="trade"] .trade-submit:disabled { opacity: .4; cursor: not-allowed; transform: none; }
 body[data-page="trade"] .trade-disclaimer { margin: 12px 0 0; color: var(--bx-color-text-muted); font-size: 10px; line-height: 1.5; text-align: center; }
 
 /* 7. الشريط الجانبي (سجل الأوامر والأزواج) */
 body[data-page="trade"] .trade-market-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 body[data-page="trade"] .trade-live-dot { color: var(--bx-color-accent); font-weight: 700; }
 
-body[data-page="trade"] .trade-market-category { display: flex; gap: 12px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 4px; }
+body[data-page="trade"] .trade-market-category { display: flex; gap: 12px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 4px; scrollbar-width: none; }
+body[data-page="trade"] .trade-market-category::-webkit-scrollbar { display: none; }
 body[data-page="trade"] .trade-market-category button, 
-body[data-page="trade"] .bx-market-modes button { flex: 0 0 auto; border: 0; background: none; color: var(--bx-color-text-muted); padding: 6px 0; font-size: 11px; font-weight: 700; cursor: pointer; }
+body[data-page="trade"] .bx-market-modes button { flex: 0 0 auto; border: 0; background: none; color: var(--bx-color-text-muted); padding: 6px 0; font-size: 11px; font-weight: 700; cursor: pointer; transition: color 0.2s; }
 body[data-page="trade"] .trade-market-category button.active, 
 body[data-page="trade"] .bx-market-modes button.active { color: var(--bx-color-accent); }
 
-body[data-page="trade"] .market-search { width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--bx-color-border); border-radius: 8px; outline: 0; background: var(--bx-color-surface-raised); color: var(--bx-color-text); font-size: 12px; margin-bottom: 12px; }
+body[data-page="trade"] .market-search { width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--bx-color-border); border-radius: 8px; outline: 0; background: var(--bx-color-surface-raised); color: var(--bx-color-text); font-size: 12px; margin-bottom: 12px; transition: border-color 0.2s; }
+body[data-page="trade"] .market-search:focus { border-color: var(--bx-color-accent); }
 body[data-page="trade"] .trade-market-filters { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
 body[data-page="trade"] .trade-market-filters label { display: flex; align-items: center; gap: 6px; color: var(--bx-color-text-muted); font-size: 11px; font-weight: 600; }
 body[data-page="trade"] .trade-market-filters select { max-width: 100px; min-height: 34px; padding: 0 8px; border: 1px solid var(--bx-color-border); border-radius: 6px; background: var(--bx-color-surface-raised); color: var(--bx-color-text); font-size: 11px; font-weight: 600; cursor: pointer; }
 
 body[data-page="trade"] .trade-pair-list-heading { display: grid; grid-template-columns: 1fr 1fr 0.6fr; gap: 6px; padding: 8px 0; color: var(--bx-color-text-muted); font-size: 10px; font-weight: 600; border-bottom: 1px solid var(--bx-color-border); }
 body[data-page="trade"] .trade-pair-list-heading span:not(:first-child) { text-align: right; }
-body[data-page="trade"] .bx-market-pair-list { max-height: 300px; overflow-y: auto; }
+body[data-page="trade"] .bx-market-pair-list { max-height: 300px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--bx-color-border) transparent; }
 body[data-page="trade"] .trade-feed-note { color: var(--bx-color-text-muted); font-size: 10px; text-align: center; margin-top: 8px; }
 
 /* 8. سجل الأوامر (Order Book) */
@@ -274,6 +301,8 @@ body[data-page="trade"] .mobile-nav a.active img { opacity: 1; filter: invert(80
   body[data-page="trade"] .trade-price-block strong { font-size: 24px; }
   body[data-page="trade"] .trade-stats-grid { min-width: 48%; font-size: 10px; }
   body[data-page="trade"] .trade-main-tabs { gap: 18px; }
+  body[data-page="trade"] .trade-form-controls { grid-template-columns: 1fr; }
+  body[data-page="trade"] .trade-submit-row { grid-template-columns: 1fr; }
 }
 
 /* إخفاء العناصر المخفية بشكل قسري */
