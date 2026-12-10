@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
@@ -15,6 +14,7 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/images/branding/logo.svg">
 
+  <!-- Core Styles -->
   <link rel="stylesheet" href="/assets/css/core/variables.css">
   <link rel="stylesheet" href="/assets/css/core/base.css">
   <link rel="stylesheet" href="/assets/css/core/components.css">
@@ -25,28 +25,30 @@
 
 <body data-motion="on" data-page="game" data-sound="on" data-theme="dark" data-ui="enterprise">
 
+  <!-- Background Effects -->
   <div class="bg-layer"></div>
   <div class="grid-overlay"></div>
   <div class="ambient-glow"></div>
 
   <div id="app-shell">
 
+    <!-- Header -->
     <header class="app-header enterprise-header">
-  <div class="header-left">
-    <a class="enterprise-brand" href="/index.html" aria-label="BLOXIO Home">
-      <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
-      <img class="brand-text-img" src="/assets/images/branding/bloxio.svg" alt="BLOXIO">
-    </a>
-    <div class="system-status" id="systemStatus">
-      <span class="status-dot" aria-hidden="true"></span>
-      <div class="status-meta">
-        <strong>SYSTEM ONLINE</strong>
-        <small id="networkLatency">Connecting...</small>
+      <div class="header-left">
+        <a class="enterprise-brand" href="/index.html" aria-label="BLOXIO Home">
+          <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
+          <img class="brand-text-img" src="/assets/images/branding/bloxio.svg" alt="BLOXIO">
+        </a>
+        <div class="system-status" id="systemStatus">
+          <span class="status-dot" aria-hidden="true"></span>
+          <div class="status-meta">
+            <strong>SYSTEM ONLINE</strong>
+            <small id="networkLatency">Connecting...</small>
+          </div>
+        </div>
       </div>
-    </div>
-  </div>
 
-  <nav class="header-center" aria-label="Global controls">
+      <nav class="header-center" aria-label="Global controls">
         <div class="header-more-menu-wrap">
           <details class="header-more-menu" id="headerMoreMenu">
             <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
@@ -122,68 +124,83 @@
         </div>
       </nav>
 
-  <div class="header-right">
-    <div class="auth-toolbar" id="guestToolbar">
-      <a class="header-btn secondary" href="/pages/auth.html#login">Login</a>
-      <a class="header-btn primary" href="/pages/auth.html#register">Register</a>
-    </div>
-  </div>
-</header>
+      <div class="header-right">
+        <div class="auth-toolbar" id="guestToolbar">
+          <a class="header-btn secondary" href="/pages/auth.html#login">Login</a>
+          <a class="header-btn primary" href="/pages/auth.html#register">Register</a>
+        </div>
+      </div>
+    </header>
 
+    <!-- Sidebar -->
     <aside class="desktop-sidebar" aria-label="Bloxio sections">
       <div class="sidebar-label">Workspace</div>
-
       <a href="/index.html" data-view="wallet">
-        <img class="sidebar-icon" src="/assets/icons/wallet.svg" alt="" aria-hidden="true">
-        Wallet
+        <img class="sidebar-icon" src="/assets/icons/wallet.svg" alt="" aria-hidden="true"> Wallet
       </a>
-
       <a href="/pages/market.html" data-view="market">
-        <img class="sidebar-icon" src="/assets/icons/chart-line-up.svg" alt="" aria-hidden="true">
-        Market
+        <img class="sidebar-icon" src="/assets/icons/chart-line-up.svg" alt="" aria-hidden="true"> Market
       </a>
-
       <a href="/pages/casino.html" data-view="casino">
-        <img class="sidebar-icon" src="/assets/icons/casino.svg" alt="" aria-hidden="true">
-        Casino
+        <img class="sidebar-icon" src="/assets/icons/casino.svg" alt="" aria-hidden="true"> Casino
       </a>
-
       <a href="/pages/mining.html" data-view="mining">
-        <img class="sidebar-icon" src="/assets/icons/mining.svg" alt="" aria-hidden="true">
-        Mining
+        <img class="sidebar-icon" src="/assets/icons/mining.svg" alt="" aria-hidden="true"> Mining
       </a>
-
       <a href="/pages/mint.html" data-view="mint">
-        <img class="sidebar-glyph" src="/assets/icons/mint.svg" alt="" aria-hidden="true">
-        Mint
+        <img class="sidebar-glyph" src="/assets/icons/mint.svg" alt="" aria-hidden="true"> Mint
       </a>
     </aside>
 
+    <!-- Main Content -->
     <main class="app-container bxg-app" id="app">
       <section class="view active bxg-page" id="game" aria-label="Game session">
+        
+        <!-- Page Intro -->
         <div class="bxg-page-intro">
-          <div><span class="bxg-eyebrow">BLOXIO CASINO</span><h1>Game Arena</h1><p>Configure your game and place wagers through the server-authoritative engine.</p></div>
+          <div>
+            <span class="bxg-eyebrow">BLOXIO CASINO</span>
+            <h1>Game Arena</h1>
+            <p>Configure your game and place wagers through the server-authoritative engine.</p>
+          </div>
           <a class="header-btn secondary" href="/pages/casino.html">Back to Casino</a>
         </div>
+
+        <!-- Game Container (Rendered by game.js) -->
         <div id="casinoGameContainer" class="bxg-root" aria-live="polite">
-          <div id="gamePlayArea" hidden></div>
-          <canvas id="bxGameChartCanvas" hidden aria-label="Game chart"></canvas>
-          <div id="bxGameHistory" hidden></div>
-          <div class="bxg-loading"><span class="bxg-spinner"></span><strong>Loading Game Arena…</strong></div>
+          <!-- Initial Loading State (Replaced by JS) -->
+          <div class="bxg-loading">
+            <span class="bxg-spinner"></span>
+            <strong>Loading Game Arena…</strong>
+          </div>
         </div>
+
+        <!-- Runtime Status -->
         <p class="casino-runtime-status" id="casinoRuntimeStatus" role="status">Preparing game session…</p>
+        
       </section>
     </main>
+
+    <!-- Mobile Navigation -->
     <nav class="mobile-nav" aria-label="Primary navigation">
-      <a class="nav-btn" href="/index.html" data-view="wallet"><img class="sidebar-icon" src="/assets/icons/wallet.svg" alt=""><span>Wallet</span></a>
-      <a class="nav-btn" href="/pages/market.html" data-view="market"><img class="sidebar-icon" src="/assets/icons/market.svg" alt=""><span>Market</span></a>
-      <a class="nav-btn" href="/pages/casino.html" data-view="casino"><img class="sidebar-icon" src="/assets/icons/casino.svg" alt=""><span>Casino</span></a>
-      <a class="nav-btn" href="/pages/mining.html" data-view="mining"><img class="sidebar-icon" src="/assets/icons/mining.svg" alt=""><span>Mining</span></a>
-      <a class="nav-btn" href="/pages/mint.html" data-view="mint"><img class="sidebar-glyph" src="/assets/icons/mint.svg" alt=""><span>Mint</span></a>
+      <a class="nav-btn" href="/index.html" data-view="wallet">
+        <img class="sidebar-icon" src="/assets/icons/wallet.svg" alt=""><span>Wallet</span>
+      </a>
+      <a class="nav-btn" href="/pages/market.html" data-view="market">
+        <img class="sidebar-icon" src="/assets/icons/market.svg" alt=""><span>Market</span>
+      </a>
+      <a class="nav-btn" href="/pages/casino.html" data-view="casino">
+        <img class="sidebar-icon" src="/assets/icons/casino.svg" alt=""><span>Casino</span>
+      </a>
+      <a class="nav-btn" href="/pages/mining.html" data-view="mining">
+        <img class="sidebar-icon" src="/assets/icons/mining.svg" alt=""><span>Mining</span>
+      </a>
+      <a class="nav-btn" href="/pages/mint.html" data-view="mint">
+        <img class="sidebar-glyph" src="/assets/icons/mint.svg" alt=""><span>Mint</span>
+      </a>
     </nav>
 
-    
-
+    <!-- Footer -->
     <footer class="legal-footer">
       <div class="footer-socials">
         <a href="/terms.html">Terms</a>
@@ -195,10 +212,12 @@
 
   </div>
 
+  <!-- Audio -->
   <audio id="snd-click" src="/assets/sounds/click.mp3" preload="auto"></audio>
   <audio id="snd-success" src="/assets/sounds/success.mp3" preload="auto"></audio>
   <audio id="snd-notification" src="/assets/sounds/notification.mp3" preload="auto"></audio>
 
+  <!-- Scripts -->
   <script src="/vendor/pixi.js"></script>
   <script src="/vendor/gsap.min.js"></script>
   <script src="/vendor/howler.min.js"></script>
@@ -215,7 +234,7 @@
   <script src="/bx/main.js"></script>
   <script src="/core/auto-i18n.js"></script>
 
-  <!-- Sequential dependency bridge: dependencies may remain ES modules; game.js is classic IIFE. -->
+  <!-- Sequential dependency bridge for game.js -->
   <script type="module">
     (async function () {
       try {
@@ -225,6 +244,7 @@
         Object.assign(window, chart, casino, coinData);
         window.BLOXIO_CASINO = Object.assign(window.BLOXIO_CASINO || {}, casino);
         window.BLOXIO_CASINO_DATA = Object.assign(window.BLOXIO_CASINO_DATA || {}, coinData);
+        
         const gameScript = document.createElement("script");
         gameScript.src = "/bx/game.js";
         gameScript.defer = true;
