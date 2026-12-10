@@ -42,14 +42,15 @@ body[data-page="reward"] .reward-hero {
   overflow: hidden;
   padding: 32px;
   border: 1px solid var(--bx-color-border);
-  border-radius: 16px;
+  border-radius: 20px;
   background: linear-gradient(135deg, var(--bx-color-surface) 0%, var(--bx-color-surface-raised) 100%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
 }
 
 body[data-page="reward"] .reward-hero-copy {
   position: relative;
   z-index: 1;
-  max-width: 600px;
+  max-width: 650px;
 }
 
 body[data-page="reward"] .reward-kicker {
@@ -74,8 +75,8 @@ body[data-page="reward"] .reward-hero p {
 }
 
 body[data-page="reward"] .reward-hero-art {
-  width: 140px;
-  height: 140px;
+  width: 160px;
+  height: 160px;
   flex-shrink: 0;
 }
 
@@ -83,6 +84,48 @@ body[data-page="reward"] .reward-hero-art img {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* --- Actions (Claim Buttons) --- */
+body[data-page="reward"] .reward-actions {
+  display: flex;
+  flex-direction: row; /* التأكد من الترتيب الأفقي */
+  flex-wrap: nowrap;   /* منع النزول لسطر جديد */
+  gap: 8px;            /* مسافة أصغر لتناسب الشاشات */
+  width: 100%;
+}
+
+body[data-page="reward"] .reward-btn {
+  flex: 1;             /* جعل الأزرار متساوية العرض */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;     /* تقليل الحواف الجانبية */
+  border-radius: 8px;
+  font-size: 13px;     /* تصغير الخط قليلاً ليناسب 3 أزرار في سطر */
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s ease;
+  white-space: nowrap; /* منع النص من النزول لسطرين */
+}
+
+body[data-page="reward"] .reward-btn:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+body[data-page="reward"] .reward-btn.primary {
+  background: var(--bx-color-accent);
+  color: #000;
+}
+
+body[data-page="reward"] .reward-btn.secondary {
+  background: var(--bx-color-surface-raised);
+  color: var(--bx-color-text);
+  border: 1px solid var(--bx-color-border);
 }
 
 /* --- Stats Grid --- */
@@ -100,6 +143,11 @@ body[data-page="reward"] .reward-stat {
   border: 1px solid var(--bx-color-border);
   border-radius: 12px;
   background: var(--bx-color-surface);
+  transition: border-color 0.2s;
+}
+
+body[data-page="reward"] .reward-stat:hover {
+  border-color: var(--bx-color-accent);
 }
 
 body[data-page="reward"] .reward-stat span {
@@ -112,43 +160,6 @@ body[data-page="reward"] .reward-stat strong {
   color: var(--bx-color-text);
   font-size: 24px;
   font-weight: 700;
-}
-
-/* --- Actions (Claim Buttons) --- */
-body[data-page="reward"] .reward-actions {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-body[data-page="reward"] .reward-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 24px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  border: none;
-  transition: opacity 0.2s;
-}
-
-body[data-page="reward"] .reward-btn:hover {
-  opacity: 0.9;
-}
-
-body[data-page="reward"] .reward-btn.primary {
-  background: var(--bx-color-accent);
-  color: #000;
-}
-
-body[data-page="reward"] .reward-btn.secondary {
-  background: var(--bx-color-surface-raised);
-  color: var(--bx-color-text);
-  border: 1px solid var(--bx-color-border);
 }
 
 /* --- Sections (Campaigns & Allocation) --- */
@@ -314,10 +325,19 @@ body[data-page="reward"] .reward-eligibility ul {
     padding: 24px 16px;
   }
   body[data-page="reward"] .reward-hero-art {
-    width: 100px;
-    height: 100px;
+    width: 120px;
+    height: 120px;
+    margin-bottom: 16px;
   }
+  
+  /* الحفاظ على الأزرار أفقية في الموبايل */
   body[data-page="reward"] .reward-actions {
-    justify-content: center;
+    flex-wrap: nowrap;
+    gap: 6px;
   }
-}
+  
+  body[data-page="reward"] .reward-btn {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  }
