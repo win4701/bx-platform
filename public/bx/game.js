@@ -47,8 +47,7 @@ const BLOXIO_ICON = (() => {
     const sharedMinimum = Number(MIN_BETS_BY_CURRENCY[code]);
     return Number.isFinite(sharedMinimum) && sharedMinimum > 0 ? sharedMinimum : 0;
   };
-  // Only engines that exist in casino.js are enabled here. The remaining catalogue
-  // entries stay safely disabled until their server lifecycle is implemented.
+  
   const ACTIVE_HANDLERS = new Set(["crash", "mines", "plinko", "wheel", "dice", "coinflip", "limbo", "hilo"]);
   const ENGINE_METHODS = {
     mines: "play", plinko: "drop", wheel: "spin", dice: "roll",
@@ -277,8 +276,6 @@ const BLOXIO_ICON = (() => {
       if (gameId) loadVerifiedHistory(gameId);
       return;
     }
-    // The verified renderer hides the canvas while its SVG is mounted.
-    // Unmount it before drawing isolated synthetic demo data on the canvas.
     if (CHART_ENGINE && gameId && typeof CHART_ENGINE.unmount === "function") {
       CHART_ENGINE.unmount(gameId);
     }
@@ -377,8 +374,11 @@ const BLOXIO_ICON = (() => {
     const gameAssets = GAME_ASSETS;
     const currentCurrency = Currency && typeof Currency.get === "function" ? Currency.get() : "BX";
     const currency = gameAssets.some(asset => asset.code === currentCurrency && asset.enabled) ? currentCurrency : (gameAssets.find(asset => asset.enabled)?.code || "BX");
+    
+    // الهيكل الجديد: بطاقة واحدة تجمع الرسم البياني ولوحة اللعب
     host.innerHTML = `
       <div class="bxg-layout">
+        <!-- Header -->
         <header class="bxg-game-head">
           <a class="bxg-back-link" href="/pages/casino.html" aria-label="Back to Casino">← <span>Casino</span></a>
           <div class="bxg-game-identity">
@@ -392,6 +392,7 @@ const BLOXIO_ICON = (() => {
           <span class="bxg-status ${canBet ? "is-ready" : "is-pending"}">${canBet ? "SERVER HANDLER AVAILABLE" : "ENGINE NOT ENABLED"}</span>
         </header>
 
+        <!-- Asset Strip -->
         <section class="bxg-asset-strip" aria-label="Available game currencies">
           ${gameAssets.map(asset => `
             <button type="button" class="bxg-asset ${asset.enabled ? "" : "is-catalog-only"} ${asset.code === currency ? "is-active" : ""}"
@@ -406,74 +407,78 @@ const BLOXIO_ICON = (() => {
             </button>`).join("")}
         </section>
 
-        <div class="bxg-main-grid">
-          <section class="bxg-stage-column" id="gamePlayArea">
-            <section class="bxg-stage-card">
-              <div class="bxg-panel-heading">
-                <div><span class="bxg-eyebrow">GAME ARENA</span><h2>${esc(game.name)} chart</h2></div>
-                <div class="bxg-chart-actions"><span class="bxg-live-label"><i></i> SERVER HISTORY</span><button type="button" class="bxg-demo-toggle" id="bxGameDemoToggle" aria-pressed="false">Run demo</button></div>
+        <!-- Main Unified Card -->
+        <div class="bxg-unified-card">
+          
+          <!-- Chart Section (Full Width) -->
+          <section class="bxg-chart-section" id="gamePlayArea">
+            <div class="bxg-panel-heading">
+              <div><span class="bxg-eyebrow">GAME ARENA</span><h2>${esc(game.name)} chart</h2></div>
+              <div class="bxg-chart-actions">
+                <span class="bxg-live-label"><i></i> SERVER HISTORY</span>
+                <button type="button" class="bxg-demo-toggle" id="bxGameDemoToggle" aria-pressed="false">Run demo</button>
               </div>
-              <div class="bxg-chart" id="bxGameChart" aria-label="Verified game round chart">
-                <canvas id="bxGameChartCanvas" role="img" aria-label="Verified round history chart"></canvas>
-                <div class="bxg-chart-empty" id="bxGameChartEmpty">
-                  <span class="bxg-chart-mark">⌁</span>
-                  <strong id="bxGameChartStatus">Loading verified round data</strong>
-                  <p>Server-confirmed history is shown here. Demo mode uses synthetic data and is never a real game result.</p>
-                </div>
+            </div>
+            <div class="bxg-chart" id="bxGameChart" aria-label="Verified game round chart">
+              <canvas id="bxGameChartCanvas" role="img" aria-label="Verified round history chart"></canvas>
+              <div class="bxg-chart-empty" id="bxGameChartEmpty">
+                <span class="bxg-chart-mark">⌁</span>
+                <strong id="bxGameChartStatus">Loading verified round data</strong>
+                <p>Server-confirmed history is shown here. Demo mode uses synthetic data and is never a real game result.</p>
               </div>
-              <div class="bxg-chart-foot">
-                <span>Round history</span>
-                <strong id="bxGameRoundCount">Loading…</strong>
-              </div>
-            </section>
-
-
+            </div>
+            <div class="bxg-chart-foot">
+              <span>Round history</span>
+              <strong id="bxGameRoundCount">Loading…</strong>
+            </div>
           </section>
 
-          <aside class="bxg-control-column">
-            <section class="bxg-play-card">
-              <div class="bxg-panel-heading"><div><span class="bxg-eyebrow">PLAY PANEL</span><h2>Place your bet</h2></div></div>
-              ${canBet ? `
-                <form id="bxGamePlayForm" class="bxg-form">
-                  <label for="bxGameBet">Bet amount</label>
-                  <div class="bxg-input-wrap"><input id="bxGameBet" type="number" min="${minBetFor(currency)}" step="0.0001" value="${minBetFor(currency)}" required><span id="bxGameCurrencySuffix">${esc(currency)}</span></div>
-                  <div class="bxg-quick-bets">
-                    <button type="button" data-bx-adjust="half">½</button>
-                    <button type="button" data-bx-adjust="double">2×</button>
-                    <button type="button" data-bx-adjust="max">MAX</button>
-                  </div>
-                  <label for="bxGameCurrency">Currency</label>
-                  <select id="bxGameCurrency">
-                    ${gameAssets.map(asset => `<option value="${asset.code}">${asset.code}</option>`).join("")}
-                  </select>
-                  ${(GAME_FIELDS[game.id] || []).map(fieldMarkup).join("")}
-                  <button class="bxg-submit" id="bxGameSubmit" type="submit">${game.id === "crash" ? "JOIN CRASH" : "PLAY NOW"} <span>→</span></button>
-                  <p class="bxg-security-note">Bets, outcomes and payouts must be confirmed by BLOXIO servers.</p>
-                  <p class="bxg-server-note">◇ Server-authoritative gameplay · Client-side results are never trusted.</p>
-                </form>
-              ` : `
-                <div class="bxg-disabled-panel">
-                  <span class="bxg-disabled-icon">⌁</span>
-                  <h3>Game engine is not connected</h3>
-                  <p>This game is listed in the casino catalogue, but its complete server-side round lifecycle, chart feed and settlement handler are not enabled.</p>
-                  <span class="bxg-disabled-tag">BETTING DISABLED</span>
+          <!-- Play Panel Section (Below Chart) -->
+          <section class="bxg-play-section">
+            <div class="bxg-panel-heading"><div><span class="bxg-eyebrow">PLAY PANEL</span><h2>Place your bet</h2></div></div>
+            ${canBet ? `
+              <form id="bxGamePlayForm" class="bxg-form">
+                <label for="bxGameBet">Bet amount</label>
+                <div class="bxg-input-wrap"><input id="bxGameBet" type="number" min="${minBetFor(currency)}" step="0.0001" value="${minBetFor(currency)}" required><span id="bxGameCurrencySuffix">${esc(currency)}</span></div>
+                <div class="bxg-quick-bets">
+                  <button type="button" data-bx-adjust="half">½</button>
+                  <button type="button" data-bx-adjust="double">2×</button>
+                  <button type="button" data-bx-adjust="max">MAX</button>
                 </div>
-              `}
-              <p class="bxg-result-message" id="bxGameResult" role="status" aria-live="polite">${canBet ? "Ready when you are. Bet validation and settlement are handled by the server." : "Waiting for the verified game engine."}</p>
-            </section>
+                <label for="bxGameCurrency">Currency</label>
+                <select id="bxGameCurrency">
+                  ${gameAssets.map(asset => `<option value="${asset.code}">${asset.code}</option>`).join("")}
+                </select>
+                ${(GAME_FIELDS[game.id] || []).map(fieldMarkup).join("")}
+                <button class="bxg-submit" id="bxGameSubmit" type="submit">${game.id === "crash" ? "JOIN CRASH" : "PLAY NOW"} <span>→</span></button>
+                <p class="bxg-security-note">Bets, outcomes and payouts must be confirmed by BLOXIO servers.</p>
+                <p class="bxg-server-note">◇ Server-authoritative gameplay · Client-side results are never trusted.</p>
+              </form>
+            ` : `
+              <div class="bxg-disabled-panel">
+                <span class="bxg-disabled-icon">⌁</span>
+                <h3>Game engine is not connected</h3>
+                <p>This game is listed in the casino catalogue, but its complete server-side round lifecycle, chart feed and settlement handler are not enabled.</p>
+                <span class="bxg-disabled-tag">BETTING DISABLED</span>
+              </div>
+            `}
+            <p class="bxg-result-message" id="bxGameResult" role="status" aria-live="polite">${canBet ? "Ready when you are. Bet validation and settlement are handled by the server." : "Waiting for the verified game engine."}</p>
+          </section>
 
-          </aside>
-          <aside class="bxg-history-column">
-            <section class="bxg-history-card">
-              <div class="bxg-panel-heading"><div><span class="bxg-eyebrow">ACTIVITY</span><h2>Recent results</h2></div><span class="bxg-muted">VERIFIED</span></div>
-              <div class="bxg-results-list" id="bxGameHistory" aria-live="polite"><div class="bxg-empty-row">Verified results will be listed here when the game feed is connected.</div></div>
-            </section>
-            <section class="bxg-competition-card">
-              <div class="bxg-panel-heading"><div><span class="bxg-eyebrow">COMPETITION</span><h2>Leaderboard</h2></div></div>
-              <div class="bxg-competition-empty"><strong>No active competition data</strong><p>Rankings appear when the competition service is connected.</p></div>
-            </section>
-          </aside>
         </div>
+
+        <!-- History & Leaderboard (Below the Unified Card) -->
+        <div class="bxg-bottom-grid">
+          <section class="bxg-history-card">
+            <div class="bxg-panel-heading"><div><span class="bxg-eyebrow">ACTIVITY</span><h2>Recent results</h2></div><span class="bxg-muted">VERIFIED</span></div>
+            <div class="bxg-results-list" id="bxGameHistory" aria-live="polite"><div class="bxg-empty-row">Verified results will be listed here when the game feed is connected.</div></div>
+          </section>
+          <section class="bxg-competition-card">
+            <div class="bxg-panel-heading"><div><span class="bxg-eyebrow">COMPETITION</span><h2>Leaderboard</h2></div></div>
+            <div class="bxg-competition-empty"><strong>No active competition data</strong><p>Rankings appear when the competition service is connected.</p></div>
+          </section>
+        </div>
+
         <footer class="bxg-fair-footer">
           <span>PROVABLY FAIR</span>
           <span>Server seed · Client seed · Nonce · SHA-256</span>
@@ -489,6 +494,7 @@ const BLOXIO_ICON = (() => {
     }
 
     if (!canBet) return;
+    
     const form = $("bxGamePlayForm");
     const currencySelect = $("bxGameCurrency");
     const amountInput = $("bxGameBet");
