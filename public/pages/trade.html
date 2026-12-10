@@ -3,20 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <!-- FIX: use Bloxio brand color, not Binance black -->
   <meta name="theme-color" content="#08747B">
-  <title>BLOXIO | Futures</title>
+  <title>BLOXIO | Trade Terminal</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/images/branding/logo.svg">
+  
+  <!-- Core Styles -->
   <link rel="stylesheet" href="/assets/css/core/variables.css">
   <link rel="stylesheet" href="/assets/css/core/base.css">
   <link rel="stylesheet" href="/assets/css/core/components.css">
   <link rel="stylesheet" href="/assets/css/core/responsive.css">
+  
+  <!-- Page Specific Styles -->
   <link rel="stylesheet" href="/assets/css/pages/trade.css">
 </head>
 <body data-page="trade" data-theme="dark">
   <div id="app-shell">
-   <header class="app-header enterprise-header">
+    <!-- Header -->
+    <header class="app-header enterprise-header">
       <div class="header-left">
         <a class="enterprise-brand" href="/index.html" aria-label="BLOXIO Home">
           <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
@@ -36,7 +40,7 @@
           <details class="header-more-menu" id="headerMoreMenu">
             <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
               <img src="/assets/icons/more.svg" alt="" aria-hidden="true" class="header-icon-svg">
-              <span class="visually-hidden"></span>
+              <span class="visually-hidden">More</span>
             </summary>
             <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
               <a href="/pages/trade.html" data-view="trade">
@@ -91,7 +95,7 @@
           <button class="locale-trigger" id="localeTrigger" type="button"
                   aria-controls="localeMenu" aria-expanded="false">
             <img src="/assets/icons/translate.svg" alt="" aria-hidden="true" class="header-icon-svg">
-            <span id="currentLocale" class="visually-hidden"></span>
+            <span id="currentLocale" class="visually-hidden">EN</span>
           </button>
           <ul class="locale-menu" id="localeMenu">
             <li><button type="button" data-lang="EN">EN</button></li>
@@ -115,10 +119,11 @@
       </div>
     </header> 
 
+    <!-- Main Content -->
     <main id="app" class="app-container">
       <section class="bx-trade-terminal" aria-label="Bloxio trading terminal">
 
-        <!-- FIX: single source of truth for mode -->
+        <!-- 1. التبويبات الرئيسية (Futures / Spot) -->
         <nav class="trade-main-tabs" aria-label="Trading products">
           <button class="active" type="button" data-bx-trade-mode="futures" aria-pressed="true">Futures</button>
           <button type="button" data-bx-trade-mode="spot" aria-pressed="false">Spot</button>
@@ -126,10 +131,11 @@
           <button class="trade-more" type="button" aria-label="More options" aria-haspopup="menu">•••</button>
         </nav>
 
+        <!-- 2. نظرة عامة على السوق -->
         <section class="trade-market-overview" aria-label="Market overview">
           <div class="trade-overview-top">
             <div class="trade-pair-select">
-              <img id="tradeBaseIcon" src="/assets/images/coins/btc.png" alt="">
+              <img id="tradeBaseIcon" src="/assets/images/coins/btc.png" alt="" aria-hidden="true">
               <label class="sr-only" for="tradePairSelect">Trading pair</label>
               <select id="tradePairSelect">
                 <option value="BTC_USDT" selected>BTC/USDT</option>
@@ -174,12 +180,14 @@
           </div>
         </section>
 
+        <!-- 3. تبويبات المحتوى (Chart / Market Trades / Info) -->
         <nav class="trade-content-tabs" role="tablist" aria-label="Market information">
           <button type="button" data-trade-content="chart" role="tab" aria-selected="false">Chart</button>
           <button type="button" class="active" data-trade-content="recent" role="tab" aria-selected="true">Market trades</button>
           <button type="button" data-trade-content="info" role="tab" aria-selected="false">Info</button>
         </nav>
 
+        <!-- لوحة السجل -->
         <section class="trade-data-panel" id="tradeRecentPanel">
           <div class="trade-table-head"><span>Price (USDT)</span><span>Quantity (BTC)</span><span>Time</span></div>
           <div id="tradeHistoryGrid" class="trade-history-list" aria-live="polite">
@@ -187,6 +195,7 @@
           </div>
         </section>
 
+        <!-- لوحة الرسم البياني -->
         <section class="trade-data-panel trade-chart-panel" id="tradeChartPanel" hidden>
           <div class="trade-chart-toolbar">
             <div class="trade-timeframes">
@@ -203,6 +212,7 @@
           <div id="marketTooltip" hidden></div>
         </section>
 
+        <!-- لوحة المعلومات -->
         <section class="trade-data-panel trade-info-panel" id="tradeInfoPanel" hidden>
           <div class="trade-info-card"><strong>Market information</strong><span id="marketConnectionStatus">Connecting…</span></div>
           <div class="trade-info-card"><strong>Funding rate</strong><span id="tradeFundingRate">—</span></div>
@@ -210,13 +220,17 @@
           <div class="trade-info-card"><strong>Market status</strong><span id="marketStatus" role="status" aria-live="polite">Awaiting market service.</span></div>
         </section>
 
+        <!-- 4. مساحة العمل (نموذج الطلب + السوق) -->
         <section class="trade-workspace">
+          
+          <!-- نموذج الطلب (Order Entry) -->
           <section class="trade-order-panel" id="tradeBox">
             <div class="trade-panel-heading">
               <div><span class="trade-eyebrow">ORDER ENTRY</span><h2 id="tradeTitle">BTCUSDT Perpetual</h2></div>
               <span id="marketPair">BTC/USDT</span>
             </div>
 
+            <!-- إعدادات الهامش والرافعة -->
             <div class="trade-mode-controls">
               <label class="trade-pill-control">Margin
                 <select id="bxMarginMode" aria-label="Margin mode">
@@ -234,15 +248,17 @@
                   <option value="50">50x</option>
                 </select>
               </label>
-              <!-- FIX: replace dead "S" button with a status indicator -->
+              <!-- مؤشر حالة الخطر -->
               <span class="trade-pill-control" id="bxRiskMode" role="status" aria-live="polite">Cross</span>
             </div>
 
+            <!-- تبويبات الشراء والبيع (الاتجاه) -->
             <div class="trade-side-tabs" role="tablist" aria-label="Order side">
               <button type="button" class="active buy-active" id="buyTab" role="tab" aria-selected="true" aria-pressed="true">Buy / Long</button>
               <button type="button" id="sellTab" role="tab" aria-selected="false" aria-pressed="false">Sell / Short</button>
             </div>
 
+            <!-- نوع الطلب -->
             <div class="trade-form-controls">
               <label class="trade-order-type">Order type
                 <select id="bxOrderType">
@@ -260,31 +276,35 @@
               </label>
             </div>
 
+            <!-- السعر -->
             <label class="trade-input-label" for="orderPrice">Price <span id="bxQuoteSymbol">USDT</span></label>
             <div class="trade-input-row">
-              <input class="market-input" id="orderPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter price">
+              <input class="market-input" id="orderPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter price" aria-label="Order price">
               <button type="button" id="tradeBboBtn" aria-label="Fill with best bid/offer">BBO</button>
             </div>
 
+            <!-- الكمية -->
             <label class="trade-input-label" for="orderAmount">Quantity <span id="bxBaseSymbol">BTC</span></label>
             <div class="trade-input-row">
-              <input class="market-input" id="orderAmount" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter quantity">
+              <input class="market-input" id="orderAmount" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter quantity" aria-label="Order quantity">
               <span class="trade-input-unit" id="tradeQuantityUnit">BTC</span>
             </div>
 
+            <!-- شريط النسبة المئوية -->
             <div class="trade-slider-wrap">
               <input id="bxTradePercent" type="range" min="0" max="100" step="25" value="0" aria-label="Order size percentage">
               <div class="trade-slider-labels"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
               <output id="tradePercentOutput" for="bxTradePercent">0%</output>
             </div>
 
+            <!-- الإجمالي -->
             <label class="trade-input-label" for="orderTotal">Total <span id="bxTotalSymbol">USDT</span></label>
             <div class="trade-input-row">
-              <input class="market-input" id="orderTotal" type="number" readonly placeholder="Calculated total">
+              <input class="market-input" id="orderTotal" type="number" readonly placeholder="Calculated total" aria-label="Order total">
               <span class="trade-input-unit" id="tradeTotalUnit">USDT</span>
             </div>
 
-            <!-- FIX: show real position margin requirement when futures is selected -->
+            <!-- معلومات الرصيد والهامش -->
             <div class="trade-balance-row">
               <span>Available margin</span>
               <strong id="bxTradeAvailable">Sign in to view</strong>
@@ -298,6 +318,7 @@
               <strong id="tradeMaxAmount">—</strong>
             </div>
 
+            <!-- أزرار الإرسال (ثابتة الوظيفة) -->
             <div class="trade-submit-row">
               <button type="button" class="trade-submit buy-submit" id="actionBtn" disabled aria-describedby="marketStatus">Buy / Long</button>
               <button type="button" class="trade-submit sell-submit" id="actionSellBtn" disabled aria-describedby="marketStatus">Sell / Short</button>
@@ -308,12 +329,15 @@
             </p>
           </section>
 
+          <!-- الشريط الجانبي (Order Book & Market Pairs) -->
           <aside class="trade-market-side">
+            <!-- سجل الأوامر -->
             <section class="trade-side-card trade-orderbook-card">
               <div class="trade-side-heading"><h2>Order book</h2><span>Price / Quantity</span></div>
               <div id="orderBookGrid"><p class="trade-empty">Waiting for order book…</p></div>
             </section>
 
+            <!-- أزواج السوق -->
             <section class="trade-side-card trade-pairs-card">
               <div class="trade-side-heading"><h2>Market pairs</h2><span>Markets</span></div>
               <div class="trade-market-category" role="tablist" aria-label="Asset categories">
@@ -329,7 +353,7 @@
                   <button type="button" data-bx-market-mode="futures" role="tab" aria-selected="false">Futures</button>
                 </div>
                 <label>Quote
-                  <select id="bxMarketQuote">
+                  <select id="bxMarketQuote" aria-label="Quote currency filter">
                     <option value="ALL">All</option>
                     <option value="BX">BX</option>
                     <option value="EUBX">EUBX</option>
@@ -349,6 +373,7 @@
               <span id="marketPairsCount" hidden>0</span>
             </section>
 
+            <!-- سجل الصفقات الجانبي -->
             <section class="trade-side-card">
               <div class="trade-side-heading"><h2>Recent trades</h2><span class="trade-live-dot">Live feed</span></div>
               <div class="trade-table-head"><span>Price</span><span>Amount</span><span>Time</span></div>
@@ -357,6 +382,7 @@
           </aside>
         </section>
 
+        <!-- 5. لوحة المراكز والأوامر -->
         <section class="trade-positions-panel">
           <div class="trade-side-heading"><h2>Positions &amp; orders</h2><span>Account activity</span></div>
           <div class="bx-trade-position-tabs" role="tablist" aria-label="Account activity">
@@ -372,6 +398,7 @@
       </section>
     </main>
 
+    <!-- Mobile Navigation -->
     <nav class="mobile-nav" aria-label="Primary navigation">
       <a href="/index.html" data-view="wallet"><img src="/assets/icons/wallet.svg" alt=""><span>Home</span></a>
       <a href="/pages/market.html" data-view="market"><img src="/assets/icons/chart-histogram.svg" alt=""><span>Markets</span></a>
@@ -381,6 +408,7 @@
     </nav>
   </div>
 
+  <!-- Scripts -->
   <script src="/vendor/chart.bloxio.js"></script>
   <script src="/vendor/socket.io.min.js"></script>
   <script src="/core/language.js"></script>
@@ -399,4 +427,4 @@
   <script src="/bx/trade/futures.js"></script> 
   <script src="/bx/trade/trade.js"></script>
 </body>
-</html>
+                    </html>
