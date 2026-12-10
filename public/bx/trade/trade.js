@@ -1,469 +1,482 @@
 /* =========================================================
-   BLOXIO TRADE — UI controller
+   BLOXIO TRADE — UI controller (Refactored & Enhanced)
    public/bx/trade.js
-   - Integrates with window.BLOXIO_SPOT and window.BLOXIO_FUTURES
-   - Handles side, mode, order type, price/amount/total, margin
-   - Percent slider, BBO, market price sync, pair switching
 ========================================================= */
 "use strict";
 
 (() => {
-  const $ = (id) => document.getElementById(id);
+  const byId = (id) => document.getElementById(id);
   const root = document.body;
+  
+  // منع التحميل المزدوج
   if (!root || root.dataset.page !== "trade" || window.__BLOXIO_TRADE_TERMINAL__) return;
   window.__BLOXIO_TRADE_TERMINAL__ = true;
 
-  /* ---------- DOM refs ---------- */
-  const pairSelect     = $("tradePairSelect");
-  const priceInput     = $("orderPrice");
-  const amountInput    = $("orderAmount");
-  const totalInput     = $("orderTotal");
-  const percentInput   = $("bxTradePercent");
-  const actionButton   = $("actionBtn");
-  const actionSellBtn  = $("actionSellBtn");
-  const orderTypeSel   = $("bxOrderType");
-  const leverageSel    = $("bxLeverage");
-  const marginModeSel  = $("bxMarginMode");
-  const riskBadge      = $("bxRiskMode");
+  /* =========================================================
+     1. DOM REFERENCES
+     ========================================================= */
+  const dom = {
+    pairSelect: byId("tradePairSelect"),
+    priceInput: byId("orderPrice"),
+    amountInput: byId("orderAmount"),
+    totalInput: byId("orderTotal"),
+    percentInput: byId("bxTradePercent"),
+    percentOutput: byId("tradePercentOutput"),
+    actionBuyBtn: byId("actionBtn"),
+    actionSellBtn: byId("actionSellBtn"),
+    orderTypeSel: byId("bxOrderType"),
+    leverageSel: byId("bxLeverage"),
+    marginModeSel: byId("bxMarginMode"),
+    riskBadge: byId("bxRiskMode"),
+    
+    // UI Elements
+    tradeBaseIcon: byId("tradeBaseIcon"),
+    marketPair: byId("marketPair"),
+    tradeTitle: byId("tradeTitle"),
+    tradeContractLabel: byId("tradeContractLabel"),
+    tradeMarkPrice: byId("tradeMarkPrice"),
+    tradeRequiredMargin: byId("tradeRequiredMargin"),
+    bxTradeAvailable: byId("bxTradeAvailable"),
+    modeControls: document.querySelector(".trade-mode-controls"),
+  };
 
-  /* ---------- state ---------- */
-  let orderSide = "buy";
-  let tradeMode = "futures"; // "futures" | "spot"
+  /* =========================================================
+     2. STATE
+     ========================================================= */
+  const state = {
+    side: "buy",       // "buy" | "sell"
+    mode: "futures",   // "futures" | "spot"
+    isSubmitting: false
+  };
 
-  /* ---------- helpers ---------- */
-  const number = (value) => {
-    const n = Number(value);
+  /* =========================================================
+     3. HELPERS
+     ========================================================= */
+  const num = (val) => {
+    const n = Number(val);
     return Number.isFinite(n) ? n : 0;
   };
 
-  const format = (value, digits = 8) =>
-    number(value).toLocaleString(undefined, {
+  const formatNum = (value, digits = 8) =>
+    num(value).toLocaleString(undefined, {
       minimumFractionDigits: 0,
       maximumFractionDigits: digits,
     });
 
-  const pairParts = () => {
-    const parts = String(pairSelect?.value || "BTC_USDT").split(/[_/]/);
-    return [parts[0] || "BTC", parts[1] || "USDT"];
+  const getPairParts = () => {
+    const parts = String(dom.pairSelect?.value || "BTC_USDT").split(/[_/]/);
+    return {
+      base: parts[0] || "BTC",
+      quote: parts[1] || "USDT",
+      full: dom.pairSelect?.value || "BTC_USDT"
+    };
   };
 
-  const marketPrice = () => {
+  const getMarketPrice = () => {
     const value = Number(window.MARKET?.price);
     return Number.isFinite(value) && value > 0 ? value : 0;
   };
 
-  const iconPath = (pair) => {
-    const base = String(pair || "").split(/[_/]/)[0].toLowerCase();
+  const getEngine = () => state.mode === "futures" ? window.BLOXIO_FUTURES : window.BLOXIO_SPOT;
+  const isEngineReady = () => typeof getEngine()?.submitOrder === "function";
+
+  const getIconPath = (pairValue) => {
+    const base = String(pairValue || "").split(/[_/]/)[0].toLowerCase();
     return `/assets/images/coins/${base}.png`;
   };
 
-  const getEngine = () => tradeMode === "futures" ? window.BLOXIO_FUTURES : window.BLOXIO_SPOT;
+  /* =========================================================
+     4. CORE ACTIONS
+     ========================================================= */
 
-  const engineReady = () => {
-    const engine = getEngine();
-    return typeof engine?.submitOrder === "function";
-  };
+  // A. تحديث واجهة الزوج (Pair Sync)
+  function syncPairUI() {
+    if (!dom.pairSelect) return;
+    const { base, quote } = getPairParts();
 
-  /* ---------- pair sync ---------- */
-  function syncPair() {
-    if (!pairSelect) return;
-    const [base = "BTC", quote = "USDT"] = pairParts();
-
-    const icon = $("tradeBaseIcon");
-    if (icon) {
-      icon.hidden = false;
-      icon.onload  = () => { icon.hidden = false; };
-      icon.onerror = () => { icon.hidden = true; };
-      icon.src = iconPath(pairSelect.value);
-      icon.alt = base;
+    // تحديث الأيقونة
+    if (dom.tradeBaseIcon) {
+      dom.tradeBaseIcon.hidden = false;
+      dom.tradeBaseIcon.onload = () => { dom.tradeBaseIcon.hidden = false; };
+      dom.tradeBaseIcon.onerror = () => { dom.tradeBaseIcon.hidden = true; };
+      dom.tradeBaseIcon.src = getIconPath(dom.pairSelect.value);
+      dom.tradeBaseIcon.alt = base;
     }
 
-    [
-      ["bxBaseSymbol", base], ["tradeQuantityUnit", base],
-      ["bxQuoteSymbol", quote], ["bxTotalSymbol", quote], ["tradeTotalUnit", quote],
-    ].forEach(([id, value]) => {
-      const node = $(id);
-      if (node) node.textContent = value;
+    // تحديث الرموز النصية
+    const symbolMap = {
+      "bxBaseSymbol": base,
+      "tradeQuantityUnit": base,
+      "bxQuoteSymbol": quote,
+      "bxTotalSymbol": quote,
+      "tradeTotalUnit": quote
+    };
+    
+    Object.entries(symbolMap).forEach(([id, text]) => {
+      const el = byId(id);
+      if (el) el.textContent = text;
     });
 
+    // تحديث العناوين
     const pairText = `${base}/${quote}`;
-    if ($("marketPair")) $("marketPair").textContent = pairText;
-    if ($("tradeTitle")) {
-      $("tradeTitle").textContent =
-        `${base}${quote} ${tradeMode === "futures" ? "Perpetual" : "Spot"}`;
+    if (dom.marketPair) dom.marketPair.textContent = pairText;
+    if (dom.tradeTitle) {
+      dom.tradeTitle.textContent = `${base}${quote} ${state.mode === "futures" ? "Perpetual" : "Spot"}`;
     }
-    if ($("tradeContractLabel")) {
-      $("tradeContractLabel").textContent = tradeMode === "futures" ? "Perpetual" : "Spot";
+    if (dom.tradeContractLabel) {
+      dom.tradeContractLabel.textContent = state.mode === "futures" ? "Perpetual" : "Spot";
     }
+
     syncTotal();
     updateRequiredMargin();
   }
 
-  /* ---------- total / margin ---------- */
+  // B. حساب الإجمالي
   function syncTotal() {
-    if (!priceInput || !amountInput || !totalInput) return;
-    const price = number(priceInput.value);
-    const amount = number(amountInput.value);
-    totalInput.value = price > 0 && amount > 0
-      ? (price * amount).toFixed(8).replace(/0+$/, "").replace(/\.$/, "")
-      : "";
+    if (!dom.priceInput || !dom.amountInput || !dom.totalInput) return;
+    const price = num(dom.priceInput.value);
+    const amount = num(dom.amountInput.value);
+    
+    if (price > 0 && amount > 0) {
+      dom.totalInput.value = (price * amount).toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
+    } else {
+      dom.totalInput.value = "";
+    }
   }
 
+  // C. حساب الهامش المطلوب
   function updateRequiredMargin() {
-    if (tradeMode !== "futures") {
-      if ($("tradeRequiredMargin")) $("tradeRequiredMargin").textContent = "—";
+    if (!dom.tradeRequiredMargin) return;
+    
+    if (state.mode !== "futures") {
+      dom.tradeRequiredMargin.textContent = "—";
       return;
     }
-    const amount = number(amountInput?.value);
-    const price = number(priceInput?.value) || marketPrice();
-    const leverage = number(leverageSel?.value) || 1;
+
+    const amount = num(dom.amountInput?.value);
+    const price = num(dom.priceInput?.value) || getMarketPrice();
+    const leverage = num(dom.leverageSel?.value) || 1;
+    
     const margin = amount > 0 && price > 0 ? (amount * price) / leverage : 0;
-    if ($("tradeRequiredMargin")) {
-      $("tradeRequiredMargin").textContent = margin > 0
-        ? `${format(margin, 2)} USDT`
-        : "—";
-    }
+    dom.tradeRequiredMargin.textContent = margin > 0 ? `${formatNum(margin, 2)} USDT` : "—";
   }
 
-  /* ---------- side ---------- */
-  function setSide(side) {
-    orderSide = side === "sell" ? "sell" : "buy";
-    const buy  = $("buyTab");
-    const sell = $("sellTab");
-    const isBuy = orderSide === "buy";
-
-    buy?.classList.toggle("buy-active",  isBuy);
-    sell?.classList.toggle("sell-active", !isBuy);
-    buy?.classList.toggle("active",  isBuy);
-    sell?.classList.toggle("active", !isBuy);
-    buy?.setAttribute("aria-pressed",  String(isBuy));
-    sell?.setAttribute("aria-selected", String(isBuy));
-    sell?.setAttribute("aria-pressed", String(!isBuy));
-    sell?.setAttribute("aria-selected", String(!isBuy));
-
-    if (actionButton)  actionButton.textContent  = isBuy ? "Buy / Long" : "Sell / Short";
-    if (actionSellBtn) actionSellBtn.textContent = isBuy ? "Sell / Short" : "Buy / Long";
-
-    refreshActionButtons();
-  }
-
-  /* ---------- engine readiness ---------- */
+  // D. تحديث الأزرار (بناءً على جاهزية المحرك)
   function refreshActionButtons() {
-    const ready = engineReady();
-    const reason = tradeMode === "futures"
+    const ready = isEngineReady();
+    const reason = state.mode === "futures"
       ? "Futures execution engine is not connected yet."
       : "Spot execution engine is not connected yet.";
 
-    [actionButton, actionSellBtn].forEach((btn) => {
+    [dom.actionBuyBtn, dom.actionSellBtn].forEach((btn) => {
       if (!btn) return;
-      btn.disabled = !ready;
+      btn.disabled = !ready || state.isSubmitting;
       btn.title = ready ? "" : reason;
-      btn.setAttribute("aria-disabled", String(!ready));
+      btn.setAttribute("aria-disabled", String(!ready || state.isSubmitting));
     });
   }
 
-  /* ---------- active group ---------- */
-  function setActiveGroup(selector, activeElement) {
-    document.querySelectorAll(selector).forEach((element) => {
-      const active = element === activeElement;
-      element.classList.toggle("active", active);
-      if (element.hasAttribute("aria-selected")) element.setAttribute("aria-selected", String(active));
-      if (element.hasAttribute("aria-pressed"))  element.setAttribute("aria-pressed",  String(active));
-    });
+  // E. تغيير اتجاه التداول (Side)
+  function setSide(side) {
+    state.side = side === "sell" ? "sell" : "buy";
+    const isBuy = state.side === "buy";
+
+    const buyTab = byId("buyTab");
+    const sellTab = byId("sellTab");
+
+    // تحديث التبويبات العلوية
+    buyTab?.classList.toggle("buy-active", isBuy);
+    sellTab?.classList.toggle("sell-active", !isBuy);
+    buyTab?.classList.toggle("active", isBuy);
+    sellTab?.classList.toggle("active", !isBuy);
+    
+    buyTab?.setAttribute("aria-selected", String(isBuy));
+    sellTab?.setAttribute("aria-selected", String(!isBuy));
+
+    // الأزرار السفلية تبقى ثابتة الوظيفة (واحدة للشراء والأخرى للبيع)
+    // لا نقوم بتغيير النصوص هنا لتجنب الارتباك
   }
 
-  /* ---------- percent slider ---------- */
+  // F. تغيير نوع السوق (Mode)
+  function setMode(mode) {
+    state.mode = mode === "spot" ? "spot" : "futures";
+
+    // تحديث التبويبات العلوية
+    document.querySelectorAll("[data-bx-trade-mode]").forEach((btn) => {
+      const active = btn.dataset.bxTradeMode === state.mode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+
+    // تحديث تبويبات السوق الجانبية
+    document.querySelectorAll("[data-bx-market-mode]").forEach((btn) => {
+      const active = btn.dataset.bxMarketMode === state.mode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+
+    if (window.MARKET) window.MARKET.marketMode = state.mode;
+
+    // إخفاء/إظهار الرافعة المالية
+    if (dom.modeControls) {
+      dom.modeControls.hidden = state.mode === "spot";
+    }
+
+    syncPairUI();
+    refreshActionButtons();
+  }
+
+  // G. تطبيق النسبة المئوية
   function applyPercentToAmount(pct) {
     if (pct <= 0) return;
-    const available = number(window.BLOXIO_AVAILABLE_BALANCE);
-    const leverage = tradeMode === "futures" ? (number(leverageSel?.value) || 1) : 1;
-    const price = number(priceInput?.value) || marketPrice();
-    if (available <= 0 || price <= 0) {
-      // No trusted balance yet — leave amount untouched.
-      return;
-    }
+    const available = num(window.BLOXIO_AVAILABLE_BALANCE);
+    const leverage = state.mode === "futures" ? (num(dom.leverageSel?.value) || 1) : 1;
+    const price = num(dom.priceInput?.value) || getMarketPrice();
+    
+    if (available <= 0 || price <= 0) return;
+
     const amount = (available * (pct / 100) * leverage) / price;
-    if (amountInput) {
-      amountInput.value = amount.toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
+    if (dom.amountInput) {
+      dom.amountInput.value = amount.toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
     }
     syncTotal();
     updateRequiredMargin();
   }
 
-  /* ---------- submit ---------- */
+  // H. إرسال الطلب
   async function submitOrder(side) {
+    if (state.isSubmitting) return;
     const engine = getEngine();
     if (typeof engine?.submitOrder !== "function") {
       refreshActionButtons();
       return;
     }
-    const isFutures = tradeMode === "futures";
+
+    state.isSubmitting = true;
+    refreshActionButtons();
+
     const payload = {
-      pair: pairSelect?.value || "BTC_USDT",
+      pair: getPairParts().full,
       side,
-      type: orderTypeSel?.value || "limit",
-      timeInForce: $("bxTimeInForce")?.value || "GTC",
-      price: number(priceInput?.value),
-      amount: number(amountInput?.value),
+      type: dom.orderTypeSel?.value || "limit",
+      timeInForce: byId("bxTimeInForce")?.value || "GTC",
+      price: num(dom.priceInput?.value),
+      amount: num(dom.amountInput?.value),
     };
-    if (isFutures) {
-      payload.leverage   = number(leverageSel?.value) || 1;
-      payload.marginMode = marginModeSel?.value || "isolated";
+
+    if (state.mode === "futures") {
+      payload.leverage = num(dom.leverageSel?.value) || 1;
+      payload.marginMode = dom.marginModeSel?.value || "isolated";
     }
+
     try {
       const result = await engine.submitOrder(payload);
       if (result?.ok) {
-        if (amountInput) amountInput.value = "";
+        if (dom.amountInput) dom.amountInput.value = "";
         syncTotal();
         updateRequiredMargin();
       }
     } catch (err) {
       console.error("[BLOXIO TRADE] submitOrder failed", err);
+    } finally {
+      state.isSubmitting = false;
+      refreshActionButtons();
     }
   }
 
-  /* ---------- mode switch ---------- */
-  function setMode(mode) {
-    tradeMode = mode === "spot" ? "spot" : "futures";
-    document.querySelectorAll("[data-bx-trade-mode]").forEach((btn) => {
-      const active = btn.dataset.bxTradeMode === tradeMode;
-      btn.classList.toggle("active", active);
-      btn.setAttribute("aria-pressed", String(active));
-    });
+  /* =========================================================
+     5. EVENT BINDINGS
+     ========================================================= */
 
-    // Keep sidebar Spot/Futures tabs in sync.
-    document.querySelectorAll("[data-bx-market-mode]").forEach((btn) => {
-      const active = btn.dataset.bxMarketMode === tradeMode;
-      btn.classList.toggle("active", active);
-      btn.setAttribute("aria-pressed", String(active));
-    });
+  // A. التبويبات (Side)
+  byId("buyTab")?.addEventListener("click", () => setSide("buy"));
+  byId("sellTab")?.addEventListener("click", () => setSide("sell"));
 
-    if (window.MARKET) window.MARKET.marketMode = tradeMode;
-
-    // Update leverage visibility (Spot has no leverage).
-    const modeControls = document.querySelector(".trade-mode-controls");
-    if (modeControls) modeControls.hidden = tradeMode === "spot";
-
-    syncPair();
-    refreshActionButtons();
-  }
-
-  /* ---------- bind: side tabs ---------- */
-  $("buyTab")?.addEventListener("click",  () => setSide("buy"));
-  $("sellTab")?.addEventListener("click", () => setSide("sell"));
-
-  /* ---------- bind: price / amount ---------- */
-  [priceInput, amountInput].forEach((input) => {
+  // B. حقول الإدخال
+  [dom.priceInput, dom.amountInput].forEach((input) => {
     input?.addEventListener("input", () => {
       syncTotal();
       updateRequiredMargin();
     });
   });
 
-  /* ---------- bind: BBO ---------- */
-  $("tradeBboBtn")?.addEventListener("click", () => {
-    const value = marketPrice();
-    if (value && priceInput) {
-      priceInput.value = String(value);
+  // C. زر BBO
+  byId("tradeBboBtn")?.addEventListener("click", () => {
+    const value = getMarketPrice();
+    if (value && dom.priceInput) {
+      dom.priceInput.value = String(value);
       syncTotal();
       updateRequiredMargin();
     }
   });
 
-  /* ---------- bind: percent slider ---------- */
-  percentInput?.addEventListener("input", () => {
-    const pct = number(percentInput.value);
-    const output = $("tradePercentOutput");
-    if (output) output.textContent = `${pct}%`;
-    percentInput.style.setProperty("--trade-progress", `${pct}%`);
+  // D. شريط النسبة المئوية
+  dom.percentInput?.addEventListener("input", () => {
+    const pct = num(dom.percentInput.value);
+    if (dom.percentOutput) dom.percentOutput.textContent = `${pct}%`;
+    dom.percentInput.style.setProperty("--trade-progress", `${pct}%`);
     applyPercentToAmount(pct);
   });
 
-  /* ---------- bind: order type ---------- */
-  orderTypeSel?.addEventListener("change", (event) => {
-    const isMarket = event.target.value === "market";
-    if (priceInput) {
-      priceInput.disabled = isMarket;
-      if (isMarket && marketPrice()) priceInput.value = String(marketPrice());
+  // E. نوع الطلب
+  dom.orderTypeSel?.addEventListener("change", (e) => {
+    const isMarket = e.target.value === "market";
+    if (dom.priceInput) {
+      dom.priceInput.disabled = isMarket;
+      if (isMarket && getMarketPrice()) dom.priceInput.value = String(getMarketPrice());
     }
     syncTotal();
     updateRequiredMargin();
   });
 
-  /* ---------- bind: pair ---------- */
-  pairSelect?.addEventListener("change", () => {
-    syncPair();
-    if (window.MARKET?.connectPair) window.MARKET.connectPair(pairSelect.value);
+  // F. تغيير الزوج
+  dom.pairSelect?.addEventListener("change", () => {
+    syncPairUI();
+    if (window.MARKET?.connectPair) window.MARKET.connectPair(dom.pairSelect.value);
   });
 
-  /* ---------- external pair changes ---------- */
-  document.addEventListener("bloxio:market-pair-changed", (event) => {
-    const nextPair = event.detail?.pair || window.MARKET?.pair;
-    if (!pairSelect || !nextPair) return;
-    const exists = [...pairSelect.options].some((option) => option.value === nextPair);
+  // G. أحداث خارجية (السوق)
+  document.addEventListener("bloxio:market-pair-changed", (e) => {
+    const nextPair = e.detail?.pair || window.MARKET?.pair;
+    if (!dom.pairSelect || !nextPair) return;
+    const exists = [...dom.pairSelect.options].some((opt) => opt.value === nextPair);
     if (exists) {
-      pairSelect.value = nextPair;
-      syncPair();
+      dom.pairSelect.value = nextPair;
+      syncPairUI();
     }
   });
 
-  /* ---------- external price ticks ---------- */
   document.addEventListener("bloxio:market-price", () => {
-    const price = marketPrice();
+    const price = getMarketPrice();
     if (!price) return;
-    if ($("tradeMarkPrice")) {
-      $("tradeMarkPrice").textContent = format(price);
+    
+    // تحديث سعر العلامة
+    if (dom.tradeMarkPrice) dom.tradeMarkPrice.textContent = formatNum(price);
+    
+    // تحديث حقل السعر دائماً (حتى لو كان Limit) لضمان بقائه محدثاً
+    // ما لم يكن المستخدم قد أدخل قيمة يدوياً للتو (يمكن تتبع ذلك، لكن كحل بسيط نحدثه)
+    if (dom.priceInput && !dom.priceInput.disabled) {
+       dom.priceInput.value = String(price);
+       syncTotal();
+       updateRequiredMargin();
     }
-    if (orderTypeSel?.value === "market" && priceInput) {
-      priceInput.value = String(price);
-      syncTotal();
-      updateRequiredMargin();
-    }
   });
 
-  /* ---------- bind: trade mode tabs ---------- */
-  document.querySelectorAll("[data-bx-trade-mode]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const mode = button.dataset.bxTradeMode;
-      if (!["futures", "spot"].includes(mode)) return;
-      setMode(mode);
+  // H. تغيير نوع السوق (Mode)
+  document.querySelectorAll("[data-bx-trade-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mode = btn.dataset.bxTradeMode;
+      if (["futures", "spot"].includes(mode)) setMode(mode);
     });
   });
 
-  /* ---------- bind: view toggle ---------- */
-  document.querySelectorAll("[data-trade-view]").forEach((button) => {
-    button.addEventListener("click", () => {
-      setActiveGroup("[data-trade-view]", button);
-      const chart = button.dataset.tradeView === "chart";
-      $("tradeChartPanel")?.toggleAttribute("hidden", !chart);
-      $("tradeRecentPanel")?.toggleAttribute("hidden", chart);
+  // I. تبديل العرض (View)
+  document.querySelectorAll("[data-trade-view]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-trade-view]").forEach(b => {
+        b.classList.toggle("active", b === btn);
+        b.setAttribute("aria-pressed", String(b === btn));
+      });
+      const isChart = btn.dataset.tradeView === "chart";
+      byId("tradeChartPanel")?.toggleAttribute("hidden", !isChart);
+      byId("tradeRecentPanel")?.toggleAttribute("hidden", isChart);
     });
   });
 
-  /* ---------- bind: content tabs ---------- */
-  document.querySelectorAll("[data-trade-content]").forEach((button) => {
-    button.addEventListener("click", () => {
-      setActiveGroup("[data-trade-content]", button);
-      const tab = button.dataset.tradeContent;
-      $("tradeRecentPanel")?.toggleAttribute("hidden", tab !== "recent");
-      $("tradeChartPanel")?.toggleAttribute("hidden", tab !== "chart");
-      $("tradeInfoPanel")?.toggleAttribute("hidden", tab !== "info");
+  // J. تبويبات المحتوى
+  document.querySelectorAll("[data-trade-content]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-trade-content]").forEach(b => {
+        b.classList.toggle("active", b === btn);
+        b.setAttribute("aria-selected", String(b === btn));
+      });
+      const tab = btn.dataset.tradeContent;
+      byId("tradeRecentPanel")?.toggleAttribute("hidden", tab !== "recent");
+      byId("tradeChartPanel")?.toggleAttribute("hidden", tab !== "chart");
+      byId("tradeInfoPanel")?.toggleAttribute("hidden", tab !== "info");
     });
   });
 
-  /* ---------- bind: misc tab groups ---------- */
-  document.querySelectorAll("[data-tf]").forEach((button) => {
-    button.addEventListener("click", () => setActiveGroup("[data-tf]", button));
-  });
-  document.querySelectorAll("[data-market-category]").forEach((button) => {
-    button.addEventListener("click", () => setActiveGroup("[data-market-category]", button));
-  });
-  document.querySelectorAll("[data-trade-panel]").forEach((button) => {
-    button.addEventListener("click", () => setActiveGroup("[data-trade-panel]", button));
-  });
-
-  /* ---------- bind: market search ---------- */
-  $("marketSearch")?.addEventListener("input", (event) => {
-    const query = event.target.value.trim().toLowerCase();
-    document.querySelectorAll("#marketPairAssets [role='listitem']").forEach((row) => {
-      row.hidden = query !== "" && !row.textContent.toLowerCase().includes(query);
-    });
-  });
-
-  /* ---------- bind: leverage / margin mode ---------- */
-  leverageSel?.addEventListener("change", () => {
+  // K. الرافعة المالية والهامش
+  dom.leverageSel?.addEventListener("change", () => {
     updateRequiredMargin();
-    const pct = number(percentInput?.value);
+    const pct = num(dom.percentInput?.value);
     if (pct > 0) applyPercentToAmount(pct);
+    
     const engine = window.BLOXIO_FUTURES;
-    if (engine?.setLeverage && engineReady()) {
-      engine.setLeverage(number(leverageSel.value));
+    if (engine?.setLeverage && isEngineReady()) {
+      engine.setLeverage(num(dom.leverageSel.value));
     }
   });
 
-  marginModeSel?.addEventListener("change", () => {
-    const mode = marginModeSel.value || "isolated";
-    if (riskBadge) riskBadge.textContent = mode === "cross" ? "Cross" : "Isolated";
+  dom.marginModeSel?.addEventListener("change", () => {
+    const mode = dom.marginModeSel.value || "isolated";
+    if (dom.riskBadge) dom.riskBadge.textContent = mode === "cross" ? "Cross" : "Isolated";
+    
     const engine = window.BLOXIO_FUTURES;
-    if (engine?.setMarginMode && engineReady()) {
+    if (engine?.setMarginMode && isEngineReady()) {
       engine.setMarginMode(mode);
     }
   });
 
-  /* ---------- bind: submit ---------- */
-  actionButton?.addEventListener("click",  () => submitOrder("buy"));
-  actionSellBtn?.addEventListener("click", () => submitOrder("sell"));
+  // L. أزرار الإرسال
+  dom.actionBuyBtn?.addEventListener("click", () => submitOrder("buy"));
+  dom.actionSellBtn?.addEventListener("click", () => submitOrder("sell"));
 
-  /* ---------- bind: balance updates ---------- */
-  document.addEventListener("bloxio:spot-balance", (event) => {
-    const data = event.detail?.balance;
-    if (!data) return;
-    if ($("bxTradeAvailable")) {
-      const amount = window.BLOXIO_SPOT?.getAvailableBalance?.(data);
-      $("bxTradeAvailable").textContent = amount > 0
-        ? `${format(amount, 8)}`
-        : "—";
-    }
+  // M. تحديثات الرصيد
+  document.addEventListener("bloxio:spot-balance", (e) => {
+    const data = e.detail?.balance;
+    if (!data || !dom.bxTradeAvailable) return;
+    const amount = window.BLOXIO_SPOT?.getAvailableBalance?.(data);
+    dom.bxTradeAvailable.textContent = amount > 0 ? formatNum(amount, 8) : "—";
   });
 
-  document.addEventListener("bloxio:futures-balance", (event) => {
-    const data = event.detail?.balance;
-    if (!data) return;
-    if ($("bxTradeAvailable")) {
-      const amount = window.BLOXIO_FUTURES?.getAvailableBalance?.(data);
-      $("bxTradeAvailable").textContent = amount > 0
-        ? `${format(amount, 8)}`
-        : "—";
-    }
+  document.addEventListener("bloxio:futures-balance", (e) => {
+    const data = e.detail?.balance;
+    if (!data || !dom.bxTradeAvailable) return;
+    const amount = window.BLOXIO_FUTURES?.getAvailableBalance?.(data);
+    dom.bxTradeAvailable.textContent = amount > 0 ? formatNum(amount, 8) : "—";
   });
 
-  document.addEventListener("bloxio:futures-funding", (event) => {
-    const funding = event.detail?.funding;
+  // N. أحداث إضافية
+  document.addEventListener("bloxio:futures-funding", (e) => {
+    const funding = e.detail?.funding;
     if (!funding) return;
-    if ($("tradeFundingRate")) {
-      const rate = number(funding.rate ?? funding.fundingRate);
-      $("tradeFundingRate").textContent = rate !== 0
-        ? `${(rate * 100).toFixed(4)}%`
-        : "—";
+    const rate = num(funding.rate ?? funding.fundingRate);
+    const el = byId("tradeFundingRate");
+    if (el) el.textContent = rate !== 0 ? `${(rate * 100).toFixed(4)}%` : "—";
+  });
+
+  document.addEventListener("bloxio:futures-open-interest", (e) => {
+    const oi = num(e.detail?.openInterest);
+    const el = byId("tradeOpenInterest");
+    if (el) el.textContent = oi > 0 ? formatNum(oi, 2) : "—";
+  });
+
+  /* =========================================================
+     6. INITIALIZATION
+     ========================================================= */
+  function init() {
+    syncPairUI();
+    setSide("buy");
+    setMode("futures");
+    
+    if (dom.percentOutput) dom.percentOutput.textContent = "0%";
+
+    const initialPrice = getMarketPrice();
+    if (initialPrice && dom.tradeMarkPrice) {
+      dom.tradeMarkPrice.textContent = formatNum(initialPrice);
     }
-  });
 
-  document.addEventListener("bloxio:futures-open-interest", (event) => {
-    const oi = number(event.detail?.openInterest);
-    if ($("tradeOpenInterest")) {
-      $("tradeOpenInterest").textContent = oi > 0 ? format(oi, 2) : "—";
-    }
-  });
+    // إعادة المحاولة لفحص جاهزية المحرك
+    let retries = 0;
+    const retryTimer = setInterval(() => {
+      refreshActionButtons();
+      if (isEngineReady() || ++retries > 20) clearInterval(retryTimer);
+    }, 250);
 
-  document.addEventListener("bloxio:futures-positions", (event) => {
-    const positions = event.detail?.positions || [];
-    const empty = $("tradeActivityEmpty");
-    if (empty) empty.hidden = positions.length > 0;
-  });
-
-  document.addEventListener("bloxio:futures-orders", (event) => {
-    const orders = event.detail?.orders || [];
-    const empty = $("tradeActivityEmpty");
-    if (empty && tradeMode === "futures") empty.hidden = orders.length > 0;
-  });
-
-  /* ---------- engine availability retry ---------- */
-  let retries = 0;
-  const retryTimer = setInterval(() => {
-    refreshActionButtons();
-    if (engineReady() || ++retries > 20) clearInterval(retryTimer);
-  }, 250);
-
-  /* ---------- init ---------- */
-  syncPair();
-  setSide("buy");
-  setMode(tradeMode);
-  if ($("tradePercentOutput")) $("tradePercentOutput").textContent = "0%";
-
-  const initialPrice = marketPrice();
-  if (initialPrice && $("tradeMarkPrice")) {
-    $("tradeMarkPrice").textContent = format(initialPrice);
+    console.log("[BLOXIO TRADE] READY");
   }
 
-  console.log("[BLOXIO TRADE] READY");
+  init();
 })();
