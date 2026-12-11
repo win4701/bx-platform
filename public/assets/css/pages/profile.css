@@ -1,9 +1,81 @@
-/* =========================================
-   BLOXIO PROFILE PAGE — Clean Stylesheet
-   File: /assets/css/pages/profile.css
-   ========================================= */
+/* =========================================================
+   BLOXIO ACCOUNT CSS — Profile & Settings
+   File: /assets/css/pages/account.css
+   ========================================================= */
 
-/* ---------- 1. Page Shell ---------- */
+/* =========================================================
+   01. SHARED STYLES (Cards, Headers, Buttons)
+   ========================================================= */
+
+/* ---------- Page Shell ---------- */
+body[data-page="profile"] .app-container,
+body[data-page="settings"] .app-container {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding: clamp(14px, 2vw, 28px);
+}
+
+/* ---------- Cards ---------- */
+body[data-page="profile"] .profile-card,
+body[data-page="settings"] .enterprise-card {
+  min-width: 0;
+  padding: 21px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: var(--radius-lg);
+  background: var(--bx-color-surface-raised);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+
+/* ---------- Card Headers ---------- */
+body[data-page="profile"] .profile-card-head,
+body[data-page="settings"] .card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+body[data-page="profile"] .profile-card-head h3,
+body[data-page="settings"] .card-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--bx-color-text);
+  font-weight: 800;
+}
+
+body[data-page="profile"] .profile-card-head span,
+body[data-page="settings"] .card-head > span {
+  color: var(--bx-color-text-muted);
+  font-size: .72rem;
+}
+
+/* ---------- Buttons ---------- */
+body[data-page="profile"] .btn,
+body[data-page="settings"] .btn {
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: .82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+/* ---------- Focus States ---------- */
+body[data-page="profile"] a:focus-visible,
+body[data-page="profile"] button:focus-visible,
+body[data-page="settings"] a:focus-visible,
+body[data-page="settings"] button:focus-visible {
+  outline: 2px solid var(--bx-color-accent);
+  outline-offset: 3px;
+}
+
+/* =========================================================
+   02. PROFILE PAGE (body[data-page="profile"])
+   ========================================================= */
+
 body[data-page="profile"] .profile-page {
   width: 100%;
   max-width: 1250px;
@@ -11,7 +83,7 @@ body[data-page="profile"] .profile-page {
   padding: 26px 20px 34px;
 }
 
-/* ---------- 2. Page Heading ---------- */
+/* ---------- Heading ---------- */
 body[data-page="profile"] .profile-heading {
   display: flex;
   align-items: center;
@@ -23,8 +95,8 @@ body[data-page="profile"] .profile-heading {
 body[data-page="profile"] .profile-heading h1 {
   margin: 0;
   font-size: clamp(1.4rem, 3vw, 2rem);
-  letter-spacing: -.025em;
   color: var(--bx-color-text);
+  letter-spacing: -.025em;
 }
 
 body[data-page="profile"] .profile-heading p {
@@ -33,7 +105,7 @@ body[data-page="profile"] .profile-heading p {
   font-size: .85rem;
 }
 
-/* ---------- 3. Profile Hero ---------- */
+/* ---------- Hero ---------- */
 body[data-page="profile"] .profile-hero {
   position: relative;
   display: grid;
@@ -124,42 +196,14 @@ body[data-page="profile"] .profile-hero-action {
   gap: 9px;
 }
 
-/* ---------- 4. Profile Grid ---------- */
+/* ---------- Grid ---------- */
 body[data-page="profile"] .profile-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
 
-body[data-page="profile"] .profile-card {
-  min-width: 0;
-  padding: 21px;
-  border: 1px solid var(--bx-color-border);
-  border-radius: var(--radius-lg);
-  background: var(--bx-color-surface-raised);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.12);
-}
-
-body[data-page="profile"] .profile-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-
-body[data-page="profile"] .profile-card-head h3 {
-  margin: 0;
-  font-size: 1rem;
-  color: var(--bx-color-text);
-}
-
-body[data-page="profile"] .profile-card-head span {
-  color: var(--bx-color-text-muted);
-  font-size: .72rem;
-}
-
-/* ---------- 5. Profile Data List ---------- */
+/* ---------- Data List ---------- */
 body[data-page="profile"] .profile-data-list {
   display: flex;
   flex-direction: column;
@@ -190,11 +234,7 @@ body[data-page="profile"] .profile-data-row strong {
   overflow-wrap: anywhere;
 }
 
-body[data-page="profile"] .profile-status {
-  color: var(--bx-color-success);
-}
-
-/* ---------- 6. Verification Card ---------- */
+/* ---------- Verification Card ---------- */
 body[data-page="profile"] .profile-verification-card {
   grid-column: 1 / -1;
 }
@@ -245,7 +285,7 @@ body[data-page="profile"] .profile-verification-footnote {
   line-height: 1.6;
 }
 
-/* ---------- 7. Profile Actions ---------- */
+/* ---------- Actions ---------- */
 body[data-page="profile"] .profile-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -264,7 +304,7 @@ body[data-page="profile"] .profile-action-link {
   background: rgba(255, 255, 255, 0.025);
   color: var(--bx-color-text);
   text-decoration: none;
-  transition: border-color .2s, background .2s;
+  transition: border-color 0.2s, background 0.2s;
 }
 
 body[data-page="profile"] .profile-action-link:hover {
@@ -303,7 +343,7 @@ body[data-page="profile"] .profile-action-copy small {
   font-size: .7rem;
 }
 
-/* ---------- 8. Profile Note ---------- */
+/* ---------- Note ---------- */
 body[data-page="profile"] .profile-note {
   margin-top: 18px;
   padding: 13px 15px;
@@ -315,14 +355,397 @@ body[data-page="profile"] .profile-note {
   line-height: 1.6;
 }
 
-/* ---------- 9. Focus States ---------- */
-body[data-page="profile"] .profile-page a:focus-visible,
-body[data-page="profile"] .profile-page button:focus-visible {
-  outline: 2px solid var(--bx-color-accent);
-  outline-offset: 3px;
+/* =========================================================
+   03. SETTINGS PAGE (body[data-page="settings"])
+   ========================================================= */
+
+body[data-page="settings"] .settings-shell {
+  max-width: 1320px;
+  margin-inline: auto;
+  padding: clamp(14px, 2vw, 28px);
 }
 
-/* ---------- 10. Responsive ---------- */
+body[data-page="settings"] .settings-top {
+  margin-bottom: 20px;
+}
+
+/* ---------- Hero ---------- */
+body[data-page="settings"] .settings-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 22px;
+  padding: clamp(20px, 3vw, 30px);
+  border: 1px solid var(--bx-color-border);
+  border-radius: var(--radius-xl);
+  background: linear-gradient(135deg, rgba(184, 245, 106, 0.05), transparent 55%), var(--bx-color-surface-raised);
+  box-shadow: var(--shadow-deep);
+}
+
+body[data-page="settings"] .settings-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+body[data-page="settings"] .settings-hero-left img {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  object-fit: contain;
+}
+
+body[data-page="settings"] .settings-hero-left h2 {
+  margin: 0;
+  font-size: clamp(1.2rem, 2.2vw, 1.65rem);
+  color: var(--bx-color-text);
+  letter-spacing: -.025em;
+}
+
+body[data-page="settings"] .settings-hero-left p {
+  margin: 7px 0 0;
+  color: var(--bx-color-text-muted);
+  font-size: .82rem;
+}
+
+body[data-page="settings"] .settings-hero-right {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(92px, 1fr));
+  gap: 9px;
+}
+
+body[data-page="settings"] .settings-stat {
+  padding: 12px 14px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.018);
+}
+
+body[data-page="settings"] .settings-stat span,
+body[data-page="settings"] .settings-stat strong {
+  display: block;
+}
+
+body[data-page="settings"] .settings-stat span {
+  margin-bottom: 5px;
+  color: var(--bx-color-text-muted);
+  font-size: .7rem;
+}
+
+body[data-page="settings"] .settings-stat strong {
+  font-size: .88rem;
+  color: var(--bx-color-text);
+}
+
+/* ---------- Layout ---------- */
+body[data-page="settings"] .settings-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, .85fr);
+  align-items: start;
+  gap: 18px;
+}
+
+body[data-page="settings"] .settings-main,
+body[data-page="settings"] .settings-side {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+/* ---------- Settings Grid ---------- */
+body[data-page="settings"] .settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+body[data-page="settings"] .setting-row,
+body[data-page="settings"] .perf-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.018);
+}
+
+body[data-page="settings"] .setting-row > div {
+  min-width: 0;
+}
+
+body[data-page="settings"] .setting-row strong,
+body[data-page="settings"] .setting-row small {
+  display: block;
+}
+
+body[data-page="settings"] .setting-row strong {
+  font-size: .86rem;
+  color: var(--bx-color-text);
+}
+
+body[data-page="settings"] .setting-row small {
+  margin-top: 5px;
+  color: var(--bx-color-text-muted);
+  font-size: .72rem;
+  line-height: 1.4;
+}
+
+/* ---------- Toggle ---------- */
+body[data-page="settings"] .toggle {
+  display: inline-flex;
+  min-width: 76px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: 999px;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .035em;
+  cursor: pointer;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+
+body[data-page="settings"] .toggle.active {
+  border-color: rgba(184, 245, 106, 0.42);
+  background: rgba(184, 245, 106, 0.13);
+  color: var(--bx-color-accent);
+}
+
+body[data-page="settings"] .toggle:not(.active) {
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--bx-color-text-muted);
+}
+
+body[data-page="settings"] .bxs-toggle-icon {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+body[data-page="settings"] .toggle:active {
+  transform: scale(.97);
+}
+
+/* ---------- Language Grid ---------- */
+body[data-page="settings"] .locale-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+body[data-page="settings"] .locale-grid button {
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--bx-color-text);
+  font-size: .82rem;
+  cursor: pointer;
+  transition: border-color 0.18s, background 0.18s;
+}
+
+body[data-page="settings"] .locale-grid button:hover,
+body[data-page="settings"] .locale-grid button:focus-visible {
+  border-color: var(--bx-color-accent);
+  background: rgba(184, 245, 106, 0.08);
+}
+
+/* ---------- Security Grid ---------- */
+body[data-page="settings"] .security-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+body[data-page="settings"] .security-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.018);
+}
+
+body[data-page="settings"] .security-box > span,
+body[data-page="settings"] .pwa-grid span,
+body[data-page="settings"] .system-grid {
+  color: var(--bx-color-text-muted);
+  font-size: .75rem;
+}
+
+body[data-page="settings"] .security-box strong {
+  font-size: .86rem;
+  color: var(--bx-color-text);
+}
+
+body[data-page="settings"] .security-box .btn {
+  min-height: 36px;
+  margin-top: auto;
+  padding: 8px 12px;
+}
+
+/* ---------- Grids ---------- */
+body[data-page="settings"] .pwa-grid,
+body[data-page="settings"] .system-grid,
+body[data-page="settings"] .performance-grid,
+body[data-page="settings"] .storage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 14px;
+}
+
+body[data-page="settings"] .pwa-grid > div,
+body[data-page="settings"] .system-grid > div,
+body[data-page="settings"] .storage-grid > div {
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.018);
+}
+
+body[data-page="settings"] .pwa-grid span,
+body[data-page="settings"] .pwa-grid strong,
+body[data-page="settings"] .storage-grid span,
+body[data-page="settings"] .storage-grid strong {
+  display: block;
+}
+
+body[data-page="settings"] .pwa-grid strong,
+body[data-page="settings"] .storage-grid strong {
+  margin-top: 6px;
+  font-size: .82rem;
+  color: var(--bx-color-text);
+}
+
+body[data-page="settings"] .system-grid {
+  margin: 0;
+}
+
+body[data-page="settings"] .system-grid > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+body[data-page="settings"] .system-grid strong {
+  color: var(--bx-color-text-muted);
+  font-size: .7rem;
+  text-align: right;
+}
+
+body[data-page="settings"] .perf-row {
+  padding: 11px 12px;
+}
+
+body[data-page="settings"] .perf-row > span {
+  font-size: .8rem;
+  color: var(--bx-color-text);
+}
+
+body[data-page="settings"] .perf-row .toggle {
+  min-width: 68px;
+  padding: 7px 10px;
+}
+
+/* ---------- More Details ---------- */
+body[data-page="settings"] .settings-more {
+  position: relative;
+}
+
+body[data-page="settings"] .settings-more summary {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid var(--bx-color-border);
+  border-radius: 9px;
+  color: var(--bx-color-text-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+body[data-page="settings"] .settings-more summary::-webkit-details-marker {
+  display: none;
+}
+
+body[data-page="settings"] .settings-more summary img {
+  width: 17px;
+  height: 17px;
+}
+
+body[data-page="settings"] .settings-more-panel {
+  position: absolute;
+  z-index: 5;
+  top: 38px;
+  right: 0;
+  display: none;
+  min-width: 190px;
+  padding: 12px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: 12px;
+  background: var(--bx-color-surface-raised);
+  box-shadow: var(--shadow-deep);
+  color: var(--bx-color-text-muted);
+  font-size: .76rem;
+}
+
+body[data-page="settings"] .settings-more[open] .settings-more-panel {
+  display: block;
+}
+
+/* ---------- Copy Version ---------- */
+body[data-page="settings"] .bxs-copy-version {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: 8px;
+  background: rgba(184, 245, 106, 0.06);
+  color: var(--bx-color-accent);
+  font-size: .68rem;
+  cursor: pointer;
+}
+
+body[data-page="settings"] .bxs-copy-version img {
+  width: 13px;
+  height: 13px;
+}
+
+/* =========================================================
+   04. RESPONSIVE (Shared)
+   ========================================================= */
+
+/* ≤ 980px */
+@media (max-width: 980px) {
+  body[data-page="settings"] .settings-layout {
+    grid-template-columns: 1fr;
+  }
+
+  body[data-page="settings"] .settings-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body[data-page="settings"] .settings-side > .enterprise-card:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ≤ 760px (Profile) */
 @media (max-width: 760px) {
   body[data-page="profile"] .profile-page {
     padding: 26px 14px 34px;
@@ -361,6 +784,52 @@ body[data-page="profile"] .profile-page button:focus-visible {
   }
 }
 
+/* ≤ 650px (Settings) */
+@media (max-width: 650px) {
+  body[data-page="settings"] .settings-hero {
+    grid-template-columns: 1fr;
+  }
+
+  body[data-page="settings"] .settings-hero-right {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  body[data-page="settings"] .settings-layout {
+    gap: 12px;
+  }
+
+  body[data-page="settings"] .settings-side {
+    grid-template-columns: 1fr;
+  }
+
+  body[data-page="settings"] .settings-side > .enterprise-card:first-child {
+    grid-column: auto;
+  }
+
+  body[data-page="settings"] .settings-grid,
+  body[data-page="settings"] .security-grid {
+    grid-template-columns: 1fr;
+  }
+
+  body[data-page="settings"] .security-box {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+
+  body[data-page="settings"] .security-box .btn {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  body[data-page="settings"] .pwa-grid,
+  body[data-page="settings"] .system-grid,
+  body[data-page="settings"] .storage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ≤ 380px (Profile) */
 @media (max-width: 380px) {
   body[data-page="profile"] .profile-heading {
     align-items: flex-start;
@@ -376,4 +845,18 @@ body[data-page="profile"] .profile-page button:focus-visible {
   body[data-page="profile"] .profile-data-row strong {
     text-align: left;
   }
+}
+
+/* ---------- Reduced Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="profile"] *,
+  body[data-page="profile"] *::before,
+  body[data-page="profile"] *::after,
+  body[data-page="settings"] *,
+  body[data-page="settings"] *::before,
+  body[data-page="settings"] *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
   }
+   }
