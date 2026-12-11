@@ -1,0 +1,379 @@
+/* =========================================
+   BLOXIO PROFILE PAGE — Clean Stylesheet
+   File: /assets/css/pages/profile.css
+   ========================================= */
+
+/* ---------- 1. Page Shell ---------- */
+body[data-page="profile"] .profile-page {
+  width: 100%;
+  max-width: 1250px;
+  margin: 0 auto;
+  padding: 26px 20px 34px;
+}
+
+/* ---------- 2. Page Heading ---------- */
+body[data-page="profile"] .profile-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 24px;
+}
+
+body[data-page="profile"] .profile-heading h1 {
+  margin: 0;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  letter-spacing: -.025em;
+  color: var(--bx-color-text);
+}
+
+body[data-page="profile"] .profile-heading p {
+  margin: 7px 0 0;
+  color: var(--bx-color-text-muted);
+  font-size: .85rem;
+}
+
+/* ---------- 3. Profile Hero ---------- */
+body[data-page="profile"] .profile-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 22px;
+  overflow: hidden;
+  padding: 26px;
+  margin-bottom: 22px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: var(--radius-xl);
+  background: radial-gradient(circle at 10% 10%, rgba(184, 245, 106, 0.08), transparent 42%), var(--bx-color-surface-raised);
+  box-shadow: var(--shadow-deep);
+}
+
+body[data-page="profile"] .profile-hero::after {
+  position: absolute;
+  inset: auto -70px -110px auto;
+  width: 230px;
+  height: 230px;
+  border: 1px solid rgba(184, 245, 106, 0.1);
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
+
+body[data-page="profile"] .profile-avatar {
+  display: grid;
+  width: 88px;
+  height: 88px;
+  place-items: center;
+  border: 2px solid var(--bx-color-accent);
+  border-radius: 50%;
+  background: rgba(184, 245, 106, 0.1);
+  color: var(--bx-color-accent);
+  font-size: 1.8rem;
+  font-weight: 900;
+  box-shadow: 0 0 24px rgba(184, 245, 106, 0.14);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+body[data-page="profile"] .profile-avatar.has-avatar-image {
+  color: transparent;
+  text-indent: -9999px;
+}
+
+body[data-page="profile"] .profile-identity {
+  min-width: 0;
+}
+
+body[data-page="profile"] .profile-identity h2 {
+  margin: 0 0 7px;
+  font-size: 1.35rem;
+  color: var(--bx-color-text);
+  overflow-wrap: anywhere;
+}
+
+body[data-page="profile"] .profile-identity p {
+  margin: 0 0 10px;
+  color: var(--bx-color-text-muted);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+
+body[data-page="profile"] .profile-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+body[data-page="profile"] .profile-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border: 1px solid rgba(184, 245, 106, 0.25);
+  border-radius: 30px;
+  background: rgba(184, 245, 106, 0.07);
+  color: var(--bx-color-accent);
+  font-size: .72rem;
+  font-weight: 700;
+}
+
+body[data-page="profile"] .profile-hero-action {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+/* ---------- 4. Profile Grid ---------- */
+body[data-page="profile"] .profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+body[data-page="profile"] .profile-card {
+  min-width: 0;
+  padding: 21px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: var(--radius-lg);
+  background: var(--bx-color-surface-raised);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.12);
+}
+
+body[data-page="profile"] .profile-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+body[data-page="profile"] .profile-card-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--bx-color-text);
+}
+
+body[data-page="profile"] .profile-card-head span {
+  color: var(--bx-color-text-muted);
+  font-size: .72rem;
+}
+
+/* ---------- 5. Profile Data List ---------- */
+body[data-page="profile"] .profile-data-list {
+  display: flex;
+  flex-direction: column;
+}
+
+body[data-page="profile"] .profile-data-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+body[data-page="profile"] .profile-data-row:last-child {
+  border-bottom: 0;
+}
+
+body[data-page="profile"] .profile-data-row span {
+  color: var(--bx-color-text-muted);
+  font-size: .82rem;
+}
+
+body[data-page="profile"] .profile-data-row strong {
+  text-align: right;
+  font-size: .84rem;
+  color: var(--bx-color-text);
+  overflow-wrap: anywhere;
+}
+
+body[data-page="profile"] .profile-status {
+  color: var(--bx-color-success);
+}
+
+/* ---------- 6. Verification Card ---------- */
+body[data-page="profile"] .profile-verification-card {
+  grid-column: 1 / -1;
+}
+
+body[data-page="profile"] .profile-verification-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+body[data-page="profile"] .profile-verification-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 17px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+body[data-page="profile"] .profile-verification-item strong,
+body[data-page="profile"] .profile-verification-item small {
+  display: block;
+}
+
+body[data-page="profile"] .profile-verification-item small {
+  margin-top: 5px;
+  color: var(--bx-color-text-muted);
+  font-size: .76rem;
+}
+
+body[data-page="profile"] .profile-verification-state {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border: 1px solid rgba(184, 245, 106, 0.28);
+  border-radius: 20px;
+  background: rgba(184, 245, 106, 0.08);
+  color: var(--bx-color-accent);
+  font-size: .72rem;
+  font-weight: 800;
+}
+
+body[data-page="profile"] .profile-verification-footnote {
+  margin: 14px 0 0;
+  color: var(--bx-color-text-muted);
+  font-size: .76rem;
+  line-height: 1.6;
+}
+
+/* ---------- 7. Profile Actions ---------- */
+body[data-page="profile"] .profile-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+body[data-page="profile"] .profile-action-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--bx-color-text);
+  text-decoration: none;
+  transition: border-color .2s, background .2s;
+}
+
+body[data-page="profile"] .profile-action-link:hover {
+  border-color: var(--bx-color-accent);
+  background: rgba(184, 245, 106, 0.06);
+}
+
+body[data-page="profile"] .profile-action-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(184, 245, 106, 0.1);
+  color: var(--bx-color-accent);
+  font-size: 1.1rem;
+}
+
+body[data-page="profile"] .profile-action-copy {
+  min-width: 0;
+}
+
+body[data-page="profile"] .profile-action-copy strong,
+body[data-page="profile"] .profile-action-copy small {
+  display: block;
+}
+
+body[data-page="profile"] .profile-action-copy strong {
+  font-size: .84rem;
+}
+
+body[data-page="profile"] .profile-action-copy small {
+  margin-top: 4px;
+  color: var(--bx-color-text-muted);
+  font-size: .7rem;
+}
+
+/* ---------- 8. Profile Note ---------- */
+body[data-page="profile"] .profile-note {
+  margin-top: 18px;
+  padding: 13px 15px;
+  border: 1px solid rgba(184, 245, 106, 0.15);
+  border-radius: var(--radius-md);
+  background: rgba(184, 245, 106, 0.035);
+  color: var(--bx-color-text-muted);
+  font-size: .78rem;
+  line-height: 1.6;
+}
+
+/* ---------- 9. Focus States ---------- */
+body[data-page="profile"] .profile-page a:focus-visible,
+body[data-page="profile"] .profile-page button:focus-visible {
+  outline: 2px solid var(--bx-color-accent);
+  outline-offset: 3px;
+}
+
+/* ---------- 10. Responsive ---------- */
+@media (max-width: 760px) {
+  body[data-page="profile"] .profile-page {
+    padding: 26px 14px 34px;
+  }
+
+  body[data-page="profile"] .profile-hero {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 15px;
+    padding: 18px;
+  }
+
+  body[data-page="profile"] .profile-avatar {
+    width: 66px;
+    height: 66px;
+    font-size: 1.35rem;
+  }
+
+  body[data-page="profile"] .profile-hero-action {
+    grid-column: 1 / -1;
+    flex-direction: row;
+  }
+
+  body[data-page="profile"] .profile-hero-action > * {
+    flex: 1;
+  }
+
+  body[data-page="profile"] .profile-grid,
+  body[data-page="profile"] .profile-actions,
+  body[data-page="profile"] .profile-verification-grid {
+    grid-template-columns: 1fr;
+  }
+
+  body[data-page="profile"] .profile-verification-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 380px) {
+  body[data-page="profile"] .profile-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  body[data-page="profile"] .profile-data-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  body[data-page="profile"] .profile-data-row strong {
+    text-align: left;
+  }
+  }
