@@ -1,6 +1,5 @@
-
 /*!
- * BLOXIO Account Management Controller
+ * BLOXIO Account Management Controller — V2 (Refactored & Enhanced)
  * File: /public/bx/account.js
  * Profile + Settings + Account Preferences
  * No invented API endpoints or security mutations.
@@ -10,9 +9,13 @@
 
   if (window.BX_ACCOUNT?.initialized) return;
 
-  const VERSION = "1.0.0";
+  const VERSION = "2.0.0";
   const STORAGE_KEY = "bloxio.account.preferences.v1";
   const EMPTY = "—";
+
+  /* ========================================================================
+     01. CONFIGURATION
+  ======================================================================== */
 
   const preferenceMap = {
     motionToggle: { key: "motion", attribute: "data-motion", enabled: "on", disabled: "off", defaultValue: true },
@@ -43,6 +46,10 @@
     profileSecurityStatus: ["securityStatus", "security_status"]
   };
 
+  /* ========================================================================
+     02. STORAGE HELPERS
+  ======================================================================== */
+
   const storage = {
     read(key) {
       try {
@@ -63,12 +70,9 @@
 
   function parseObject(value) {
     if (!value || typeof value !== "string") return null;
-
     try {
       const parsed = JSON.parse(value);
-      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-        ? parsed
-        : null;
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
     } catch {
       return null;
     }
@@ -82,65 +86,49 @@
     return storage.write(STORAGE_KEY, JSON.stringify(preferences));
   }
 
+  /* ========================================================================
+     03. AUTHENTICATION & USER DATA
+  ======================================================================== */
+
   function isAuthenticated() {
     const authState = window.AUTH?.state;
-
     if (authState) {
       return Boolean(authState.authenticated && authState.token);
     }
-
     return Boolean(storage.read("token") || storage.read("accessToken"));
   }
 
   function getUser() {
     if (!isAuthenticated()) return null;
-
     const authUser = window.AUTH?.state?.user;
-
-    if (authUser && typeof authUser === "object") {
-      return authUser;
-    }
-
+    if (authUser && typeof authUser === "object") return authUser;
     return parseObject(storage.read("user"));
   }
 
   function firstValue(user, keys) {
     for (const key of keys) {
       const value = user?.[key];
-
       if (value !== undefined && value !== null && value !== "") {
         return value;
       }
     }
-
     return null;
   }
 
   function formatValue(key, value) {
-    if (value === null || value === undefined || value === "") {
-      return EMPTY;
-    }
+    if (value === null || value === undefined || value === "") return EMPTY;
 
     if (key === "profileVipBadge" || key === "profileVipLevel") {
-      return /^vip\s*/i.test(String(value))
-        ? String(value)
-        : `VIP ${value}`;
+      return /^vip\s*/i.test(String(value)) ? String(value) : `VIP ${value}`;
     }
 
-    if ([
-      "profileVerification",
-      "profileEmailVerification",
-      "profileTwoFactor"
-    ].includes(key) && typeof value === "boolean") {
+    if (["profileVerification", "profileEmailVerification", "profileTwoFactor"].includes(key) && typeof value === "boolean") {
       return value ? "Enabled" : "Not enabled";
     }
 
     if (key === "profileCreatedAt") {
       const date = new Date(value);
-
-      return Number.isNaN(date.getTime())
-        ? String(value)
-        : date.toLocaleDateString();
+      return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString();
     }
 
     return String(value);
@@ -148,9 +136,12 @@
 
   function setText(id, value) {
     const node = document.getElementById(id);
-
     if (node) node.textContent = value;
   }
+
+  /* ========================================================================
+     04. PROFILE RENDERING
+  ======================================================================== */
 
   function renderProfile() {
     const user = getUser();
@@ -184,36 +175,16 @@
     });
 
     const avatar = document.getElementById("profileAvatar");
-
     if (avatar) {
-      const name = firstValue(user, [
-        "displayName",
-        "display_name",
-        "fullName",
-        "full_name",
-        "name",
-        "username"
-      ]);
-
+      const name = firstValue(user, ["displayName", "display_name", "fullName", "full_name", "name", "username"]);
       const initials = name
-        ? String(name).trim().split(/\s+/).slice(0, 2)
-            .map(part => part.charAt(0)).join("").toUpperCase()
+        ? String(name).trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join("").toUpperCase()
         : "BX";
-
       avatar.textContent = initials || "BX";
 
-      const image = firstValue(user, [
-        "avatarUrl",
-        "avatar_url",
-        "avatar",
-        "photoURL",
-        "photo_url"
-      ]);
-
+      const image = firstValue(user, ["avatarUrl", "avatar_url", "avatar", "photoURL", "photo_url"]);
       if (image && /^https:\/\//i.test(String(image))) {
-        avatar.style.backgroundImage =
-          `url("${String(image).replace(/["\\\n\r]/g, "")}")`;
-
+        avatar.style.backgroundImage = `url("${String(image).replace(/["\\\n\r]/g, "")}")`;
         avatar.classList.add("has-avatar-image");
       } else {
         avatar.style.backgroundImage = "";
@@ -224,6 +195,10 @@
     return Boolean(user);
   }
 
+  /* ========================================================================
+     05. PREFERENCES
+  ======================================================================== */
+
   function setToggle(button, enabled) {
     if (!button) return;
 
@@ -231,25 +206,26 @@
     button.setAttribute("aria-pressed", String(enabled));
 
     const icon = button.querySelector(".bxs-toggle-icon");
-
     if (icon) {
       icon.setAttribute("data-state", enabled ? "on" : "off");
     }
 
-    const textNode = Array.from(button.childNodes).find(
+    // البحث عن النص داخل العنصر أو إنشاؤه إذا لم يكن موجوداً
+    let textNode = Array.from(button.childNodes).find(
       node => node.nodeType === 3 && node.textContent.trim()
     );
 
-    if (textNode) {
-      textNode.textContent = enabled ? "ON" : "OFF";
+    if (!textNode) {
+      // إذا لم يكن هناك عقدة نصية، قم بإنشاء واحدة
+      textNode = document.createTextNode("");
+      button.insertBefore(textNode, button.firstChild);
     }
+
+    textNode.textContent = enabled ? "ON" : "OFF";
   }
 
   function applyPreference(config, enabled) {
-    document.body.setAttribute(
-      config.attribute,
-      enabled ? config.enabled : config.disabled
-    );
+    document.body.setAttribute(config.attribute, enabled ? config.enabled : config.disabled);
 
     if (config.key === "video") {
       document.querySelectorAll("video.bg-video").forEach(video => {
@@ -278,15 +254,8 @@
 
     if (config.key === "reduceMotion" || config.key === "motion") {
       const preferences = readPreferences();
-
-      const reduced =
-        preferences.reduceMotion === true ||
-        preferences.motion === false;
-
-      document.documentElement.classList.toggle(
-        "bloxio-reduced-motion",
-        reduced
-      );
+      const reduced = preferences.reduceMotion === true || preferences.motion === false;
+      document.documentElement.classList.toggle("bloxio-reduced-motion", reduced);
     }
   }
 
@@ -295,7 +264,6 @@
 
     const style = document.createElement("style");
     style.id = "bx-account-preference-styles";
-
     style.textContent = `
       html.bloxio-no-blur *,
       html.bloxio-no-blur *::before,
@@ -320,7 +288,6 @@
         padding: 10px !important;
       }
     `;
-
     document.head?.appendChild(style);
   }
 
@@ -334,18 +301,14 @@
     if (themeButton) {
       themeButton.disabled = true;
       themeButton.setAttribute("aria-disabled", "true");
-      themeButton.title =
-        "The current project stylesheet provides the dark theme only.";
+      themeButton.title = "The current project stylesheet provides the dark theme only.";
     }
 
     Object.entries(preferenceMap).forEach(([id, config]) => {
       const button = document.getElementById(id);
-
       if (!button) return;
 
-      const existingAttribute =
-        document.body.getAttribute(config.attribute);
-
+      const existingAttribute = document.body.getAttribute(config.attribute);
       const initial = typeof stored[config.key] === "boolean"
         ? stored[config.key]
         : existingAttribute
@@ -356,24 +319,29 @@
       applyPreference(config, initial);
 
       if (button.dataset.accountBound === "true") return;
-
       button.dataset.accountBound = "true";
 
       button.addEventListener("click", () => {
         const next = button.getAttribute("aria-pressed") !== "true";
         const current = readPreferences();
-
         current[config.key] = next;
-
         writePreferences(current);
         setToggle(button, next);
         applyPreference(config, next);
-
         window.dispatchEvent(new CustomEvent("bx:preference-change", {
           detail: { key: config.key, value: next }
         }));
       });
     });
+  }
+
+  /* ========================================================================
+     06. VERSION & PWA
+  ======================================================================== */
+
+  function updateAppVersion() {
+    const versionNode = document.getElementById("appVersion");
+    if (versionNode) versionNode.textContent = VERSION;
   }
 
   async function copyVersion() {
@@ -388,41 +356,28 @@
         await window.navigator.clipboard.writeText(value);
       } else {
         const input = document.createElement("textarea");
-
         input.value = value;
         input.setAttribute("readonly", "");
         input.style.position = "absolute";
         input.style.left = "-9999px";
-
         document.body.appendChild(input);
         input.select();
-
         const copied = document.execCommand?.("copy");
-
         input.remove();
-
         if (!copied) return false;
       }
 
-      if (button) {
-        button.setAttribute("data-copy-state", "success");
-      }
-
+      if (button) button.setAttribute("data-copy-state", "success");
       return true;
     } catch {
-      if (button) {
-        button.setAttribute("data-copy-state", "error");
-      }
-
+      if (button) button.setAttribute("data-copy-state", "error");
       return false;
     }
   }
 
   function bindCopyVersion() {
     const button = document.getElementById("copyAppVersion");
-
     if (!button || button.dataset.accountBound === "true") return;
-
     button.dataset.accountBound = "true";
     button.addEventListener("click", copyVersion);
   }
@@ -431,9 +386,7 @@
 
   function bindPwaInstall() {
     const button = document.getElementById("installPwaBtn");
-
     if (!button || button.dataset.accountBound === "true") return;
-
     button.dataset.accountBound = "true";
 
     window.addEventListener("beforeinstallprompt", event => {
@@ -454,11 +407,7 @@
 
       try {
         const choice = await installPrompt.userChoice;
-
-        setText(
-          "pwaInstallState",
-          choice?.outcome === "accepted" ? "Installed" : "Not installed"
-        );
+        setText("pwaInstallState", choice?.outcome === "accepted" ? "Installed" : "Not installed");
       } catch {
         setText("pwaInstallState", "Installation unavailable");
       }
@@ -472,55 +421,61 @@
     });
   }
 
+  /* ========================================================================
+     07. AUTH UPDATES
+  ======================================================================== */
+
   function bindAuthUpdates() {
     const userToolbar = document.getElementById("userToolbar");
-
     if (userToolbar && typeof window.MutationObserver === "function") {
       const observer = new window.MutationObserver(renderProfile);
-
-      observer.observe(userToolbar, {
-        attributes: true,
-        attributeFilter: ["class"]
-      });
+      observer.observe(userToolbar, { attributes: true, attributeFilter: ["class"] });
     }
 
-    [
-      "bx:auth:changed",
-      "bx:auth:updated",
-      "auth:login",
-      "auth:updated"
-    ].forEach(type => {
+    ["bx:auth:changed", "bx:auth:updated", "auth:login", "auth:updated"].forEach(type => {
       window.addEventListener(type, renderProfile);
     });
 
     window.addEventListener("storage", event => {
-      if (
-        !event.key ||
-        ["user", "token", "accessToken"].includes(event.key)
-      ) {
+      if (!event.key || ["user", "token", "accessToken"].includes(event.key)) {
         renderProfile();
       }
-
       if (!event.key || event.key === STORAGE_KEY) {
         initPreferences();
       }
     });
 
     window.addEventListener("focus", renderProfile);
-
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) renderProfile();
     });
   }
 
+  /* ========================================================================
+     08. INITIALIZATION
+  ======================================================================== */
+
   function init() {
     if (window.BX_ACCOUNT?.initialized) return window.BX_ACCOUNT;
 
+    // تحديث الإصدار
+    updateAppVersion();
+
+    // تهيئة التفضيلات
     initPreferences();
+
+    // ربط الأحداث
     bindCopyVersion();
     bindPwaInstall();
     bindAuthUpdates();
+
+    // عرض الملف الشخصي
     renderProfile();
+
+    // تحديث حالة PWA
+    setText("pwaCacheState", "Ready");
+    setText("pwaSyncState", "Disabled");
+    setText("pwaPushState", "Disabled");
 
     const api = {
       initialized: true,
@@ -530,24 +485,16 @@
       getPreferences: readPreferences,
 
       setPreference(key, value) {
-        const entry = Object.values(preferenceMap).find(
-          item => item.key === key
-        );
-
+        const entry = Object.values(preferenceMap).find(item => item.key === key);
         if (!entry || typeof value !== "boolean") return false;
 
         const preferences = readPreferences();
         preferences[key] = value;
-
         writePreferences(preferences);
 
-        const id = Object.keys(preferenceMap).find(
-          buttonId => preferenceMap[buttonId] === entry
-        );
-
+        const id = Object.keys(preferenceMap).find(buttonId => preferenceMap[buttonId] === entry);
         setToggle(document.getElementById(id), value);
         applyPreference(entry, value);
-
         return true;
       },
 
@@ -555,11 +502,7 @@
     };
 
     window.BX_ACCOUNT = api;
-
-    document.documentElement.setAttribute(
-      "data-account-controller",
-      VERSION
-    );
+    document.documentElement.setAttribute("data-account-controller", VERSION);
 
     return api;
   }
