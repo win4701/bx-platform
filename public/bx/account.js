@@ -1,5 +1,5 @@
 /*!
- * BLOXIO Account Management Controller — V2 (Refactored & Enhanced)
+ * BLOXIO Account Management Controller — V3 (Refactored & Enhanced)
  * File: /public/bx/account.js
  * Profile + Settings + Account Preferences
  * No invented API endpoints or security mutations.
@@ -9,7 +9,7 @@
 
   if (window.BX_ACCOUNT?.initialized) return;
 
-  const VERSION = "2.0.0";
+  const VERSION = "3.0.0";
   const STORAGE_KEY = "bloxio.account.preferences.v1";
   const EMPTY = "—";
 
@@ -61,6 +61,14 @@
     write(key, value) {
       try {
         window.localStorage.setItem(key, value);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    remove(key) {
+      try {
+        window.localStorage.removeItem(key);
         return true;
       } catch {
         return false;
@@ -216,7 +224,6 @@
     );
 
     if (!textNode) {
-      // إذا لم يكن هناك عقدة نصية، قم بإنشاء واحدة
       textNode = document.createTextNode("");
       button.insertBefore(textNode, button.firstChild);
     }
@@ -297,7 +304,6 @@
     const stored = readPreferences();
     const themeButton = document.getElementById("themeToggle");
 
-    // لا يوجد نمط Light موثق في CSS الحالي.
     if (themeButton) {
       themeButton.disabled = true;
       themeButton.setAttribute("aria-disabled", "true");
@@ -336,7 +342,7 @@
   }
 
   /* ========================================================================
-     06. VERSION & PWA
+     06. VERSION, PWA & SYSTEM STATUS
   ======================================================================== */
 
   function updateAppVersion() {
@@ -421,6 +427,45 @@
     });
   }
 
+  function updateSystemStatus() {
+    // تحديث حالة النظام (يمكن تعديلها بناءً على حالة الخدمات الحقيقية)
+    setText("systemEnvironment", "Production");
+    setText("systemHealth", "Healthy");
+
+    // حالة PWA
+    setText("pwaCacheState", navigator.onLine ? "Active" : "Offline");
+    setText("pwaSyncState", window.ServiceWorker ? "Enabled" : "Disabled");
+    setText("pwaPushState", "Notification" in window && Notification.permission === "granted" ? "Granted" : "Disabled");
+
+    // حالة الخدمات
+    setText("apiStatus", window.API ? "Online" : "Offline");
+    setText("wsStatus", window.WS ? "Online" : "Offline");
+    setText("marketEngineStatus", window.MARKET ? "Ready" : "Idle");
+    setText("walletEngineStatus", window.WALLET ? "Ready" : "Idle");
+    setText("miningEngineStatus", "Idle");
+    setText("casinoEngineStatus", "Idle");
+  }
+
+  function bindClearCache() {
+    const button = document.getElementById("clearCacheBtn");
+    if (!button || button.dataset.accountBound === "true") return;
+    button.dataset.accountBound = "true";
+
+    button.addEventListener("click", () => {
+      // مسح التخزين المؤقت (localStorage) باستثناء التوكن
+      const token = storage.read("token");
+      const accessToken = storage.read("accessToken");
+
+      localStorage.clear();
+
+      if (token) storage.write("token", token);
+      if (accessToken) storage.write("accessToken", accessToken);
+
+      setText("pwaCacheState", "Cleared");
+      window.dispatchEvent(new CustomEvent("bx:cache-cleared"));
+    });
+  }
+
   /* ========================================================================
      07. AUTH UPDATES
   ======================================================================== */
@@ -467,15 +512,14 @@
     // ربط الأحداث
     bindCopyVersion();
     bindPwaInstall();
+    bindClearCache();
     bindAuthUpdates();
 
     // عرض الملف الشخصي
     renderProfile();
 
-    // تحديث حالة PWA
-    setText("pwaCacheState", "Ready");
-    setText("pwaSyncState", "Disabled");
-    setText("pwaPushState", "Disabled");
+    // تحديث حالة النظام
+    updateSystemStatus();
 
     const api = {
       initialized: true,
@@ -483,6 +527,7 @@
       renderProfile,
       getUser,
       getPreferences: readPreferences,
+      updateSystemStatus,
 
       setPreference(key, value) {
         const entry = Object.values(preferenceMap).find(item => item.key === key);
