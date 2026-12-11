@@ -1,4 +1,8 @@
 /* =========================================
+   BLOXIO WALLET CSS — Refactored & Enhanced
+   ========================================= */
+
+/* =========================================
    1. WALLET LAYOUT & OVERVIEW (Full Width)
    ========================================= */
 body[data-page="wallet"] .app-container {
@@ -152,7 +156,7 @@ body[data-page="wallet"] .wallet-home-action:focus-visible .bxi {
 }
 
 /* =========================================
-   3. SWAP SECTION (Simple & Modern - No Keypad)
+   3. SWAP SECTION (Enhanced with Menus & Quote)
    ========================================= */
 body[data-page="wallet"] .bloxio-swap {
     width: 100%;
@@ -209,6 +213,7 @@ body[data-page="wallet"] .bxs-swap-panel-box {
     border: 1px solid rgba(255, 255, 255, 0.05);
     border-radius: 18px;
     padding: 16px;
+    position: relative;
 }
 
 body[data-page="wallet"] .bxs-swap-label-row {
@@ -282,6 +287,107 @@ body[data-page="wallet"] .bxs-swap-balance-row {
     font-family: var(--font-mono);
 }
 
+/* القوائم المنسدلة (Menus) */
+body[data-page="wallet"] .bxs-swap-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    z-index: 100;
+    background: var(--bx-color-surface);
+    border: 1px solid var(--bx-color-border);
+    border-radius: 16px;
+    padding: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    max-height: 300px;
+    display: flex;
+    flex-direction: column;
+}
+
+body[data-page="wallet"] .bxs-swap-menu[hidden] {
+    display: none !important;
+}
+
+body[data-page="wallet"] .bxs-swap-search {
+    width: 100%;
+    min-height: 42px;
+    padding: 0 12px;
+    border: 1px solid var(--bx-color-border);
+    border-radius: 10px;
+    background: var(--bx-color-bg);
+    color: var(--bx-color-text);
+    font-size: 0.9rem;
+    margin-bottom: 10px;
+    outline: none;
+}
+
+body[data-page="wallet"] .bxs-swap-search:focus {
+    border-color: var(--bx-color-accent);
+}
+
+body[data-page="wallet"] .bxs-swap-options {
+    overflow-y: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--bx-color-border) transparent;
+}
+
+body[data-page="wallet"] .bxs-swap-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--bx-color-text);
+    text-align: left;
+    transition: background 0.2s;
+}
+
+body[data-page="wallet"] .bxs-swap-option:hover {
+    background: var(--bx-color-surface-raised);
+}
+
+body[data-page="wallet"] .bxs-swap-option img {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+}
+
+body[data-page="wallet"] .bxs-swap-option span {
+    display: flex;
+    flex-direction: column;
+}
+
+body[data-page="wallet"] .bxs-swap-option strong {
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+body[data-page="wallet"] .bxs-swap-option small {
+    font-size: 0.75rem;
+    color: var(--bx-color-text-muted);
+}
+
+body[data-page="wallet"] .bxs-swap-option .bxs-swap-no-price {
+    margin-left: auto;
+    font-size: 0.7rem;
+    color: var(--bx-color-warning);
+    white-space: nowrap;
+}
+
+body[data-page="wallet"] .bxs-swap-empty {
+    padding: 20px;
+    text-align: center;
+    color: var(--bx-color-text-muted);
+    font-size: 0.85rem;
+}
+
 /* Reverse Button */
 body[data-page="wallet"] .bxs-swap-reverse-row {
     display: flex;
@@ -309,6 +415,62 @@ body[data-page="wallet"] .bxs-swap-reverse:hover {
     transform: rotate(180deg);
 }
 
+/* Quote Info */
+body[data-page="wallet"] .bxs-swap-quote {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 12px;
+    background: rgba(255,255,255,0.02);
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.05);
+}
+
+body[data-page="wallet"] .bxs-swap-quote-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+body[data-page="wallet"] .bxs-swap-quote-row span {
+    font-size: 0.7rem;
+    color: var(--bx-color-text-muted);
+}
+
+body[data-page="wallet"] .bxs-swap-quote-row strong {
+    font-size: 0.8rem;
+    color: var(--bx-color-text);
+    font-family: var(--font-mono);
+}
+
+/* Message */
+body[data-page="wallet"] .bxs-swap-message {
+    font-size: 0.75rem;
+    padding: 10px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.03);
+    color: var(--bx-color-text-muted);
+    text-align: center;
+    margin-top: 8px;
+    min-height: 20px;
+}
+
+body[data-page="wallet"] .bxs-swap-message[data-state="success"] {
+    color: var(--bx-color-success);
+    background: rgba(163, 230, 53, 0.08);
+}
+
+body[data-page="wallet"] .bxs-swap-message[data-state="warning"] {
+    color: var(--bx-color-warning);
+    background: rgba(255, 193, 7, 0.08);
+}
+
+body[data-page="wallet"] .bxs-swap-message[data-state="error"] {
+    color: var(--bx-color-danger);
+    background: rgba(255, 82, 82, 0.08);
+}
+
 /* Execute Button */
 body[data-page="wallet"] .bxs-swap-execute-btn {
     width: 100%;
@@ -316,7 +478,7 @@ body[data-page="wallet"] .bxs-swap-execute-btn {
     margin-top: 10px;
     border: none;
     border-radius: 16px;
-    background: var(--bx-color-accent); /* اللون الأخضر B8F56A */
+    background: var(--bx-color-accent);
     color: #0b1717;
     font-size: 1rem;
     font-weight: 800;
@@ -333,15 +495,8 @@ body[data-page="wallet"] .bxs-swap-execute-btn:disabled {
     cursor: not-allowed;
 }
 
-/* إخفاء أي عناصر قديمة للآلة الحاسبة إن وجدت */
-body[data-page="wallet"] .bxs-swap-keypad,
-body[data-page="wallet"] .bxs-swap-percentages,
-body[data-page="wallet"] .bxs-swap-execute {
-    display: none !important;
-}
-
 /* =========================================
-   4. ASSETS SECTION & SEARCH (Glassmorphism)
+   4. ASSETS SECTION & SEARCH
    ========================================= */
 body[data-page="wallet"] .wallet-assets {
     width: 100%;
@@ -375,7 +530,7 @@ body[data-page="wallet"] .wallet-assets-head .wallet-input {
     padding: 11px 16px;
     border: 1px solid rgba(255, 255, 255, 0.15);
     border-radius: 14px;
-    background: rgba(255, 255, 255, 0.08); /* أبيض شفاف */
+    background: rgba(255, 255, 255, 0.08);
     color: #fff;
     font-family: var(--font-mono);
     font-size: 0.95rem;
@@ -671,6 +826,9 @@ body[data-page="wallet"] .wallet-toast {
     body[data-page="wallet"] .wallet-activity,
     body[data-page="wallet"] .wallet-analytics {
         padding: 16px;
+    }
+    body[data-page="wallet"] .bxs-swap-quote {
+        grid-template-columns: 1fr;
     }
 }
 
