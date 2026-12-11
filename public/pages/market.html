@@ -3,26 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-
-  <!-- FIX: unify theme color with --trade-bg -->
   <meta name="theme-color" content="#0b1210">
-
   <meta name="description" content="Wallet • Market • Mining • Casino • Airdrop • Mint">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Bloxio">
-
   <title>BLOXIO | Market</title>
 
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/images/branding/logo.svg">
 
+  <!-- Core Styles -->
   <link rel="stylesheet" href="/assets/css/core/variables.css">
   <link rel="stylesheet" href="/assets/css/core/base.css">
   <link rel="stylesheet" href="/assets/css/core/components.css">
   <link rel="stylesheet" href="/assets/css/core/responsive.css">
-  <!-- FIX: trade.css provides --trade-* variables used by market.css -->
+  
+  <!-- Page Specific Styles -->
   <link rel="stylesheet" href="/assets/css/pages/trade.css">
   <link rel="stylesheet" href="/assets/css/pages/market.css">
 
@@ -40,7 +38,7 @@
   <div class="ambient-glow" aria-hidden="true"></div>
 
   <div id="app-shell">
-
+    <!-- Header -->
     <header class="app-header enterprise-header">
       <div class="header-left">
         <a class="enterprise-brand" href="/index.html" aria-label="BLOXIO Home">
@@ -60,7 +58,7 @@
           <details class="header-more-menu" id="headerMoreMenu">
             <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
               <img src="/assets/icons/more.svg" alt="" aria-hidden="true" class="header-icon-svg">
-              <span class="visually-hidden"></span>
+              <span class="visually-hidden">More</span>
             </summary>
             <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
               <a href="/pages/trade.html" data-view="trade">
@@ -115,7 +113,7 @@
           <button class="locale-trigger" id="localeTrigger" type="button"
                   aria-controls="localeMenu" aria-expanded="false">
             <img src="/assets/icons/translate.svg" alt="" aria-hidden="true" class="header-icon-svg">
-            <span id="currentLocale" class="visually-hidden"></span>
+            <span id="currentLocale" class="visually-hidden">EN</span>
           </button>
           <ul class="locale-menu" id="localeMenu">
             <li><button type="button" data-lang="EN">EN</button></li>
@@ -139,6 +137,7 @@
       </div>
     </header>
 
+    <!-- Sidebar -->
     <aside class="desktop-sidebar" aria-label="Bloxio sections">
       <div class="sidebar-label">Workspace</div>
       <a href="/index.html" data-view="wallet">
@@ -158,10 +157,12 @@
       </a>
     </aside>
 
+    <!-- Main Content -->
     <main class="app-container" id="app">
       <section class="view active" id="market">
         <div class="market-shell">
 
+          <!-- 1. Market Header -->
           <div class="market-header">
             <div class="market-header-left">
               <span class="market-kicker">BLOXIO EXCHANGE</span>
@@ -175,6 +176,7 @@
             </div>
           </div>
 
+          <!-- 2. Market Overview (Index) -->
           <section class="bx-market-overview" aria-label="BLOXIO market overview">
             <div class="bx-market-overview-head">
               <div>
@@ -183,7 +185,6 @@
                 <p>Market watchlist · Spot markets</p>
               </div>
 
-              <!-- FIX: wrap text in span so market.js can update without wiping <i> -->
               <span class="bx-market-feed-state" id="bxMarketOverviewFeedLabel">
                 <i aria-hidden="true"></i>
                 <span class="bx-feed-label-text">Waiting for market feed</span>
@@ -219,6 +220,7 @@
             </div>
           </section>
 
+          <!-- 3. Asset Directory (Market Pairs) -->
           <section class="market-assets-selector bx-market-directory" aria-label="Market directory">
             <div class="bx-market-topline">
               <div class="bx-market-product-tabs" role="tablist" aria-label="Asset classes">
@@ -230,7 +232,6 @@
 
               <label class="bx-market-search-wrap">
                 <span aria-hidden="true">⌕</span>
-                <!-- FIX: aria-label directly on the input -->
                 <input class="market-search" id="marketSearch" type="search"
                        placeholder="Search markets" autocomplete="off"
                        aria-label="Search markets">
@@ -258,7 +259,6 @@
               <span class="bx-market-mode-note" id="bxMarketModeNote">Spot markets</span>
             </div>
 
-            <!-- FIX: role="row" invalid outside role="table"; use plain header -->
             <div class="bx-market-list-head">
               <span>Pair</span>
               <span>Last Price</span>
@@ -266,7 +266,6 @@
               <span>Volume</span>
             </div>
 
-            <!-- FIX: add loading skeleton -->
             <div class="market-assets-scroll bx-market-pair-list"
                  id="marketPairAssets" role="list"
                  aria-label="Available trading pairs"
@@ -282,7 +281,6 @@
               Prices appear when the market feed is available. Futures is a display preview until a dedicated futures API is connected.
             </p>
 
-            <!-- FIX: title/count/description moved to a header block; marketBaseAssets removed -->
             <div class="bx-market-list-meta">
               <strong id="marketPairsTitle">Markets</strong>
               <span id="marketPairsCount">0 pairs</span>
@@ -290,6 +288,7 @@
             </div>
           </section>
 
+          <!-- 4. Stats Bar -->
           <div class="market-stats-bar">
             <div class="market-stat"><span>PAIR</span><strong id="marketPair">BX/USDT</strong></div>
             <div class="market-stat"><span>PRICE</span><strong id="marketPrice">—</strong></div>
@@ -298,6 +297,7 @@
             <div class="market-stat"><span>SPREAD</span><strong id="spread">0.00%</strong></div>
           </div>
 
+          <!-- 5. Chart -->
           <div class="market-chart-shell">
             <div class="market-chart-toolbar" role="group" aria-label="Chart timeframe">
               <button class="chart-time active" type="button" data-tf="1m">1M</button>
@@ -307,15 +307,14 @@
               <button class="chart-time" type="button" data-tf="4h">4H</button>
               <button class="chart-time" type="button" data-tf="1d">1D</button>
               <button class="chart-time" type="button" data-tf="1w">1W</button>
-              <!-- FIX: 1M conflicted with 1m; use 1mo for month -->
               <button class="chart-time" type="button" data-tf="1mo">1MA</button>
             </div>
 
-            <!-- FIX: chart needs role + status child -->
             <div id="marketChart" role="img" aria-label="Price chart"></div>
             <div id="marketTooltip" role="tooltip" hidden></div>
           </div>
 
+          <!-- 6. Mobile Tabs -->
           <div class="market-mobile-tabs">
             <button class="market-mobile-tab active" data-tab="trade" type="button">TRADE</button>
             <button class="market-mobile-tab" data-tab="book" type="button">BOOK</button>
@@ -323,6 +322,7 @@
             <button class="market-mobile-tab" data-tab="intel" type="button">INTEL</button>
           </div>
 
+          <!-- 7. Trade Grid (Order Entry + Book) -->
           <div class="market-grid">
             <div class="market-trade-column">
               <section class="market-card" id="tradeBox">
@@ -370,7 +370,6 @@
                   </label>
 
                   <div class="bx-trade-percent">
-                    <!-- FIX: slider needs aria-label -->
                     <input id="bxTradePercent" type="range" min="0" max="100" step="25" value="0"
                            aria-label="Order size percentage">
                     <div>
@@ -414,6 +413,7 @@
             </div>
           </div>
 
+          <!-- 8. Trade History -->
           <section class="market-history-section market-card">
             <div class="trade-head">
               <h3>Trade History</h3>
@@ -423,6 +423,7 @@
             </div>
           </section>
 
+          <!-- 9. Market Intel -->
           <section class="market-intel-section market-card">
             <div class="trade-head">
               <h3>Market Intel</h3>
@@ -439,6 +440,7 @@
       </section>
     </main>
 
+    <!-- Mobile Nav -->
     <nav class="mobile-nav" aria-label="Primary navigation">
       <a class="nav-btn" href="/index.html" data-view="wallet">
         <img class="sidebar-icon sidebar-glyph" src="/assets/icons/wallet.svg" alt="" aria-hidden="true"><span>Wallet</span>
@@ -457,9 +459,7 @@
       </a>
     </nav>
 
-    <!-- FIX: dialog semantics -->
-    
-
+    <!-- Footer -->
     <footer class="legal-footer">
       <div class="footer-socials">
         <a href="/terms.html">Terms</a>
@@ -471,11 +471,12 @@
 
   </div>
 
-  <!-- FIX: hide audio elements from a11y tree -->
+  <!-- Audio Elements -->
   <audio id="snd-click" src="/assets/sounds/click.mp3" preload="auto" hidden></audio>
   <audio id="snd-success" src="/assets/sounds/success.mp3" preload="auto" hidden></audio>
   <audio id="snd-notification" src="/assets/sounds/notification.mp3" preload="auto" hidden></audio>
 
+  <!-- Scripts -->
   <script src="/vendor/chart.bloxio.js"></script>
   <script src="/vendor/socket.io.min.js"></script>
   <script src="/core/language.js"></script>
@@ -490,8 +491,7 @@
   <script src="/bx/main.js"></script>
   <script src="/core/auto-i18n.js"></script>
   <script src="/bx/market/spot.js"></script>
- <script src="/bx/market/futures.js"></script> 
+  <script src="/bx/market/futures.js"></script> 
   <script src="/bx/market/market.js"></script>
-  <!-- FIX: trade.js removed — not needed on the market page -->
 </body>
 </html>
