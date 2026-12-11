@@ -18,9 +18,8 @@
   <link rel="stylesheet" href="/assets/css/core/variables.css">
   <link rel="stylesheet" href="/assets/css/core/base.css">
   <link rel="stylesheet" href="/assets/css/core/components.css">
-  <link rel="stylesheet" href="/assets/css/pages/wallet.css">
   <link rel="stylesheet" href="/assets/css/core/responsive.css">
-  <!-- تم إزالة auth.css لأنها أصبحت في صفحة مستقلة -->
+  <link rel="stylesheet" href="/assets/css/pages/wallet.css">
 </head>
 
 <body class="app-ready" data-motion="on" data-page="wallet" data-sound="on" data-theme="dark" data-ui="enterprise">
@@ -52,7 +51,7 @@
           <details class="header-more-menu" id="headerMoreMenu">
             <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
               <img src="/assets/icons/more.svg" alt="" aria-hidden="true" class="header-icon-svg">
-              <span class="visually-hidden"></span>
+              <span class="visually-hidden">More</span>
             </summary>
             <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
               <a href="/pages/trade.html" data-view="trade">
@@ -123,7 +122,6 @@
         </div>
       </nav>
 
-      <!-- تم تحديث أزرار الدخول لتكون روابط لصفحة مستقلة -->
       <div class="header-right">
         <div class="auth-toolbar" id="guestToolbar">
           <a href="/pages/auth.html#login" class="header-btn secondary">Login</a>
@@ -156,7 +154,7 @@
     <main class="app-container" id="app">
       <section class="view active" id="wallet">
         
-        <!-- Overview -->
+        <!-- 1. Overview -->
         <section class="wallet-overview wallet-overview-compact">
           <div class="wallet-balance-card">
             <div class="wallet-balance-topline">
@@ -171,7 +169,7 @@
           </div>
         </section>
 
-        <!-- Quick Actions -->
+        <!-- 2. Quick Actions -->
         <section class="wallet-action-launcher wallet-action-launcher-compact" aria-label="Wallet quick actions">
           <div class="wallet-home-actions">
             <button class="wallet-home-action" data-wallet-open="depositPanel" type="button">
@@ -193,73 +191,106 @@
           </div>
         </section>
 
-        <!-- Swap Section (Hidden by default) -->
-         <!-- Swap Section (Clean & Simple) -->
-<section class="bloxio-swap" id="bloxioSwap" aria-labelledby="bloxioSwapTitle" hidden>
-  <div class="bxs-swap-card">
-    
-    <!-- Header -->
-    <header class="bxs-swap-header">
-      <button class="bxs-swap-icon-btn" type="button" aria-label="Filters">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
-      </button>
-      <h3 id="bloxioSwapTitle">تبديل</h3>
-      <button class="bxs-swap-icon-btn" type="button" aria-label="Close swap" onclick="document.getElementById('bloxioSwap').hidden = true">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
-      </button>
-    </header>
+        <!-- 3. Swap Section (Hidden by default) -->
+        <section class="bloxio-swap" id="bloxioSwap" aria-labelledby="bloxioSwapTitle" hidden>
+          <div class="bxs-swap-card">
+            
+            <!-- Header -->
+            <header class="bxs-swap-header">
+              <button class="bxs-swap-icon-btn" type="button" aria-label="Filters">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+              </button>
+              <h3 id="bloxioSwapTitle">Swap</h3>
+              <button class="bxs-swap-icon-btn" type="button" aria-label="Close swap" onclick="document.getElementById('bloxioSwap').hidden = true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
+              </button>
+            </header>
 
-    <!-- From Panel -->
-    <div class="bxs-swap-panel-box">
-      <div class="bxs-swap-label-row">
-        <span>Pay </span>
-      </div>
-      <div class="bxs-swap-input-row">
-        <button class="bxs-swap-token-btn" id="bxsFromTrigger" type="button">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
-          <strong id="bxsFromSymbol">BTC</strong>
-          <img id="bxsFromIcon" src="/assets/images/coins/bx.png" alt="">
-        </button>
-        <input id="bxsSwapAmount" type="number" inputmode="decimal" placeholder="0" autocomplete="off">
-      </div>
-      <div class="bxs-swap-balance-row">
-        <span>Balance: <span id="bxsFromBalance">0</span></span>
-      </div>
-    </div>
+            <!-- From Panel -->
+            <div class="bxs-swap-panel-box">
+              <div class="bxs-swap-label-row">
+                <span>Pay</span>
+              </div>
+              <div class="bxs-swap-input-row">
+                <button class="bxs-swap-token-btn" id="bxsFromTrigger" type="button">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  <strong id="bxsFromSymbol">BTC</strong>
+                  <img id="bxsFromIcon" src="/assets/images/coins/bx.png" alt="">
+                </button>
+                <input id="bxsSwapAmount" type="number" inputmode="decimal" placeholder="0" autocomplete="off">
+              </div>
+              <div class="bxs-swap-balance-row">
+                <span>Balance: <span id="bxsFromBalance">0</span></span>
+              </div>
+              <!-- القائمة المنسدلة (مخفية افتراضياً) -->
+              <div class="bxs-swap-menu" id="bxsFromMenu" hidden>
+                <input class="bxs-swap-search" id="bxsFromSearch" type="search" placeholder="Search asset" aria-label="Search from asset">
+                <div class="bxs-swap-options" id="bxsFromOptions" role="listbox"></div>
+              </div>
+            </div>
 
-    <!-- Reverse Button -->
-    <div class="bxs-swap-reverse-row">
-      <button class="bxs-swap-reverse" id="bxsSwapReverse" type="button" title="Reverse pair">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 16V4m0 0L3 8m4-4 4 4m6 0v12m0 0 4-4m-4 4-4-4"/></svg>
-      </button>
-    </div>
+            <!-- Reverse Button -->
+            <div class="bxs-swap-reverse-row">
+              <button class="bxs-swap-reverse" id="bxsSwapReverse" type="button" title="Reverse pair">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 16V4m0 0L3 8m4-4 4 4m6 0v12m0 0 4-4m-4 4-4-4"/></svg>
+              </button>
+            </div>
 
-    <!-- To Panel -->
-    <div class="bxs-swap-panel-box">
-      <div class="bxs-swap-label-row">
-        <span> Receive</span>
-      </div>
-      <div class="bxs-swap-input-row">
-        <button class="bxs-swap-token-btn" id="bxsToTrigger" type="button">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
-          <strong id="bxsToSymbol">BNB</strong>
-          <img id="bxsToIcon" src="/assets/images/coins/xbc.png" alt="">
-        </button>
-        <input id="bxsSwapReceive" type="text" value="0" readonly>
-      </div>
-      <div class="bxs-swap-balance-row">
-        <span>Balance: <span id="bxsToBalance">0</span></span>
-      </div>
-    </div>
+            <!-- To Panel -->
+            <div class="bxs-swap-panel-box">
+              <div class="bxs-swap-label-row">
+                <span>Receive</span>
+              </div>
+              <div class="bxs-swap-input-row">
+                <button class="bxs-swap-token-btn" id="bxsToTrigger" type="button">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  <strong id="bxsToSymbol">BNB</strong>
+                  <img id="bxsToIcon" src="/assets/images/coins/xbc.png" alt="">
+                </button>
+                <input id="bxsSwapReceive" type="text" value="0" readonly>
+              </div>
+              <div class="bxs-swap-balance-row">
+                <span>Balance: <span id="bxsToBalance">0</span></span>
+              </div>
+              <!-- القائمة المنسدلة (مخفية افتراضياً) -->
+              <div class="bxs-swap-menu" id="bxsToMenu" hidden>
+                <input class="bxs-swap-search" id="bxsToSearch" type="search" placeholder="Search asset" aria-label="Search to asset">
+                <div class="bxs-swap-options" id="bxsToOptions" role="listbox"></div>
+              </div>
+            </div>
 
-    <!-- Execute Button -->
-    <button class="bxs-swap-execute-btn" id="bxsSwapExecute" type="button" disabled>
-      Confirm
-    </button>
-    
-  </div>
-</section>
-        <!-- Operation Panels (Deposit, Withdraw, Transfer) -->
+            <!-- معلومات السعر والرسوم -->
+            <div class="bxs-swap-quote">
+              <div class="bxs-swap-quote-row">
+                <span>Rate</span>
+                <strong id="bxsSwapRate">—</strong>
+              </div>
+              <div class="bxs-swap-quote-row">
+                <span>Fee & Slippage</span>
+                <strong id="bxsSwapDeduction">—</strong>
+              </div>
+              <div class="bxs-swap-quote-row">
+                <span>From Value</span>
+                <strong id="bxsFromUsd">—</strong>
+              </div>
+              <div class="bxs-swap-quote-row">
+                <span>To Value</span>
+                <strong id="bxsToUsd">—</strong>
+              </div>
+            </div>
+
+            <!-- رسالة التنبيه -->
+            <div class="bxs-swap-message" id="bxsSwapMessage" role="status"></div>
+
+            <!-- Execute Button -->
+            <button class="bxs-swap-execute-btn" id="bxsSwapExecute" type="button" disabled>
+              Confirm
+            </button>
+            
+          </div>
+        </section>
+
+        <!-- 4. Operation Panels (Deposit, Withdraw, Transfer) -->
         <div class="wallet-panels wallet-operation-layer">
           <section class="wallet-panel wallet-operation-panel wallet-hidden" id="depositPanel" role="dialog" aria-modal="true" aria-hidden="true">
             <div class="wallet-panel-head">
@@ -316,7 +347,7 @@
           </section>
         </div>
 
-        <!-- Assets List -->
+        <!-- 5. Assets List -->
         <section class="wallet-assets">
           <div class="wallet-assets-head">
             <h3>Assets</h3>
@@ -333,7 +364,7 @@
           <div class="wallet-assets-grid" id="walletAssetsContainer"></div>
         </section>
 
-        <!-- Recent Activity -->
+        <!-- 6. Recent Activity -->
         <section class="wallet-activity">
           <div class="wallet-section-head">
             <h3>Recent Activity</h3>
@@ -342,7 +373,7 @@
           <div id="walletTransactions"></div>
         </section>
 
-        <!-- Analytics -->
+        <!-- 7. Analytics -->
         <section class="wallet-analytics">
           <div class="wallet-section-head">
             <h3>Wallet Analytics</h3>
@@ -396,8 +427,6 @@
         <img class="bxi" src="/assets/icons/mint.svg" alt=""><span>Mint</span>
       </a>
     </nav>
-
-    <!-- تم حذف Auth Overlay بالكامل من هنا -->
 
     <!-- Footer -->
     <footer class="legal-footer">
