@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
@@ -11,10 +10,13 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/images/branding/logo.svg">
 
+  <!-- Core Styles -->
   <link rel="stylesheet" href="/assets/css/core/variables.css">
   <link rel="stylesheet" href="/assets/css/core/base.css">
   <link rel="stylesheet" href="/assets/css/core/components.css">
   <link rel="stylesheet" href="/assets/css/core/responsive.css">
+  
+  <!-- Page Specific Styles -->
   <link rel="stylesheet" href="/assets/css/pages/ia.css">
 </head>
 
@@ -24,27 +26,28 @@
   <div class="ambient-glow" aria-hidden="true"></div>
 
   <div class="ia-app-shell" id="app-shell">
-
+    <!-- Header -->
     <header class="app-header enterprise-header">
-  <div class="header-left">
-    <a class="enterprise-brand" href="/index.html" aria-label="BLOXIO Home">
-      <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
-      <img class="brand-text-img" src="/assets/images/branding/bloxio.svg" alt="BLOXIO">
-    </a>
-    <div class="system-status" id="systemStatus">
-      <span class="status-dot" aria-hidden="true"></span>
-      <div class="status-meta">
-        <strong>SYSTEM ONLINE</strong>
-        <small id="networkLatency">Connecting...</small>
+      <div class="header-left">
+        <a class="enterprise-brand" href="/index.html" aria-label="BLOXIO Home">
+          <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
+          <img class="brand-text-img" src="/assets/images/branding/bloxio.svg" alt="BLOXIO">
+        </a>
+        <div class="system-status" id="systemStatus">
+          <span class="status-dot" aria-hidden="true"></span>
+          <div class="status-meta">
+            <strong>SYSTEM ONLINE</strong>
+            <small id="networkLatency">Connecting...</small>
+          </div>
+        </div>
       </div>
-    </div>
-  </div>
-   <nav class="header-center" aria-label="Global controls">
+
+      <nav class="header-center" aria-label="Global controls">
         <div class="header-more-menu-wrap">
           <details class="header-more-menu" id="headerMoreMenu">
             <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
               <img src="/assets/icons/more.svg" alt="" aria-hidden="true" class="header-icon-svg">
-              <span class="visually-hidden"></span>
+              <span class="visually-hidden">More</span>
             </summary>
             <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
               <a href="/pages/trade.html" data-view="trade">
@@ -99,7 +102,7 @@
           <button class="locale-trigger" id="localeTrigger" type="button"
                   aria-controls="localeMenu" aria-expanded="false">
             <img src="/assets/icons/translate.svg" alt="" aria-hidden="true" class="header-icon-svg">
-            <span id="currentLocale" class="visually-hidden"></span>
+            <span id="currentLocale" class="visually-hidden">EN</span>
           </button>
           <ul class="locale-menu" id="localeMenu">
             <li><button type="button" data-lang="EN">EN</button></li>
@@ -115,67 +118,61 @@
         </div>
       </nav>
 
-  <div class="header-right">
-    <div class="auth-toolbar" id="guestToolbar">
-      <a class="header-btn secondary" href="/pages/auth.html#login">Login</a>
-      <a class="header-btn primary" href="/pages/auth.html#register">Register</a>
-    </div>
-  </div>
-</header>
+      <div class="header-right">
+        <div class="auth-toolbar" id="guestToolbar">
+          <a class="header-btn secondary" href="/pages/auth.html#login">Login</a>
+          <a class="header-btn primary" href="/pages/auth.html#register">Register</a>
+        </div>
+      </div>
+    </header>
 
+    <!-- Sidebar -->
     <aside class="desktop-sidebar" aria-label="BLOXIO sections">
       <div class="sidebar-label">Workspace</div>
-
       <a href="/index.html" data-view="wallet">
         <img class="sidebar-glyph" src="/assets/icons/home.svg" alt="" aria-hidden="true" width="20" height="20">
         Wallet
       </a>
-
       <a href="/pages/market.html" data-view="market">
         <img class="sidebar-glyph" src="/assets/icons/chart-line-up.svg" alt="" aria-hidden="true" width="20" height="20">
         Market
       </a>
-
       <a href="/pages/casino.html" data-view="casino">
         <img class="sidebar-glyph" src="/assets/icons/casino.svg" alt="" aria-hidden="true" width="20" height="20">
         Casino
       </a>
-
       <a href="/pages/mining.html" data-view="mining">
         <img class="sidebar-glyph" src="/assets/icons/mining.svg" alt="" aria-hidden="true" width="20" height="20">
         Mining
       </a>
-
       <a href="/pages/ia.html" class="active" data-view="ia" aria-current="page">
         <img class="sidebar-glyph" src="/assets/icons/ia.svg" alt="" aria-hidden="true" width="20" height="20">
         IA
       </a>
     </aside>
 
+    <!-- Main Content -->
     <main class="app-container ia-page" id="app">
 
+      <!-- Hero Section -->
       <section class="ia-hero">
         <div class="ia-hero-copy">
           <div class="ia-eyebrow">
             <span class="ia-pulse" aria-hidden="true"></span>
             BLOXIO INTELLIGENCE / WORKSPACE
           </div>
-
           <h1>
             Intelligence,
             <span>connected.</span>
           </h1>
-
           <p>
             One workspace for ecosystem guidance, market research, portfolio context and operational analysis.
           </p>
-
           <div class="ia-hero-actions">
             <a class="ia-primary-link" href="#iaWorkspace">
               Open workspace
               <span aria-hidden="true">&searrow;</span>
             </a>
-
             <span class="ia-trust-note">
               <span aria-hidden="true">◈</span>
               Privacy-aware by design
@@ -186,12 +183,10 @@
         <div class="ia-orbit" aria-hidden="true">
           <div class="ia-orbit-ring ia-ring-one"></div>
           <div class="ia-orbit-ring ia-ring-two"></div>
-
           <div class="ia-orbit-core">
             <span>BX</span>
             <small>IA</small>
           </div>
-
           <i class="ia-orbit-node ia-node-one"></i>
           <i class="ia-orbit-node ia-node-two"></i>
           <i class="ia-orbit-node ia-node-three"></i>
@@ -203,6 +198,7 @@
         </div>
       </section>
 
+      <!-- Capabilities Grid -->
       <section class="ia-capability-grid" aria-label="IA capabilities">
         <article class="ia-capability">
           <span class="ia-cap-icon" aria-hidden="true">⌁</span>
@@ -212,7 +208,6 @@
           </div>
           <span class="ia-cap-index">01</span>
         </article>
-
         <article class="ia-capability">
           <span class="ia-cap-icon" aria-hidden="true">◫</span>
           <div>
@@ -221,7 +216,6 @@
           </div>
           <span class="ia-cap-index">02</span>
         </article>
-
         <article class="ia-capability">
           <span class="ia-cap-icon" aria-hidden="true">⌘</span>
           <div>
@@ -230,7 +224,6 @@
           </div>
           <span class="ia-cap-index">03</span>
         </article>
-
         <article class="ia-capability">
           <span class="ia-cap-icon" aria-hidden="true">⛨</span>
           <div>
@@ -241,8 +234,8 @@
         </article>
       </section>
 
+      <!-- Workspace -->
       <section class="ia-workspace" id="iaWorkspace" aria-label="IA assistant workspace">
-
         <div class="ia-workspace-main">
           <div class="ia-section-heading">
             <div>
@@ -250,7 +243,6 @@
               <h2>IA Workspace</h2>
               <p>Prepare a request and choose its analysis context.</p>
             </div>
-
             <span class="ia-status-pill" id="iaConnectionBadge">
               <i aria-hidden="true"></i>
               Backend offline
@@ -261,15 +253,12 @@
             <button class="ia-mode active" type="button" role="tab" data-ia-mode="general" aria-selected="true">
               General
             </button>
-
             <button class="ia-mode" type="button" role="tab" data-ia-mode="markets" aria-selected="false">
               Markets
             </button>
-
             <button class="ia-mode" type="button" role="tab" data-ia-mode="portfolio" aria-selected="false">
               Portfolio
             </button>
-
             <button class="ia-mode" type="button" role="tab" data-ia-mode="bloxio" aria-selected="false">
               BLOXIO
             </button>
@@ -278,7 +267,6 @@
           <div class="ia-conversation" id="iaConversation" aria-label="Conversation" aria-live="polite">
             <div class="ia-welcome-message">
               <div class="ia-message-avatar" aria-hidden="true">✦</div>
-
               <div>
                 <strong>Welcome to BLOXIO IA</strong>
                 <p>
@@ -294,7 +282,6 @@
               Your request
               <span id="iaModeLabel">General assistance</span>
             </label>
-
             <textarea
               id="iaPrompt"
               name="prompt"
@@ -303,15 +290,10 @@
               placeholder="Describe what you want to analyze, build or understand&hellip;"
               required
             ></textarea>
-
             <div class="ia-prompt-footer">
               <span id="iaCharCount">0 / 6000</span>
-
               <div class="ia-prompt-actions">
-                <button class="ia-clear-btn" id="iaClearBtn" type="button">
-                  Clear
-                </button>
-
+                <button class="ia-clear-btn" id="iaClearBtn" type="button">Clear</button>
                 <button class="ia-send-btn" id="iaSendBtn" type="submit" disabled aria-disabled="true">
                   <span>Send request</span>
                   <b aria-hidden="true">&uarr;</b>
@@ -337,28 +319,23 @@
               <span>QUICK START</span>
               <span aria-hidden="true">&nearrow;</span>
             </div>
-
             <h3>Start with a task</h3>
             <p>Select a prompt to add it to your composer.</p>
-
             <button class="ia-prompt-chip" type="button" data-ia-prompt="Prepare a structured market research brief with assumptions, risks and sources to verify.">
               <span>01</span>
               <span>Market research brief</span>
               <b aria-hidden="true">＋</b>
             </button>
-
             <button class="ia-prompt-chip" type="button" data-ia-prompt="Explain my portfolio allocation and identify the data needed for a risk assessment.">
               <span>02</span>
               <span>Portfolio risk review</span>
               <b aria-hidden="true">＋</b>
             </button>
-
             <button class="ia-prompt-chip" type="button" data-ia-prompt="Create a step-by-step guide for using the BLOXIO ecosystem features.">
               <span>03</span>
               <span>BLOXIO platform guide</span>
               <b aria-hidden="true">＋</b>
             </button>
-
             <button class="ia-prompt-chip" type="button" data-ia-prompt="Turn this objective into an implementation plan with milestones, dependencies and acceptance criteria.">
               <span>04</span>
               <span>Build an execution plan</span>
@@ -368,14 +345,12 @@
 
           <div class="ia-side-card ia-security-card">
             <div class="ia-security-icon" aria-hidden="true">⛨</div>
-
             <div>
               <h3>Secure by configuration</h3>
               <p>
                 IA will only communicate with an explicitly configured, authorized service. Never enter passwords, private keys or seed phrases.
               </p>
             </div>
-
             <div class="ia-security-footer">
               <span class="ia-security-dot" aria-hidden="true"></span>
               LOCAL UI &middot; NO PROVIDER CONNECTED
@@ -390,33 +365,31 @@
       </footer>
     </main>
 
+    <!-- Mobile Navigation -->
     <nav class="mobile-nav" aria-label="Primary navigation">
       <a class="nav-btn" href="/index.html" data-view="wallet">
         <img src="/assets/icons/home.svg" alt="" aria-hidden="true" width="20" height="20">
         <span>Wallet</span>
       </a>
-
       <a class="nav-btn" href="/pages/market.html" data-view="market">
         <img src="/assets/icons/market.svg" alt="" aria-hidden="true" width="20" height="20">
         <span>Market</span>
       </a>
-
       <a class="nav-btn" href="/pages/casino.html" data-view="casino">
         <img src="/assets/icons/casino.svg" alt="" aria-hidden="true" width="20" height="20">
         <span>Casino</span>
       </a>
-
       <a class="nav-btn" href="/pages/trade.html" data-view="trade">
-        <img src="/assets/icons/swap.svg" alt="" aria-hidden="true" width="20" height="20">
+        <img src="/assets/icons/chart-line-up.svg" alt="" aria-hidden="true" width="20" height="20">
         <span>Trade</span>
       </a>
-
       <a class="nav-btn active" href="/pages/ia.html" data-view="ia" aria-current="page">
         <img src="/assets/icons/ia.svg" alt="" aria-hidden="true" width="20" height="20">
         <span>IA</span>
       </a>
     </nav>
 
+    <!-- Footer -->
     <footer class="legal-footer">
       <div class="footer-socials">
         <a href="/terms.html">Terms</a>
@@ -425,9 +398,9 @@
       </div>
       <p>&copy; 2026 BLOXIO</p>
     </footer>
-
   </div>
 
+  <!-- Scripts -->
   <script src="/vendor/socket.io.min.js"></script>
   <script src="/core/language.js"></script>
   <script src="/core/translator.js"></script>
