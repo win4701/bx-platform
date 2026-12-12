@@ -304,6 +304,136 @@ body[data-page="trade"] .mobile-nav a.active img { opacity: 1; filter: invert(80
   body[data-page="trade"] .trade-form-controls { grid-template-columns: 1fr; }
   body[data-page="trade"] .trade-submit-row { grid-template-columns: 1fr; }
 }
-
 /* إخفاء العناصر المخفية بشكل قسري */
 body[data-page="trade"] [hidden] { display: none !important; }
+/* =========================================
+   CUSTOM SELECT COMPONENT
+   ========================================= */
+.custom-select {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+
+.custom-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: 10px;
+  background: var(--bx-color-surface-raised);
+  color: var(--bx-color-text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.custom-select-trigger:hover {
+  border-color: var(--bx-color-accent);
+}
+
+.custom-select-arrow {
+  flex-shrink: 0;
+  color: var(--bx-color-text-muted);
+  transition: transform 0.2s;
+}
+
+.custom-select.open .custom-select-arrow {
+  transform: rotate(180deg);
+}
+
+.custom-select-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  display: none;
+  max-height: 250px;
+  overflow-y: auto;
+  background: var(--bx-color-surface);
+  border: 1px solid var(--bx-color-border);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  scrollbar-width: thin;
+}
+
+.custom-select.open .custom-select-menu {
+  display: block;
+}
+
+.custom-select-option {
+  padding: 12px;
+  cursor: pointer;
+  color: var(--bx-color-text-muted);
+  font-size: 13px;
+  transition: background 0.2s, color 0.2s;
+}
+
+.custom-select-option:hover {
+  background: var(--bx-color-surface-raised);
+  color: var(--bx-color-text);
+}
+
+.custom-select-option[aria-selected="true"] {
+  background: var(--bx-color-accent-soft);
+  color: var(--bx-color-accent);
+  font-weight: 700;
+}
+
+/* Small variant for pill controls */
+.custom-select-sm .custom-select-trigger {
+  min-height: 34px;
+  padding: 0 8px;
+  font-size: 11px;
+  border-radius: 8px;
+}
+
+.custom-select-sm .custom-select-menu {
+  min-width: 120px;
+}
+
+/* Special handling for trade pair select */
+.trade-pair-select .custom-select {
+  display: inline-block;
+  width: auto;
+  min-width: 120px;
+}
+
+.trade-pair-select .custom-select-trigger {
+  border: none;
+  background: transparent;
+  font-size: 20px;
+  font-weight: 800;
+  padding: 0;
+  min-height: auto;
+  gap: 8px;
+}
+
+.trade-pair-select .custom-select-trigger:hover {
+  border-color: transparent;
+  color: var(--bx-color-accent);
+}
+
+.trade-pair-select .custom-select-menu {
+  min-width: 200px;
+  top: 100%;
+}
+
+/* Quote filter alignment */
+.trade-quote-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--bx-color-text-muted);
+  font-size: 11px;
+}
+
+.trade-quote-filter .custom-select {
+  width: auto;
+}
