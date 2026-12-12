@@ -1,5 +1,5 @@
 /* =========================================================
-   BLOXIO MARKET ENGINE V10.4 (Refactored & Enhanced)
+   BLOXIO MARKET ENGINE V11.0 (Refactored & Enhanced)
    public/bx/market.js
 ========================================================= */
 "use strict";
@@ -222,7 +222,17 @@
       this.subscribeWS();
       this.startHeartbeat();
 
-      console.log("[BLOXIO MARKET] V10.4 READY");
+      // Initialize chart if container exists
+      if (byId("marketChart") && window.BXChart) {
+        window.BXChart.init({
+          container: "marketChart",
+          pair: this.pair,
+          timeframe: this.timeframe,
+          theme: "dark",
+        });
+      }
+
+      console.log("[BLOXIO MARKET] V11.0 READY");
       return true;
     },
 
@@ -266,9 +276,7 @@
       this.fixedReference = false;
       try { localStorage.setItem("bloxio:selectedMarketPair", this.displayPair); } catch {}
 
-      const select = byId("tradePairSelect");
-      if (select && Array.from(select.options).some(o => o.value === normalized)) select.value = normalized;
-
+      // Update chart
       window.BXChart?.setPair?.(this.pair);
 
       this.generation++;
@@ -791,6 +799,11 @@
           currency: this.displayPair.split("/")[1] || "USDT",
           fixedReference: false, candles: this.candles
         });
+
+        // Directly update chart if available
+        if (window.BXChart && typeof window.BXChart.setData === "function") {
+          window.BXChart.setData(this.candles);
+        }
       } catch (error) {
         console.warn("[MARKET CANDLES]", error);
         this.notify("Market chart data unavailable", "warning");
