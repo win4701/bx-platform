@@ -1,13 +1,13 @@
 /* =========================================================
    BLOXIO TRADE — UI controller (Refactored & Enhanced)
    public/bx/trade.js
-========================================================= */
+   ========================================================= */
 "use strict";
 
 (() => {
   const byId = (id) => document.getElementById(id);
   const root = document.body;
-  
+
   // منع التحميل المزدوج
   if (!root || root.dataset.page !== "trade" || window.__BLOXIO_TRADE_TERMINAL__) return;
   window.__BLOXIO_TRADE_TERMINAL__ = true;
@@ -28,7 +28,7 @@
     leverageSel: byId("bxLeverage"),
     marginModeSel: byId("bxMarginMode"),
     riskBadge: byId("bxRiskMode"),
-    
+
     // UI Elements
     tradeBaseIcon: byId("tradeBaseIcon"),
     marketPair: byId("marketPair"),
@@ -38,6 +38,10 @@
     tradeRequiredMargin: byId("tradeRequiredMargin"),
     bxTradeAvailable: byId("bxTradeAvailable"),
     modeControls: document.querySelector(".trade-mode-controls"),
+
+    // Chart Elements
+    chartPanel: byId("tradeChartPanel"),
+    chartContainer: byId("marketChart"),
   };
 
   /* =========================================================
@@ -46,7 +50,8 @@
   const state = {
     side: "buy",       // "buy" | "sell"
     mode: "futures",   // "futures" | "spot"
-    isSubmitting: false
+    isSubmitting: false,
+    chartInitialized: false,
   };
 
   /* =========================================================
@@ -86,7 +91,63 @@
   };
 
   /* =========================================================
-     4. CORE ACTIONS
+     4. CHART INITIALIZATION
+     ========================================================= */
+  function initChart() {
+    if (state.chartInitialized) return;
+    if (!dom.chartContainer) return;
+    if (!window.BXChart) {
+      console.warn("[BLOXIO TRADE] BXChart library not loaded");
+      return;
+    }
+
+    try {
+      // Initialize chart with the current pair and timeframe
+      window.BXChart.init({
+        container: "marketChart",
+        pair: getPairParts().full,
+        timeframe: "1m",
+        theme: "dark",
+      });
+      state.chartInitialized = true;
+      console.log("[BLOXIO TRADE] Chart initialized");
+    } catch (error) {
+      console.error("[BLOXIO TRADE] Chart initialization failed:", error);
+    }
+  }
+
+  // Update chart data when candles are received
+  document.addEventListener("bloxio:market-candles", (e) => {
+    const detail = e.detail;
+    if (!detail || !detail.candles) return;
+
+    if (window.BXChart && typeof window.BXChart.setData === "function") {
+      window.BXChart.setData(detail.candles);
+    }
+  });
+
+  // Update chart pair when pair changes
+  document.addEventListener("bloxio:market-pair-changed", (e) => {
+    const nextPair = e.detail?.pair || window.MARKET?.pair;
+    if (!nextPair) return;
+
+    // Update chart pair
+    if (window.BXChart && typeof window.BXChart.setPair === "function") {
+      window.BXChart.setPair(nextPair);
+    }
+
+    // Update UI pair
+    if (dom.pairSelect) {
+      const exists = [...dom.pairSelect.options].some((opt) => opt.value === nextPair);
+      if (exists) {
+        dom.pairSelect.value = nextPair;
+        syncPairUI();
+      }
+    }
+  });
+
+  /* =========================================================
+     5. CORE ACTIONS
      ========================================================= */
 
   // A. تحديث واجهة الزوج (Pair Sync)
@@ -111,7 +172,7 @@
       "bxTotalSymbol": quote,
       "tradeTotalUnit": quote
     };
-    
+
     Object.entries(symbolMap).forEach(([id, text]) => {
       const el = byId(id);
       if (el) el.textContent = text;
@@ -136,7 +197,7 @@
     if (!dom.priceInput || !dom.amountInput || !dom.totalInput) return;
     const price = num(dom.priceInput.value);
     const amount = num(dom.amountInput.value);
-    
+
     if (price > 0 && amount > 0) {
       dom.totalInput.value = (price * amount).toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
     } else {
@@ -147,7 +208,7 @@
   // C. حساب الهامش المطلوب
   function updateRequiredMargin() {
     if (!dom.tradeRequiredMargin) return;
-    
+
     if (state.mode !== "futures") {
       dom.tradeRequiredMargin.textContent = "—";
       return;
@@ -156,7 +217,7 @@
     const amount = num(dom.amountInput?.value);
     const price = num(dom.priceInput?.value) || getMarketPrice();
     const leverage = num(dom.leverageSel?.value) || 1;
-    
+
     const margin = amount > 0 && price > 0 ? (amount * price) / leverage : 0;
     dom.tradeRequiredMargin.textContent = margin > 0 ? `${formatNum(margin, 2)} USDT` : "—";
   }
@@ -189,12 +250,9 @@
     sellTab?.classList.toggle("sell-active", !isBuy);
     buyTab?.classList.toggle("active", isBuy);
     sellTab?.classList.toggle("active", !isBuy);
-    
+
     buyTab?.setAttribute("aria-selected", String(isBuy));
     sellTab?.setAttribute("aria-selected", String(!isBuy));
-
-    // الأزرار السفلية تبقى ثابتة الوظيفة (واحدة للشراء والأخرى للبيع)
-    // لا نقوم بتغيير النصوص هنا لتجنب الارتباك
   }
 
   // F. تغيير نوع السوق (Mode)
@@ -232,7 +290,7 @@
     const available = num(window.BLOXIO_AVAILABLE_BALANCE);
     const leverage = state.mode === "futures" ? (num(dom.leverageSel?.value) || 1) : 1;
     const price = num(dom.priceInput?.value) || getMarketPrice();
-    
+
     if (available <= 0 || price <= 0) return;
 
     const amount = (available * (pct / 100) * leverage) / price;
@@ -285,7 +343,7 @@
   }
 
   /* =========================================================
-     5. EVENT BINDINGS
+     6. EVENT BINDINGS
      ========================================================= */
 
   // A. التبويبات (Side)
@@ -336,29 +394,18 @@
   });
 
   // G. أحداث خارجية (السوق)
-  document.addEventListener("bloxio:market-pair-changed", (e) => {
-    const nextPair = e.detail?.pair || window.MARKET?.pair;
-    if (!dom.pairSelect || !nextPair) return;
-    const exists = [...dom.pairSelect.options].some((opt) => opt.value === nextPair);
-    if (exists) {
-      dom.pairSelect.value = nextPair;
-      syncPairUI();
-    }
-  });
-
   document.addEventListener("bloxio:market-price", () => {
     const price = getMarketPrice();
     if (!price) return;
-    
+
     // تحديث سعر العلامة
     if (dom.tradeMarkPrice) dom.tradeMarkPrice.textContent = formatNum(price);
-    
+
     // تحديث حقل السعر دائماً (حتى لو كان Limit) لضمان بقائه محدثاً
-    // ما لم يكن المستخدم قد أدخل قيمة يدوياً للتو (يمكن تتبع ذلك، لكن كحل بسيط نحدثه)
     if (dom.priceInput && !dom.priceInput.disabled) {
-       dom.priceInput.value = String(price);
-       syncTotal();
-       updateRequiredMargin();
+      dom.priceInput.value = String(price);
+      syncTotal();
+      updateRequiredMargin();
     }
   });
 
@@ -370,16 +417,31 @@
     });
   });
 
-  // I. تبديل العرض (View)
+  // I. تبديل العرض (View) - Trade vs Chart
   document.querySelectorAll("[data-trade-view]").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("[data-trade-view]").forEach(b => {
         b.classList.toggle("active", b === btn);
         b.setAttribute("aria-pressed", String(b === btn));
       });
+
       const isChart = btn.dataset.tradeView === "chart";
-      byId("tradeChartPanel")?.toggleAttribute("hidden", !isChart);
-      byId("tradeRecentPanel")?.toggleAttribute("hidden", isChart);
+      const chartPanel = byId("tradeChartPanel");
+      const recentPanel = byId("tradeRecentPanel");
+
+      if (chartPanel) chartPanel.toggleAttribute("hidden", !isChart);
+      if (recentPanel) recentPanel.toggleAttribute("hidden", isChart);
+
+      // Initialize chart if showing for the first time
+      if (isChart) {
+        initChart();
+        // Resize chart after panel becomes visible
+        setTimeout(() => {
+          if (window.BXChart && typeof window.BXChart.resize === "function") {
+            window.BXChart.resize();
+          }
+        }, 50);
+      }
     });
   });
 
@@ -390,19 +452,58 @@
         b.classList.toggle("active", b === btn);
         b.setAttribute("aria-selected", String(b === btn));
       });
+
       const tab = btn.dataset.tradeContent;
-      byId("tradeRecentPanel")?.toggleAttribute("hidden", tab !== "recent");
-      byId("tradeChartPanel")?.toggleAttribute("hidden", tab !== "chart");
-      byId("tradeInfoPanel")?.toggleAttribute("hidden", tab !== "info");
+      const chartPanel = byId("tradeChartPanel");
+      const recentPanel = byId("tradeRecentPanel");
+      const infoPanel = byId("tradeInfoPanel");
+
+      if (recentPanel) recentPanel.toggleAttribute("hidden", tab !== "recent");
+      if (chartPanel) chartPanel.toggleAttribute("hidden", tab !== "chart");
+      if (infoPanel) infoPanel.toggleAttribute("hidden", tab !== "info");
+
+      // Initialize chart if showing for the first time
+      if (tab === "chart") {
+        initChart();
+        setTimeout(() => {
+          if (window.BXChart && typeof window.BXChart.resize === "function") {
+            window.BXChart.resize();
+          }
+        }, 50);
+      }
     });
   });
 
-  // K. الرافعة المالية والهامش
+  // K. أزرار الإطار الزمني (Timeframe)
+  document.querySelectorAll("[data-tf]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      // Update active state
+      document.querySelectorAll("[data-tf]").forEach(b => {
+        b.classList.toggle("active", b === btn);
+      });
+
+      // Get timeframe
+      const tf = btn.dataset.tf;
+      if (!tf) return;
+
+      // Update chart timeframe
+      if (window.BXChart && typeof window.BXChart.setTimeframe === "function") {
+        window.BXChart.setTimeframe(tf);
+      }
+
+      // Also update market timeframe
+      if (window.MARKET && typeof window.MARKET.setTimeframe === "function") {
+        window.MARKET.setTimeframe(tf);
+      }
+    });
+  });
+
+  // L. الرافعة المالية والهامش
   dom.leverageSel?.addEventListener("change", () => {
     updateRequiredMargin();
     const pct = num(dom.percentInput?.value);
     if (pct > 0) applyPercentToAmount(pct);
-    
+
     const engine = window.BLOXIO_FUTURES;
     if (engine?.setLeverage && isEngineReady()) {
       engine.setLeverage(num(dom.leverageSel.value));
@@ -412,18 +513,18 @@
   dom.marginModeSel?.addEventListener("change", () => {
     const mode = dom.marginModeSel.value || "isolated";
     if (dom.riskBadge) dom.riskBadge.textContent = mode === "cross" ? "Cross" : "Isolated";
-    
+
     const engine = window.BLOXIO_FUTURES;
     if (engine?.setMarginMode && isEngineReady()) {
       engine.setMarginMode(mode);
     }
   });
 
-  // L. أزرار الإرسال
+  // M. أزرار الإرسال
   dom.actionBuyBtn?.addEventListener("click", () => submitOrder("buy"));
   dom.actionSellBtn?.addEventListener("click", () => submitOrder("sell"));
 
-  // M. تحديثات الرصيد
+  // N. تحديثات الرصيد
   document.addEventListener("bloxio:spot-balance", (e) => {
     const data = e.detail?.balance;
     if (!data || !dom.bxTradeAvailable) return;
@@ -438,7 +539,7 @@
     dom.bxTradeAvailable.textContent = amount > 0 ? formatNum(amount, 8) : "—";
   });
 
-  // N. أحداث إضافية
+  // O. أحداث إضافية
   document.addEventListener("bloxio:futures-funding", (e) => {
     const funding = e.detail?.funding;
     if (!funding) return;
@@ -454,13 +555,13 @@
   });
 
   /* =========================================================
-     6. INITIALIZATION
+     7. INITIALIZATION
      ========================================================= */
   function init() {
     syncPairUI();
     setSide("buy");
     setMode("futures");
-    
+
     if (dom.percentOutput) dom.percentOutput.textContent = "0%";
 
     const initialPrice = getMarketPrice();
@@ -468,7 +569,11 @@
       dom.tradeMarkPrice.textContent = formatNum(initialPrice);
     }
 
-    // إعادة المحاولة لفحص جاهزية المحرك
+    // Initialize chart if the chart panel is visible by default
+    // (It's hidden by default, but we'll initialize on first show)
+    // initChart();
+
+    // Retry to check engine readiness
     let retries = 0;
     const retryTimer = setInterval(() => {
       refreshActionButtons();
