@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="/assets/css/core/base.css">
   <link rel="stylesheet" href="/assets/css/core/components.css">
   <link rel="stylesheet" href="/assets/css/core/responsive.css">
-  
+
   <!-- Page Specific Styles -->
   <link rel="stylesheet" href="/assets/css/pages/trade.css">
   <link rel="stylesheet" href="/assets/css/pages/market.css">
@@ -57,7 +57,7 @@
         <div class="header-more-menu-wrap">
           <details class="header-more-menu" id="headerMoreMenu">
             <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
-              <img src="/assets/icons/more.svg" alt="" aria-hidden="true" class="header-icon-svg">
+              <img src="/assets/icons/menu.svg" alt="" aria-hidden="true" class="header-icon-svg">
               <span class="visually-hidden">More</span>
             </summary>
             <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
@@ -244,17 +244,24 @@
                 <button type="button" data-bx-market-mode="futures" aria-pressed="false">Futures</button>
               </div>
 
-              <label class="bx-market-quote" for="bxMarketQuote">
-                Quote currency
-                <select id="bxMarketQuote">
-                  <option value="ALL">All</option>
-                  <option value="BX">BX</option>
-                  <option value="EUBX">EUBX</option>
-                  <option value="USDT">USDT</option>
-                  <option value="USDC">USDC</option>
-                  <option value="SOL">SOL</option>
-                </select>
-              </label>
+              <div class="bx-market-quote">
+                <span>Quote currency</span>
+                <!-- Custom Select for Quote Filter -->
+                <div class="custom-select custom-select-sm" id="bxMarketQuoteWrapper">
+                  <button class="custom-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+                    <span class="custom-select-value">All</span>
+                  </button>
+                  <div class="custom-select-menu" role="listbox">
+                    <div class="custom-select-option" data-value="ALL" role="option" aria-selected="true">All</div>
+                    <div class="custom-select-option" data-value="BX" role="option">BX</div>
+                    <div class="custom-select-option" data-value="EUBX" role="option">EUBX</div>
+                    <div class="custom-select-option" data-value="USDT" role="option">USDT</div>
+                    <div class="custom-select-option" data-value="USDC" role="option">USDC</div>
+                    <div class="custom-select-option" data-value="SOL" role="option">SOL</div>
+                  </div>
+                  <input type="hidden" id="bxMarketQuote" value="ALL">
+                </div>
+              </div>
 
               <span class="bx-market-mode-note" id="bxMarketModeNote">Spot markets</span>
             </div>
@@ -336,22 +343,36 @@
                 </div>
 
                 <div class="bx-trade-options">
-                  <label for="bxOrderType">
-                    Order type
-                    <select id="bxOrderType">
-                      <option value="limit">Limit</option>
-                      <option value="market">Market</option>
-                    </select>
-                  </label>
+                  <div class="trade-order-type">
+                    <span>Order type</span>
+                    <!-- Custom Select for Order Type -->
+                    <div class="custom-select" id="bxOrderTypeWrapper">
+                      <button class="custom-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+                        <span class="custom-select-value">Limit</span>
+                      </button>
+                      <div class="custom-select-menu" role="listbox">
+                        <div class="custom-select-option" data-value="limit" role="option" aria-selected="true">Limit</div>
+                        <div class="custom-select-option" data-value="market" role="option">Market</div>
+                      </div>
+                      <input type="hidden" id="bxOrderType" value="limit">
+                    </div>
+                  </div>
 
-                  <label for="bxTimeInForce">
-                    Time in force
-                    <select id="bxTimeInForce">
-                      <option value="GTC">GTC</option>
-                      <option value="IOC">IOC</option>
-                      <option value="FOK">FOK</option>
-                    </select>
-                  </label>
+                  <div class="trade-order-type">
+                    <span>Time in force</span>
+                    <!-- Custom Select for Time in Force -->
+                    <div class="custom-select" id="bxTimeInForceWrapper">
+                      <button class="custom-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+                        <span class="custom-select-value">GTC</span>
+                      </button>
+                      <div class="custom-select-menu" role="listbox">
+                        <div class="custom-select-option" data-value="GTC" role="option" aria-selected="true">GTC</div>
+                        <div class="custom-select-option" data-value="IOC" role="option">IOC</div>
+                        <div class="custom-select-option" data-value="FOK" role="option">FOK</div>
+                      </div>
+                      <input type="hidden" id="bxTimeInForce" value="GTC">
+                    </div>
+                  </div>
                 </div>
 
                 <div class="trade-form bx-trade-form">
@@ -490,6 +511,7 @@
   <script src="/bx/pages.js"></script>
   <script src="/bx/main.js"></script>
   <script src="/core/auto-i18n.js"></script>
+  <script src="/bx/custom-select.js"></script>
   <script src="/bx/market/spot.js"></script>
   <script src="/bx/market/futures.js"></script> 
   <script src="/bx/market/market.js"></script>
