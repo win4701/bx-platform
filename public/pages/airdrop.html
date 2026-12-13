@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
@@ -6,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Bloxio | Airdrop</title>
   <meta name="theme-color" content="#061A17">
-  <meta name="description" content="Wallet &bull; Market &bull; Mining &bull; Casino &bull; Airdrop">
+  <meta name="description" content="Bloxio Airdrop — Referral, Utility, Rewards, Partner Missions.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,41 +14,47 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/images/branding/logo.svg">
 
+  <!-- Core Styles -->
   <link rel="stylesheet" href="/assets/css/core/variables.css">
   <link rel="stylesheet" href="/assets/css/core/base.css">
   <link rel="stylesheet" href="/assets/css/core/components.css">
+  <link rel="stylesheet" href="/assets/css/core/responsive.css">
+  
+  <!-- Page Specific Styles -->
   <link rel="stylesheet" href="/assets/css/pages/airdrop.css">
-<link rel="stylesheet" href="/assets/css/core/responsive.css">
 </head>
 
 <body data-motion="on" data-page="airdrop" data-sound="on" data-theme="dark" data-ui="enterprise">
 
+  <!-- Background Effects -->
   <div class="bg-layer"></div>
   <div class="grid-overlay"></div>
   <div class="ambient-glow"></div>
 
   <div id="app-shell">
 
+    <!-- Header -->
     <header class="app-header enterprise-header">
-  <div class="header-left">
-    <a class="enterprise-brand" href="/index.html" aria-label="BLOXIO Home">
-      <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
-      <img class="brand-text-img" src="/assets/images/branding/bloxio.svg" alt="BLOXIO">
-    </a>
-    <div class="system-status" id="systemStatus">
-      <span class="status-dot" aria-hidden="true"></span>
-      <div class="status-meta">
-        <strong>SYSTEM ONLINE</strong>
-        <small id="networkLatency">Connecting...</small>
+      <div class="header-left">
+        <a class="enterprise-brand" href="/index.html" aria-label="BLOXIO Home">
+          <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
+          <img class="brand-text-img" src="/assets/images/branding/bloxio.svg" alt="BLOXIO">
+        </a>
+        <div class="system-status" id="systemStatus">
+          <span class="status-dot" aria-hidden="true"></span>
+          <div class="status-meta">
+            <strong>SYSTEM ONLINE</strong>
+            <small id="networkLatency">Connecting...</small>
+          </div>
+        </div>
       </div>
-    </div>
-  </div>
-    <nav class="header-center" aria-label="Global controls">
+
+      <nav class="header-center" aria-label="Global controls">
         <div class="header-more-menu-wrap">
           <details class="header-more-menu" id="headerMoreMenu">
             <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
-              <img src="/assets/icons/more.svg" alt="" aria-hidden="true" class="header-icon-svg">
-              <span class="visually-hidden"></span>
+              <img src="/assets/icons/menu.svg" alt="" aria-hidden="true" class="header-icon-svg">
+              <span class="visually-hidden">More</span>
             </summary>
             <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
               <a href="/pages/trade.html" data-view="trade">
@@ -104,7 +109,7 @@
           <button class="locale-trigger" id="localeTrigger" type="button"
                   aria-controls="localeMenu" aria-expanded="false">
             <img src="/assets/icons/translate.svg" alt="" aria-hidden="true" class="header-icon-svg">
-            <span id="currentLocale" class="visually-hidden"></span>
+            <span id="currentLocale" class="visually-hidden">EN</span>
           </button>
           <ul class="locale-menu" id="localeMenu">
             <li><button type="button" data-lang="EN">EN</button></li>
@@ -119,44 +124,41 @@
           </ul>
         </div>
       </nav>
-      
-  <div class="header-right">
-    <div class="auth-toolbar" id="guestToolbar">
-      <a class="header-btn secondary" href="/pages/auth.html#login">Login</a>
-      <a class="header-btn primary" href="/pages/auth.html#register">Register</a>
-    </div>
-  </div>
-</header>
 
+      <div class="header-right">
+        <div class="auth-toolbar" id="guestToolbar">
+          <a class="header-btn secondary" href="/pages/auth.html#login">Login</a>
+          <a class="header-btn primary" href="/pages/auth.html#register">Register</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Sidebar -->
     <aside class="desktop-sidebar" aria-label="Bloxio sections">
       <div class="sidebar-label">Workspace</div>
-
       <a href="/index.html" data-view="wallet">
-        <span class="sidebar-icon" data-bx-icon="home" aria-hidden="true"></span>
-        Wallet
+        <img class="sidebar-icon" src="/assets/icons/home.svg" alt="" aria-hidden="true"> Wallet
       </a>
       <a href="/pages/market.html" data-view="market">
-        <span class="sidebar-icon" data-bx-icon="market" aria-hidden="true"></span>
-        Market
+        <img class="sidebar-icon" src="/assets/icons/market.svg" alt="" aria-hidden="true"> Market
       </a>
       <a href="/pages/casino.html" data-view="casino">
-        <span class="sidebar-icon" data-bx-icon="casino" aria-hidden="true"></span>
-        Casino
+        <img class="sidebar-icon" src="/assets/icons/casino.svg" alt="" aria-hidden="true"> Casino
       </a>
       <a href="/pages/mining.html" data-view="mining">
-        <span class="sidebar-icon" data-bx-icon="mining" aria-hidden="true"></span>
-        Mining
+        <img class="sidebar-icon" src="/assets/icons/mining.svg" alt="" aria-hidden="true"> Mining
       </a>
       <a href="/pages/mint.html" data-view="mint">
-        <span class="sidebar-glyph" data-bx-icon="mint" aria-hidden="true"></span>
-        Mint
+        <img class="sidebar-glyph" src="/assets/icons/mint.svg" alt="" aria-hidden="true"> Mint
       </a>
     </aside>
 
+    <!-- Main Content -->
     <main class="app-container" id="app">
       <section class="view active" id="airdrop">
         <div class="airdrop-shell">
 
+          <!-- Airdrop Top -->
           <div class="airdrop-top">
             <div class="airdrop-hero">
               <div class="hero-left">
@@ -186,9 +188,12 @@
             <button class="btn primary" id="claimAirdropBtn" type="button">Claim BX Reward</button>
           </div>
 
+          <!-- Airdrop Layout -->
           <div class="airdrop-layout">
 
+            <!-- Main Column -->
             <div class="airdrop-main">
+              <!-- Task Center -->
               <div class="enterprise-card">
                 <div class="card-head">
                   <h3>Task Center</h3>
@@ -197,6 +202,7 @@
                 <div class="task-grid" id="airdropTasks"></div>
               </div>
 
+              <!-- Referral Engine -->
               <div class="enterprise-card">
                 <div class="card-head">
                   <h3>Referral Engine</h3>
@@ -224,6 +230,7 @@
                 </div>
               </div>
 
+              <!-- Whitepaper -->
               <div class="enterprise-card">
                 <div class="card-head">
                   <h3>Whitepaper</h3>
@@ -232,6 +239,7 @@
                 <a class="btn primary" href="/assets/bloxio.pdf" target="_blank" rel="noopener">Read Whitepaper</a>
               </div>
 
+              <!-- Partners -->
               <div class="enterprise-card">
                 <div class="card-head">
                   <h3>Partners</h3>
@@ -246,7 +254,9 @@
               </div>
             </div>
 
+            <!-- Side Column -->
             <div class="airdrop-side">
+              <!-- Mobile Top Up -->
               <div class="enterprise-card">
                 <div class="card-head">
                   <h3>Mobile Top Up</h3>
@@ -272,6 +282,7 @@
                 <div id="topup-message"></div>
               </div>
 
+              <!-- Mining Utility -->
               <div class="enterprise-card">
                 <div class="card-head">
                   <h3>Mining Utility</h3>
@@ -282,6 +293,7 @@
                 <button class="btn secondary" data-action="go-mining" type="button">Start Mining</button>
               </div>
 
+              <!-- Utility Status -->
               <div class="enterprise-card">
                 <div class="card-head">
                   <h3>Utility Status</h3>
@@ -302,14 +314,26 @@
       </section>
     </main>
 
+    <!-- Mobile Navigation -->
     <nav class="mobile-nav" aria-label="Primary navigation">
-      <a class="nav-btn" href="/index.html" data-view="wallet"><img class="sidebar-icon" src="/assets/icons/wallet.svg" alt=""><span>Wallet</span></a>
-      <a class="nav-btn" href="/pages/market.html" data-view="market"><img class="sidebar-icon" src="/assets/icons/market.svg" alt=""><span>Market</span></a>
-      <a class="nav-btn" href="/pages/casino.html" data-view="casino"><img class="sidebar-icon" src="/assets/icons/casino.svg" alt=""><span>Casino</span></a>
-      <a class="nav-btn" href="/pages/mining.html" data-view="mining"><img class="sidebar-icon" src="/assets/icons/mining.svg" alt=""><span>Mining</span></a>
-      <a class="nav-btn" href="/pages/mint.html" data-view="mint"><img class="sidebar-glyph" src="/assets/icons/mint.svg" alt=""><span>Mint</span></a>
+      <a class="nav-btn" href="/index.html" data-view="wallet">
+        <img class="sidebar-icon" src="/assets/icons/wallet.svg" alt=""><span>Wallet</span>
+      </a>
+      <a class="nav-btn" href="/pages/market.html" data-view="market">
+        <img class="sidebar-icon" src="/assets/icons/market.svg" alt=""><span>Market</span>
+      </a>
+      <a class="nav-btn" href="/pages/casino.html" data-view="casino">
+        <img class="sidebar-icon" src="/assets/icons/casino.svg" alt=""><span>Casino</span>
+      </a>
+      <a class="nav-btn" href="/pages/mining.html" data-view="mining">
+        <img class="sidebar-icon" src="/assets/icons/mining.svg" alt=""><span>Mining</span>
+      </a>
+      <a class="nav-btn" href="/pages/mint.html" data-view="mint">
+        <img class="sidebar-glyph" src="/assets/icons/mint.svg" alt=""><span>Mint</span>
+      </a>
     </nav>
 
+    <!-- Footer -->
     <footer class="legal-footer">
       <div class="footer-socials">
         <a href="/terms.html">Terms</a>
@@ -321,10 +345,12 @@
 
   </div>
 
+  <!-- Audio -->
   <audio id="snd-click" src="/assets/sounds/click.mp3" preload="auto"></audio>
   <audio id="snd-success" src="/assets/sounds/success.mp3" preload="auto"></audio>
   <audio id="snd-notification" src="/assets/sounds/notification.mp3" preload="auto"></audio>
 
+  <!-- Scripts -->
   <script src="/vendor/socket.io.min.js"></script>
   <script src="/vendor/pixi.js"></script>
   <script src="/vendor/gsap.min.js"></script>
@@ -337,7 +363,9 @@
   <script src="/bx/state.js"></script>
   <script src="/bx/services/api.js"></script>
   <script src="/bx/services/ws.js"></script>
+  <script src="/bx/pages.js"></script>
   <script src="/bx/main.js"></script>
   <script src="/core/auto-i18n.js"></script>
+  <script src="/bx/airdrop.js"></script>
 </body>
 </html>
