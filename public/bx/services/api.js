@@ -1,46 +1,75 @@
 
 /* =========================================================
-   BLOXIO API ENGINE V8
-   Secure Network Layer
-   Guest First • Auth Aware • Retry • Cache
-   Compatible with Bloxio AUTH / Wallet / Market / Casino
+   BLOXIO API ENGINE V9
+   Production-Oriented Network Layer
+
+   - Vanilla JavaScript
+   - Global window.API compatibility
+   - Guest / Auth aware
+   - Request queue and timeout
+   - Safe retries
+   - GET cache and deduplication
+   - AbortSignal support
+   - JSON / FormData / Blob support
+   - Structured errors
+   - Session management
+   - API events and metrics
+
+   Backend: BLOXIO API
 ========================================================= */
 
 "use strict";
 
-(function () {
+(function (window, document) {
 
-    if (window.API?.__BLOXIO_API_V8__) return;
+    if (window.API?.__BLOXIO_API_V9__) return;
 
     /* =====================================================
-       CONFIG
+       CONFIGURATION
     ===================================================== */
 
     const CONFIG = Object.freeze({
 
         BASE:
-            location.hostname === "localhost"
-                ? "http://localhost:3000/api"
-                : location.origin + "/api",
+            window.BLOXIO_API_BASE ||
+            (
+                location.hostname === "localhost" ||
+                location.hostname === "127.0.0.1"
+                    ? "http://localhost:3000/api"
+                    : location.origin + "/api"
+            ),
 
-        TIMEOUT: 12000,
+        TIMEOUT: 15000,
 
-        RETRIES: 3,
+        RETRIES: 2,
 
         BACKOFF: 500,
 
-        CACHE: 20000,
-
-        QUEUE: 4,
+        CACHE_TTL: 15000,
 
         MAX_CACHE: 150,
 
-        MAX_QUEUE: 250
+        MAX_QUEUE: 250,
+
+        CONCURRENCY: 4,
+
+        MAX_RESPONSE_SIZE: 5 * 1024 * 1024,
+
+        CACHEABLE_METHODS: ["GET", "HEAD"],
+
+        RETRYABLE_METHODS: ["GET", "HEAD"],
+
+        PUBLIC_ROUTES: [
+            "/auth/login",
+            "/auth/register",
+            "/auth/refresh",
+            "/health"
+        ]
 
     });
 
     /* =====================================================
-       STATE
+       INTERNAL STATE
     ===================================================== */
 
     const cache = new Map();
@@ -49,7 +78,7 @@
 
     const listeners = new Map();
 
-    const controllers = new Set();
+    const activeControllers = new Set();
 
     const queue = [];
 
@@ -57,22 +86,84 @@
 
     let loggedOut = false;
 
+    let requestSequence = 0;
+
     const metrics = {
 
+        requests: 0,
         success: 0,
         failed: 0,
         network: 0,
-        cached: 0,
-        requests: 0,
         retries: 0,
+        cached: 0,
         unauthorized: 0,
-        cancelled: 0
+        cancelled: 0,
+        timeouts: 0
 
     };
 
     /* =====================================================
+       ERROR CLASS
+    ===================================================== */
+
+    class APIError extends Error {
+
+        constructor(message, options = {}) {
+
+            super(message);
+
+            this.name = "APIError";
+
+            this.status = options.status || 0;
+
+            this.code = options.code || message;
+
+            this.data = options.data ?? null;
+
+            this.network = options.network === true;
+
+            this.cancelled = options.cancelled === true;
+
+            this.timeout = options.timeout === true;
+
+            this.url = options.url || null;
+
+            this.requestId = options.requestId || null;
+
+        }
+
+    }
+
+    /* =====================================================
        EVENT BUS
     ===================================================== */
+
+    function on(event, callback) {
+
+        if (
+            typeof event !== "string" ||
+            typeof callback !== "function"
+        ) {
+            return () => {};
+        }
+
+        if (!listeners.has(event)) {
+            listeners.set(event, new Set());
+        }
+
+        const handlers = listeners.get(event);
+
+        handlers.add(callback);
+
+        return () => {
+            handlers.delete(callback);
+
+            if (!handlers.size) {
+                listeners.delete(event);
+            }
+        };
+
+    }
 
     function emit(event, payload = {}) {
 
@@ -80,53 +171,27 @@
 
         if (!handlers) return;
 
-        [...handlers].forEach(fn => {
+        for (const callback of [...handlers]) {
 
             try {
 
-                fn(payload);
+                callback(payload);
 
             } catch (error) {
 
-                console.warn(
+                console.error(
                     "[BLOXIO API EVENT]",
                     error
                 );
 
             }
 
-        });
-
-    }
-
-    function on(event, fn) {
-
-        if (
-            typeof event !== "string" ||
-            typeof fn !== "function"
-        ) {
-            return () => {};
         }
-
-        if (!listeners.has(event)) {
-
-            listeners.set(event, new Set());
-
-        }
-
-        listeners.get(event).add(fn);
-
-        // Return unsubscribe function.
-        return () => {
-
-            listeners.get(event)?.delete(fn);
-
-        };
 
     }
 
     /* =====================================================
-       TOKEN MANAGEMENT
+       AUTHENTICATION
     ===================================================== */
 
     function token() {
@@ -134,8 +199,8 @@
         try {
 
             return (
-                localStorage.getItem("token") ||
                 localStorage.getItem("accessToken") ||
+                localStorage.getItem("token") ||
                 null
             );
 
@@ -161,6 +226,58 @@
 
     }
 
+    function setToken(value) {
+
+        const normalized =
+            typeof value === "string"
+                ? value.trim()
+                : "";
+
+        if (!normalized) {
+
+            clearToken();
+
+            clearCache();
+
+            return false;
+
+        }
+
+        try {
+
+            localStorage.setItem(
+                "accessToken",
+                normalized
+            );
+
+            localStorage.setItem(
+                "token",
+                normalized
+            );
+
+            loggedOut = false;
+
+            clearCache();
+
+            emit("auth:login", {
+                authenticated: true
+            });
+
+            return true;
+
+        } catch (error) {
+
+            throw new APIError(
+                "token_storage_failed",
+                {
+                    code: "token_storage_failed"
+                }
+            );
+
+        }
+
+    }
+
     function clearToken() {
 
         try {
@@ -176,7 +293,7 @@
         } catch (error) {
 
             console.warn(
-                "[BLOXIO TOKEN]",
+                "[BLOXIO AUTH]",
                 error
             );
 
@@ -184,74 +301,139 @@
 
     }
 
-    function setToken(value) {
-        const normalized = typeof value === "string" ? value.trim() : "";
+    function clearSession(reason = "manual") {
 
-        if (!normalized) {
-            clearToken();
-            clearCache();
-            return;
-        }
+        clearToken();
 
-        try {
-            localStorage.setItem("token", normalized);
-            localStorage.setItem("accessToken", normalized);
+        clearCache();
 
-            loggedOut = false;
+        loggedOut = true;
 
-            clearCache();
+        emit("auth:logout", {
+            reason,
+            expired: reason === "expired"
+        });
 
-        } catch (error) {
+    }
 
-            throw new Error(
-                "Unable to save authentication token"
+    function isPublicRoute(url) {
+
+        const path = normalizePath(url);
+
+        return CONFIG.PUBLIC_ROUTES.some(route => {
+
+            return (
+                path === route ||
+                path.startsWith(route + "/")
             );
 
-        }
+        });
+
+    }
+
+    function requiresAuth(url, options = {}) {
+
+        if (options.auth === false) return false;
+
+        if (options.auth === true) return true;
+
+        return !isPublicRoute(url);
 
     }
 
     /* =====================================================
-       AUTH ROUTES
+       URL HANDLING
     ===================================================== */
 
     function normalizePath(url) {
 
         return String(url || "")
             .split("?")[0]
+            .split("#")[0]
             .replace(/\/+$/, "");
 
     }
 
-    function isPublicAuthRoute(url) {
+    function buildURL(path, params) {
 
-        const path = normalizePath(url);
+        if (
+            typeof path !== "string" ||
+            !path.trim()
+        ) {
 
-        return [
-
-            "/auth/login",
-            "/auth/register",
-            "/auth/refresh"
-
-        ].includes(path);
-
-    }
-
-    function requiresAuth(url, options = {}) {
-
-        if (options.auth === false) {
-
-            return false;
+            throw new APIError(
+                "api_url_required"
+            );
 
         }
 
-        if (isPublicAuthRoute(url)) {
+        const value = path.trim();
 
-            return false;
+        if (
+            /^https?:\/\//i.test(value) ||
+            value.startsWith("//") ||
+            /^[a-z][a-z0-9+.-]*:/i.test(value)
+        ) {
+
+            throw new APIError(
+                "external_api_url_blocked"
+            );
 
         }
 
-        return true;
+        if (
+            value.includes("\\") ||
+            /[\u0000-\u001f]/.test(value)
+        ) {
+
+            throw new APIError(
+                "invalid_api_path"
+            );
+
+        }
+
+        const base = CONFIG.BASE.replace(/\/+$/, "");
+
+        const endpoint = value.replace(/^\/+/, "");
+
+        const url = new URL(
+            base + "/" + endpoint,
+            location.origin
+        );
+
+        if (url.origin !== new URL(base).origin) {
+
+            throw new APIError(
+                "api_origin_mismatch"
+            );
+
+        }
+
+        if (params && typeof params === "object") {
+
+            for (const [key, value] of Object.entries(params)) {
+
+                if (value === undefined || value === null) {
+                    continue;
+                }
+
+                if (Array.isArray(value)) {
+
+                    value.forEach(item => {
+                        url.searchParams.append(key, item);
+                    });
+
+                } else {
+
+                    url.searchParams.set(key, String(value));
+
+                }
+
+            }
+
+        }
+
+        return url;
 
     }
 
@@ -259,71 +441,128 @@
        HEADERS
     ===================================================== */
 
-    function headers(extra = {}, authenticated = true) {
+    function buildHeaders(options, authenticated) {
 
-        const result = {
+        const headers = new Headers(
+            options.headers || {}
+        );
 
-            Accept: "application/json",
+        if (!headers.has("Accept")) {
 
-            "Content-Type": "application/json",
-
-            ...extra
-
-        };
-
-        const currentToken =
-            authenticated ? token() : null;
-
-        if (currentToken) {
-
-            result.Authorization =
-                `Bearer ${currentToken}`;
-
-        } else {
-
-            delete result.Authorization;
+            headers.set(
+                "Accept",
+                "application/json"
+            );
 
         }
 
-        return result;
+        const body = options.body;
+
+        const isFormData =
+            typeof FormData !== "undefined" &&
+            body instanceof FormData;
+
+        const isBlob =
+            typeof Blob !== "undefined" &&
+            body instanceof Blob;
+
+        const isSearchParams =
+            typeof URLSearchParams !== "undefined" &&
+            body instanceof URLSearchParams;
+
+        if (
+            body !== undefined &&
+            body !== null &&
+            !isFormData &&
+            !isBlob &&
+            !isSearchParams &&
+            !headers.has("Content-Type")
+        ) {
+
+            headers.set(
+                "Content-Type",
+                "application/json"
+            );
+
+        }
+
+        if (isFormData) {
+
+            headers.delete("Content-Type");
+
+        }
+
+        if (authenticated) {
+
+            const currentToken = token();
+
+            if (currentToken) {
+
+                headers.set(
+                    "Authorization",
+                    `Bearer ${currentToken}`
+                );
+
+            }
+
+        } else {
+
+            headers.delete("Authorization");
+
+        }
+
+        return headers;
 
     }
 
     /* =====================================================
-       URL BUILDER
+       RESPONSE PARSER
     ===================================================== */
 
-    function buildURL(url) {
+    async function parseResponse(response) {
 
-        const path = String(url || "").trim();
+        if (response.status === 204) {
+            return null;
+        }
 
-        if (!path) {
+        const contentType =
+            response.headers.get("content-type") || "";
 
-            throw new Error("API URL is required");
+        if (
+            contentType.includes("application/json") ||
+            contentType.includes("+json")
+        ) {
+
+            try {
+
+                return await response.json();
+
+            } catch {
+
+                throw new APIError(
+                    "invalid_json_response",
+                    {
+                        status: response.status
+                    }
+                );
+
+            }
 
         }
 
-        if (/^https?:\/\//i.test(path)) {
+        const text = await response.text();
 
-            throw new Error(
-                "External API URLs are not allowed"
+        if (
+            text.length > CONFIG.MAX_RESPONSE_SIZE
+        ) {
+
+            throw new APIError(
+                "response_too_large"
             );
 
         }
 
-        if (path.startsWith("//")) {
-
-            throw new Error(
-                "Protocol-relative URLs are not allowed"
-            );
-
-        }
-
-        return (
-            CONFIG.BASE.replace(/\/+$/, "") +
-            "/" +
-            path.replace(/^\/+/, "")
-        );
+        return text;
 
     }
 
@@ -331,14 +570,16 @@
        REQUEST QUEUE
     ===================================================== */
 
-    function enqueue(fn) {
+    function enqueue(task) {
 
         return new Promise((resolve, reject) => {
 
             if (queue.length >= CONFIG.MAX_QUEUE) {
 
                 reject(
-                    new Error("API queue is full")
+                    new APIError(
+                        "api_queue_full"
+                    )
                 );
 
                 return;
@@ -346,11 +587,9 @@
             }
 
             queue.push({
-
-                fn,
+                task,
                 resolve,
                 reject
-
             });
 
             pump();
@@ -362,7 +601,7 @@
     function pump() {
 
         while (
-            active < CONFIG.QUEUE &&
+            active < CONFIG.CONCURRENCY &&
             queue.length > 0
         ) {
 
@@ -372,7 +611,7 @@
 
             Promise.resolve()
 
-                .then(job.fn)
+                .then(job.task)
 
                 .then(job.resolve)
 
@@ -394,29 +633,23 @@
        CACHE
     ===================================================== */
 
-    function cacheKey(url, options, currentToken) {
+    function cacheKey(url, method, currentToken) {
 
-        return JSON.stringify({
-
+        return [
+            method,
             url,
-
-            method: options.method || "GET",
-
-            body: options.body || null,
-
-            token: currentToken || null
-
-        });
+            currentToken || "guest"
+        ].join("|");
 
     }
 
-    function cached(key) {
+    function getCache(key) {
 
         const item = cache.get(key);
 
         if (!item) return null;
 
-        if (Date.now() >= item.expire) {
+        if (Date.now() >= item.expires) {
 
             cache.delete(key);
 
@@ -430,16 +663,15 @@
 
     }
 
-    function saveCache(key, value) {
+    function setCache(key, value, ttl) {
+
+        if (ttl <= 0) return;
 
         if (cache.size >= CONFIG.MAX_CACHE) {
 
-            const firstKey =
-                cache.keys().next().value;
+            const oldest = cache.keys().next().value;
 
-            if (firstKey) {
-                cache.delete(firstKey);
-            }
+            if (oldest) cache.delete(oldest);
 
         }
 
@@ -447,7 +679,7 @@
 
             value,
 
-            expire: Date.now() + CONFIG.CACHE
+            expires: Date.now() + ttl
 
         });
 
@@ -459,9 +691,9 @@
 
     }
 
-    function invalidateCache(url) {
+    function invalidateCache(path) {
 
-        if (!url) {
+        if (!path) {
 
             clearCache();
 
@@ -469,151 +701,244 @@
 
         }
 
-        const target = String(url);
+        const target = String(path);
 
         for (const key of cache.keys()) {
 
             if (key.includes(target)) {
-
                 cache.delete(key);
-
             }
 
         }
 
     }
 
-    function canCache(method, authenticated, options) {
-
-        if (method !== "GET") return false;
-
-        if (authenticated) return false;
-
-        if (options.cache === false) return false;
-
-        if (options.noStore === true) return false;
-
-        return true;
-
-    }
-
     /* =====================================================
-       RESPONSE HELPERS
+       ERROR NORMALIZATION
     ===================================================== */
 
-    function errorResult(error, status = 0, extra = {}) {
+    function errorFromResponse(response, data, url) {
 
-        return {
+        const message =
+            data?.error ||
+            data?.message ||
+            `http_${response.status}`;
 
-            error,
+        return new APIError(message, {
 
-            status,
+            status: response.status,
 
-            ...extra
+            code: data?.code || message,
 
-        };
+            data,
 
-    }
-
-    function isErrorResponse(result) {
-
-        return Boolean(
-            result &&
-            typeof result === "object" &&
-            result.error
-        );
-
-    }
-
-    /* =====================================================
-       REQUEST
-    ===================================================== */
-
-    async function request(url, options = {}) {
-
-        const method = String(
-            options.method || "GET"
-        ).toUpperCase();
-
-        const authenticated =
-            requiresAuth(url, options);
-
-        const currentToken =
-            authenticated ? token() : null;
-
-        const requestOptions = {
-
-            ...options,
-
-            method,
-
-            authenticated
-
-        };
-
-        const useCache = canCache(
-            method,
-            authenticated,
-            requestOptions
-        );
-
-        const key = cacheKey(
-            url,
-            requestOptions,
-            currentToken
-        );
-
-        if (useCache) {
-
-            const hit = cached(key);
-
-            if (hit !== null) {
-
-                return hit;
-
-            }
-
-        }
-
-        // Prevent duplicate requests with identical context.
-        if (pending.has(key)) {
-
-            return pending.get(key);
-
-        }
-
-        const promise = enqueue(() => {
-
-            return attempt(
-                url,
-                requestOptions
-            );
+            url
 
         });
 
-        pending.set(key, promise);
+    }
+
+    /* =====================================================
+       SINGLE HTTP REQUEST
+    ===================================================== */
+
+    async function rawRequest(url, options) {
+
+        const controller = new AbortController();
+
+        const requestId =
+            `bx-${Date.now()}-${++requestSequence}`;
+
+        const externalSignal = options.signal;
+
+        let timer;
+
+        let timedOut = false;
+
+        const abortFromExternal = () => {
+            controller.abort();
+        };
+
+        if (externalSignal?.aborted) {
+
+            throw new APIError(
+                "request_cancelled",
+                {
+                    cancelled: true,
+                    requestId
+                }
+            );
+
+        }
+
+        if (externalSignal) {
+
+            externalSignal.addEventListener(
+                "abort",
+                abortFromExternal,
+                { once: true }
+            );
+
+        }
+
+        activeControllers.add(controller);
 
         try {
 
-            const response = await promise;
+            timer = setTimeout(() => {
 
-            if (
-                useCache &&
-                !isErrorResponse(response) &&
-                response !== undefined
-            ) {
+                timedOut = true;
 
-                saveCache(key, response);
+                controller.abort();
+
+            }, options.timeout || CONFIG.TIMEOUT);
+
+            const response = await fetch(url, {
+
+                method: options.method,
+
+                headers: buildHeaders(
+                    options,
+                    options.authenticated
+                ),
+
+                body: options.body,
+
+                credentials: "include",
+
+                cache: "no-store",
+
+                redirect: "error",
+
+                signal: controller.signal
+
+            });
+
+            const data = await parseResponse(response);
+
+            if (response.status === 401) {
+
+                metrics.unauthorized++;
+
+                const hasSession = Boolean(
+                    options.authenticated &&
+                    options.tokenAtStart
+                );
+
+                if (hasSession) {
+
+                    clearSession("expired");
+
+                }
+
+                emit("api:error", {
+
+                    status: 401,
+
+                    url,
+
+                    data,
+
+                    requestId
+
+                });
+
+                throw errorFromResponse(
+                    response,
+                    data,
+                    url
+                );
 
             }
 
-            return response;
+            if (!response.ok) {
+
+                const error = errorFromResponse(
+                    response,
+                    data,
+                    url
+                );
+
+                emit("api:error", {
+                    status: response.status,
+                    url,
+                    data,
+                    requestId
+                });
+
+                throw error;
+
+            }
+
+            emit("api:success", {
+
+                status: response.status,
+
+                url,
+
+                requestId
+
+            });
+
+            return data;
+
+        } catch (error) {
+
+            if (error instanceof APIError) {
+                throw error;
+            }
+
+            if (error.name === "AbortError") {
+
+                if (timedOut) {
+
+                    metrics.timeouts++;
+
+                    throw new APIError(
+                        "request_timeout",
+                        {
+                            timeout: true,
+                            network: true,
+                            requestId
+                        }
+                    );
+
+                }
+
+                metrics.cancelled++;
+
+                throw new APIError(
+                    "request_cancelled",
+                    {
+                        cancelled: true,
+                        requestId
+                    }
+                );
+
+            }
+
+            metrics.network++;
+
+            throw new APIError(
+                "network_error",
+                {
+                    network: true,
+                    requestId
+                }
+            );
 
         } finally {
 
-            if (pending.get(key) === promise) {
+            clearTimeout(timer);
 
-                pending.delete(key);
+            activeControllers.delete(controller);
+
+            if (externalSignal) {
+
+                externalSignal.removeEventListener(
+                    "abort",
+                    abortFromExternal
+                );
 
             }
 
@@ -625,338 +950,291 @@
        RETRY POLICY
     ===================================================== */
 
-    function shouldRetry(result, options = {}) {
+    function shouldRetry(error, options) {
 
-        if (!isErrorResponse(result) || result.cancelled === true) {
+        if (!(error instanceof APIError)) {
             return false;
         }
 
-        // Never automatically replay non-idempotent requests. A timeout can
-        // happen after the server committed a POST/PATCH, so replaying it could
-        // duplicate a transfer, bet, deposit, or other financial operation.
-        const method = String(options.method || "GET").toUpperCase();
-        if (!["GET", "HEAD", "PUT", "DELETE"].includes(method)) {
+        if (
+            error.cancelled ||
+            error.timeout && !error.network
+        ) {
             return false;
         }
 
-        const status = result.status || 0;
-
-        if ([
-
-            400,
-            401,
-            403,
-            404,
-            409,
-            422
-
-        ].includes(status)) {
-
+        if (
+            !CONFIG.RETRYABLE_METHODS.includes(
+                options.method
+            )
+        ) {
             return false;
+        }
 
+        if (options.retry === false) {
+            return false;
+        }
+
+        if (
+            [400, 401, 403, 404, 409, 422]
+                .includes(error.status)
+        ) {
+            return false;
         }
 
         return (
-
-            result.network === true ||
-
-            status === 408 ||
-
-            status === 429 ||
-
-            status >= 500
-
+            error.network ||
+            error.timeout ||
+            error.status === 408 ||
+            error.status === 429 ||
+            error.status >= 500
         );
 
     }
 
+    function delay(ms, signal) {
+
+        return new Promise((resolve, reject) => {
+
+            if (signal?.aborted) {
+
+                reject(
+                    new APIError(
+                        "request_cancelled",
+                        { cancelled: true }
+                    )
+                );
+
+                return;
+
+            }
+
+            const timer = setTimeout(resolve, ms);
+
+            if (signal) {
+
+                signal.addEventListener(
+                    "abort",
+                    () => {
+
+                        clearTimeout(timer);
+
+                        reject(
+                            new APIError(
+                                "request_cancelled",
+                                { cancelled: true }
+                            )
+                        );
+
+                    },
+                    { once: true }
+                );
+
+            }
+
+        });
+
+    }
+
     /* =====================================================
-       RETRY ENGINE
+       REQUEST EXECUTION
     ===================================================== */
 
-    async function attempt(url, options) {
+    async function execute(url, options) {
 
-        let tries = 0;
+        let attempt = 0;
 
         while (true) {
 
             metrics.requests++;
 
-            const result = await raw(
-                url,
-                options
-            );
+            try {
 
-            if (!isErrorResponse(result)) {
+                const result = await rawRequest(
+                    url,
+                    options
+                );
 
                 metrics.success++;
 
-                return result.data;
-
-            }
-
-            if (
-                !shouldRetry(result, options) ||
-                tries >= CONFIG.RETRIES
-            ) {
-
-                metrics.failed++;
-
                 return result;
 
-            }
-
-            tries++;
-
-            metrics.retries++;
-
-            await wait(
-                CONFIG.BACKOFF * tries
-            );
-
-        }
-
-    }
-
-    /* =====================================================
-       RAW FETCH
-    ===================================================== */
-
-    async function raw(url, options) {
-
-        const controller = new AbortController();
-
-        controllers.add(controller);
-
-        let timer = null;
-        let timedOut = false;
-
-        const requestToken =
-            options.authenticated ? token() : null;
-
-        try {
-
-            timer = setTimeout(() => {
-                timedOut = true;
-                controller.abort();
-            }, CONFIG.TIMEOUT);
-
-            const response = await fetch(
-                buildURL(url),
-                {
-
-                    method: options.method,
-
-                    headers: headers(
-                        options.headers,
-                        options.authenticated
-                    ),
-
-                    credentials: "include",
-
-                    signal: controller.signal,
-
-                    body:
-                        options.body === undefined
-                            ? undefined
-                            : options.body
-
-                }
-            );
-
-            let data = null;
-
-            const contentType =
-                response.headers.get("content-type") || "";
-
-            if (response.status !== 204) {
+            } catch (error) {
 
                 if (
-                    contentType.includes("application/json")
+                    !shouldRetry(error, options) ||
+                    attempt >= options.retries
                 ) {
 
-                    try {
+                    metrics.failed++;
 
-                        data = await response.json();
-
-                    } catch {
-
-                        data = null;
-
-                    }
-
-                } else {
-
-                    try {
-
-                        data = await response.text();
-
-                    } catch {
-
-                        data = null;
-
-                    }
+                    throw error;
 
                 }
 
-            }
+                attempt++;
 
-            /* ---------------------------------------------
-               AUTHENTICATION EXPIRATION
-            --------------------------------------------- */
+                metrics.retries++;
 
-            if (response.status === 401) {
+                emit("api:retry", {
 
-                metrics.unauthorized++;
-
-                // Only expire a real authenticated session.
-                // Failed login and guest requests must not
-                // clear an existing session.
-                const hasSession =
-                    Boolean(requestToken);
-
-                if (
-                    options.authenticated &&
-                    hasSession
-                ) {
-
-                    clearToken();
-
-                    clearCache();
-
-                    loggedOut = true;
-
-                    emit("auth:logout", {
-
-                        status: 401,
-
-                        url,
-
-                        expired: true
-
-                    });
-
-                }
-
-                emit("api:error", {
+                    attempt,
 
                     url,
 
-                    status: 401,
-
-                    data
+                    error
 
                 });
 
-                return errorResult(
-
-                    data?.error ||
-                    data?.message ||
-                    "unauthorized",
-
-                    401
-
+                await delay(
+                    CONFIG.BACKOFF * attempt,
+                    options.signal
                 );
 
             }
-
-            /* ---------------------------------------------
-               OTHER HTTP ERRORS
-            --------------------------------------------- */
-
-            if (!response.ok) {
-
-                const error = {
-
-                    url,
-
-                    status: response.status,
-
-                    data
-
-                };
-
-                emit("api:error", error);
-
-                return errorResult(
-
-                    data?.error ||
-                    data?.message ||
-                    "request_failed",
-
-                    response.status
-
-                );
-
-            }
-
-            /* ---------------------------------------------
-               SUCCESS
-            --------------------------------------------- */
-
-            if (token()) {
-
-                loggedOut = false;
-
-            }
-
-            return {
-
-                data,
-
-                status: response.status
-
-            };
-
-        } catch (error) {
-
-            metrics.network++;
-
-            if (error.name === "AbortError") {
-                return errorResult(
-                    timedOut ? "timeout" : "request_cancelled",
-                    0,
-                    {
-                        network: timedOut,
-                        cancelled: !timedOut
-                    }
-                );
-            }
-
-            return errorResult(
-                "network",
-                0,
-                {
-                    network: true,
-                    message: error.message
-                }
-            );
-
-        } finally {
-
-            if (timer) {
-
-                clearTimeout(timer);
-
-            }
-
-            controllers.delete(controller);
 
         }
 
     }
 
     /* =====================================================
-       UTILITIES
+       MAIN REQUEST
     ===================================================== */
 
-    function wait(ms) {
+    async function request(path, options = {}) {
 
-        return new Promise(resolve => {
+        const method = String(
+            options.method || "GET"
+        ).toUpperCase();
 
-            setTimeout(resolve, ms);
+        const urlObject = buildURL(
+            path,
+            options.params
+        );
+
+        const url = urlObject.toString();
+
+        const authenticated = requiresAuth(
+            path,
+            options
+        );
+
+        const currentToken = authenticated
+            ? token()
+            : null;
+
+        if (
+            authenticated &&
+            !currentToken &&
+            options.requireAuth === true
+        ) {
+
+            throw new APIError(
+                "authentication_required",
+                { status: 401 }
+            );
+
+        }
+
+        const requestOptions = {
+
+            ...options,
+
+            method,
+
+            authenticated,
+
+            tokenAtStart: currentToken,
+
+            retries:
+                Number.isInteger(options.retries)
+                    ? Math.max(0, options.retries)
+                    : CONFIG.RETRIES
+
+        };
+
+        const canCache =
+            CONFIG.CACHEABLE_METHODS.includes(method) &&
+            !authenticated &&
+            options.cache !== false &&
+            options.noStore !== true;
+
+        const key = cacheKey(
+            url,
+            method,
+            currentToken
+        );
+
+        if (canCache) {
+
+            const hit = getCache(key);
+
+            if (hit !== null) return hit;
+
+        }
+
+        /*
+         * Deduplicate only safe read requests.
+         * Never deduplicate POST / PATCH / DELETE.
+         */
+
+        const canDeduplicate =
+            method === "GET" &&
+            options.dedupe !== false;
+
+        if (
+            canDeduplicate &&
+            pending.has(key)
+        ) {
+
+            return pending.get(key);
+
+        }
+
+        const promise = enqueue(async () => {
+
+            const result = await execute(
+                url,
+                requestOptions
+            );
+
+            if (canCache) {
+
+                setCache(
+                    key,
+                    result,
+                    options.cacheTTL || CONFIG.CACHE_TTL
+                );
+
+            }
+
+            if (!["GET", "HEAD"].includes(method)) {
+
+                invalidateCache();
+
+            }
+
+            return result;
 
         });
+
+        if (canDeduplicate) {
+
+            pending.set(key, promise);
+
+        }
+
+        try {
+
+            return await promise;
+
+        } finally {
+
+            if (pending.get(key) === promise) {
+                pending.delete(key);
+            }
+
+        }
 
     }
 
@@ -964,142 +1242,171 @@
        HTTP METHODS
     ===================================================== */
 
-    function get(url, options = {}) {
+    function get(path, options = {}) {
 
-        return request(url, {
-
+        return request(path, {
             ...options,
-
             method: "GET"
-
         });
 
     }
 
-    function post(url, body = {}, options = {}) {
+    function head(path, options = {}) {
 
-        return request(url, {
-
+        return request(path, {
             ...options,
+            method: "HEAD"
+        });
 
+    }
+
+    function post(path, body = {}, options = {}) {
+
+        return request(path, {
+            ...options,
             method: "POST",
-
-            body: JSON.stringify(body)
-
+            body: serializeBody(body)
         });
 
     }
 
-    function put(url, body = {}, options = {}) {
+    function put(path, body = {}, options = {}) {
 
-        return request(url, {
-
+        return request(path, {
             ...options,
-
             method: "PUT",
-
-            body: JSON.stringify(body)
-
+            body: serializeBody(body)
         });
 
     }
 
-    function patch(url, body = {}, options = {}) {
+    function patch(path, body = {}, options = {}) {
 
-        return request(url, {
-
+        return request(path, {
             ...options,
-
             method: "PATCH",
-
-            body: JSON.stringify(body)
-
+            body: serializeBody(body)
         });
 
     }
 
-    function del(url, options = {}) {
+    function del(path, options = {}) {
 
-        return request(url, {
-
+        return request(path, {
             ...options,
-
             method: "DELETE"
-
         });
+
+    }
+
+    function serializeBody(body) {
+
+        if (
+            body === null ||
+            body === undefined
+        ) {
+            return undefined;
+        }
+
+        if (
+            typeof FormData !== "undefined" &&
+            body instanceof FormData
+        ) {
+            return body;
+        }
+
+        if (
+            typeof Blob !== "undefined" &&
+            body instanceof Blob
+        ) {
+            return body;
+        }
+
+        if (
+            typeof URLSearchParams !== "undefined" &&
+            body instanceof URLSearchParams
+        ) {
+            return body;
+        }
+
+        if (typeof body === "string") {
+            return body;
+        }
+
+        return JSON.stringify(body);
 
     }
 
     /* =====================================================
        API MODULES
-       Paths preserved from V7
+       Existing route compatibility
     ===================================================== */
 
-    function wallet() {
+    function wallet(options = {}) {
 
-        return get("/wallet");
+        return get("/wallet", {
+            ...options
+        });
 
     }
 
-    function market() {
+    function market(options = {}) {
 
         return get("/market", {
-
-            auth: false
-
+            auth: false,
+            ...options
         });
 
     }
 
-    function mining() {
+    function mining(options = {}) {
 
-        return get("/mining/status");
+        return get("/mining/status", {
+            ...options
+        });
 
     }
 
-    function casino() {
+    function casino(options = {}) {
 
         return get("/casino", {
-
-            auth: false
-
+            auth: false,
+            ...options
         });
 
     }
 
-    function airdrop() {
+    function airdrop(options = {}) {
 
-        return get("/airdrop/status");
+        return get("/airdrop/status", {
+            ...options
+        });
 
     }
 
     /* =====================================================
-       SYNC
+       PARALLEL SYNC
     ===================================================== */
 
     async function syncAll() {
 
-        const names = [
-
-            "wallet",
-            "mining",
-            "market",
-            "airdrop"
-
-        ];
-
-        const calls = [
+        const tasks = {
 
             wallet,
+
             mining,
+
             market,
+
             airdrop
 
-        ];
+        };
+
+        const names = Object.keys(tasks);
 
         const results = await Promise.allSettled(
 
-            calls.map(fn => fn())
+            names.map(name => tasks[name]())
 
         );
 
@@ -1111,12 +1418,15 @@
 
                 result.status === "fulfilled"
 
-                    ? result.value
+                    ? {
+                        success: true,
+                        data: result.value
+                    }
 
-                    : errorResult(
-                        "sync_failed",
-                        0
-                    );
+                    : {
+                        success: false,
+                        error: normalizeError(result.reason)
+                    };
 
         });
 
@@ -1127,39 +1437,75 @@
     }
 
     /* =====================================================
-       CANCEL REQUESTS
+       ERROR SERIALIZATION
+    ===================================================== */
+
+    function normalizeError(error) {
+
+        return {
+
+            name: error?.name || "Error",
+
+            message:
+                error?.message ||
+                "unknown_error",
+
+            status: error?.status || 0,
+
+            code:
+                error?.code ||
+                "unknown_error",
+
+            network:
+                error?.network === true,
+
+            cancelled:
+                error?.cancelled === true,
+
+            timeout:
+                error?.timeout === true,
+
+            data:
+                error?.data ?? null
+
+        };
+
+    }
+
+    /* =====================================================
+       CANCELLATION
     ===================================================== */
 
     function cancelAll() {
 
-        controllers.forEach(controller => {
+        for (const controller of activeControllers) {
 
             try {
-
                 controller.abort();
-
             } catch {}
 
-        });
+        }
 
-        controllers.clear();
+        activeControllers.clear();
 
-        while (queue.length > 0) {
+        while (queue.length) {
 
             const job = queue.shift();
 
             metrics.cancelled++;
 
-            job.resolve(
-                errorResult(
+            job.reject(
+                new APIError(
                     "request_cancelled",
-                    0
+                    { cancelled: true }
                 )
             );
 
         }
 
         clearCache();
+
+        emit("api:cancelled", {});
 
     }
 
@@ -1169,26 +1515,16 @@
 
     function logout() {
 
-        clearToken();
-
-        clearCache();
-
-        loggedOut = true;
-
         cancelAll();
 
-        emit("auth:logout", {
+        clearSession("manual");
 
-            manual: true,
-
-            expired: false
-
-        });
+        emit("api:logout", {});
 
     }
 
     /* =====================================================
-       HEALTH / DEBUG
+       STATE / DIAGNOSTICS
     ===================================================== */
 
     function getState() {
@@ -1209,7 +1545,7 @@
 
             cache: cache.size,
 
-            controllers: controllers.size,
+            controllers: activeControllers.size,
 
             metrics: {
                 ...metrics
@@ -1220,19 +1556,26 @@
     }
 
     /* =====================================================
-       EXPORT
+       API EXPORT
     ===================================================== */
 
-    window.API = {
+    const API = {
 
-        __BLOXIO_API_V8__: true,
+        __BLOXIO_API_V9__: true,
+
+        version: "9.0.0",
+
+        Error: APIError,
 
         get,
+        head,
         post,
         put,
         patch,
 
         delete: del,
+
+        request,
 
         wallet,
         market,
@@ -1245,18 +1588,21 @@
         on,
         emit,
 
+        setToken,
+        token,
+        refreshToken,
+
+        clearToken,
+        logout,
+
         cancelAll,
 
         clearCache,
         invalidateCache,
 
-        setToken,
-        logout,
-
-        token,
-        refreshToken,
-
         getState,
+
+        normalizeError,
 
         metrics,
 
@@ -1264,10 +1610,17 @@
 
     };
 
-    console.log(
+    window.API = API;
+
+    emit("api:ready", {
+        version: API.version,
+        base: CONFIG.BASE
+    });
+
+    console.info(
         "[BLOXIO API]",
-        "API Engine V8 initialized",
+        `Engine V${API.version} initialized`,
         CONFIG.BASE
     );
 
-})();
+})(window, document);
