@@ -1,100 +1,153 @@
+/* =========================================================
+   BLOXIO GAME ARENA — V3 (Refactored & Enhanced)
+   File: /bx/game.js
+   ========================================================= */
+
 (function (window, document) {
-/* BLOXIO GAME ARENA — standalone responsive game session */
-"use strict";
+  "use strict";
 
-/* BLOXIO unified SVG icon adapter — safe when the icon library is not loaded. */
-const BLOXIO_ICON = (() => {
-  const get = (kind, code, options) => {
-    const api = window.BLOXIO_ICONS;
-    if (!api) return "";
-    const fn = api[kind];
-    if (typeof fn !== "function") return "";
-    try { return fn.call(api, code, options); } catch (_) { return ""; }
-  };
-  return Object.freeze({
-    token: (code, fallback = "", options = { extension: "png" }) => get("token", code, options) || fallback,
-    game: (code, fallback = "") => get("game", code) || fallback,
-    casino: (code, fallback = "") => get("casino", code) || fallback,
-    commodity: (code, fallback = "") => get("commodity", code) || fallback,
-    flag: (code, fallback = "", options = { width: 40 }) => get("flag", code, options) || fallback,
-    action: (code, fallback = "") => get("action", code) || fallback
-  });
-})();
+  /* ========================================================================
+     01. ICON ADAPTER
+     ======================================================================== */
 
+  const BLOXIO_ICON = (() => {
+    const get = (kind, code, options) => {
+      const api = window.BLOXIO_ICONS;
+      if (!api) return "";
+      const fn = api[kind];
+      if (typeof fn !== "function") return "";
+      try { return fn.call(api, code, options); } catch (_) { return ""; }
+    };
+    return Object.freeze({
+      token: (code, fallback = "", options = { extension: "png" }) => get("token", code, options) || fallback,
+      game: (code, fallback = "") => get("game", code) || fallback,
+      casino: (code, fallback = "") => get("casino", code) || fallback,
+      commodity: (code, fallback = "") => get("commodity", code) || fallback,
+      flag: (code, fallback = "", options = { width: 40 }) => get("flag", code, options) || fallback,
+      action: (code, fallback = "") => get("action", code) || fallback
+    });
+  })();
 
-(() => {
+  /* ========================================================================
+     02. CONSTANTS & HELPERS
+     ======================================================================== */
+
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
-    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[c]));
+
   const FALLBACK_COINS = [
-    { code:"BX", name:"Bloxio", min:0.1 }, { code:"XBC", name:"Bloxio Casino", min:10 },
-    { code:"STR", name:"STR", min:null }, { code:"EUBX", name:"Euro Bloxio", min:0.2 },
-    { code:"SHIB", name:"Shiba Inu", min:null }, { code:"PEPE", name:"Pepe", min:null },
-    { code:"BONK", name:"Bonk", min:null }, { code:"XUSD", name:"XUSD", min:null }
+    { code: "BX", name: "Bloxio", min: 0.1 },
+    { code: "XBC", name: "Bloxio Casino", min: 10 },
+    { code: "STR", name: "STR", min: null },
+    { code: "EUBX", name: "Euro Bloxio", min: 0.2 },
+    { code: "SHIB", name: "Shiba Inu", min: null },
+    { code: "PEPE", name: "Pepe", min: null },
+    { code: "BONK", name: "Bonk", min: null },
+    { code: "XUSD", name: "XUSD", min: null }
   ];
-  const CASINO_COINS = Array.isArray(window.CASINO_COINS) ? window.CASINO_COINS :
-    (window.BLOXIO_CASINO_DATA && Array.isArray(window.BLOXIO_CASINO_DATA.CASINO_COINS) ? window.BLOXIO_CASINO_DATA.CASINO_COINS : FALLBACK_COINS.map(x => x.code));
+
+  const CASINO_COINS = Array.isArray(window.CASINO_COINS)
+    ? window.CASINO_COINS
+    : (window.BLOXIO_CASINO_DATA && Array.isArray(window.BLOXIO_CASINO_DATA.CASINO_COINS)
+        ? window.BLOXIO_CASINO_DATA.CASINO_COINS
+        : FALLBACK_COINS.map(x => x.code));
+
   const MIN_BETS_BY_CURRENCY = window.MIN_BETS ||
-    (window.BLOXIO_CASINO_DATA && window.BLOXIO_CASINO_DATA.MIN_BETS) || { BX:0.1, XBC:10, EUBX:0.2 };
-  const GAME_ASSETS = (CASINO_COINS.length ? CASINO_COINS : FALLBACK_COINS.map(x => x.code)).slice(0,8).map(item => {
-    const code = typeof item === "string" ? item : item.code;
-    const fallback = FALLBACK_COINS.find(x => x.code === code) || { code, name:code, min:null };
-    const minimum = Number(MIN_BETS_BY_CURRENCY[code] ?? fallback.min);
-    return { ...fallback, code, min: Number.isFinite(minimum) && minimum > 0 ? minimum : null, enabled: Number.isFinite(minimum) && minimum > 0 };
-  });
+    (window.BLOXIO_CASINO_DATA && window.BLOXIO_CASINO_DATA.MIN_BETS) || { BX: 0.1, XBC: 10, EUBX: 0.2 };
+
+  const GAME_ASSETS = (CASINO_COINS.length ? CASINO_COINS : FALLBACK_COINS.map(x => x.code))
+    .slice(0, 8)
+    .map(item => {
+      const code = typeof item === "string" ? item : item.code;
+      const fallback = FALLBACK_COINS.find(x => x.code === code) || { code, name: code, min: null };
+      const minimum = Number(MIN_BETS_BY_CURRENCY[code] ?? fallback.min);
+      return {
+        ...fallback,
+        code,
+        min: Number.isFinite(minimum) && minimum > 0 ? minimum : null,
+        enabled: Number.isFinite(minimum) && minimum > 0
+      };
+    });
+
   const minBetFor = code => {
     const sharedMinimum = Number(MIN_BETS_BY_CURRENCY[code]);
     return Number.isFinite(sharedMinimum) && sharedMinimum > 0 ? sharedMinimum : 0;
   };
-  
+
   const ACTIVE_HANDLERS = new Set(["crash", "mines", "plinko", "wheel", "dice", "coinflip", "limbo", "hilo"]);
   const ENGINE_METHODS = {
     mines: "play", plinko: "drop", wheel: "spin", dice: "roll",
     coinflip: "flip", limbo: "roll", hilo: "draw"
   };
+
+  /* ========================================================================
+     03. EXTERNAL DEPENDENCIES
+     ======================================================================== */
+
   const Registry = window.Registry || (window.BLOXIO_CASINO && window.BLOXIO_CASINO.Registry);
   const BetEngine = window.BetEngine || (window.BLOXIO_CASINO && window.BLOXIO_CASINO.BetEngine);
   const Currency = window.Currency || (window.BLOXIO_CASINO && window.BLOXIO_CASINO.Currency);
   const CasinoAPI = window.CasinoAPI || (window.BLOXIO_CASINO && window.BLOXIO_CASINO.CasinoAPI);
   const GameFactory = window.GameFactory || (window.BLOXIO_CASINO && window.BLOXIO_CASINO.GameFactory);
+
   const createBloxioChartEngine = window.createBloxioChartEngine ||
     (window.BloxioCharts && window.BloxioCharts.createBloxioChartEngine);
   const CHART_ENGINE = typeof createBloxioChartEngine === "function" ? createBloxioChartEngine() : null;
 
+  /* ========================================================================
+     04. FALLBACK GAMES
+     ======================================================================== */
+
   const FALLBACK_GAMES = [
-    ["crash","Crash","original"],["mines","Mines","original"],["plinko","Plinko","original"],
-    ["tower-rush","Tower Rush","arcade"],["chicken-road","Chicken Road","arcade"],
-    ["dice","Dice","original"],["limbo","Limbo","original"],["roulette","Roulette","roulette"],
-    ["wheel","Wheel","original"],["keno","Keno","original"],["hilo","HiLo","card"],
-    ["blackjack","Blackjack","card"],["baccarat","Baccarat","card"],["coinflip","Coin Flip","original"],
-    ["airboss","Air Boss","arcade"],["birds-party","Birds Party","arcade"],
-    ["bananafarm","Banana Farm","slot"],["fruitparty","Fruit Party","slot"]
-  ].map(([id,name,category]) => ({ id,name,category,provider:"BLOXIO Casino",status:"active",image:`/assets/images/casino/${id}.webp` }));
+    ["crash", "Crash", "original"], ["mines", "Mines", "original"], ["plinko", "Plinko", "original"],
+    ["tower-rush", "Tower Rush", "arcade"], ["chicken-road", "Chicken Road", "arcade"],
+    ["dice", "Dice", "original"], ["limbo", "Limbo", "original"], ["roulette", "Roulette", "roulette"],
+    ["wheel", "Wheel", "original"], ["keno", "Keno", "original"], ["hilo", "HiLo", "card"],
+    ["blackjack", "Blackjack", "card"], ["baccarat", "Baccarat", "card"], ["coinflip", "Coin Flip", "original"],
+    ["airboss", "Air Boss", "arcade"], ["birds-party", "Birds Party", "arcade"],
+    ["bananafarm", "Banana Farm", "slot"], ["fruitparty", "Fruit Party", "slot"]
+  ].map(([id, name, category]) => ({
+    id, name, category, provider: "BLOXIO Casino", status: "active",
+    image: `/assets/images/casino/${id}.webp`
+  }));
+
+  /* ========================================================================
+     05. GAME FIELDS
+     ======================================================================== */
 
   const GAME_FIELDS = {
-    crash:[{id:"autoCashout",label:"Auto cashout",type:"number",min:1.01,max:1000,step:.01,value:2}],
-    mines:[{id:"mines",label:"Number of mines",type:"select",value:"3",options:[1,2,3,5,8,10,12,15,20,24].map(n=>[String(n),String(n)])}],
-    plinko:[{id:"rows",label:"Rows",type:"select",value:"16",options:[8,12,16].map(n=>[String(n),String(n)])},{id:"risk",label:"Risk",type:"select",value:"medium",options:[["low","Low"],["medium","Medium"],["high","High"]]}],
-    "tower-rush":[{id:"difficulty",label:"Difficulty",type:"select",value:"normal",options:[["easy","Easy"],["normal","Normal"],["hard","Hard"]]}],
-    "chicken-road":[{id:"steps",label:"Target steps",type:"number",min:1,max:20,step:1,value:5}],
-    dice:[{id:"target",label:"Win chance",type:"number",min:.01,max:99.99,step:.01,value:50}],
-    limbo:[{id:"targetMultiplier",label:"Target multiplier",type:"number",min:1.01,max:1000,step:.01,value:2}],
-    roulette:[{id:"rouletteBet",label:"Bet color / range",type:"select",value:"red",options:[["red","Red"],["black","Black"],["green","Green / 0"],["odd","Odd"],["even","Even"],["low","1–18"],["high","19–36"]]}],
-    wheel:[{id:"risk",label:"Risk",type:"select",value:"medium",options:[["low","Low"],["medium","Medium"],["high","High"]]}],
-    keno:[{id:"spots",label:"Selected spots",type:"number",min:1,max:10,step:1,value:5}],
-    hilo:[{id:"guess",label:"Next card",type:"select",value:"higher",options:[["higher","Higher"],["lower","Lower"]]}],
-    blackjack:[{id:"action",label:"Action",type:"select",value:"deal",options:[["deal","Deal"],["insurance","Insurance"]]}],
-    baccarat:[{id:"betOn",label:"Bet on",type:"select",value:"player",options:[["player","Player"],["banker","Banker"],["tie","Tie"]]}],
-    coinflip:[{id:"side",label:"Choose side",type:"select",value:"heads",options:[["heads","Heads"],["tails","Tails"]]}],
-    airboss:[{id:"risk",label:"Risk",type:"select",value:"standard",options:[["low","Low"],["standard","Standard"],["high","High"]]}],
-    "birds-party":[{id:"volatility",label:"Volatility",type:"select",value:"medium",options:[["low","Low"],["medium","Medium"],["high","High"]]}],
-    bananafarm:[{id:"lines",label:"Active lines",type:"number",min:1,max:25,step:1,value:10}],
-    fruitparty:[{id:"lines",label:"Active lines",type:"number",min:1,max:25,step:1,value:10}]
+    crash: [{ id: "autoCashout", label: "Auto cashout", type: "number", min: 1.01, max: 1000, step: .01, value: 2 }],
+    mines: [{ id: "mines", label: "Number of mines", type: "select", value: "3", options: [1, 2, 3, 5, 8, 10, 12, 15, 20, 24].map(n => [String(n), String(n)]) }],
+    plinko: [
+      { id: "rows", label: "Rows", type: "select", value: "16", options: [8, 12, 16].map(n => [String(n), String(n)]) },
+      { id: "risk", label: "Risk", type: "select", value: "medium", options: [["low", "Low"], ["medium", "Medium"], ["high", "High"]] }
+    ],
+    "tower-rush": [{ id: "difficulty", label: "Difficulty", type: "select", value: "normal", options: [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"]] }],
+    "chicken-road": [{ id: "steps", label: "Target steps", type: "number", min: 1, max: 20, step: 1, value: 5 }],
+    dice: [{ id: "target", label: "Win chance", type: "number", min: .01, max: 99.99, step: .01, value: 50 }],
+    limbo: [{ id: "targetMultiplier", label: "Target multiplier", type: "number", min: 1.01, max: 1000, step: .01, value: 2 }],
+    roulette: [{ id: "rouletteBet", label: "Bet color / range", type: "select", value: "red", options: [["red", "Red"], ["black", "Black"], ["green", "Green / 0"], ["odd", "Odd"], ["even", "Even"], ["low", "1–18"], ["high", "19–36"]] }],
+    wheel: [{ id: "risk", label: "Risk", type: "select", value: "medium", options: [["low", "Low"], ["medium", "Medium"], ["high", "High"]] }],
+    keno: [{ id: "spots", label: "Selected spots", type: "number", min: 1, max: 10, step: 1, value: 5 }],
+    hilo: [{ id: "guess", label: "Next card", type: "select", value: "higher", options: [["higher", "Higher"], ["lower", "Lower"]] }],
+    blackjack: [{ id: "action", label: "Action", type: "select", value: "deal", options: [["deal", "Deal"], ["insurance", "Insurance"]] }],
+    baccarat: [{ id: "betOn", label: "Bet on", type: "select", value: "player", options: [["player", "Player"], ["banker", "Banker"], ["tie", "Tie"]] }],
+    coinflip: [{ id: "side", label: "Choose side", type: "select", value: "heads", options: [["heads", "Heads"], ["tails", "Tails"]] }],
+    airboss: [{ id: "risk", label: "Risk", type: "select", value: "standard", options: [["low", "Low"], ["standard", "Standard"], ["high", "High"]] }],
+    "birds-party": [{ id: "volatility", label: "Volatility", type: "select", value: "medium", options: [["low", "Low"], ["medium", "Medium"], ["high", "High"]] }],
+    bananafarm: [{ id: "lines", label: "Active lines", type: "number", min: 1, max: 25, step: 1, value: 10 }],
+    fruitparty: [{ id: "lines", label: "Active lines", type: "number", min: 1, max: 25, step: 1, value: 10 }]
   };
+
   const fieldMarkup = field => field.type === "select"
-    ? `<label class="bxg-label" for="bxg-${field.id}">${esc(field.label)}</label><select class="bxg-control" id="bxg-${field.id}" name="${field.id}">${field.options.map(([v,l])=>`<option value="${v}" ${v===field.value?"selected":""}>${esc(l)}</option>`).join("")}</select>`
-    : `<label class="bxg-label" for="bxg-${field.id}">${esc(field.label)}</label><input class="bxg-control" id="bxg-${field.id}" name="${field.id}" type="number" min="${field.min}" max="${field.max}" step="${field.step}" value="${field.value}" required>`;
+    ? `<label class="bxg-label" for="bxg-${field.id}">${esc(field.label)}</label><select class="bxg-control" id="bxg-${field.id}" name="${esc(field.id)}">${field.options.map(([v, l]) => `<option value="${esc(v)}" ${v === field.value ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`
+    : `<label class="bxg-label" for="bxg-${field.id}">${esc(field.label)}</label><input class="bxg-control" id="bxg-${field.id}" name="${esc(field.id)}" type="number" min="${esc(field.min)}" max="${esc(field.max)}" step="${esc(field.step)}" value="${esc(field.value)}" required>`;
+
+  /* ========================================================================
+     06. GAME RESOLUTION
+     ======================================================================== */
 
   function resolveGame() {
     const params = new URLSearchParams(window.location.search || "");
@@ -104,12 +157,13 @@ const BLOXIO_ICON = (() => {
     let registered = null;
     try {
       if (Registry && typeof Registry.get === "function") registered = Registry.get(id);
-    } catch (error) { console.warn("[BLOXIO GAME] Registry lookup failed.", error); }
+    } catch (error) {
+      console.warn("[BLOXIO GAME] Registry lookup failed.", error);
+    }
     return registered || FALLBACK_GAMES.find(game => game.id === id) || null;
   }
 
   function gameArtwork(game) {
-    const icons = window.BLOXIO_ICONS;
     return game.image || (BLOXIO_ICON.game(game.id || game.name, "/assets/images/casino/roulette.webp"));
   }
 
@@ -163,13 +217,15 @@ const BLOXIO_ICON = (() => {
     }
   }
 
+  /* ========================================================================
+     07. DEMO CHART
+     ======================================================================== */
 
   let demoFrame = 0;
   let demoRunning = false;
   let demoLastFrame = 0;
   let demoFrames = 0;
   let demoFps = 0;
-  let demoStart = 0;
 
   function stopDemoChart() {
     demoRunning = false;
@@ -249,7 +305,6 @@ const BLOXIO_ICON = (() => {
     ctx.fillStyle = "#A3E635"; ctx.fill();
 
     demoFrames++;
-    if (!demoStart) demoStart = timestamp;
     if (timestamp - demoLastFrame >= 1000) {
       demoFps = Math.round(demoFrames * 1000 / Math.max(1, timestamp - demoLastFrame));
       demoFrames = 0;
@@ -283,11 +338,14 @@ const BLOXIO_ICON = (() => {
     demoLastFrame = 0;
     demoFrames = 0;
     demoFps = 0;
-    demoStart = 0;
     const canvas = $("bxGameChartCanvas");
     if (canvas) canvas.hidden = false;
     demoFrame = requestAnimationFrame(drawDemoChart);
   }
+
+  /* ========================================================================
+     08. VERIFIED HISTORY
+     ======================================================================== */
 
   async function loadVerifiedHistory(gameId) {
     const canvas = $("bxGameChartCanvas");
@@ -296,25 +354,36 @@ const BLOXIO_ICON = (() => {
     const count = $("bxGameRoundCount");
     const history = $("bxGameHistory");
     if (!canvas || !empty) return;
+
     try {
       if (CHART_ENGINE && typeof CHART_ENGINE.mount === "function") {
-        try { CHART_ENGINE.mount(gameId, canvas, {
-        height: window.matchMedia("(max-width: 760px)").matches ? 270 : 360,
-        responsive: true,
-        showVolume: true,
-        theme: {
-          background: "#051411", text: "#F4F7F5",
-          grid: "rgba(140,163,157,.12)", accent: "#D4AF37"
-        }
-      }); } catch (chartError) {
+        try {
+          CHART_ENGINE.mount(gameId, canvas, {
+            height: window.matchMedia("(max-width: 760px)").matches ? 270 : 360,
+            responsive: true,
+            showVolume: true,
+            theme: {
+              background: "#051411",
+              text: "#F4F7F5",
+              grid: "rgba(140,163,157,.12)",
+              accent: "#D4AF37"
+            }
+          });
+        } catch (chartError) {
           console.warn("[BLOXIO GAME] Optional chart renderer failed; history loader will continue.", chartError);
         }
       }
-      if (!CasinoAPI || typeof CasinoAPI.history !== "function") throw new Error("CasinoAPI.history is not available on window.");
+
+      if (!CasinoAPI || typeof CasinoAPI.history !== "function") {
+        throw new Error("CasinoAPI.history is not available on window.");
+      }
+
       const response = await CasinoAPI.history();
       const sessions = Array.isArray(response) ? response : (response?.sessions || []);
-      const rows = sessions.filter(row => row && canonicalGameId(row.game) === gameId && row.created_at)
+      const rows = sessions
+        .filter(row => row && canonicalGameId(row.game) === gameId && row.created_at)
         .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+
       const records = rows.map(row => {
         const timestamp = new Date(row.created_at).getTime();
         const result = chartResultFor(gameId, row);
@@ -332,6 +401,7 @@ const BLOXIO_ICON = (() => {
           }
         };
       }).filter(Boolean);
+
       if (records.length) {
         if (CHART_ENGINE) {
           CHART_ENGINE.ingestMany(records);
@@ -340,13 +410,15 @@ const BLOXIO_ICON = (() => {
         empty.hidden = true;
         canvas.hidden = false;
         count.textContent = `${records.length} server records`;
-        if (history) history.innerHTML = rows.slice(-6).reverse().map(row => {
-          const result = chartResultFor(gameId, row);
-          const shown = gameId === "crash" || gameId === "limbo"
-            ? (result?.multiplier != null ? `${Number(result.multiplier).toFixed(2)}×` : "—")
-            : (typeof result === "object" ? esc(JSON.stringify(result)) : esc(result ?? "—"));
-          return `<div class="bxg-result-row"><span>${esc(new Date(row.created_at).toLocaleString())}</span><strong>${shown}</strong></div>`;
-        }).join("");
+        if (history) {
+          history.innerHTML = rows.slice(-6).reverse().map(row => {
+            const result = chartResultFor(gameId, row);
+            const shown = gameId === "crash" || gameId === "limbo"
+              ? (result?.multiplier != null ? `${Number(result.multiplier).toFixed(2)}×` : "—")
+              : (typeof result === "object" ? esc(JSON.stringify(result)) : esc(result ?? "—"));
+            return `<div class="bxg-result-row"><span>${esc(new Date(row.created_at).toLocaleString())}</span><strong>${shown}</strong></div>`;
+          }).join("");
+        }
         if (chartStatus) chartStatus.textContent = "Server-confirmed history loaded";
       } else {
         canvas.hidden = false;
@@ -358,27 +430,35 @@ const BLOXIO_ICON = (() => {
     } catch (error) {
       canvas.hidden = false;
       empty.hidden = false;
-      if (chartStatus) chartStatus.textContent = error?.status === 401 ? "Sign in to view round history" : "Verified chart data unavailable";
+      if (chartStatus) {
+        chartStatus.textContent = error?.status === 401 ? "Sign in to view round history" : "Verified chart data unavailable";
+      }
       count.textContent = "History unavailable";
       if (history) history.innerHTML = `<div class="bxg-empty-row">${esc(chartStatus.textContent)}</div>`;
       console.warn("[BLOXIO GAME CHART]", error);
     }
   }
 
+  /* ========================================================================
+     09. RENDER SHELL
+     ======================================================================== */
+
   function renderShell(game) {
     const host = $("casinoGameContainer");
     if (!host) return;
+
     const engine = GameFactory && typeof GameFactory.get === "function" ? GameFactory.get(game.id) : null;
     const method = game.id === "crash" ? "start" : ENGINE_METHODS[game.id];
     const canBet = ACTIVE_HANDLERS.has(game.id) && Boolean(engine && method && typeof engine[method] === "function");
+
     const gameAssets = GAME_ASSETS;
     const currentCurrency = Currency && typeof Currency.get === "function" ? Currency.get() : "BX";
-    const currency = gameAssets.some(asset => asset.code === currentCurrency && asset.enabled) ? currentCurrency : (gameAssets.find(asset => asset.enabled)?.code || "BX");
-    
-    // الهيكل الجديد: بطاقة واحدة تجمع الرسم البياني ولوحة اللعب
+    const currency = gameAssets.some(asset => asset.code === currentCurrency && asset.enabled)
+      ? currentCurrency
+      : (gameAssets.find(asset => asset.enabled)?.code || "BX");
+
     host.innerHTML = `
       <div class="bxg-layout">
-        <!-- Header -->
         <header class="bxg-game-head">
           <a class="bxg-back-link" href="/pages/casino.html" aria-label="Back to Casino">← <span>Casino</span></a>
           <div class="bxg-game-identity">
@@ -392,25 +472,21 @@ const BLOXIO_ICON = (() => {
           <span class="bxg-status ${canBet ? "is-ready" : "is-pending"}">${canBet ? "SERVER HANDLER AVAILABLE" : "ENGINE NOT ENABLED"}</span>
         </header>
 
-        <!-- Asset Strip -->
         <section class="bxg-asset-strip" aria-label="Available game currencies">
           ${gameAssets.map(asset => `
             <button type="button" class="bxg-asset ${asset.enabled ? "" : "is-catalog-only"} ${asset.code === currency ? "is-active" : ""}"
-              data-bx-game-currency="${asset.code}" ${asset.enabled ? "" : "aria-disabled=\"true\" title=\"Configure minimum bet to enable\""}>
+              data-bx-game-currency="${esc(asset.code)}" ${asset.enabled ? "" : "aria-disabled=\"true\" title=\"Configure minimum bet to enable\""}>
               <span class="bxg-asset-icon">
                 <img src="${esc(window.BLOXIO_ICONS ? BLOXIO_ICON.token(asset.code, `/assets/images/coins/${asset.code.toLowerCase()}.png`) : `/assets/images/coins/${asset.code.toLowerCase()}.png`)}" alt=""
                   onerror="this.hidden=true;this.nextElementSibling.hidden=false">
-                <b hidden>${asset.code.slice(0,2)}</b>
+                <b hidden>${esc(asset.code.slice(0, 2))}</b>
               </span>
-              <strong>${asset.code}</strong>
+              <strong>${esc(asset.code)}</strong>
               <small>${!asset.enabled ? "Catalog only" : (canBet ? "Casino" : "Engine pending")}</small>
             </button>`).join("")}
         </section>
 
-        <!-- Main Unified Card -->
         <div class="bxg-unified-card">
-          
-          <!-- Chart Section (Full Width) -->
           <section class="bxg-chart-section" id="gamePlayArea">
             <div class="bxg-panel-heading">
               <div><span class="bxg-eyebrow">GAME ARENA</span><h2>${esc(game.name)} chart</h2></div>
@@ -433,7 +509,6 @@ const BLOXIO_ICON = (() => {
             </div>
           </section>
 
-          <!-- Play Panel Section (Below Chart) -->
           <section class="bxg-play-section">
             <div class="bxg-panel-heading"><div><span class="bxg-eyebrow">PLAY PANEL</span><h2>Place your bet</h2></div></div>
             ${canBet ? `
@@ -447,7 +522,7 @@ const BLOXIO_ICON = (() => {
                 </div>
                 <label for="bxGameCurrency">Currency</label>
                 <select id="bxGameCurrency">
-                  ${gameAssets.map(asset => `<option value="${asset.code}">${asset.code}</option>`).join("")}
+                  ${gameAssets.map(asset => `<option value="${esc(asset.code)}">${esc(asset.code)}</option>`).join("")}
                 </select>
                 ${(GAME_FIELDS[game.id] || []).map(fieldMarkup).join("")}
                 <button class="bxg-submit" id="bxGameSubmit" type="submit">${game.id === "crash" ? "JOIN CRASH" : "PLAY NOW"} <span>→</span></button>
@@ -464,10 +539,8 @@ const BLOXIO_ICON = (() => {
             `}
             <p class="bxg-result-message" id="bxGameResult" role="status" aria-live="polite">${canBet ? "Ready when you are. Bet validation and settlement are handled by the server." : "Waiting for the verified game engine."}</p>
           </section>
-
         </div>
 
-        <!-- History & Leaderboard (Below the Unified Card) -->
         <div class="bxg-bottom-grid">
           <section class="bxg-history-card">
             <div class="bxg-panel-heading"><div><span class="bxg-eyebrow">ACTIVITY</span><h2>Recent results</h2></div><span class="bxg-muted">VERIFIED</span></div>
@@ -487,22 +560,25 @@ const BLOXIO_ICON = (() => {
 
     loadVerifiedHistory(game.id);
 
-    // Demo preview is independent of betting-handler availability.
     const demoToggle = $("bxGameDemoToggle");
     if (demoToggle) {
       demoToggle.addEventListener("click", () => toggleDemoChart(game.id));
     }
 
     if (!canBet) return;
-    
+
     const form = $("bxGamePlayForm");
     const currencySelect = $("bxGameCurrency");
     const amountInput = $("bxGameBet");
     const result = $("bxGameResult");
     const submit = $("bxGameSubmit");
+
     currencySelect.value = currency;
-    Currency.set(currency);
+    if (Currency && typeof Currency.set === "function") {
+      Currency.set(currency);
+    }
     updateCurrencyFields();
+
     host.querySelectorAll("[data-bx-game-currency]").forEach(button => {
       button.addEventListener("click", () => {
         const code = button.dataset.bxGameCurrency;
@@ -515,6 +591,7 @@ const BLOXIO_ICON = (() => {
         syncAssetStrip(code);
       });
     });
+
     currencySelect.addEventListener("change", () => {
       if (!gameAssets.some(asset => asset.code === currencySelect.value && asset.enabled) || !Currency || !Currency.set(currencySelect.value)) {
         currencySelect.value = Currency.get();
@@ -579,13 +656,16 @@ const BLOXIO_ICON = (() => {
         result.textContent = `Minimum bet for ${selectedCurrency} is ${minimum}.`;
         return;
       }
+
       const data = { currency: selectedCurrency };
       (GAME_FIELDS[game.id] || []).forEach(field => {
         const control = form.querySelector(`[name="${field.id}"]`);
         if (control) data[field.id] = field.type === "number" ? Number(control.value) : control.value;
       });
+
       submit.disabled = true;
       result.textContent = game.id === "crash" ? "Joining server round…" : "Submitting bet securely…";
+
       try {
         Currency.set(selectedCurrency);
         let response;
@@ -613,36 +693,49 @@ const BLOXIO_ICON = (() => {
     });
   }
 
+  /* ========================================================================
+     10. INITIALIZATION
+     ======================================================================== */
+
   function init() {
     const host = $("casinoGameContainer");
     const status = $("casinoRuntimeStatus");
+
     try {
       const game = resolveGame();
       if (!game) {
-        if (host) host.innerHTML = `<div class="bxg-not-found"><h1>No game selected</h1><p>Return to the casino lobby and select a game.</p><a href="/pages/casino.html" class="bxg-back-link">← Back to Casino</a></div>`;
+        if (host) {
+          host.innerHTML = `<div class="bxg-not-found"><h1>No game selected</h1><p>Return to the casino lobby and select a game.</p><a href="/pages/casino.html" class="bxg-back-link">← Back to Casino</a></div>`;
+        }
         if (status) status.textContent = "No game selected.";
         return;
       }
+
       renderShell(game);
       document.title = `BLOXIO | ${game.name}`;
       if (status) status.textContent = `${game.name} standalone game page loaded.`;
     } catch (error) {
       console.error("[BLOXIO GAME]", error);
       if (status) status.textContent = "Unable to initialize this game session.";
-      if (host) host.innerHTML = `<div class="bxg-not-found"><h2>Game could not be loaded</h2><p>Please return to Casino and try again.</p><a href="/pages/casino.html">Back to Casino</a></div>`;
+      if (host) {
+        host.innerHTML = `<div class="bxg-not-found"><h2>Game could not be loaded</h2><p>Please return to Casino and try again.</p><a href="/pages/casino.html">Back to Casino</a></div>`;
+      }
     }
   }
 
   window.addEventListener("pagehide", stopDemoChart, { once: true });
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
-  else init();
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else {
+    init();
+  }
 
   window.BLOXIO_GAME_ARENA = Object.freeze({
-    version: "2.0.0-classic",
+    version: "3.0.0",
     games: FALLBACK_GAMES.map(game => game.id),
     currencies: GAME_ASSETS.map(asset => ({ code: asset.code, min: asset.min })),
     refresh: gameId => gameId ? loadVerifiedHistory(gameId) : null
   });
-})(window, document);
 
 })(window, document);
