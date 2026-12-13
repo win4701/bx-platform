@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
@@ -30,22 +29,23 @@
 
   <div id="app-shell">
 
+    <!-- Header -->
     <header class="app-header enterprise-header">
-  <div class="header-left">
-    <a class="enterprise-brand" href="/index.html" aria-label="BLOXIO Home">
-      <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
-      <img class="brand-text-img" src="/assets/images/branding/bloxio.svg" alt="BLOXIO">
-    </a>
-    <div class="system-status" id="systemStatus">
-      <span class="status-dot" aria-hidden="true"></span>
-      <div class="status-meta">
-        <strong>SYSTEM ONLINE</strong>
-        <small id="networkLatency">Connecting...</small>
+      <div class="header-left">
+        <a class="enterprise-brand" href="/index.html" aria-label="BLOXIO Home">
+          <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
+          <img class="brand-text-img" src="/assets/images/branding/bloxio.svg" alt="BLOXIO">
+        </a>
+        <div class="system-status" id="systemStatus">
+          <span class="status-dot" aria-hidden="true"></span>
+          <div class="status-meta">
+            <strong>SYSTEM ONLINE</strong>
+            <small id="networkLatency">Connecting...</small>
+          </div>
+        </div>
       </div>
-    </div>
-  </div>
 
-  <nav class="header-center" aria-label="Global controls">
+      <nav class="header-center" aria-label="Global controls">
         <div class="header-more-menu-wrap">
           <details class="header-more-menu" id="headerMoreMenu">
             <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
@@ -121,47 +121,45 @@
         </div>
       </nav>
 
-  <div class="header-right">
-    <div class="auth-toolbar" id="guestToolbar">
-      <a class="header-btn secondary" href="/pages/auth.html#login">Login</a>
-      <a class="header-btn primary" href="/pages/auth.html#register">Register</a>
-    </div>
-  </div>
-</header>
+      <div class="header-right">
+        <div class="auth-toolbar" id="guestToolbar">
+          <a class="header-btn secondary" href="/pages/auth.html#login">Login</a>
+          <a class="header-btn primary" href="/pages/auth.html#register">Register</a>
+        </div>
+      </div>
+    </header>
 
+    <!-- Sidebar -->
     <aside class="desktop-sidebar" aria-label="Bloxio sections">
       <div class="sidebar-label">Workspace</div>
-
       <a href="/index.html" data-view="wallet">
         <img class="sidebar-icon" src="/assets/icons/wallet.svg" width="22" height="22" alt="" aria-hidden="true">
         Wallet
       </a>
-
       <a href="/pages/market.html" data-view="market">
         <img class="sidebar-icon" src="/assets/icons/chart-line-up.svg" width="22" height="22" alt="" aria-hidden="true">
         Market
       </a>
-
       <a href="/pages/casino.html" data-view="casino">
         <img class="sidebar-icon" src="/assets/icons/casino.svg" width="22" height="22" alt="" aria-hidden="true">
         Casino
       </a>
-
       <a href="/pages/mining.html" data-view="mining">
         <img class="sidebar-icon" src="/assets/icons/mining.svg" width="22" height="22" alt="" aria-hidden="true">
         Mining
       </a>
-
       <a href="/pages/mint.html" data-view="mint">
         <img class="sidebar-glyph" src="/assets/icons/mint.svg" alt="" aria-hidden="true">
         Mint
       </a>
     </aside>
 
+    <!-- Main Content -->
     <main class="app-container" id="app">
       <section class="view active" id="casino">
         <div class="casino-shell">
 
+          <!-- 1. Header -->
           <header class="casino-top">
             <div class="casino-brand">
               <div class="casino-brand-icon">
@@ -193,6 +191,7 @@
             </div>
           </header>
 
+          <!-- 2. Economy -->
           <section class="casino-economy">
             <div class="casino-economy-card">
               <span>BX Balance</span>
@@ -212,6 +211,7 @@
             </div>
           </section>
 
+          <!-- 3. Currency Switcher -->
           <section class="casino-currency-switcher casino-asset-strip" aria-label="Casino currencies" role="group">
             <button class="casino-currency active" data-currency="BX" aria-pressed="true">
               <img src="/assets/images/coins/bx.png" alt="" onerror="this.hidden=true">
@@ -250,12 +250,12 @@
             </button>
           </section>
 
+          <!-- 4. Provably Fair Ledger -->
           <section class="casino-ledger">
             <div class="ledger-head">
               <h3>Provably Fair Ledger</h3>
               <span class="fair-badge">VERIFIED</span>
             </div>
-
             <div class="ledger-grid">
               <div>
                 <span>Server Seed</span>
@@ -276,16 +276,17 @@
             </div>
           </section>
 
+          <!-- 5. Live Feed -->
           <section class="casino-feed">
             <span>LIVE FEED</span>
             <div class="casino-ticker-track" id="casinoTickerTrack"></div>
           </section>
 
+          <!-- 6. Jackpots -->
           <section class="casino-jackpots">
             <div class="casino-section-head">
               <h3>Progressive Jackpots</h3>
             </div>
-
             <div class="casino-jackpot-grid">
               <div class="casino-jackpot-card">
                 <span>Crash</span>
@@ -307,6 +308,7 @@
             </div>
           </section>
 
+          <!-- 7. Featured Games -->
           <section class="casino-featured">
             <div class="casino-section-head">
               <h3>Featured Games</h3>
@@ -314,33 +316,21 @@
             <div class="casino-featured-track" id="casinoFeaturedTrack"></div>
           </section>
 
+          <!-- 8. Search -->
           <section class="casino-search">
             <input id="casinoSearch" type="search" placeholder="Search Games">
           </section>
 
+          <!-- 9. Category Stats -->
           <section class="casino-category-stats">
-            <div>
-              <span>Originals</span>
-              <strong id="catOriginals">0</strong>
-            </div>
-            <div>
-              <span>Arcade</span>
-              <strong id="catArcade">0</strong>
-            </div>
-            <div>
-              <span>Cards</span>
-              <strong id="catCards">0</strong>
-            </div>
-            <div>
-              <span>Slots</span>
-              <strong id="catSlots">0</strong>
-            </div>
-            <div>
-              <span>Roulette</span>
-              <strong id="catRoulette">0</strong>
-            </div>
+            <div><span>Originals</span><strong id="catOriginals">0</strong></div>
+            <div><span>Arcade</span><strong id="catArcade">0</strong></div>
+            <div><span>Cards</span><strong id="catCards">0</strong></div>
+            <div><span>Slots</span><strong id="catSlots">0</strong></div>
+            <div><span>Roulette</span><strong id="catRoulette">0</strong></div>
           </section>
 
+          <!-- 10. Filter Buttons -->
           <div class="casino-filter">
             <button class="casino-filter-btn active" data-tab="all">All</button>
             <button class="casino-filter-btn" data-tab="originals">Originals</button>
@@ -350,8 +340,10 @@
             <button class="casino-filter-btn" data-tab="roulette">Roulette</button>
           </div>
 
+          <!-- 11. Games Grid -->
           <div class="casino-games-grid" id="casinoGamesGrid"></div>
 
+          <!-- 12. Tournaments -->
           <section class="casino-tournaments">
             <div class="casino-section-head">
               <h3>Tournaments</h3>
@@ -361,6 +353,7 @@
             <div id="casinoTournamentList"></div>
           </section>
 
+          <!-- 13. Live Winners -->
           <section class="casino-live-winners">
             <div class="casino-section-head">
               <h3>Live Winners</h3>
@@ -369,6 +362,7 @@
             <div id="casinoLiveWinners"></div>
           </section>
 
+          <!-- 14. Rain & Tips -->
           <section class="casino-rain">
             <div class="casino-section-head">
               <h3>Rain &amp; Tips</h3>
@@ -380,6 +374,7 @@
             </div>
           </section>
 
+          <!-- 15. Leaderboard -->
           <section class="casino-leaderboard">
             <div class="casino-section-head">
               <h3>Leaderboard</h3>
@@ -389,6 +384,7 @@
             <div id="casinoLeaderboard"></div>
           </section>
 
+          <!-- 16. Big Wins -->
           <section class="casino-bigwins">
             <div class="casino-section-head">
               <h3>Big Wins</h3>
@@ -397,10 +393,16 @@
             <div id="bigWinsTrack"></div>
           </section>
 
+          <!-- 17. Game View -->
+          <section id="casinoGameView" class="hidden">
+            <div id="casinoGameContainer"></div>
+          </section>
+
         </div>
       </section>
     </main>
 
+    <!-- Mobile Navigation -->
     <nav class="mobile-nav" aria-label="Primary navigation">
       <a class="nav-btn" href="/index.html" data-view="wallet">
         <img class="sidebar-icon" src="/assets/icons/wallet.svg" width="22" height="22" alt="" aria-hidden="true">
@@ -424,8 +426,7 @@
       </a>
     </nav>
 
-    
-
+    <!-- Footer -->
     <footer class="legal-footer">
       <div class="footer-socials">
         <a href="/terms.html">Terms</a>
@@ -437,10 +438,12 @@
 
   </div>
 
+  <!-- Audio Elements -->
   <audio id="snd-click" src="/assets/sounds/click.mp3" preload="auto"></audio>
   <audio id="snd-success" src="/assets/sounds/success.mp3" preload="auto"></audio>
   <audio id="snd-notification" src="/assets/sounds/notification.mp3" preload="auto"></audio>
 
+  <!-- Scripts -->
   <script src="/vendor/pixi.js"></script>
   <script src="/vendor/gsap.min.js"></script>
   <script src="/vendor/howler.min.js"></script>
