@@ -1,5 +1,5 @@
 /* =========================================================
-   BLOXIO TOURNAMENT ENGINE — V3 (Refactored & Enhanced)
+   BLOXIO TOURNAMENT ENGINE — V4 (Refactored & Enhanced)
    File: public/bx/tournament.js
    BX + XBC
 ========================================================= */
@@ -29,7 +29,7 @@ window.BXTournament = (function () {
 
   function uuid() {
     try {
-      if (crypto && typeof crypto.randomUUID === "function") {
+      if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
         return crypto.randomUUID();
       }
     } catch (_) {}
@@ -97,12 +97,17 @@ window.BXTournament = (function () {
 
     emit();
 
+    // Notify via socket
     if (window.BXSocket) {
       BXSocket.emit("tournament:create", tournament);
     }
 
-    if (window.BXChat) {
-      BXChat.systemMessage?.(`${tournament.name} started`, "global", "TOURNAMENT");
+    // Notify via notifications
+    if (window.BXNotifications) {
+      window.BXNotifications.success(
+        "Tournament Started",
+        `${tournament.name} has started`
+      );
     }
 
     return tournament;
@@ -119,6 +124,13 @@ window.BXTournament = (function () {
 
     if (window.BXSocket) {
       BXSocket.emit("tournament:join", { id, user });
+    }
+
+    if (window.BXNotifications) {
+      window.BXNotifications.info(
+        "Tournament Joined",
+        `${user} joined ${tournament.name}`
+      );
     }
 
     return true;
@@ -157,11 +169,10 @@ window.BXTournament = (function () {
       BXSocket.emit("tournament:end", { id, winner: tournament.winner });
     }
 
-    if (window.BXChat && tournament.winner) {
-      BXChat.systemMessage?.(
-        `${tournament.winner.user} won ${tournament.prize} ${tournament.coin}`,
-        "global",
-        "TOURNAMENT"
+    if (window.BXNotifications && tournament.winner) {
+      window.BXNotifications.success(
+        "Tournament Ended",
+        `${tournament.winner.user} won ${tournament.prize} ${tournament.coin}`
       );
     }
 
@@ -173,7 +184,7 @@ window.BXTournament = (function () {
   }
 
   /* ========================================================================
-     04. AUTO END TIMER (Optimized)
+     04. AUTO END TIMER
   ======================================================================== */
 
   let timerId = null;
@@ -289,18 +300,61 @@ window.BXTournament = (function () {
   }
 
   /* ========================================================================
-     09. INITIALIZATION
+     09. MOCK DATA (Development Only)
+  ======================================================================== */
+
+  let mockInterval = null;
+
+  function startMock() {
+    if (window.BXSocket) return;
+    if (mockInterval) clearInterval(mockInterval);
+
+    // Create a sample tournament if none exist
+    if (tournaments.length === 0) {
+      create({
+        name: "Weekly Casino Championship",
+        type: "casino",
+        coin: "BX",
+        prize: 5000,
+        maxPlayers: 100,
+        duration: 86400 * 7
+      });
+    }
+
+    // Periodically add mock players
+    mockInterval = setInterval(() => {
+      const activeTournaments = tournaments.filter(t => t.status === "active");
+      if (activeTournaments.length === 0) return;
+
+      const tournament = activeTournaments[Math.floor(Math.random() * activeTournaments.length)];
+      const user = `player${Math.floor(Math.random() * 9999)}`;
+
+      join(tournament.id, user);
+      addScore(tournament.id, user, Math.floor(Math.random() * 1000));
+    }, 10000); // Every 10 seconds
+  }
+
+  function stopMock() {
+    if (mockInterval) {
+      clearInterval(mockInterval);
+      mockInterval = null;
+    }
+  }
+
+  /* ========================================================================
+     10. INITIALIZATION
   ======================================================================== */
 
   function init() {
     bindSocket();
     scheduleTimer();
+    startMock();
     emit();
-    console.log("🏆 BLOXIO TOURNAMENT READY");
+    console.log("🏆 BLOXIO TOURNAMENT V4 READY");
   }
 
   /* ========================================================================
-     10. EXPORTS
+     11. EXPORTS
   ======================================================================== */
 
   return {
@@ -311,12 +365,13 @@ window.BXTournament = (function () {
     finish,
     find,
     subscribe,
-    getState
+    getState,
+    stopMock
   };
 })();
 
 /* ========================================================================
-   11. AUTO INIT
+   12. AUTO INIT
    ======================================================================== */
 
 if (document.readyState === "loading") {
