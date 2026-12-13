@@ -1,11 +1,16 @@
 /* =========================================================
-   BLOXIO MARKET ENGINE V11.0 (Refactored & Enhanced)
+   BLOXIO MARKET ENGINE V12.0
    public/bx/market.js
+   - Full Chart integration (BXChart lifecycle)
+   - Real Order Book (live + demo fallback + sync)
+   - AbortController for race-free fetches
+   - Optimized WS handling
+   - Resilient reconnect + visibility handling
 ========================================================= */
 "use strict";
 
 (() => {
-  /* ========== Icon adapter ========== */
+  /* ========== Icon adapter (unchanged) ========== */
   const BLOXIO_ICON = (() => {
     const get = (kind, code, options) => {
       const api = window.BLOXIO_ICONS;
@@ -24,104 +29,90 @@
     });
   })();
 
-  /* ========== Constants ========== */
+  /* ========== Constants (unchanged pairs) ========== */
   const BLOXIO_MARKET_PAIRS = Object.freeze((() => {
     const pairs = [];
     const add = (base, quote, group, name, icon, extra = {}) => {
       if (!base || !quote || base === quote) return;
       pairs.push({ base, quote, group, name, icon, ...extra });
     };
-    const coinIcon = (symbol) => `/assets/images/coins/${symbol.toLowerCase()}.png`;
-    const companyIcon = (symbol) => `/assets/images/companies/${symbol.toLowerCase()}.png`;
-    const metalIcon = (symbol) => `/assets/images/commodities/${({
-      XAU: "gold", XAG: "silver", XPT: "platinum", XPD: "palladium"
-    })[symbol] || symbol.toLowerCase()}.png`;
+    const coinIcon = (s) => `/assets/images/coins/${s.toLowerCase()}.png`;
+    const companyIcon = (s) => `/assets/images/companies/${s.toLowerCase()}.png`;
+    const metalIcon = (s) => `/assets/images/commodities/${({ XAU:"gold",XAG:"silver",XPT:"platinum",XPD:"palladium" })[s]||s.toLowerCase()}.png`;
 
-    add("BX", "USDT", "core", "Bloxio", coinIcon("BX"));
-    add("EUBX", "USDT", "core", "Bloxio Euro", coinIcon("EUBX"));
-    add("USDC", "EUBX", "core", "USD Coin", coinIcon("USDC"));
+    add("BX","USDT","core","Bloxio",coinIcon("BX"));
+    add("EUBX","USDT","core","Bloxio Euro",coinIcon("EUBX"));
+    add("USDC","EUBX","core","USD Coin",coinIcon("USDC"));
 
     const crypto = [
-      ["BTC", "Bitcoin"], ["ETH", "Ethereum"], ["BNB", "BNB"], ["XRP", "XRP"],
-      ["ADA", "Cardano"], ["AVAX", "Avalanche"], ["DOT", "Polkadot"], ["LINK", "Chainlink"],
-      ["LTC", "Litecoin"], ["BCH", "Bitcoin Cash"], ["TON", "Toncoin"], ["DOGE", "Dogecoin"],
-      ["UNI", "Uniswap"], ["AAVE", "Aave"], ["MKR", "Maker"], ["TRX", "TRON"]
+      ["BTC","Bitcoin"],["ETH","Ethereum"],["BNB","BNB"],["XRP","XRP"],
+      ["ADA","Cardano"],["AVAX","Avalanche"],["DOT","Polkadot"],["LINK","Chainlink"],
+      ["LTC","Litecoin"],["BCH","Bitcoin Cash"],["TON","Toncoin"],["DOGE","Dogecoin"],
+      ["UNI","Uniswap"],["AAVE","Aave"],["MKR","Maker"],["TRX","TRON"]
     ];
-    for (const [symbol, name] of crypto) {
-      const icon = coinIcon(symbol);
-      const quotes = symbol === "BNB" ? ["BX", "EUBX"] : ["USDT", "USDC", "SOL", "BX", "EUBX"];
-      for (const quote of quotes) add(symbol, quote, "crypto", name, icon);
+    for (const [s,n] of crypto) {
+      const icon = coinIcon(s);
+      const quotes = s === "BNB" ? ["BX","EUBX"] : ["USDT","USDC","SOL","BX","EUBX"];
+      for (const q of quotes) add(s,q,"crypto",n,icon);
     }
-
     const platformAssets = [
-      ...crypto.map(([symbol]) => symbol),
-      "STR", "USDT", "USDC", "TUSD", "DAI", "SOL", "PI", "ZEC", "DASH", "XMR",
-      "ATOM", "ARB", "APT", "FIL", "HBAR", "ICP", "NEAR", "NEO", "OP", "POL", "SUI",
-      "VET", "ETC", "XLM", "ALGO", "XTZ", "FLOW", "WAVES", "KCS", "CAKE", "SNX",
-      "1INCH", "YFI", "KSM", "CHZ", "APE", "PEPE", "SHIB", "BONK", "BAT", "ENJ",
-      "INJ", "MASK", "GMX", "ICX", "QTUM", "HT", "BGB"
+      ...crypto.map(([s])=>s), "STR","USDT","USDC","TUSD","DAI","SOL","PI","ZEC","DASH","XMR",
+      "ATOM","ARB","APT","FIL","HBAR","ICP","NEAR","NEO","OP","POL","SUI","VET","ETC","XLM",
+      "ALGO","XTZ","FLOW","WAVES","KCS","CAKE","SNX","1INCH","YFI","KSM","CHZ","APE","PEPE",
+      "SHIB","BONK","BAT","ENJ","INJ","MASK","GMX","ICX","QTUM","HT","BGB"
     ];
-    for (const symbol of [...new Set(platformAssets)].filter(x => !["BX", "EUBX", "XBC"].includes(x))) {
-      const icon = coinIcon(symbol);
-      add(symbol, "BX", "crypto", symbol, icon);
-      add(symbol, "EUBX", "crypto", symbol, icon);
+    for (const s of [...new Set(platformAssets)].filter(x=>!["BX","EUBX","XBC"].includes(x))) {
+      const icon = coinIcon(s);
+      add(s,"BX","crypto",s,icon);
+      add(s,"EUBX","crypto",s,icon);
     }
-
     const companies = [
-      ["AMZN", "Amazon"], ["AAPL", "Apple"], ["BABA", "Alibaba"], ["COIN", "Coinbase"],
-      ["GOOGL", "Google"], ["INTC", "Intel"], ["META", "Meta"], ["MSFT", "Microsoft"],
-      ["NFLX", "Netflix"], ["NVDA", "Nvidia"], ["PLTR", "Palantir"], ["TSLA", "Tesla"]
+      ["AMZN","Amazon"],["AAPL","Apple"],["BABA","Alibaba"],["COIN","Coinbase"],
+      ["GOOGL","Google"],["INTC","Intel"],["META","Meta"],["MSFT","Microsoft"],
+      ["NFLX","Netflix"],["NVDA","Nvidia"],["PLTR","Palantir"],["TSLA","Tesla"]
     ];
-    for (const [symbol, name] of companies) {
-      const icon = companyIcon(symbol);
-      add(symbol, "BX", "companies", name, icon);
-      add(symbol, "EUBX", "companies", name, icon);
+    for (const [s,n] of companies) {
+      const icon = companyIcon(s);
+      add(s,"BX","companies",n,icon);
+      add(s,"EUBX","companies",n,icon);
     }
-
     const commodities = [
-      ["XAU", "Gold"], ["XAG", "Silver"], ["XPT", "Platinum"], ["XPD", "Palladium"],
-      ["COPPER", "Copper"], ["OIL", "Crude Oil"], ["BRENT", "Brent Oil"], ["NG", "Natural Gas"],
-      ["RHODIUM", "Rhodium"], ["IRIDIUM", "Iridium"]
+      ["XAU","Gold"],["XAG","Silver"],["XPT","Platinum"],["XPD","Palladium"],
+      ["COPPER","Copper"],["OIL","Crude Oil"],["BRENT","Brent Oil"],["NG","Natural Gas"],
+      ["RHODIUM","Rhodium"],["IRIDIUM","Iridium"]
     ];
-    for (const [symbol, name] of commodities) {
-      const icon = metalIcon(symbol);
-      add(symbol, "BX", "commodities", name, icon);
-      add(symbol, "EUBX", "commodities", name, icon);
+    for (const [s,n] of commodities) {
+      const icon = metalIcon(s);
+      add(s,"BX","commodities",n,icon);
+      add(s,"EUBX","commodities",n,icon);
     }
-
     const fanTokens = [
-      ["PSG", "Paris Saint-Germain", "psg.png"], ["BAR", "Barcelona", "bar.png"],
-      ["JUV", "Juventus", "juv.png"], ["CITY", "Manchester City", "city.png"],
-      ["AFC", "Arsenal", "afc.png"], ["ACM", "AC Milan", "acm.jpg"],
-      ["INTER", "Inter Milan", "inter.jpg"], ["ATM", "Atletico Madrid", "atm.png"],
-      ["ASR", "AS Roma", "asr.jpg"], ["GAL", "Galatasaray", "gal.jpg"],
-      ["TRA", "Trabzonspor", "tra.jpg"], ["LAZIO", "Lazio", "lazio.png"]
+      ["PSG","Paris Saint-Germain","psg.png"],["BAR","Barcelona","bar.png"],
+      ["JUV","Juventus","juv.png"],["CITY","Manchester City","city.png"],
+      ["AFC","Arsenal","afc.png"],["ACM","AC Milan","acm.jpg"],
+      ["INTER","Inter Milan","inter.jpg"],["ATM","Atletico Madrid","atm.png"],
+      ["ASR","AS Roma","asr.jpg"],["GAL","Galatasaray","gal.jpg"],
+      ["TRA","Trabzonspor","tra.jpg"],["LAZIO","Lazio","lazio.png"]
     ];
-    for (const [symbol, name, file] of fanTokens) {
-      const icon = `/assets/images/fan-tokens/${file}`;
-      for (const quote of ["BX", "EUBX", "USDT", "USDC"]) add(symbol, quote, "fan-tokens", name, icon);
+    for (const [s,n,f] of fanTokens) {
+      const icon = `/assets/images/fan-tokens/${f}`;
+      for (const q of ["BX","EUBX","USDT","USDC"]) add(s,q,"fan-tokens",n,icon);
     }
-
-    return [...new Map(pairs.map(pair => [`${pair.base}_${pair.quote}`, pair])).values()];
+    return [...new Map(pairs.map(p=>[`${p.base}_${p.quote}`,p])).values()];
   })();
 
-  /* ========== Helpers ========== */
+  /* ========== Helpers (unchanged) ========== */
   const byId = (id) => document.getElementById(id);
-  const number = (value) => { const n = Number(value); return Number.isFinite(n) ? n : 0; };
-  const format = (value, digits = 8) =>
-    number(value).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: digits });
-  const escapeHTML = (value) =>
-    String(value ?? "").replace(/[&<>"']/g, (char) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
-    })[char]);
-
-  const safeUrl = (value, fallback = "") => {
-    const raw = String(value || "").trim();
-    if (!raw) return fallback;
+  const number = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const format = (v, d=8) => number(v).toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:d});
+  const escapeHTML = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"})[c]);
+  const safeUrl = (v, fb="") => {
+    const raw = String(v || "").trim();
+    if (!raw) return fb;
     if (/^(?:https?:)?\/\//i.test(raw)) return raw;
     if (raw.startsWith("/")) return raw;
     if (/^data:image\//i.test(raw)) return raw;
-    return fallback;
+    return fb;
   };
 
   const CONFIG = {
@@ -129,22 +120,21 @@
     displayPair: "BX/USDT",
     referencePrice: 45,
     endpoints: {
-      price: "/market/price",
-      prices: "/market/prices",
-      orderbook: "/market/orderbook",
-      trades: "/market/trades",
-      candles: "/market/candles",
-      stats: "/market/stats",
-      limitOrder: "/market/order",
-      marketOrder: "/market/market",
+      price: "/market/price", prices: "/market/prices",
+      orderbook: "/market/orderbook", trades: "/market/trades",
+      candles: "/market/candles", stats: "/market/stats",
+      limitOrder: "/market/order", marketOrder: "/market/market",
       cancel: "/market/cancel"
     },
     refreshInterval: 5000,
     historyLimit: 50,
-    depthLimit: 10,
+    depthLimit: 12,          // ← زيادة عمق order book
     tickerTTL: 30000,
     tickerBatchSize: 12,
-    timeframes: ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"]
+    requestTimeout: 12000,    // ← مهلة الطلب
+    candlesLimit: 300,
+    demoDepth: 12,            // ← عمق DEMO
+    timeframes: ["1m","5m","15m","1h","4h","1d","1w","1M"]
   };
 
   /* ========== State ========== */
@@ -156,12 +146,10 @@
 
     pair: CONFIG.pair,
     displayPair: CONFIG.displayPair,
-
     price: 0,
     referencePrice: CONFIG.referencePrice,
     prevPrice: 0,
     fixedReference: false,
-
     volume: 0,
     change: 0,
     spread: 0,
@@ -187,7 +175,12 @@
     marketMode: "spot",
     marketCategory: "crypto",
 
-    /* ========== Initialization ========== */
+    // ← V12: Abort & chart lifecycle
+    inflight: new Map(),
+    chartReady: false,
+    chartFallback: false,
+
+    /* ========== Init ========== */
     init() {
       if (this.initialized) { this.refresh(); return true; }
       this.initialized = true;
@@ -219,21 +212,71 @@
       this.refreshTrades();
       this.loadCandles();
 
+      this.initChart();          // ← V12
       this.subscribeWS();
       this.startHeartbeat();
 
-      // Initialize chart if container exists
-      if (byId("marketChart") && window.BXChart) {
-        window.BXChart.init({
-          container: "marketChart",
-          pair: this.pair,
-          timeframe: this.timeframe,
-          theme: "dark",
-        });
-      }
-
-      console.log("[BLOXIO MARKET] V11.0 READY");
+      console.log("[BLOXIO MARKET] V12.0 READY");
       return true;
+    },
+
+    /* ========== Chart lifecycle (NEW in V12) ========== */
+    initChart() {
+      const container = byId("marketChart");
+      if (!container) { this.chartFallback = true; return; }
+
+      const tryInit = () => {
+        if (!window.BXChart) return false;
+        try {
+          window.BXChart.init({
+            container: "marketChart",
+            pair: this.pair,
+            timeframe: this.timeframe,
+            theme: "dark",
+            onReady: () => { this.chartReady = true; this._pushChartData(); }
+          });
+          // fallback: some versions don't call onReady
+          setTimeout(() => { this.chartReady = true; this._pushChartData(); }, 400);
+          return true;
+        } catch (err) {
+          console.warn("[MARKET] Chart init failed", err);
+          return false;
+        }
+      };
+
+      if (!tryInit()) {
+        // wait for BXChart to load (up to 6s)
+        let tries = 0;
+        const timer = setInterval(() => {
+          tries++;
+          if (tryInit() || tries > 30) {
+            clearInterval(timer);
+            if (tries > 30) {
+              this.chartFallback = true;
+              this._renderChartFallback();
+              this.notify("Chart engine unavailable — data still live", "warning");
+            }
+          }
+        }, 200);
+      }
+    },
+
+    _pushChartData() {
+      if (!window.BXChart || !this.candles.length) return;
+      try {
+        window.BXChart.setData?.(this.candles);
+        window.BXChart.setPair?.(this.pair);
+        window.BXChart.setTimeframe?.(this.timeframe);
+        window.BXChart.resize?.();
+      } catch (e) { console.warn("[MARKET] chart push", e); }
+    },
+
+    _renderChartFallback() {
+      const el = byId("marketChart");
+      if (!el) return;
+      el.innerHTML = `<div class="chart-fallback" style="display:flex;align-items:center;justify-content:center;height:100%;color:#888;font-size:14px">
+        Chart engine unavailable — live data continues
+      </div>`;
     },
 
     /* ========== Pair Management ========== */
@@ -242,41 +285,40 @@
       try { stored = localStorage.getItem("bloxio:selectedMarketPair"); } catch (_) {}
       if (!stored) return;
       const normalized = this.normalizePair(stored);
-      const exists = BLOXIO_MARKET_PAIRS.some(p => `${p.base}_${p.quote}` === normalized);
-      if (exists) {
+      if (BLOXIO_MARKET_PAIRS.some(p => `${p.base}_${p.quote}` === normalized)) {
         this.pair = normalized;
-        this.displayPair = normalized.replace("_", "/");
+        this.displayPair = normalized.replace("_","/");
       }
     },
 
     normalizePair(pair) {
       const raw = String(pair || CONFIG.displayPair).toUpperCase().trim();
-      const withUnderscore = raw.replace("/", "_");
-      if (withUnderscore.includes("_")) {
-        const [base, quote] = withUnderscore.split("_");
-        const match = BLOXIO_MARKET_PAIRS.find(p => p.base === base && p.quote === quote);
-        if (match) return `${match.base}_${match.quote}`;
-        return withUnderscore;
+      const withU = raw.replace("/","_");
+      if (withU.includes("_")) {
+        const [b,q] = withU.split("_");
+        const m = BLOXIO_MARKET_PAIRS.find(p => p.base===b && p.quote===q);
+        return m ? `${m.base}_${m.quote}` : withU;
       }
-      const sorted = [...BLOXIO_MARKET_PAIRS].sort((a, b) => b.base.length - a.base.length);
-      for (const p of sorted) {
-        if (raw === `${p.base}${p.quote}`) return `${p.base}_${p.quote}`;
-      }
-      return withUnderscore;
+      const sorted = [...BLOXIO_MARKET_PAIRS].sort((a,b)=>b.base.length-a.base.length);
+      for (const p of sorted) if (raw === `${p.base}${p.quote}`) return `${p.base}_${p.quote}`;
+      return withU;
     },
 
     connectPair(pair) {
       const normalized = this.normalizePair(pair);
-      const exists = BLOXIO_MARKET_PAIRS.some(p => `${p.base}_${p.quote}` === normalized);
-      if (!exists) { this.notify(`Unknown market pair: ${pair}`, "error"); return; }
+      if (!BLOXIO_MARKET_PAIRS.some(p => `${p.base}_${p.quote}` === normalized)) {
+        this.notify(`Unknown market pair: ${pair}`, "error"); return;
+      }
       if (normalized === this.pair) { this.refresh(); return; }
 
+      // abort all in-flight
+      this._abortAll();
+
       this.pair = normalized;
-      this.displayPair = normalized.replace("_", "/");
+      this.displayPair = normalized.replace("_","/");
       this.fixedReference = false;
       try { localStorage.setItem("bloxio:selectedMarketPair", this.displayPair); } catch {}
 
-      // Update chart
       window.BXChart?.setPair?.(this.pair);
 
       this.generation++;
@@ -301,7 +343,6 @@
       });
 
       this.dispatch("bloxio:market-pair-changed", { pair: this.pair, displayPair: this.displayPair });
-
       this.refresh();
       this.refreshTrades();
       this.loadCandles();
@@ -309,8 +350,8 @@
 
     updatePairUI() {
       if (byId("marketPair")) byId("marketPair").textContent = this.displayPair;
-      document.querySelectorAll(".market-asset").forEach(button => {
-        button.classList.toggle("active", this.normalizePair(button.dataset.pair) === this.pair);
+      document.querySelectorAll(".market-asset").forEach(b => {
+        b.classList.toggle("active", this.normalizePair(b.dataset.pair) === this.pair);
       });
       const [base, quote] = this.displayPair.split("/");
       if (byId("bxBaseSymbol")) byId("bxBaseSymbol").textContent = base || "BX";
@@ -329,12 +370,11 @@
       this.refreshActionButton();
     },
 
-    /* ========== Asset Icons ========== */
-    assetIconPath(symbol, group = "") {
+    assetIconPath(symbol, group="") {
       const code = String(symbol || "").toUpperCase();
       const pair = BLOXIO_MARKET_PAIRS.find(item => item.base === code);
       if (pair?.icon) return pair.icon;
-      const aliases = { XAU: "gold", XAG: "silver", XPT: "platinum", XPD: "palladium" };
+      const aliases = { XAU:"gold",XAG:"silver",XPT:"platinum",XPD:"palladium" };
       const key = aliases[code] || code.toLowerCase();
       const folder = group === "commodities" ? "commodities" : "coins";
       if (window.BLOXIO_ICONS) {
@@ -347,64 +387,57 @@
 
     assetMarkup(symbol, name, icon) {
       const src = safeUrl(icon || this.assetIconPath(symbol));
-      const safeSymbol = escapeHTML(symbol);
-      return `<span class="bx-token-icon"><img src="${src}" alt="${safeSymbol}" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${safeSymbol.slice(0,3)}</span></span>`;
+      const safe = escapeHTML(symbol);
+      return `<span class="bx-token-icon"><img src="${src}" alt="${safe}" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${safe.slice(0,3)}</span></span>`;
     },
 
     /* ========== Rendering ========== */
     renderBloxioPairs() {
       const pairs = byId("marketPairAssets");
       if (!pairs) return;
-
       const activeCategory = this.marketCategory;
       const all = BLOXIO_MARKET_PAIRS.filter(pair =>
         pair.group === activeCategory ||
         (activeCategory === "crypto" && (pair.group === "core" || pair.group === "crypto"))
       );
       const quoteFilter = byId("bxMarketQuote")?.value || "ALL";
-      const visible = all.filter(pair => quoteFilter === "ALL" || pair.quote === quoteFilter);
+      const visible = all.filter(p => quoteFilter === "ALL" || p.quote === quoteFilter);
       const query = (byId("marketSearch")?.value || "").trim().toLowerCase();
-      const filtered = visible.filter(pair => `${pair.base}${pair.quote} ${pair.name}`.toLowerCase().includes(query));
+      const filtered = visible.filter(p => `${p.base}${p.quote} ${p.name}`.toLowerCase().includes(query));
 
       pairs.innerHTML = filtered.map(pair => {
-        const pairKey = `${pair.base}_${pair.quote}`;
-        const selected = this.pair === pairKey;
-        const cached = this.pairTickerCache[pairKey] || {};
+        const key = `${pair.base}_${pair.quote}`;
+        const selected = this.pair === key;
+        const cached = this.pairTickerCache[key] || {};
         const shownPrice = cached.price > 0 ? format(cached.price, 8) : "—";
-        const changeValue = Number.isFinite(cached.change) ? cached.change : null;
-        const shownChange = changeValue === null ? "—" : `${changeValue > 0 ? "+" : ""}${changeValue.toFixed(2)}%`;
-        const changeClass = changeValue === null ? "is-neutral" : changeValue > 0 ? "is-positive" : changeValue < 0 ? "is-negative" : "is-neutral";
+        const cv = Number.isFinite(cached.change) ? cached.change : null;
+        const shownChange = cv === null ? "—" : `${cv > 0 ? "+" : ""}${cv.toFixed(2)}%`;
+        const changeClass = cv === null ? "is-neutral" : cv > 0 ? "is-positive" : cv < 0 ? "is-negative" : "is-neutral";
         const shownVolume = cached.volume > 0 ? this.formatMarketVolume(cached.volume) : "—";
         const displayName = pair.name && pair.name.toLowerCase() !== pair.base.toLowerCase() ? pair.name : pair.base;
         const displayIcon = pair.icon || this.assetIconPath(pair.base, pair.group);
-        const categoryLabel = ({
-          commodities: "Commodity",
-          "fan-tokens": "Fan Token",
-          companies: "Stock",
-          core: "Crypto",
-          crypto: "Crypto"
-        })[pair.group] || pair.group;
+        const catLabel = ({ commodities:"Commodity","fan-tokens":"Fan Token",companies:"Stock",core:"Crypto",crypto:"Crypto" })[pair.group] || pair.group;
 
-        return `<button type="button" class="market-asset bx-market-asset ${selected ? "active" : ""}" data-pair="${pairKey}" aria-pressed="${selected}">
+        return `<button type="button" class="market-asset bx-market-asset ${selected?"active":""}" data-pair="${key}" aria-pressed="${selected}">
           <span class="bx-market-card-identity">
             ${this.assetMarkup(pair.base, displayName, displayIcon)}
             <span class="bx-token-copy">
               <strong>${escapeHTML(displayName)}</strong>
-              <small>${escapeHTML(pair.base)}/${escapeHTML(pair.quote)} · ${escapeHTML(categoryLabel)}${this.marketMode === "futures" ? " · Perpetual" : ""}</small>
+              <small>${escapeHTML(pair.base)}/${escapeHTML(pair.quote)} · ${escapeHTML(catLabel)}${this.marketMode==="futures"?" · Perpetual":""}</small>
             </span>
           </span>
           <span class="bx-market-card-metrics">
             <span class="bx-market-metric bx-market-price-cell">
               <small>Last Price</small>
-              <strong data-market-last="${pairKey}">${shownPrice}</strong>
+              <strong data-market-last="${key}">${shownPrice}</strong>
             </span>
             <span class="bx-market-metric bx-market-change-cell ${changeClass}">
               <small>24h Change</small>
-              <strong data-market-change="${pairKey}">${shownChange}</strong>
+              <strong data-market-change="${key}">${shownChange}</strong>
             </span>
             <span class="bx-market-metric bx-market-volume-cell">
               <small>Volume</small>
-              <strong data-market-volume="${pairKey}">${shownVolume}</strong>
+              <strong data-market-volume="${key}">${shownVolume}</strong>
             </span>
           </span>
         </button>`;
@@ -417,254 +450,268 @@
 
       const title = byId("marketPairsTitle");
       const count = byId("marketPairsCount");
-      const description = byId("marketCategoryDescription");
-      if (title) { title.textContent = `${this.marketMode === "futures" ? "Futures" : "Spot"} markets`; title.hidden = false; }
-      if (count) { count.textContent = `${filtered.length} pairs`; count.hidden = false; }
-      if (description) {
-        description.textContent = this.marketMode === "futures"
+      const desc = byId("marketCategoryDescription");
+      if (title) { title.textContent = `${this.marketMode==="futures"?"Futures":"Spot"} markets`; title.hidden=false; }
+      if (count) { count.textContent = `${filtered.length} pairs`; count.hidden=false; }
+      if (desc) {
+        desc.textContent = this.marketMode==="futures"
           ? "Perpetual contract market list. Order execution depends on enabled backend support."
-          : ({
-              crypto: "Digital assets and spot trading pairs",
-              "fan-tokens": "12 football club Fan Tokens",
-              companies: "Company markets quoted only in BX and EUBX",
-              commodities: "Precious metals and energy markets, including Rhodium and Iridium"
-            })[this.marketCategory] || "Market listings";
-        description.hidden = false;
+          : ({ crypto:"Digital assets and spot trading pairs","fan-tokens":"12 football club Fan Tokens",companies:"Company markets quoted only in BX and EUBX",commodities:"Precious metals and energy markets, including Rhodium and Iridium" })[this.marketCategory] || "Market listings";
+        desc.hidden = false;
       }
     },
 
     formatMarketVolume(value) {
-      const amount = Number(value);
-      if (!Number.isFinite(amount) || amount <= 0) return "—";
-      return new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 2 }).format(amount);
+      const n = Number(value);
+      if (!Number.isFinite(n) || n <= 0) return "—";
+      return new Intl.NumberFormat(undefined,{notation:"compact",maximumFractionDigits:2}).format(n);
     },
 
     /* ========== Tickers ========== */
-    loadPairTickers(pairs = []) {
+    loadPairTickers(pairs=[]) {
       const now = Date.now();
-      const requested = (Array.isArray(pairs) ? pairs : []).filter(pair => {
-        const key = `${pair.base}_${pair.quote}`;
-        const cached = this.pairTickerCache[key];
-        if (!cached || !cached.loaded) return true;
-        return (now - cached.loadedAt) > CONFIG.tickerTTL;
+      const requested = (Array.isArray(pairs)?pairs:[]).filter(p => {
+        const k = `${p.base}_${p.quote}`;
+        const c = this.pairTickerCache[k];
+        if (!c || !c.loaded) return true;
+        return (now - c.loadedAt) > CONFIG.tickerTTL;
       });
       if (!requested.length) return this.tickerQueue;
-
       this.tickerQueue = this.tickerQueue.then(async () => {
         const batch = await this.tryBatchTickers(requested);
         if (batch) return;
-        for (let i = 0; i < requested.length; i += CONFIG.tickerBatchSize) {
-          const slice = requested.slice(i, i + CONFIG.tickerBatchSize);
-          await Promise.allSettled(slice.map(pair => this.loadOneTicker(pair)));
+        for (let i=0;i<requested.length;i+=CONFIG.tickerBatchSize) {
+          const slice = requested.slice(i,i+CONFIG.tickerBatchSize);
+          await Promise.allSettled(slice.map(p => this.loadOneTicker(p)));
         }
-      }).catch((err) => {
-        console.warn("[MARKET TICKERS]", err);
-      });
+      }).catch(e => console.warn("[MARKET TICKERS]", e));
       return this.tickerQueue;
     },
 
     async tryBatchTickers(pairs) {
       if (typeof window.API?.get !== "function") return false;
       try {
-        const keys = pairs.map(p => `${p.base}_${p.quote}`).join(",");
-        const response = await this.apiGet(CONFIG.endpoints.prices, { pairs: keys });
-        const data = this.unwrap(response, "prices");
+        const keys = pairs.map(p=>`${p.base}_${p.quote}`).join(",");
+        const r = await this.apiGet(CONFIG.endpoints.prices, { pairs: keys }, { signal: this._signal("tickers") });
+        const data = this.unwrap(r,"prices");
         const map = Array.isArray(data)
-          ? Object.fromEntries(data.map(item => [item.pair || item.symbol, item]))
-          : (data && typeof data === "object" ? data : null);
+          ? Object.fromEntries(data.map(it=>[it.pair||it.symbol,it]))
+          : (data && typeof data==="object" ? data : null);
         if (!map) return false;
-        pairs.forEach(pair => {
-          const key = `${pair.base}_${pair.quote}`;
-          const record = map[key];
-          if (record) this.applyTicker(key, record);
+        pairs.forEach(p=>{
+          const k = `${p.base}_${p.quote}`;
+          if (map[k]) this.applyTicker(k, map[k]);
         });
         return true;
-      } catch {
-        return false;
-      }
+      } catch { return false; }
     },
 
     async loadOneTicker(pair) {
-      const key = `${pair.base}_${pair.quote}`;
+      const k = `${pair.base}_${pair.quote}`;
       try {
-        const response = await this.apiGet(CONFIG.endpoints.price, { pair: key });
-        const data = this.unwrap(response, "price");
-        const record = data && typeof data === "object" ? data : { price: data };
-        this.applyTicker(key, record);
+        const r = await this.apiGet(CONFIG.endpoints.price, { pair: k }, { signal: this._signal("tickers") });
+        const data = this.unwrap(r,"price");
+        const rec = data && typeof data==="object" ? data : { price: data };
+        this.applyTicker(k, rec);
       } catch {
-        this.pairTickerCache[key] = {
-          price: 0, change: NaN, volume: 0, loaded: true, loadedAt: Date.now()
-        };
+        this.pairTickerCache[k] = { price:0, change:NaN, volume:0, loaded:true, loadedAt:Date.now() };
       }
     },
 
     applyTicker(key, record) {
       if (!record) return;
       const price = number(record.price ?? record.last ?? record.lastPrice);
-      const rawChange = record.change24h ?? record.change_percent ?? record.change ?? record.priceChangePercent;
-      const rawVolume = record.volume24h ?? record.quoteVolume24h ?? record.quote_volume ?? record.volume ?? record.baseVolume;
-      const changeValue = rawChange == null || rawChange === "" ? NaN : Number(rawChange);
-      const volumeValue = rawVolume == null || rawVolume === "" ? NaN : Number(rawVolume);
-
+      const rawC = record.change24h ?? record.change_percent ?? record.change ?? record.priceChangePercent;
+      const rawV = record.volume24h ?? record.quoteVolume24h ?? record.quote_volume ?? record.volume ?? record.baseVolume;
+      const cv = rawC == null || rawC === "" ? NaN : Number(rawC);
+      const vv = rawV == null || rawV === "" ? NaN : Number(rawV);
       this.pairTickerCache[key] = {
         price: price > 0 ? price : 0,
-        change: Number.isFinite(changeValue) ? changeValue : NaN,
-        volume: Number.isFinite(volumeValue) && volumeValue > 0 ? volumeValue : 0,
-        loaded: true,
-        loadedAt: Date.now()
+        change: Number.isFinite(cv) ? cv : NaN,
+        volume: Number.isFinite(vv) && vv > 0 ? vv : 0,
+        loaded: true, loadedAt: Date.now()
       };
-
       const sel = (attr) => {
         try { return document.querySelector(`[${attr}="${CSS.escape(key)}"]`); }
         catch { return document.querySelector(`[${attr}="${key}"]`); }
       };
-      const priceNode = sel("data-market-last");
-      const changeNode = sel("data-market-change");
-      const volumeNode = sel("data-market-volume");
-      if (priceNode) priceNode.textContent = price > 0 ? format(price, 8) : "—";
-      if (changeNode) {
-        changeNode.textContent = Number.isFinite(changeValue)
-          ? `${changeValue > 0 ? "+" : ""}${changeValue.toFixed(2)}%`
-          : "—";
-        changeNode.parentElement?.classList.toggle("is-positive", Number.isFinite(changeValue) && changeValue > 0);
-        changeNode.parentElement?.classList.toggle("is-negative", Number.isFinite(changeValue) && changeValue < 0);
-        changeNode.parentElement?.classList.toggle("is-neutral", !Number.isFinite(changeValue) || changeValue === 0);
+      const pNode = sel("data-market-last");
+      const cNode = sel("data-market-change");
+      const vNode = sel("data-market-volume");
+      if (pNode) pNode.textContent = price > 0 ? format(price,8) : "—";
+      if (cNode) {
+        cNode.textContent = Number.isFinite(cv) ? `${cv>0?"+":""}${cv.toFixed(2)}%` : "—";
+        cNode.parentElement?.classList.toggle("is-positive", Number.isFinite(cv) && cv > 0);
+        cNode.parentElement?.classList.toggle("is-negative", Number.isFinite(cv) && cv < 0);
+        cNode.parentElement?.classList.toggle("is-neutral", !Number.isFinite(cv) || cv === 0);
       }
-      if (volumeNode) volumeNode.textContent = Number.isFinite(volumeValue) && volumeValue > 0
-        ? this.formatMarketVolume(volumeValue)
-        : "—";
+      if (vNode) vNode.textContent = Number.isFinite(vv) && vv > 0 ? this.formatMarketVolume(vv) : "—";
     },
 
-    /* ========== Data Fetching ========== */
-    async apiGet(endpoint, params = {}) {
+    /* ========== Abort helpers (NEW) ========== */
+    _signal(key) {
+      this._abort(key);
+      const ctrl = new AbortController();
+      this.inflight.set(key, ctrl);
+      // auto-timeout
+      setTimeout(() => { try { ctrl.abort(); } catch {} }, CONFIG.requestTimeout);
+      return ctrl.signal;
+    },
+    _abort(key) {
+      const ctrl = this.inflight.get(key);
+      if (ctrl) { try { ctrl.abort(); } catch {} this.inflight.delete(key); }
+    },
+    _abortAll() {
+      this.inflight.forEach(c => { try { c.abort(); } catch {} });
+      this.inflight.clear();
+    },
+
+    /* ========== Fetch ========== */
+    async apiGet(endpoint, params={}, opts={}) {
       if (!window.API?.get) throw new Error("API_UNAVAILABLE");
-      const query = new URLSearchParams();
-      Object.entries(params).forEach(([key, value]) => {
-        if (value !== undefined && value !== null) query.set(key, String(value));
+      const q = new URLSearchParams();
+      Object.entries(params).forEach(([k,v]) => { if (v!=null) q.set(k,String(v)); });
+      const url = endpoint + (q.toString() ? "?" + q.toString() : "");
+      const res = await window.API.get(url, {
+        auth: false, cache: false,
+        signal: opts.signal
       });
-      const url = endpoint + (query.toString() ? "?" + query.toString() : "");
-      const response = await window.API.get(url, { auth: false, cache: false });
-      return this.unwrapResponse(response);
+      return this.unwrapResponse(res);
     },
 
     async apiPost(endpoint, body) {
       if (!window.API?.post) throw new Error("API_UNAVAILABLE");
-      const response = await window.API.post(endpoint, body, { auth: true, cache: false });
-      return this.unwrapResponse(response);
+      const res = await window.API.post(endpoint, body, { auth:true, cache:false });
+      return this.unwrapResponse(res);
     },
 
-    unwrapResponse(response) {
-      if (!response || typeof response !== "object") throw new Error("INVALID_SERVER_RESPONSE");
-      if (response.error) {
-        const message = typeof response.error === "string" ? response.error : response.error.message;
-        throw new Error(message || "REQUEST_FAILED");
+    unwrapResponse(res) {
+      if (!res || typeof res !== "object") throw new Error("INVALID_SERVER_RESPONSE");
+      if (res.error) {
+        const m = typeof res.error === "string" ? res.error : res.error.message;
+        throw new Error(m || "REQUEST_FAILED");
       }
-      if (response.success === false) throw new Error(response.message || "REQUEST_FAILED");
-      return response;
+      if (res.success === false) throw new Error(res.message || "REQUEST_FAILED");
+      return res;
     },
 
-    unwrap(response, key) {
-      let data = response;
-      if (data?.data !== undefined) data = data.data;
-      if (key && data && data[key] !== undefined) return data[key];
-      return data;
+    unwrap(res, key) {
+      let d = res;
+      if (d?.data !== undefined) d = d.data;
+      if (key && d && d[key] !== undefined) return d[key];
+      return d;
     },
 
+    /* ========== Refresh ========== */
     async refresh() {
       if (this.destroyed || this.loading) return;
       this.loading = true;
-      const generation = this.generation;
+      const gen = this.generation;
 
-      const tasks = this.fixedReference
-        ? [this.loadPrice(generation)]
-        : [this.loadPrice(generation), this.loadOrderBook(generation), this.loadStats(generation)];
-
-      if (this.fixedReference) {
-        this.orderBook = { asks: [], bids: [] };
-        this.orderBookDemo = false;
-        this.trades = [];
-        this.volume = 0;
-        this.change = 0;
-        this.renderOrderBook();
-        this.showEmptyHistory("Reference asset");
-      }
-
+      // ← V12: always fetch price; book+stats in parallel when possible
+      const tasks = [
+        this.loadPrice(gen),
+        this.loadOrderBook(gen),
+        this.loadStats(gen)
+      ];
       const results = await Promise.allSettled(tasks);
-      if (generation !== this.generation) { this.loading = false; return; }
-
-      const failed = results.some(result => result.status === "rejected");
+      if (gen !== this.generation) { this.loading = false; return; }
+      const failed = results.some(r => r.status === "rejected");
       this.updateConnectionStatus(failed ? (this.price > 0 ? "partial" : "offline") : "online");
       this.loading = false;
     },
 
-    async loadPrice(generation = this.generation) {
-      const response = await this.apiGet(CONFIG.endpoints.price, { pair: this.pair });
-      if (generation !== this.generation || this.destroyed) return;
-      const data = this.unwrap(response, "price");
-      const price = number(typeof data === "object" ? data.price : data);
-      if (price <= 0) throw new Error("INVALID_MARKET_PRICE");
-      this.prevPrice = this.price || price;
-      this.price = price;
-      this.lastUpdate = Date.now();
-      this.lastError = null;
-      this.updateStats();
+    async loadPrice(gen = this.generation) {
+      try {
+        const r = await this.apiGet(CONFIG.endpoints.price, { pair: this.pair }, { signal: this._signal("price") });
+        if (gen !== this.generation || this.destroyed) return;
+        const d = this.unwrap(r,"price");
+        const price = number(typeof d === "object" ? d.price : d);
+        if (price <= 0) throw new Error("INVALID_MARKET_PRICE");
+        this.prevPrice = this.price || price;
+        this.price = price;
+        this.lastUpdate = Date.now();
+        this.lastError = null;
+        this.updateStats();
+        this.maybeRebuildDemoBook();   // ← V12
+      } finally {
+        this._abort("price");
+      }
     },
 
-    async loadOrderBook(generation = this.generation) {
-      const response = await this.apiGet(CONFIG.endpoints.orderbook, { pair: this.pair });
-      if (generation !== this.generation || this.destroyed) return;
-      const data = this.unwrap(response, "depth");
-      const book = data?.depth || data;
-      this.orderBook.asks = Array.isArray(book?.asks) ? book.asks : [];
-      this.orderBook.bids = Array.isArray(book?.bids) ? book.bids : [];
-      this.orderBookDemo = false;
-      this.renderOrderBook();
-      this.updateIntel();
+    async loadOrderBook(gen = this.generation) {
+      try {
+        const r = await this.apiGet(CONFIG.endpoints.orderbook, { pair: this.pair }, { signal: this._signal("orderbook") });
+        if (gen !== this.generation || this.destroyed) return;
+        const d = this.unwrap(r,"depth");
+        const book = d?.depth || d;
+        this.orderBook.asks = Array.isArray(book?.asks) ? book.asks : [];
+        this.orderBook.bids = Array.isArray(book?.bids) ? book.bids : [];
+        this.orderBookDemo = false;
+        this.renderOrderBook();
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+        // fallback handled in renderOrderBook
+        this.renderOrderBook();
+      } finally {
+        this._abort("orderbook");
+      }
     },
 
     normalizeBookRows(rows) {
       if (!Array.isArray(rows)) return [];
       return rows.map(row => ({
-        price: number(Array.isArray(row) ? row[0] : row.price),
-        amount: number(Array.isArray(row) ? row[1] : (row.amount ?? row.quantity))
-      })).filter(row => row.price > 0 && row.amount > 0);
+        price: number(Array.isArray(row)?row[0]:row.price),
+        amount: number(Array.isArray(row)?row[1]:(row.amount ?? row.quantity))
+      })).filter(r => r.price > 0 && r.amount > 0);
+    },
+
+    maybeRebuildDemoBook() {
+      // rebuild demo when price moved >0.5% since last demo build
+      if (!this.orderBookDemo) return;
+      const mid = this._demoMid || 0;
+      if (mid > 0 && Math.abs(this.price - mid) / mid > 0.005) {
+        this.orderBook = { asks: [], bids: [] };
+        this.renderOrderBook();
+      }
     },
 
     renderOrderBook() {
       const grid = byId("orderBookGrid");
       if (!grid) return;
+      const [base, quote] = this.displayPair.split("/");
 
-      let asks = this.normalizeBookRows(this.orderBook.asks).sort((a, b) => b.price - a.price).slice(0, CONFIG.depthLimit);
-      let bids = this.normalizeBookRows(this.orderBook.bids).sort((a, b) => b.price - a.price).slice(0, CONFIG.depthLimit);
+      let asks = this.normalizeBookRows(this.orderBook.asks).sort((a,b)=>b.price-a.price).slice(0, CONFIG.depthLimit);
+      let bids = this.normalizeBookRows(this.orderBook.bids).sort((a,b)=>b.price-a.price).slice(0, CONFIG.depthLimit);
 
-      if (!asks.length && !bids.length && !this.orderBookDemo) {
+      // ← V12: use live price as fallback mid
+      if (!asks.length && !bids.length) {
         const mid = number(this.price || this.referencePrice || 0);
         if (mid > 0) {
           const step = Math.max(mid * 0.00035, 0.00000001);
-          this.orderBook.asks = Array.from({ length: 10 }, (_, i) => ({
-            price: mid + step * (i + 1),
-            amount: Number((0.18 + ((i * 7) % 13) * 0.11).toFixed(6))
+          this.orderBook.asks = Array.from({length:CONFIG.demoDepth},(_,i)=>({
+            price: mid + step*(i+1),
+            amount: Number((0.18 + ((i*7)%13)*0.11).toFixed(6))
           }));
-          this.orderBook.bids = Array.from({ length: 10 }, (_, i) => ({
-            price: Math.max(mid - step * (i + 1), mid * 0.5),
-            amount: Number((0.22 + ((i * 5) % 11) * 0.13).toFixed(6))
+          this.orderBook.bids = Array.from({length:CONFIG.demoDepth},(_,i)=>({
+            price: Math.max(mid - step*(i+1), mid*0.5),
+            amount: Number((0.22 + ((i*5)%11)*0.13).toFixed(6))
           }));
           this.orderBookDemo = true;
-          asks = this.normalizeBookRows(this.orderBook.asks).sort((a, b) => b.price - a.price).slice(0, CONFIG.depthLimit);
-          bids = this.normalizeBookRows(this.orderBook.bids).sort((a, b) => b.price - a.price).slice(0, CONFIG.depthLimit);
+          this._demoMid = mid;
+          asks = this.normalizeBookRows(this.orderBook.asks).sort((a,b)=>b.price-a.price).slice(0, CONFIG.depthLimit);
+          bids = this.normalizeBookRows(this.orderBook.bids).sort((a,b)=>b.price-a.price).slice(0, CONFIG.depthLimit);
         }
       }
 
       if (!asks.length && !bids.length) {
         grid.innerHTML = `
           <div class="orderbook-heading"><span>Price</span><span>Amount</span><span>Total</span></div>
-          <div class="market-empty">Order book data unavailable</div>
-        `;
+          <div class="market-empty">Order book data unavailable</div>`;
         return;
       }
 
-      const [base, quote] = this.displayPair.split("/");
-      const maxAmount = Math.max(...asks.map(r => r.amount), ...bids.map(r => r.amount), 1);
+      const maxAmount = Math.max(...asks.map(r=>r.amount), ...bids.map(r=>r.amount), 1);
 
       const renderRows = (rows, side) => {
         let total = 0;
@@ -672,17 +719,17 @@
           total += row.amount;
           const width = Math.min(100, row.amount / maxAmount * 100);
           return `<div class="orderbook-row ${side}">
-            <span class="orderbook-price">${format(row.price, 8)}</span>
-            <span class="orderbook-amount">${format(row.amount, 6)}</span>
-            <span class="orderbook-total">${format(total * row.price, 4)}</span>
+            <span class="orderbook-price">${format(row.price,8)}</span>
+            <span class="orderbook-amount">${format(row.amount,6)}</span>
+            <span class="orderbook-total">${format(total*row.price,4)}</span>
             <span class="orderbook-depth" style="width:${width}%"></span>
           </div>`;
         }).join("");
       };
 
-      const bestAsk = asks.length ? Math.min(...asks.map(r => r.price)) : 0;
-      const bestBid = bids.length ? Math.max(...bids.map(r => r.price)) : 0;
-      this.spread = bestAsk > 0 && bestBid > 0 ? ((bestAsk - bestBid) / bestAsk) * 100 : 0;
+      const bestAsk = asks.length ? Math.min(...asks.map(r=>r.price)) : 0;
+      const bestBid = bids.length ? Math.max(...bids.map(r=>r.price)) : 0;
+      this.spread = bestAsk>0 && bestBid>0 ? ((bestAsk-bestBid)/bestAsk)*100 : 0;
 
       grid.innerHTML = `
         <div class="orderbook-heading">
@@ -690,68 +737,76 @@
           <span>Amount (${escapeHTML(base)})</span>
           <span>Total (${escapeHTML(quote)})</span>
         </div>
-        <div class="orderbook-asks">${renderRows(asks, "ask")}</div>
+        <div class="orderbook-asks">${renderRows(asks,"ask")}</div>
         <div class="orderbook-spread">
-          <span>${escapeHTML(this.displayPair)}${this.orderBookDemo ? " · DEMO" : ""}</span>
-          <strong>${format(this.price || this.referencePrice, 4)}</strong>
+          <span>${escapeHTML(this.displayPair)}${this.orderBookDemo?" · DEMO":""}</span>
+          <strong>${format(this.price||this.referencePrice,4)}</strong>
         </div>
-        <div class="orderbook-bids">${renderRows(bids, "bid")}</div>
-      `;
+        <div class="orderbook-bids">${renderRows(bids,"bid")}</div>`;
       grid.classList.add("orderbook-enhanced");
 
       if (byId("spread")) byId("spread").textContent = this.spread.toFixed(4) + "%";
       this.updateIntel();
-
       this.dispatch("bloxio:market-depth", {
         pair: this.pair, displayPair: this.displayPair,
-        asks: asks.map(r => [r.price, r.amount]),
-        bids: bids.map(r => [r.price, r.amount]),
-        spread: this.spread,
-        demo: Boolean(this.orderBookDemo)
+        asks: asks.map(r=>[r.price,r.amount]),
+        bids: bids.map(r=>[r.price,r.amount]),
+        spread: this.spread, demo: Boolean(this.orderBookDemo)
       });
     },
 
-    async loadStats(generation = this.generation) {
-      const response = await this.apiGet(CONFIG.endpoints.stats, { pair: this.pair });
-      if (generation !== this.generation || this.destroyed) return;
-      const data = this.unwrap(response, "stats");
-      if (!data || typeof data !== "object") return;
-      this.volume = number(data.volume ?? data.quoteVolume ?? data.totalVolume);
-      if (data.change !== undefined) this.change = number(data.change);
-      this.updateStats();
+    async loadStats(gen = this.generation) {
+      try {
+        const r = await this.apiGet(CONFIG.endpoints.stats, { pair: this.pair }, { signal: this._signal("stats") });
+        if (gen !== this.generation || this.destroyed) return;
+        const d = this.unwrap(r,"stats");
+        if (!d || typeof d !== "object") return;
+        this.volume = number(d.volume ?? d.quoteVolume ?? d.totalVolume);
+        if (d.change !== undefined) this.change = number(d.change);
+        this.updateStats();
+      } catch (err) {
+        if (err?.name !== "AbortError") console.warn("[MARKET STATS]", err);
+      } finally {
+        this._abort("stats");
+      }
     },
 
     updateStats() {
-      const displayPrice = this.price > 0 ? this.price : this.referencePrice;
-      if (byId("marketPrice")) byId("marketPrice").textContent = format(displayPrice, 8);
+      const dp = this.price > 0 ? this.price : this.referencePrice;
+      if (byId("marketPrice")) byId("marketPrice").textContent = format(dp,8);
       if (byId("marketVolume")) byId("marketVolume").textContent = "$" + Math.round(this.volume).toLocaleString();
       if (byId("marketChange")) {
-        const change = this.change !== 0
-          ? this.change
-          : this.prevPrice > 0 ? ((this.price - this.prevPrice) / this.prevPrice) * 100 : 0;
-        byId("marketChange").textContent = change.toFixed(2) + "%";
-        byId("marketChange").classList.toggle("positive", change >= 0);
-        byId("marketChange").classList.toggle("negative", change < 0);
+        const c = this.change !== 0 ? this.change
+          : this.prevPrice > 0 ? ((this.price-this.prevPrice)/this.prevPrice)*100 : 0;
+        byId("marketChange").textContent = c.toFixed(2) + "%";
+        byId("marketChange").classList.toggle("positive", c >= 0);
+        byId("marketChange").classList.toggle("negative", c < 0);
       }
-      if (this.orderType === "market" && byId("orderPrice")) byId("orderPrice").value = format(displayPrice, 8);
-      if (byId("marketTooltip")) byId("marketTooltip").textContent = `${this.displayPair} ${format(displayPrice, 8)}`;
+      if (this.orderType === "market" && byId("orderPrice")) byId("orderPrice").value = format(dp,8);
+      if (byId("marketTooltip")) byId("marketTooltip").textContent = `${this.displayPair} ${format(dp,8)}`;
       this.updateOrderTotal();
       this.updateIntel();
-      this.dispatch("bloxio:market-price", { pair: this.pair, displayPair: this.displayPair, price: displayPrice });
+      this.dispatch("bloxio:market-price", { pair: this.pair, displayPair: this.displayPair, price: dp });
     },
 
     async refreshTrades() {
-      const generation = this.generation;
+      const gen = this.generation;
       try {
-        const response = await this.apiGet(CONFIG.endpoints.trades, { pair: this.pair, limit: CONFIG.historyLimit });
-        if (generation !== this.generation || this.destroyed) return;
-        const data = this.unwrap(response, "trades");
-        if (!Array.isArray(data)) throw new Error("INVALID_TRADES_RESPONSE");
-        this.trades = data;
+        const r = await this.apiGet(CONFIG.endpoints.trades,
+          { pair: this.pair, limit: CONFIG.historyLimit },
+          { signal: this._signal("trades") });
+        if (gen !== this.generation || this.destroyed) return;
+        const d = this.unwrap(r,"trades");
+        if (!Array.isArray(d)) throw new Error("INVALID_TRADES_RESPONSE");
+        this.trades = d;
         this.renderHistory();
-      } catch (error) {
-        console.warn("[MARKET TRADES]", error);
-        this.showEmptyHistory("Trade history unavailable");
+      } catch (err) {
+        if (err?.name !== "AbortError") {
+          console.warn("[MARKET TRADES]", err);
+          this.showEmptyHistory("Trade history unavailable");
+        }
+      } finally {
+        this._abort("trades");
       }
     },
 
@@ -759,17 +814,17 @@
       const grid = byId("tradeHistoryGrid");
       if (!grid) return;
       if (!this.trades.length) { this.showEmptyHistory("No completed trades"); return; }
-      grid.innerHTML = this.trades.slice(0, CONFIG.historyLimit).map(trade => {
-        const side = String(trade.side || trade.type || "buy").toLowerCase();
-        const price = number(trade.price);
-        const amount = number(trade.amount ?? trade.quantity);
-        const timestamp = trade.time || trade.timestamp || trade.createdAt;
-        const time = timestamp ? new Date(timestamp).toLocaleTimeString() : "--";
+      grid.innerHTML = this.trades.slice(0, CONFIG.historyLimit).map(t => {
+        const side = String(t.side || t.type || "buy").toLowerCase();
+        const price = number(t.price);
+        const amount = number(t.amount ?? t.quantity);
+        const ts = t.time || t.timestamp || t.createdAt;
+        const time = ts ? new Date(ts).toLocaleTimeString() : "--";
         return `<div class="trade-row ${escapeHTML(side)}">
           <span>${escapeHTML(time)}</span>
           <span>${escapeHTML(side.toUpperCase())}</span>
-          <span>${format(price, 8)}</span>
-          <span>${format(amount, 6)}</span>
+          <span>${format(price,8)}</span>
+          <span>${format(amount,6)}</span>
         </div>`;
       }).join("");
       this.dispatch("bloxio:market-trades", {
@@ -778,60 +833,62 @@
       });
     },
 
-    showEmptyHistory(message) {
-      const grid = byId("tradeHistoryGrid");
-      if (!grid) return;
-      grid.innerHTML = `<div class="trade-empty">${escapeHTML(message)}</div>`;
+    showEmptyHistory(msg) {
+      const g = byId("tradeHistoryGrid");
+      if (g) g.innerHTML = `<div class="trade-empty">${escapeHTML(msg)}</div>`;
     },
 
     async loadCandles() {
-      const generation = this.generation;
+      const gen = this.generation;
+      const tf = this.timeframe;
       try {
-        const response = await this.apiGet(CONFIG.endpoints.candles, {
-          pair: this.pair, timeframe: this.timeframe, limit: 300
-        });
-        if (generation !== this.generation || this.destroyed) return;
-        const data = this.unwrap(response, "candles");
-        if (!Array.isArray(data)) throw new Error("INVALID_CANDLES_RESPONSE");
-        this.candles = data;
+        const r = await this.apiGet(CONFIG.endpoints.candles,
+          { pair: this.pair, timeframe: tf, limit: CONFIG.candlesLimit },
+          { signal: this._signal("candles") });
+        if (gen !== this.generation || this.destroyed || tf !== this.timeframe) return;
+        const d = this.unwrap(r,"candles");
+        if (!Array.isArray(d)) throw new Error("INVALID_CANDLES_RESPONSE");
+        this.candles = d;
         this.dispatch("bloxio:market-candles", {
-          pair: this.pair, timeframe: this.timeframe,
+          pair: this.pair, timeframe: tf,
           currency: this.displayPair.split("/")[1] || "USDT",
           fixedReference: false, candles: this.candles
         });
-
-        // Directly update chart if available
-        if (window.BXChart && typeof window.BXChart.setData === "function") {
-          window.BXChart.setData(this.candles);
+        this._pushChartData();   // ← V12: unified push
+      } catch (err) {
+        if (err?.name !== "AbortError") {
+          console.warn("[MARKET CANDLES]", err);
+          this.notify("Market chart data unavailable", "warning");
         }
-      } catch (error) {
-        console.warn("[MARKET CANDLES]", error);
-        this.notify("Market chart data unavailable", "warning");
+      } finally {
+        this._abort("candles");
       }
     },
 
-    setTimeframe(timeframe) {
-      if (!CONFIG.timeframes.includes(timeframe)) return;
-      this.timeframe = timeframe;
-      window.BXChart?.setTimeframe?.(timeframe);
+    setTimeframe(tf) {
+      if (!CONFIG.timeframes.includes(tf)) return;
+      this.timeframe = tf;
+      window.BXChart?.setTimeframe?.(tf);
+      // abort previous candle request
+      this._abort("candles");
       this.loadCandles();
     },
 
     updateIntel() {
       const diff = Math.abs(this.price - this.prevPrice);
       const trend = this.price >= this.prevPrice ? "Bullish" : "Bearish";
-      const volatility = diff < 0.001 ? "Low" : diff < 0.01 ? "Medium" : "High";
+      const vol = diff < 0.001 ? "Low" : diff < 0.01 ? "Medium" : "High";
       const sentiment = diff < 0.001 ? "Stable" : trend;
       if (byId("marketTrend")) byId("marketTrend").textContent = trend;
       if (byId("marketSentiment")) byId("marketSentiment").textContent = sentiment;
-      if (byId("marketVolatility")) byId("marketVolatility").textContent = volatility;
+      if (byId("marketVolatility")) byId("marketVolatility").textContent = vol;
       if (byId("marketLiquidity")) {
         const depth = this.orderBook.asks.length + this.orderBook.bids.length;
         byId("marketLiquidity").textContent = depth > 10 ? "Available" : "Limited";
       }
     },
 
-    /* ========== Trade Actions ========== */
+    /* ========== Trade actions (unchanged) ========== */
     bindTradeTabs() {
       byId("buyTab")?.addEventListener("click", () => this.setTradeSide("buy"));
       byId("sellTab")?.addEventListener("click", () => this.setTradeSide("sell"));
@@ -839,7 +896,7 @@
     },
 
     setTradeSide(side) {
-      if (!["buy", "sell"].includes(side)) return;
+      if (!["buy","sell"].includes(side)) return;
       this.tradeSide = side;
       byId("buyTab")?.classList.toggle("active", side === "buy");
       byId("sellTab")?.classList.toggle("active", side === "sell");
@@ -848,26 +905,25 @@
     },
 
     refreshActionButton() {
-      const button = byId("actionBtn");
-      if (!button) return;
-      const side = this.tradeSide.toUpperCase();
-      button.textContent = `PLACE ${side} ORDER`;
-      button.classList.toggle("is-buy", this.tradeSide === "buy");
-      button.classList.toggle("is-sell", this.tradeSide === "sell");
+      const b = byId("actionBtn");
+      if (!b) return;
+      b.textContent = `PLACE ${this.tradeSide.toUpperCase()} ORDER`;
+      b.classList.toggle("is-buy", this.tradeSide === "buy");
+      b.classList.toggle("is-sell", this.tradeSide === "sell");
     },
 
     bindOrderTypeSelect() {
-      const select = byId("bxOrderType");
-      if (!select || select.dataset.bound === "1") return;
-      select.dataset.bound = "1";
-      select.addEventListener("change", () => {
-        const type = select.value;
-        if (!["limit", "market"].includes(type)) return;
-        this.orderType = type;
-        const priceInput = byId("orderPrice");
-        if (priceInput) {
-          priceInput.disabled = type === "market";
-          if (type === "market") priceInput.value = format(this.price || this.referencePrice, 8);
+      const s = byId("bxOrderType");
+      if (!s || s.dataset.bound === "1") return;
+      s.dataset.bound = "1";
+      s.addEventListener("change", () => {
+        const t = s.value;
+        if (!["limit","market"].includes(t)) return;
+        this.orderType = t;
+        const p = byId("orderPrice");
+        if (p) {
+          p.disabled = t === "market";
+          if (t === "market") p.value = format(this.price || this.referencePrice, 8);
         }
         this.updateOrderTotal();
       });
@@ -880,36 +936,34 @@
     },
 
     bindBloxioTradeInputs() {
-      const slider = byId("bxTradePercent");
-      if (!slider || slider.dataset.bound === "1") return;
-      slider.dataset.bound = "1";
-      slider.addEventListener("input", () => {
-        const pct = Number(slider.value) || 0;
-        const output = byId("tradePercentOutput");
-        if (output) output.textContent = `${pct}%`;
-        slider.style.setProperty("--trade-progress", `${pct}%`);
+      const s = byId("bxTradePercent");
+      if (!s || s.dataset.bound === "1") return;
+      s.dataset.bound = "1";
+      s.addEventListener("input", () => {
+        const pct = Number(s.value) || 0;
+        const o = byId("tradePercentOutput");
+        if (o) o.textContent = `${pct}%`;
+        s.style.setProperty("--trade-progress", `${pct}%`);
         this.applyPercentToAmount(pct);
       });
     },
 
     applyPercentToAmount(pct) {
       if (pct <= 0) return;
-      const available = Number(window.BLOXIO_AVAILABLE_BALANCE);
-      const price = this.orderType === "market"
-        ? this.price
+      const avail = Number(window.BLOXIO_AVAILABLE_BALANCE);
+      const price = this.orderType === "market" ? this.price
         : number(byId("orderPrice")?.value) || this.price || this.referencePrice;
-      if (!Number.isFinite(available) || available <= 0 || price <= 0) return;
-      const amount = (available * (pct / 100)) / price;
-      if (byId("orderAmount")) byId("orderAmount").value = amount.toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
+      if (!Number.isFinite(avail) || avail <= 0 || price <= 0) return;
+      const amt = (avail * (pct/100)) / price;
+      if (byId("orderAmount")) byId("orderAmount").value = amt.toFixed(8).replace(/0+$/,"").replace(/\.$/,"");
       this.updateOrderTotal();
     },
 
     updateOrderTotal() {
-      const amount = number(byId("orderAmount")?.value);
-      const price = this.orderType === "market"
-        ? this.price
+      const amt = number(byId("orderAmount")?.value);
+      const price = this.orderType === "market" ? this.price
         : number(byId("orderPrice")?.value) || this.price || this.referencePrice;
-      const total = amount * price;
+      const total = amt * price;
       if (byId("orderTotal")) byId("orderTotal").value = format(total, 8);
       return total;
     },
@@ -917,58 +971,34 @@
     async executeTrade() {
       if (this.submitting) return;
       if (this.marketMode === "futures") {
-        this.notify("Futures browsing is enabled, but Futures order execution is not connected to a backend yet.", "warning");
-        return;
+        this.notify("Futures order execution is not connected to a backend yet.", "warning"); return;
       }
       if (!this.requireAuth()) return;
-
       const amount = number(byId("orderAmount")?.value);
       const price = this.orderType === "limit" ? number(byId("orderPrice")?.value) : 0;
-
       if (amount <= 0) { this.notify("Enter a valid amount", "error"); return; }
       if (this.orderType === "limit" && price <= 0) { this.notify("Enter a valid limit price", "error"); return; }
       if (this.orderType === "market" && this.price <= 0) { this.notify("Live market price unavailable", "error"); return; }
 
-      const button = byId("actionBtn");
+      const btn = byId("actionBtn");
       this.submitting = true;
-      if (button) {
-        button.disabled = true;
-        button.dataset.previousText = button.textContent;
-        button.textContent = "Processing...";
-      }
-
+      if (btn) { btn.disabled = true; btn.dataset.previousText = btn.textContent; btn.textContent = "Processing..."; }
       try {
-        const payload = {
-          pair: this.pair,
-          side: this.tradeSide,
-          amount,
-          timeInForce: byId("bxTimeInForce")?.value || "GTC"
-        };
-        let response;
-        if (this.orderType === "limit") {
-          payload.price = price;
-          response = await this.apiPost(CONFIG.endpoints.limitOrder, payload);
-        } else {
-          response = await this.apiPost(CONFIG.endpoints.marketOrder, payload);
-        }
-
+        const payload = { pair: this.pair, side: this.tradeSide, amount, timeInForce: byId("bxTimeInForce")?.value || "GTC" };
+        let res;
+        if (this.orderType === "limit") { payload.price = price; res = await this.apiPost(CONFIG.endpoints.limitOrder, payload); }
+        else { res = await this.apiPost(CONFIG.endpoints.marketOrder, payload); }
         this.notify("Order submitted successfully", "success");
-        this.dispatch("bloxio:order-submitted", {
-          pair: this.pair, side: this.tradeSide, order: response.order || response
-        });
-
+        this.dispatch("bloxio:order-submitted", { pair: this.pair, side: this.tradeSide, order: res.order || res });
         await Promise.allSettled([this.refresh(), this.refreshTrades()]);
         if (byId("orderAmount")) byId("orderAmount").value = "";
         this.updateOrderTotal();
-      } catch (error) {
-        console.error("[MARKET ORDER]", error);
-        this.notify(error.message || "Order submission failed", "error");
+      } catch (err) {
+        console.error("[MARKET ORDER]", err);
+        this.notify(err.message || "Order submission failed", "error");
       } finally {
         this.submitting = false;
-        if (button) {
-          button.disabled = false;
-          button.textContent = button.dataset.previousText || "PLACE ORDER";
-        }
+        if (btn) { btn.disabled = false; btn.textContent = btn.dataset.previousText || "PLACE ORDER"; }
       }
     },
 
@@ -981,8 +1011,8 @@
         this.notify("Order cancelled", "success");
         await this.refresh();
         return true;
-      } catch (error) {
-        this.notify(error.message || "Cancel failed", "error");
+      } catch (err) {
+        this.notify(err.message || "Cancel failed", "error");
         return false;
       }
     },
@@ -990,11 +1020,7 @@
     isAuthenticated() {
       if (window.AUTH?.state?.authenticated === true) return true;
       try {
-        return Boolean(
-          window.API?.token?.() ||
-          localStorage.getItem("accessToken") ||
-          localStorage.getItem("token")
-        );
+        return Boolean(window.API?.token?.() || localStorage.getItem("accessToken") || localStorage.getItem("token"));
       } catch { return false; }
     },
 
@@ -1007,106 +1033,105 @@
       return false;
     },
 
-    /* ========== Event Bindings ========== */
+    /* ========== Bindings (unchanged + chart tweaks) ========== */
     bindBloxioMarketFilters() {
-      document.querySelectorAll("[data-bx-market-mode]").forEach(button => {
-        if (button.dataset.bound === "1") return;
-        button.dataset.bound = "1";
-        button.addEventListener("click", () => {
-          const mode = button.dataset.bxMarketMode;
-          if (!["spot", "futures"].includes(mode)) return;
-          this.marketMode = mode;
-          document.querySelectorAll("[data-bx-market-mode]").forEach(tab => {
-            const active = tab === button;
-            tab.classList.toggle("active", active);
-            tab.setAttribute("aria-pressed", String(active));
+      document.querySelectorAll("[data-bx-market-mode]").forEach(b => {
+        if (b.dataset.bound === "1") return;
+        b.dataset.bound = "1";
+        b.addEventListener("click", () => {
+          const m = b.dataset.bxMarketMode;
+          if (!["spot","futures"].includes(m)) return;
+          this.marketMode = m;
+          document.querySelectorAll("[data-bx-market-mode]").forEach(t => {
+            const a = t === b;
+            t.classList.toggle("active", a);
+            t.setAttribute("aria-pressed", String(a));
           });
           this.renderBloxioPairs();
           window.BXChart?.resize?.();
         });
       });
-
-      document.querySelectorAll("[data-market-category]").forEach(button => {
-        if (button.dataset.bound === "1") return;
-        button.dataset.bound = "1";
-        button.addEventListener("click", () => {
-          this.marketCategory = button.dataset.marketCategory || "crypto";
-          document.querySelectorAll("[data-market-category]").forEach(tab => {
-            const active = tab === button;
-            tab.classList.toggle("active", active);
-            tab.setAttribute("aria-selected", String(active));
+      document.querySelectorAll("[data-market-category]").forEach(b => {
+        if (b.dataset.bound === "1") return;
+        b.dataset.bound = "1";
+        b.addEventListener("click", () => {
+          this.marketCategory = b.dataset.marketCategory || "crypto";
+          document.querySelectorAll("[data-market-category]").forEach(t => {
+            const a = t === b;
+            t.classList.toggle("active", a);
+            t.setAttribute("aria-selected", String(a));
           });
           this.renderBloxioPairs();
         });
       });
-
       byId("bxMarketQuote")?.addEventListener("change", () => {
         this.syncQuoteTriggerLabel();
         this.renderBloxioPairs();
       });
-
-      byId("marketBaseAssets")?.addEventListener("click", event => {
-        const button = event.target.closest("[data-bx-category]");
-        if (!button) return;
-        this.marketCategory = button.dataset.bxCategory;
-        document.querySelectorAll("[data-market-category]").forEach(tab => {
-          const active = tab.dataset.marketCategory === this.marketCategory;
-          tab.classList.toggle("active", active);
-          tab.setAttribute("aria-selected", String(active));
+      byId("marketBaseAssets")?.addEventListener("click", e => {
+        const b = e.target.closest("[data-bx-category]");
+        if (!b) return;
+        this.marketCategory = b.dataset.bxCategory;
+        document.querySelectorAll("[data-market-category]").forEach(t => {
+          const a = t.dataset.marketCategory === this.marketCategory;
+          t.classList.toggle("active", a);
+          t.setAttribute("aria-selected", String(a));
         });
         this.renderBloxioPairs();
       });
     },
 
     syncQuoteTriggerLabel() {
-      const select = byId("bxMarketQuote");
-      const label = byId("bxQuoteValue");
-      if (select && label) label.textContent = select.value || "ALL";
+      const s = byId("bxMarketQuote");
+      const l = byId("bxQuoteValue");
+      if (s && l) l.textContent = s.value || "ALL";
     },
 
     bindPairSelect() {
-      const select = byId("tradePairSelect");
-      if (!select || select.dataset.bound === "1") return;
-      select.dataset.bound = "1";
-      if (Array.from(select.options).some(o => o.value === this.pair)) select.value = this.pair;
-      select.addEventListener("change", () => this.connectPair(select.value));
+      const s = byId("tradePairSelect");
+      if (!s || s.dataset.bound === "1") return;
+      s.dataset.bound = "1";
+      if (Array.from(s.options).some(o => o.value === this.pair)) s.value = this.pair;
+      s.addEventListener("change", () => this.connectPair(s.value));
     },
 
     bindSearch() {
-      const input = byId("marketSearch");
-      if (!input || input.dataset.bound === "1") return;
-      input.dataset.bound = "1";
-      let timer = null;
-      input.addEventListener("input", () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => this.renderBloxioPairs(), 120);
-      });
+      const i = byId("marketSearch");
+      if (!i || i.dataset.bound === "1") return;
+      i.dataset.bound = "1";
+      let t = null;
+      i.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => this.renderBloxioPairs(), 120); });
     },
 
     bindAssets() {
-      const container = byId("marketPairAssets");
-      if (!container || container.dataset.bound === "1") return;
-      container.dataset.bound = "1";
-      container.addEventListener("click", event => {
-        const asset = event.target.closest(".market-asset[data-pair]");
-        if (!asset) return;
-        this.connectPair(asset.dataset.pair);
+      const c = byId("marketPairAssets");
+      if (!c || c.dataset.bound === "1") return;
+      c.dataset.bound = "1";
+      c.addEventListener("click", e => {
+        const a = e.target.closest(".market-asset[data-pair]");
+        if (a) this.connectPair(a.dataset.pair);
       });
     },
 
     bindChartToolbar() {
       const buttons = document.querySelectorAll(".chart-time");
-      buttons.forEach(button => {
-        if (button.dataset.bound === "1") return;
-        button.dataset.bound = "1";
-        button.addEventListener("click", () => {
-          buttons.forEach(item => item.classList.remove("active"));
-          button.classList.add("active");
-          const tf = button.dataset.tf || button.textContent.trim().toLowerCase();
-          const normalized = { "1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d", "1w": "1w", "1ma": "1M", "1M": "1M" }[tf];
-          if (normalized) this.setTimeframe(normalized);
+      buttons.forEach(b => {
+        if (b.dataset.bound === "1") return;
+        b.dataset.bound = "1";
+        b.addEventListener("click", () => {
+          buttons.forEach(i => i.classList.remove("active"));
+          b.classList.add("active");
+          const tf = b.dataset.tf || b.textContent.trim().toLowerCase();
+          const n = { "1m":"1m","5m":"5m","15m":"15m","1h":"1h","4h":"4h","1d":"1d","1w":"1w","1ma":"1M","1M":"1M" }[tf];
+          if (n) this.setTimeframe(n);
         });
       });
+      // V12: sync active TF button with state
+      const active = Array.from(buttons).find(b => (b.dataset.tf || b.textContent.trim().toLowerCase()) === this.timeframe);
+      if (active) {
+        buttons.forEach(i => i.classList.remove("active"));
+        active.classList.add("active");
+      }
     },
 
     bindMobileTabs() {
@@ -1114,18 +1139,18 @@
         if (tab.dataset.bound === "1") return;
         tab.dataset.bound = "1";
         tab.addEventListener("click", () => {
-          document.querySelectorAll("[data-trade-mobile-panel], .market-mobile-tab").forEach(btn => {
-            btn.classList.remove("active");
-            btn.setAttribute("aria-selected", "false");
+          document.querySelectorAll("[data-trade-mobile-panel], .market-mobile-tab").forEach(b => {
+            b.classList.remove("active");
+            b.setAttribute("aria-selected","false");
           });
           tab.classList.add("active");
-          tab.setAttribute("aria-selected", "true");
-          const panel = tab.dataset.tradeMobilePanel;
-          if (panel) {
-            const orderbook = document.querySelector(".bx-trade-orderbook");
-            const recent = document.querySelector(".bx-trade-recent");
-            if (orderbook) orderbook.classList.toggle("mobile-active", panel === "orderbook");
-            if (recent) recent.classList.toggle("mobile-active", panel === "recent");
+          tab.setAttribute("aria-selected","true");
+          const p = tab.dataset.tradeMobilePanel;
+          if (p) {
+            const ob = document.querySelector(".bx-trade-orderbook");
+            const rc = document.querySelector(".bx-trade-recent");
+            if (ob) ob.classList.toggle("mobile-active", p === "orderbook");
+            if (rc) rc.classList.toggle("mobile-active", p === "recent");
           }
           window.BXChart?.resize?.();
         });
@@ -1133,24 +1158,24 @@
     },
 
     bindTradeModeTabs() {
-      document.querySelectorAll("[data-bx-trade-mode]").forEach(btn => {
-        if (btn.dataset.bound === "1") return;
-        btn.dataset.bound = "1";
-        btn.addEventListener("click", () => {
-          const mode = btn.dataset.bxTradeMode;
-          if (!["spot", "futures"].includes(mode)) return;
-          this.marketMode = mode;
+      document.querySelectorAll("[data-bx-trade-mode]").forEach(b => {
+        if (b.dataset.bound === "1") return;
+        b.dataset.bound = "1";
+        b.addEventListener("click", () => {
+          const m = b.dataset.bxTradeMode;
+          if (!["spot","futures"].includes(m)) return;
+          this.marketMode = m;
           document.querySelectorAll("[data-bx-trade-mode]").forEach(t => {
-            const active = t === btn;
-            t.classList.toggle("active", active);
-            t.setAttribute("aria-pressed", String(active));
+            const a = t === b;
+            t.classList.toggle("active", a);
+            t.setAttribute("aria-pressed", String(a));
           });
           document.querySelectorAll("[data-bx-market-mode]").forEach(t => {
-            const active = t.dataset.bxMarketMode === mode;
-            t.classList.toggle("active", active);
-            t.setAttribute("aria-pressed", String(active));
+            const a = t.dataset.bxMarketMode === m;
+            t.classList.toggle("active", a);
+            t.setAttribute("aria-pressed", String(a));
           });
-          if (byId("tradeModeNotice")) byId("tradeModeNotice").hidden = mode !== "futures";
+          if (byId("tradeModeNotice")) byId("tradeModeNotice").hidden = m !== "futures";
           this.updatePairUI();
           this.renderBloxioPairs();
         });
@@ -1158,43 +1183,44 @@
     },
 
     bindTradeViewTabs() {
-      document.querySelectorAll("[data-trade-view]").forEach(btn => {
-        if (btn.dataset.bound === "1") return;
-        btn.dataset.bound = "1";
-        btn.addEventListener("click", () => {
-          const view = btn.dataset.tradeView;
+      document.querySelectorAll("[data-trade-view]").forEach(b => {
+        if (b.dataset.bound === "1") return;
+        b.dataset.bound = "1";
+        b.addEventListener("click", () => {
+          const v = b.dataset.tradeView;
           document.querySelectorAll("[data-trade-view]").forEach(t => {
-            const active = t === btn;
-            t.classList.toggle("active", active);
-            t.setAttribute("aria-selected", String(active));
+            const a = t === b;
+            t.classList.toggle("active", a);
+            t.setAttribute("aria-selected", String(a));
           });
-          const workspace = document.querySelector(".bx-trade-workspace");
-          if (workspace) workspace.classList.toggle("trade-chart-mode", view === "chart");
-          window.BXChart?.resize?.();
+          const w = document.querySelector(".bx-trade-workspace");
+          if (w) w.classList.toggle("trade-chart-mode", v === "chart");
+          setTimeout(() => window.BXChart?.resize?.(), 50);
         });
       });
     },
 
+    /* ========== WS (optimized) ========== */
     subscribeWS() {
       if (!window.WS?.on) return;
-      const events = ["market:price", "market:depth", "market:trade", "market:candle", "market:kline", "market:update"];
+      const events = ["market:price","market:depth","market:trade","market:candle","market:kline","market:update"];
       events.forEach(event => {
         const handler = payload => {
           if (!payload || this.destroyed) return;
-          const incomingPair = payload.pair;
-          if (incomingPair && this.normalizePair(incomingPair) !== this.pair) return;
-
+          const inc = payload.pair;
+          if (inc && this.normalizePair(inc) !== this.pair) return;
           if (event === "market:price") {
             const price = number(payload.price);
             if (price > 0) {
               this.prevPrice = this.price || price;
               this.price = price;
               this.updateStats();
+              this.maybeRebuildDemoBook();
             }
           } else if (event === "market:depth") {
-            const depth = payload.depth || payload;
-            this.orderBook.asks = depth.asks || [];
-            this.orderBook.bids = depth.bids || [];
+            const d = payload.depth || payload;
+            this.orderBook.asks = d.asks || [];
+            this.orderBook.bids = d.bids || [];
             this.orderBookDemo = false;
             this.renderOrderBook();
           } else if (event === "market:trade") {
@@ -1207,7 +1233,8 @@
               timeframe: payload.timeframe || this.timeframe,
               candle: payload.candle || payload.kline || payload
             });
-          } else {
+          } else if (event === "market:update") {
+            // V12: don't do full refresh — just price+book
             this.refresh();
           }
         };
@@ -1218,44 +1245,24 @@
     },
 
     updateConnectionStatus(status) {
-      const element = byId("systemStatus");
-      if (element) {
-        element.dataset.marketStatus = status;
-        element.classList.toggle("market-online", status === "online");
-        element.classList.toggle("market-offline", status === "offline");
+      const el = byId("systemStatus");
+      if (el) {
+        el.dataset.marketStatus = status;
+        el.classList.toggle("market-online", status === "online");
+        el.classList.toggle("market-offline", status === "offline");
       }
-
-      const messages = {
-        loading: "Connecting...",
-        online: "Market Live",
-        partial: "Partial Data",
-        offline: "Market Offline"
-      };
-      const label = byId("marketConnectionStatus");
-      if (label) label.textContent = messages[status] || status;
-
-      const feedMessages = {
-        loading: "Waiting for market feed...",
-        online: "Live market feed",
-        partial: "Partial market feed",
-        offline: "Market feed offline"
-      };
+      const msgs = { loading:"Connecting...", online:"Market Live", partial:"Partial Data", offline:"Market Offline" };
+      const lbl = byId("marketConnectionStatus");
+      if (lbl) lbl.textContent = msgs[status] || status;
+      const feeds = { loading:"Waiting for market feed...", online:"Live market feed", partial:"Partial market feed", offline:"Market feed offline" };
       const feed = byId("bxMarketFeedLabel");
-      if (feed) {
-        feed.textContent = feedMessages[status] || status;
-        feed.dataset.state = status;
-      }
-
-      const overviewFeed = byId("bxMarketOverviewFeedLabel");
-      if (overviewFeed) {
-        let textNode = overviewFeed.querySelector(".bx-feed-label-text");
-        if (!textNode) {
-          textNode = document.createElement("span");
-          textNode.className = "bx-feed-label-text";
-          overviewFeed.appendChild(textNode);
-        }
-        textNode.textContent = " " + (feedMessages[status] || status);
-        overviewFeed.dataset.state = status;
+      if (feed) { feed.textContent = feeds[status] || status; feed.dataset.state = status; }
+      const o = byId("bxMarketOverviewFeedLabel");
+      if (o) {
+        let t = o.querySelector(".bx-feed-label-text");
+        if (!t) { t = document.createElement("span"); t.className = "bx-feed-label-text"; o.appendChild(t); }
+        t.textContent = " " + (feeds[status] || status);
+        o.dataset.state = status;
       }
     },
 
@@ -1282,11 +1289,11 @@
 
     notify(message, type = "info") {
       console[type === "error" ? "error" : "log"]("[MARKET]", message);
-      const status = byId("marketStatus");
-      if (status) {
-        status.textContent = message;
-        status.dataset.type = type;
-        status.classList.remove("hidden");
+      const s = byId("marketStatus");
+      if (s) {
+        s.textContent = message;
+        s.dataset.type = type;
+        s.classList.remove("hidden");
       }
       this.dispatch("bloxio:market-message", { message, type });
     },
@@ -1300,30 +1307,28 @@
       this.initialized = false;
       this.generation++;
       clearInterval(this.heartbeat);
+      this._abortAll();
       if (this.visibilityHandler) document.removeEventListener("visibilitychange", this.visibilityHandler);
       this.listeners.forEach(({ event, handler }) => window.WS?.off?.(event, handler));
       this.listeners = [];
       window.WS?.unsubscribe?.("market");
+      window.BXChart?.destroy?.();
       console.log("[BLOXIO MARKET] DESTROYED");
     },
 
     getState() {
       return {
-        pair: this.pair,
-        displayPair: this.displayPair,
-        price: this.price,
-        referencePrice: this.referencePrice,
+        pair: this.pair, displayPair: this.displayPair,
+        price: this.price, referencePrice: this.referencePrice,
         fixedReference: this.fixedReference,
-        volume: this.volume,
-        change: this.change,
-        spread: this.spread,
-        orderBook: { asks: [...this.orderBook.asks], bids: [...this.orderBook.bids] },
+        volume: this.volume, change: this.change, spread: this.spread,
+        orderBook: { asks:[...this.orderBook.asks], bids:[...this.orderBook.bids] },
+        orderBookDemo: this.orderBookDemo,
         trades: [...this.trades],
         candles: [...this.candles],
-        timeframe: this.timeframe,
-        tradeSide: this.tradeSide,
-        initialized: this.initialized,
-        authenticated: this.isAuthenticated(),
+        timeframe: this.timeframe, tradeSide: this.tradeSide,
+        initialized: this.initialized, authenticated: this.isAuthenticated(),
+        chartReady: this.chartReady,
         lastUpdate: this.lastUpdate
       };
     }
@@ -1332,13 +1337,7 @@
   window.MARKET = MARKET;
   window.BLOXIO_MARKET_PAIRS = BLOXIO_MARKET_PAIRS;
 
-  function bootMarket() {
-    if (window.MARKET) window.MARKET.init();
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", bootMarket, { once: true });
-  } else {
-    bootMarket();
-  }
+  function bootMarket() { if (window.MARKET) window.MARKET.init(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootMarket, { once: true });
+  else bootMarket();
 })();
