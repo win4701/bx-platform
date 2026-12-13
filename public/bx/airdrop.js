@@ -1,24 +1,51 @@
-
-/* BLOXIO unified SVG icon adapter — safe when the icon library is not loaded. */
-const BLOXIO_ICON = (() => {
-  const get = (kind, code, options) => {
-    const api = window.BLOXIO_ICONS;
-    if (!api) return "";
-    const fn = api[kind];
-    if (typeof fn !== "function") return "";
-    try { return fn.call(api, code, options); } catch (_) { return ""; }
-  };
-  return Object.freeze({
-    token: (code, fallback = "", options = { extension: "png" }) => get("token", code, options) || fallback,
-    game: (code, fallback = "") => get("game", code) || fallback,
-    casino: (code, fallback = "") => get("casino", code) || fallback,
-    commodity: (code, fallback = "") => get("commodity", code) || fallback,
-    flag: (code, fallback = "", options = { width: 40 }) => get("flag", code, options) || fallback,
-    action: (code, fallback = "") => get("action", code) || fallback
-  });
-})();
+/* =========================================================
+   BLOXIO AIRDROP ENGINE — V2 (Refactored & Enhanced)
+   File: /bx/airdrop.js
+   ========================================================= */
 
 "use strict";
+
+/* ========================================================================
+   01. HELPERS
+   ======================================================================== */
+
+const $ = (id) => document.getElementById(id);
+
+function showToast(message, type = "info") {
+  if (window.BXNotifications) {
+    if (type === "success") window.BXNotifications.success("Airdrop", message);
+    else if (type === "error") window.BXNotifications.error("Airdrop", message);
+    else if (type === "warning") window.BXNotifications.warning("Airdrop", message);
+    else window.BXNotifications.info("Airdrop", message);
+    return;
+  }
+  console.log(`[Airdrop] ${message}`);
+}
+
+async function safeFetch(url, options = {}) {
+  try {
+    const response = await fetch(url, {
+      headers: {
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      },
+      ...options,
+      body: options.body ? JSON.stringify(options.body) : undefined
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || `HTTP ${response.status}`);
+    }
+    return await response.json();
+  } catch (error) {
+    console.warn("[Airdrop] Fetch failed:", error);
+    return null;
+  }
+}
+
+/* ========================================================================
+   02. STATE
+   ======================================================================== */
 
 const AIRDROP = {
   reward: 0,
@@ -30,192 +57,216 @@ const AIRDROP = {
   loading: false
 };
 
-/* ================= LOAD ================= */
+/* ========================================================================
+   03. LOAD DATA
+   ======================================================================== */
 
-async function loadAirdrop(){
-
+async function loadAirdrop() {
   if (AIRDROP.loading) return;
   AIRDROP.loading = true;
 
-  try{
-
+  try {
     const res = await safeFetch("/airdrop/status");
+    if (!res) {
+      console.warn("[Airdrop] No data received from server.");
+      return;
+    }
 
-    if (!res) return;
-
-    AIRDROP.reward    = Number(res.reward || 0);
+    AIRDROP.reward = Number(res.reward || 0);
     AIRDROP.referrals = Number(res.referrals || 0);
     AIRDROP.refReward = Number(res.referralReward || 0);
-    AIRDROP.claimed   = !!res.claimed;
-    AIRDROP.refCode   = res.refCode || null;
-    AIRDROP.tasks     = res.tasks || [];
+    AIRDROP.claimed = !!res.claimed;
+    AIRDROP.refCode = res.refCode || null;
+    AIRDROP.tasks = res.tasks || [];
 
     renderAirdrop();
-
-  }catch(e){
-    console.error(e);
+  } catch (error) {
+    console.error("[Airdrop] Load failed:", error);
+    showToast("Failed to load airdrop data.", "error");
+  } finally {
+    AIRDROP.loading = false;
   }
-
-  AIRDROP.loading = false;
 }
 
-/* ================= RENDER ================= */
+/* ========================================================================
+   04. RENDER
+   ======================================================================== */
 
-function renderAirdrop(){
-
-  // REWARD
-  const r = $("airdropReward");
-  if (r) r.innerText = "+" + AIRDROP.reward.toFixed(2) + " BX";
-
-  // STATS
-  const s = $("airdrop-ref-stats");
-  if (s){
-    s.innerText =
-      `👥 ${AIRDROP.referrals} · 💰 ${AIRDROP.refReward} BX / ref`;
+function renderAirdrop() {
+  // Reward display
+  const rewardEl = $("airdropReward");
+  if (rewardEl) {
+    rewardEl.innerText = `+${AIRDROP.reward.toFixed(2)} BX`;
   }
 
-  // REF LINK
+  // Stats display
+  const statsEl = $("airdrop-ref-stats");
+  if (statsEl) {
+    statsEl.innerText = `👥 ${AIRDROP.referrals} · 💰 ${AIRDROP.refReward} BX / ref`;
+  }
+
+  // Referral link
   const link = generateReferralLink();
   const linkEl = $("ref-link-airdrop");
-
-  if (linkEl){
+  if (linkEl) {
     linkEl.value = link || "Login required";
   }
 
-  // TASKS
+  // Tasks
   renderTasks();
 
-  // BUTTON
+  // Claim button
   const btn = $("claimAirdropBtn");
-
   if (!btn) return;
 
-  if (AIRDROP.claimed){
+  if (AIRDROP.claimed) {
     btn.innerText = "Claimed";
     btn.disabled = true;
-  } else if (AIRDROP.reward <= 0){
+  } else if (AIRDROP.reward <= 0) {
     btn.innerText = "Complete tasks";
     btn.disabled = true;
   } else {
     btn.innerText = `Claim ${AIRDROP.reward.toFixed(2)} BX`;
     btn.disabled = false;
   }
-
 }
 
-/* ================= TASKS ================= */
+/* ========================================================================
+   05. TASKS
+   ======================================================================== */
 
-function renderTasks(){
-
+function renderTasks() {
   const box = $("airdropTasks");
   if (!box) return;
 
   box.innerHTML = "";
 
-  AIRDROP.tasks.forEach(t => {
-
+  AIRDROP.tasks.forEach((task) => {
     const row = document.createElement("div");
     row.className = "task";
 
     row.innerHTML = `
       <div class="task-left">
-        <span>${t.name}</span>
-        <small>+${t.reward} BX</small>
+        <span>${escapeHTML(task.name)}</span>
+        <small>+${escapeHTML(task.reward)} BX</small>
       </div>
-      <button ${t.done ? "disabled" : ""}>
-        ${t.done ? "Done" : "Start"}
+      <button ${task.done ? "disabled" : ""}>
+        ${task.done ? "Done" : "Start"}
       </button>
     `;
 
-    if (!t.done){
-      row.querySelector("button").onclick = ()=>{
-        completeTask(t);
-      };
+    if (!task.done) {
+      row.querySelector("button").onclick = () => completeTask(task);
     }
 
     box.appendChild(row);
-
   });
-
 }
 
-/* ================= TASK ================= */
-
-async function completeTask(task){
-
+async function completeTask(task) {
   const res = await safeFetch("/airdrop/task", {
-    method:"POST",
-    body:{ task_id: task.id }
+    method: "POST",
+    body: { task_id: task.id }
   });
 
-  if (!res) return;
+  if (!res) {
+    showToast("Task completion failed.", "error");
+    return;
+  }
 
   task.done = true;
   AIRDROP.reward += task.reward;
 
   renderAirdrop();
+  showToast(`Task completed: +${task.reward} BX`, "success");
 }
 
-/* ================= CLAIM ================= */
+/* ========================================================================
+   06. CLAIM AIRDROP
+   ======================================================================== */
 
-async function claimAirdrop(){
+async function claimAirdrop() {
+  const res = await safeFetch("/airdrop/claim", { method: "POST" });
 
-  const res = await safeFetch("/airdrop/claim", {
-    method:"POST"
-  });
-
-  if (!res || !res.success){
-    alert("Claim failed");
+  if (!res || !res.success) {
+    showToast("Claim failed. Please try again.", "error");
     return;
   }
 
   AIRDROP.claimed = true;
 
-  // 💰 WALLET SYNC REALTIME
-  if (window.WALLET){
-    WALLET.BX += res.reward;
-    renderWallet();
+  // Sync wallet if available
+  if (window.WALLET && typeof window.WALLET === "object") {
+    if (typeof window.WALLET.BX === "number") {
+      window.WALLET.BX += res.reward;
+    }
+    if (typeof window.WALLET.render === "function") {
+      window.WALLET.render();
+    }
   }
 
-  showToast(`+${res.reward} BX`);
+  showToast(`+${res.reward} BX claimed!`, "success");
 
   AIRDROP.reward = 0;
-
   renderAirdrop();
 }
 
-/* ================= REF ================= */
+/* ========================================================================
+   07. REFERRAL
+   ======================================================================== */
 
-function generateReferralLink(){
+function generateReferralLink() {
   if (!AIRDROP.refCode) return null;
   return `${location.origin}?ref=${AIRDROP.refCode}`;
 }
 
-function copyReferral(){
-
+function copyReferral() {
   const link = generateReferralLink();
+  if (!link) {
+    showToast("No referral link available.", "warning");
+    return;
+  }
 
-  if (!link) return;
-
-  navigator.clipboard.writeText(link);
-
-  showToast("Copied");
+  navigator.clipboard.writeText(link).then(() => {
+    showToast("Referral link copied!", "success");
+  }).catch(() => {
+    showToast("Failed to copy link.", "error");
+  });
 }
 
-/* ================= EVENTS ================= */
+/* ========================================================================
+   08. UTILITIES
+   ======================================================================== */
 
-document.addEventListener("click",(e)=>{
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
+}
 
-  if (e.target.id === "claimAirdropBtn"){
+/* ========================================================================
+   09. EVENT BINDINGS
+   ======================================================================== */
+
+document.addEventListener("click", (event) => {
+  if (event.target.id === "claimAirdropBtn") {
     claimAirdrop();
   }
-
-  if (e.target.id === "copyRefBtn"){
+  if (event.target.id === "copyRefBtn") {
     copyReferral();
   }
-
 });
 
-/* ================= AUTO LOAD ================= */
+/* ========================================================================
+   10. AUTO LOAD
+   ======================================================================== */
 
-document.addEventListener("DOMContentLoaded", loadAirdrop);
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", loadAirdrop, { once: true });
+} else {
+  loadAirdrop();
+ }
