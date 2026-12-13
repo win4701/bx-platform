@@ -1,299 +1,1028 @@
 /* =========================================================
-   BLOXIO TRADE — UI Controller V2.0
+   BLOXIO TRADE — Trading Terminal Controller V3.0
    public/bx/trade.js
-   - Delegates chart lifecycle to MARKET (single owner)
-   - Listens to market events instead of polling
-   - Wires order book clicks → price input
-   - Prevents double-submit / double-percent
-   - Full destroy() cleanup
+
+   Responsibilities:
+   - Trade UI state and event orchestration
+   - Spot / Futures mode synchronization
+   - Explicit Buy / Sell order execution
+   - Asset-aware Spot balance calculations
+   - Futures margin estimation
+   - Market price and pair synchronization
+   - Order book → price input
+   - Chart lifecycle delegated to MARKET
+   - Safe listeners, timers and destroy lifecycle
+
+   Dependencies:
+   - window.MARKET
+   - window.BLOXIO_SPOT
+   - window.BLOXIO_FUTURES
+   - window.BXChart
+
+   This controller does NOT own API requests or chart creation.
 ========================================================= */
+
 "use strict";
 
 (() => {
-  const byId = (id) => document.getElementById(id);
+  /* =======================================================
+     1. BOOT GUARD
+  ======================================================= */
+
   const root = document.body;
 
-  if (!root || root.dataset.page !== "trade" || window.__BLOXIO_TRADE_TERMINAL__) return;
+  if (!root || root.dataset.page !== "trade") return;
+  if (window.__BLOXIO_TRADE_TERMINAL__) return;
+
   window.__BLOXIO_TRADE_TERMINAL__ = true;
 
-  /* =========================================================
-     1. DOM REFERENCES
-     ========================================================= */
+  const $ = (id) => document.getElementById(id);
+
+  const $$ = (selector, parent = document) =>
+    Array.from(parent.querySelectorAll(selector));
+
+  /* =======================================================
+     2. DOM REFERENCES
+  ======================================================= */
+
   const dom = {
-    pairSelect: byId("tradePairSelect"),
-    priceInput: byId("orderPrice"),
-    amountInput: byId("orderAmount"),
-    totalInput: byId("orderTotal"),
-    percentInput: byId("bxTradePercent"),
-    percentOutput: byId("tradePercentOutput"),
-    actionBuyBtn: byId("actionBtn"),
-    actionSellBtn: byId("actionSellBtn"),
-    orderTypeSel: byId("bxOrderType"),
-    leverageSel: byId("bxLeverage"),
-    marginModeSel: byId("bxMarginMode"),
-    riskBadge: byId("bxRiskMode"),
+    pairSelect: $("tradePairSelect"),
 
-    tradeBaseIcon: byId("tradeBaseIcon"),
-    marketPair: byId("marketPair"),
-    tradeTitle: byId("tradeTitle"),
-    tradeContractLabel: byId("tradeContractLabel"),
-    tradeMarkPrice: byId("tradeMarkPrice"),
-    tradeRequiredMargin: byId("tradeRequiredMargin"),
-    bxTradeAvailable: byId("bxTradeAvailable"),
-    modeControls: document.querySelector(".trade-mode-controls"),
+    priceInput: $("orderPrice"),
+    amountInput: $("orderAmount"),
+    totalInput: $("orderTotal"),
 
-    chartPanel: byId("tradeChartPanel"),
-    chartContainer: byId("marketChart"),
+    percentInput: $("bxTradePercent"),
+    percentOutput: $("tradePercentOutput"),
+
+    actionBuyBtn: $("actionBtn"),
+    actionSellBtn: $("actionSellBtn"),
+
+    orderTypeSel: $("bxOrderType"),
+    timeInForceSel: $("bxTimeInForce"),
+
+    leverageSel: $("bxLeverage"),
+    marginModeSel: $("bxMarginMode"),
+    riskBadge: $("bxRiskMode"),
+
+    tradeBaseIcon: $("tradeBaseIcon"),
+    marketPair: $("marketPair"),
+    tradeTitle: $("tradeTitle"),
+    tradeContractLabel: $("tradeContractLabel"),
+    tradeMarkPrice: $("tradeMarkPrice"),
+    tradeRequiredMargin: $("tradeRequiredMargin"),
+    tradeAvailable: $("bxTradeAvailable"),
+
+    modeControls: $(".trade-mode-controls"),
+
+    chartPanel: $("tradeChartPanel"),
+    chartContainer: $("marketChart"),
+
+    recentPanel: $("tradeRecentPanel"),
+    infoPanel: $("tradeInfoPanel"),
+
+    buyTab: $("buyTab"),
+    sellTab: $("sellTab"),
+
+    bboButton: $("tradeBboBtn"),
+
+    fundingRate: $("tradeFundingRate"),
+    openInterest: $("tradeOpenInterest"),
   };
 
-  /* =========================================================
-     2. STATE
-     ========================================================= */
+  /* =======================================================
+     3. STATE
+  ======================================================= */
+
   const state = {
+    initialized: false,
+    destroyed: false,
+
     side: "buy",
     mode: "futures",
+
     isSubmitting: false,
-    priceManuallyEdited: false,   // ← V2: يمنع الكتابة فوق إدخال المستخدم
+    isChangingLeverage: false,
+    isChangingMarginMode: false,
+
+    priceManuallyEdited: false,
+
     lastMarketPrice: 0,
-    listeners: [],                // ← V2: للتنظيف
-    bound: new WeakSet(),
+    lastMarketPair: null,
+
+    spotBalance: null,
+    futuresBalance: null,
+
+    listeners: [],
+    timers: new Set(),
+    observer: null,
+
+    lastOrderResult: null,
   };
 
-  /* =========================================================
-     3. HELPERS
-     ========================================================= */
-  const num = (val) => {
-    const n = Number(val);
-    return Number.isFinite(n) ? n : 0;
+  /* =======================================================
+     4. CONSTANTS
+  ======================================================= */
+
+  const CONFIG = {
+    defaultPair: "BTC_USDT",
+
+    defaultMode: "futures",
+    defaultSide: "buy",
+
+    defaultOrderType: "limit",
+    defaultTimeInForce: "GTC",
+
+    minLeverage: 1,
+    maxLeverage: 125,
+
+    maxPercent: 100,
+
+    amountPrecision: 8,
+    totalPrecision: 8,
+
+    chartResizeDelay: 100,
+
+    validSides: ["buy", "sell"],
+    validModes: ["spot", "futures"],
+    validOrderTypes: ["limit", "market"],
+
+    spotTimeInForce: ["GTC", "IOC", "FOK"],
+    futuresTimeInForce: ["GTC", "IOC", "FOK", "PostOnly"],
   };
 
-  const formatNum = (value, digits = 8) =>
-    num(value).toLocaleString(undefined, {
+  /* =======================================================
+     5. GENERAL HELPERS
+  ======================================================= */
+
+  function number(value) {
+    if (value === null || value === undefined || value === "") {
+      return 0;
+    }
+
+    const parsed = Number(value);
+
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, number(value)));
+  }
+
+  function formatNumber(value, digits = 8) {
+    const parsed = number(value);
+
+    return parsed.toLocaleString(undefined, {
       minimumFractionDigits: 0,
       maximumFractionDigits: digits,
     });
+  }
 
-  const getPairParts = () => {
-    const raw = window.MARKET?.pair || dom.pairSelect?.value || "BTC_USDT";
-    const parts = String(raw).split(/[_/]/);
-    return {
-      base: parts[0] || "BTC",
-      quote: parts[1] || "USDT",
-      full: raw
-    };
-  };
+  function formatInputNumber(value, digits = 8) {
+    const parsed = number(value);
 
-  const getMarketPrice = () => {
-    const v = Number(window.MARKET?.price);
-    return Number.isFinite(v) && v > 0 ? v : 0;
-  };
+    if (!Number.isFinite(parsed) || parsed <= 0) return "";
 
-  const getEngine = () =>
-    state.mode === "futures" ? window.BLOXIO_FUTURES : window.BLOXIO_SPOT;
+    return parsed
+      .toFixed(digits)
+      .replace(/\.?0+$/, "");
+  }
 
-  const isEngineReady = () => typeof getEngine()?.submitOrder === "function";
+  function setText(element, value) {
+    if (element) {
+      element.textContent = String(value ?? "");
+    }
+  }
 
-  const getIconPath = (pairValue) => {
-    const base = String(pairValue || "").split(/[_/]/)[0].toLowerCase();
-    return `/assets/images/coins/${base}.png`;
-  };
-
-  const on = (el, event, handler, opts) => {
-    if (!el || state.bound.has(el)) return;
-    el.addEventListener(event, handler, opts);
-    state.bound.add(el);
-    state.listeners.push({ el, event, handler, opts });
-  };
-
-  const onDoc = (event, handler) => {
-    document.addEventListener(event, handler);
-    state.listeners.push({ el: document, event, handler });
-  };
-
-  /* =========================================================
-     4. CHART — delegated to MARKET (single owner)
-     =========================================================
-     MARKET.initChart() is the ONLY place that calls BXChart.init().
-     trade.js only asks MARKET to resize / ensure chart is ready.
-  ========================================================= */
-  function ensureChart() {
-    if (!dom.chartPanel || dom.chartPanel.hasAttribute("hidden")) return;
-    if (!window.MARKET) return;
-
-    // If MARKET already initialized chart → just resize
-    if (window.MARKET.chartReady) {
-      window.BXChart?.resize?.();
+  function notify(message, type = "info") {
+    if (window.MARKET?.notify) {
+      window.MARKET.notify(message, type);
       return;
     }
 
-    // Otherwise let MARKET handle it (it has retry + fallback)
-    window.MARKET.initChart?.();
-    // After init, resize (chart panel just became visible)
-    setTimeout(() => window.BXChart?.resize?.(), 100);
-  }
+    const status = $("marketStatus");
 
-  /* =========================================================
-     5. CORE ACTIONS
-     ========================================================= */
-  function syncPairUI() {
-    const { base, quote, full } = getPairParts();
-
-    if (dom.tradeBaseIcon) {
-      dom.tradeBaseIcon.hidden = false;
-      dom.tradeBaseIcon.onerror = () => { dom.tradeBaseIcon.hidden = true; };
-      dom.tradeBaseIcon.src = getIconPath(full);
-      dom.tradeBaseIcon.alt = base;
+    if (status) {
+      status.textContent = message;
+      status.dataset.type = type;
+      status.hidden = false;
     }
 
-    const symbolMap = {
-      bxBaseSymbol: base,
-      tradeQuantityUnit: base,
-      bxQuoteSymbol: quote,
-      bxTotalSymbol: quote,
-      tradeTotalUnit: quote,
+    if (type === "error") {
+      console.error("[BLOXIO TRADE]", message);
+    } else {
+      console.log("[BLOXIO TRADE]", message);
+    }
+  }
+
+  function dispatch(name, detail = {}) {
+    document.dispatchEvent(
+      new CustomEvent(name, { detail })
+    );
+  }
+
+  function safeCall(callback, ...args) {
+    if (typeof callback !== "function") return undefined;
+
+    try {
+      return callback(...args);
+    } catch (error) {
+      console.error("[BLOXIO TRADE] Callback error:", error);
+      return undefined;
+    }
+  }
+
+  /* =======================================================
+     6. PAIR HELPERS
+  ======================================================= */
+
+  function getPair() {
+    const raw =
+      window.MARKET?.pair ||
+      dom.pairSelect?.value ||
+      CONFIG.defaultPair;
+
+    const full = String(raw).trim();
+
+    const parts = full.split(/[_/:-]/);
+
+    return {
+      base: parts[0] || "BTC",
+      quote: parts[1] || "USDT",
+      full,
     };
-    Object.entries(symbolMap).forEach(([id, text]) => {
-      const el = byId(id);
-      if (el) el.textContent = text;
+  }
+
+  function getPairAsset(side = state.side) {
+    const pair = getPair();
+
+    if (state.mode === "spot") {
+      return side === "buy" ? pair.quote : pair.base;
+    }
+
+    return "USDT";
+  }
+
+  function getMarketPrice() {
+    const candidates = [
+      window.MARKET?.price,
+      state.lastMarketPrice,
+    ];
+
+    for (const candidate of candidates) {
+      const price = number(candidate);
+
+      if (price > 0) return price;
+    }
+
+    return 0;
+  }
+
+  function getCurrentPrice() {
+    const inputPrice = number(dom.priceInput?.value);
+
+    if (inputPrice > 0) return inputPrice;
+
+    return getMarketPrice();
+  }
+
+  function getIconPath(pairValue) {
+    const base = String(pairValue || "")
+      .split(/[_/:-]/)[0]
+      .toLowerCase();
+
+    return `/assets/images/coins/${base}.png`;
+  }
+
+  /* =======================================================
+     7. ENGINE HELPERS
+  ======================================================= */
+
+  function getEngine() {
+    return state.mode === "spot"
+      ? window.BLOXIO_SPOT
+      : window.BLOXIO_FUTURES;
+  }
+
+  function isEngineReady() {
+    return typeof getEngine()?.submitOrder === "function";
+  }
+
+  function isAuthenticated() {
+    if (window.AUTH?.state?.authenticated === true) {
+      return true;
+    }
+
+    try {
+      return Boolean(
+        window.API?.token?.() ||
+        localStorage.getItem("accessToken") ||
+        localStorage.getItem("token")
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  function requireAuthentication() {
+    if (isAuthenticated()) return true;
+
+    notify("Login required to place an order", "warning");
+
+    if (typeof window.AUTH?.openAuth === "function") {
+      window.AUTH.openAuth("login");
+    } else if (typeof window.AUTH?.showAuth === "function") {
+      window.AUTH.showAuth("login");
+    } else {
+      $("headerLoginBtn")?.click();
+    }
+
+    return false;
+  }
+
+  /* =======================================================
+     8. EVENT MANAGEMENT
+  ======================================================= */
+
+  function on(element, eventName, handler, options) {
+    if (!element || typeof handler !== "function") return;
+
+    element.addEventListener(eventName, handler, options);
+
+    state.listeners.push({
+      element,
+      eventName,
+      handler,
+      options,
+    });
+  }
+
+  function onDocument(eventName, handler) {
+    on(document, eventName, handler);
+  }
+
+  function addTimer(callback, delay) {
+    const timer = setTimeout(() => {
+      state.timers.delete(timer);
+
+      if (!state.destroyed) {
+        callback();
+      }
+    }, delay);
+
+    state.timers.add(timer);
+
+    return timer;
+  }
+
+  function removeAllListeners() {
+    state.listeners.forEach((item) => {
+      item.element.removeEventListener(
+        item.eventName,
+        item.handler,
+        item.options
+      );
     });
 
-    const pairText = `${base}/${quote}`;
-    if (dom.marketPair) dom.marketPair.textContent = pairText;
-    if (dom.tradeTitle) {
-      dom.tradeTitle.textContent = `${base}${quote} ${state.mode === "futures" ? "Perpetual" : "Spot"}`;
-    }
-    if (dom.tradeContractLabel) {
-      dom.tradeContractLabel.textContent = state.mode === "futures" ? "Perpetual" : "Spot";
-    }
-
-    // Sync select without triggering change
-    if (dom.pairSelect && dom.pairSelect.value !== full) {
-      const exists = [...dom.pairSelect.options].some(o => o.value === full);
-      if (exists) dom.pairSelect.value = full;
-    }
-
-    syncTotal();
-    updateRequiredMargin();
+    state.listeners = [];
   }
 
+  function removeAllTimers() {
+    state.timers.forEach((timer) => {
+      clearTimeout(timer);
+      clearInterval(timer);
+    });
+
+    state.timers.clear();
+  }
+
+  /* =======================================================
+     9. SPOT BALANCE RESOLUTION
+  ======================================================= */
+
+  function getSpotAvailableBalance(asset) {
+    const engine = window.BLOXIO_SPOT;
+    const data = state.spotBalance ?? engine?.balance;
+
+    if (!data || !asset) return 0;
+
+    const wanted = String(asset).toUpperCase();
+
+    /*
+      Array response:
+      [{ asset: "BTC", available: 1.2 }]
+    */
+
+    if (Array.isArray(data)) {
+      const item = data.find((entry) => {
+        const symbol = String(
+          entry?.asset ?? entry?.currency ?? ""
+        ).toUpperCase();
+
+        return symbol === wanted;
+      });
+
+      if (!item) return 0;
+
+      return number(
+        item.available ??
+        item.free ??
+        item.balance
+      );
+    }
+
+    if (typeof data !== "object") return 0;
+
+    /*
+      Direct asset object:
+      { asset: "BTC", available: 1.2 }
+    */
+
+    const directAsset = String(
+      data.asset ?? data.currency ?? ""
+    ).toUpperCase();
+
+    if (directAsset === wanted) {
+      return number(
+        data.available ??
+        data.free ??
+        data.balance
+      );
+    }
+
+    /*
+      Asset-keyed response:
+      { BTC: { available: 1.2 } }
+    */
+
+    const assetEntry = data[wanted];
+
+    if (assetEntry && typeof assetEntry === "object") {
+      return number(
+        assetEntry.available ??
+        assetEntry.free ??
+        assetEntry.balance
+      );
+    }
+
+    if (typeof assetEntry === "number") {
+      return number(assetEntry);
+    }
+
+    /*
+      Do not use an aggregate balance for a specific asset.
+      Unknown balance structures must not produce fake
+      available funds.
+    */
+
+    if (typeof engine?.getAvailableBalance === "function") {
+      const hasAssetIdentity =
+        Boolean(data.asset || data.currency);
+
+      if (hasAssetIdentity) {
+        return number(
+          engine.getAvailableBalance(data, wanted)
+        );
+      }
+    }
+
+    return 0;
+  }
+
+  /* =======================================================
+     10. FUTURES BALANCE RESOLUTION
+  ======================================================= */
+
+  function getFuturesAvailableBalance() {
+    const engine = window.BLOXIO_FUTURES;
+    const data = state.futuresBalance ?? engine?.balance;
+
+    if (!data) return 0;
+
+    if (typeof engine?.getAvailableBalance === "function") {
+      return number(engine.getAvailableBalance(data));
+    }
+
+    if (typeof data !== "object") return 0;
+
+    return number(
+      data.availableMargin ??
+      data.available ??
+      data.availableBalance ??
+      data.free ??
+      data.balance
+    );
+  }
+
+  function getAvailableBalance() {
+    if (state.mode === "futures") {
+      return getFuturesAvailableBalance();
+    }
+
+    const asset = getPairAsset(state.side);
+
+    return getSpotAvailableBalance(asset);
+  }
+
+  function updateAvailableBalanceUI() {
+    if (!dom.tradeAvailable) return;
+
+    const amount = getAvailableBalance();
+    const asset = getPairAsset(state.side);
+
+    dom.tradeAvailable.textContent =
+      amount > 0
+        ? `${formatNumber(amount, 8)} ${asset}`
+        : `— ${asset}`;
+  }
+
+  /* =======================================================
+     11. ORDER TOTAL
+  ======================================================= */
+
   function syncTotal() {
-    if (!dom.priceInput || !dom.amountInput || !dom.totalInput) return;
-    const price = num(dom.priceInput.value);
-    const amount = num(dom.amountInput.value);
+    if (!dom.totalInput) return;
+
+    const price = getCurrentPrice();
+    const amount = number(dom.amountInput?.value);
+
     if (price > 0 && amount > 0) {
-      dom.totalInput.value = (price * amount).toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
+      dom.totalInput.value = formatInputNumber(
+        price * amount,
+        CONFIG.totalPrecision
+      );
     } else {
       dom.totalInput.value = "";
     }
   }
 
+  /* =======================================================
+     12. FUTURES REQUIRED MARGIN
+  ======================================================= */
+
+  function calculateRequiredMargin() {
+    if (state.mode !== "futures") return 0;
+
+    const amount = number(dom.amountInput?.value);
+    const price = getCurrentPrice();
+
+    const leverage = clamp(
+      dom.leverageSel?.value || 1,
+      CONFIG.minLeverage,
+      CONFIG.maxLeverage
+    );
+
+    if (amount <= 0 || price <= 0 || leverage <= 0) {
+      return 0;
+    }
+
+    return (amount * price) / leverage;
+  }
+
   function updateRequiredMargin() {
     if (!dom.tradeRequiredMargin) return;
+
     if (state.mode !== "futures") {
       dom.tradeRequiredMargin.textContent = "—";
       return;
     }
-    const amount = num(dom.amountInput?.value);
-    const price = num(dom.priceInput?.value) || getMarketPrice();
-    const leverage = num(dom.leverageSel?.value) || 1;
-    const margin = amount > 0 && price > 0 ? (amount * price) / leverage : 0;
-    dom.tradeRequiredMargin.textContent = margin > 0 ? `${formatNum(margin, 2)} USDT` : "—";
+
+    const margin = calculateRequiredMargin();
+
+    dom.tradeRequiredMargin.textContent =
+      margin > 0
+        ? `${formatNumber(margin, 4)} USDT`
+        : "—";
   }
 
-  function refreshActionButtons() {
-    const ready = isEngineReady();
-    const reason = state.mode === "futures"
-      ? "Futures execution engine is not connected yet."
-      : "Spot execution engine is not connected yet.";
+  /* =======================================================
+     13. AMOUNT PERCENTAGE
+  ======================================================= */
 
-    [dom.actionBuyBtn, dom.actionSellBtn].forEach(btn => {
-      if (!btn) return;
-      btn.disabled = !ready || state.isSubmitting;
-      btn.title = ready ? "" : reason;
-      btn.setAttribute("aria-disabled", String(!ready || state.isSubmitting));
-    });
-  }
+  function applyPercentToAmount(percent) {
+    const pct = clamp(
+      percent,
+      0,
+      CONFIG.maxPercent
+    );
 
-  function setSide(side) {
-    state.side = side === "sell" ? "sell" : "buy";
-    const isBuy = state.side === "buy";
+    if (!dom.amountInput) return;
 
-    const buyTab = byId("buyTab");
-    const sellTab = byId("sellTab");
+    /*
+      Zero percent must clear the previous amount.
+    */
 
-    buyTab?.classList.toggle("buy-active", isBuy);
-    sellTab?.classList.toggle("sell-active", !isBuy);
-    buyTab?.classList.toggle("active", isBuy);
-    sellTab?.classList.toggle("active", !isBuy);
+    if (pct === 0) {
+      dom.amountInput.value = "";
 
-    buyTab?.setAttribute("aria-selected", String(isBuy));
-    sellTab?.setAttribute("aria-selected", String(!isBuy));
+      syncTotal();
+      updateRequiredMargin();
 
-    // Update action button color
-    if (dom.actionBuyBtn) {
-      dom.actionBuyBtn.classList.toggle("is-buy", isBuy);
-      dom.actionBuyBtn.classList.toggle("is-sell", !isBuy);
-    }
-  }
-
-  function setMode(mode) {
-    state.mode = mode === "spot" ? "spot" : "futures";
-
-    // Sync top tabs
-    document.querySelectorAll("[data-bx-trade-mode]").forEach(btn => {
-      const active = btn.dataset.bxTradeMode === state.mode;
-      btn.classList.toggle("active", active);
-      btn.setAttribute("aria-pressed", String(active));
-    });
-
-    // Sync side tabs (market list)
-    document.querySelectorAll("[data-bx-market-mode]").forEach(btn => {
-      const active = btn.dataset.bxMarketMode === state.mode;
-      btn.classList.toggle("active", active);
-      btn.setAttribute("aria-pressed", String(active));
-    });
-
-    // ← V2: single source of truth
-    if (window.MARKET) {
-      window.MARKET.marketMode = state.mode;
-      // Re-render market pairs with new mode label
-      window.MARKET.renderBloxioPairs?.();
+      return;
     }
 
-    if (dom.modeControls) dom.modeControls.hidden = state.mode === "spot";
+    const available = getAvailableBalance();
+    const price = getCurrentPrice();
 
-    syncPairUI();
-    refreshActionButtons();
-    updateRequiredMargin();
-  }
+    if (available <= 0 || price <= 0) {
+      dom.amountInput.value = "";
 
-  function applyPercentToAmount(pct) {
-    if (pct <= 0) return;
-    const available = num(window.BLOXIO_AVAILABLE_BALANCE);
-    const leverage = state.mode === "futures" ? (num(dom.leverageSel?.value) || 1) : 1;
-    const price = num(dom.priceInput?.value) || getMarketPrice();
-    if (available <= 0 || price <= 0) return;
+      syncTotal();
+      updateRequiredMargin();
 
-    const amount = (available * (pct / 100) * leverage) / price;
-    if (dom.amountInput) {
-      dom.amountInput.value = amount.toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
+      return;
     }
+
+    let amount = 0;
+
+    if (state.mode === "spot") {
+      if (state.side === "buy") {
+        /*
+          Buy:
+          Quote balance / market price = Base quantity.
+        */
+
+        amount = (available * (pct / 100)) / price;
+      } else {
+        /*
+          Sell:
+          Base balance is already the quantity.
+        */
+
+        amount = available * (pct / 100);
+      }
+    } else {
+      /*
+        Futures:
+        Available margin × leverage / price.
+      */
+
+      const leverage = Math.max(
+        CONFIG.minLeverage,
+        number(dom.leverageSel?.value) || 1
+      );
+
+      amount =
+        (available * (pct / 100) * leverage) / price;
+    }
+
+    dom.amountInput.value = formatInputNumber(
+      amount,
+      CONFIG.amountPrecision
+    );
+
     syncTotal();
     updateRequiredMargin();
   }
 
+  function resetPercent() {
+    if (dom.percentInput) {
+      dom.percentInput.value = "0";
+      dom.percentInput.style.setProperty(
+        "--trade-progress",
+        "0%"
+      );
+    }
+
+    setText(dom.percentOutput, "0%");
+  }
+
+  function updatePercentUI(value) {
+    const pct = clamp(value, 0, 100);
+
+    setText(dom.percentOutput, `${pct}%`);
+
+    if (dom.percentInput) {
+      dom.percentInput.style.setProperty(
+        "--trade-progress",
+        `${pct}%`
+      );
+    }
+  }
+
+  /* =======================================================
+     14. PAIR UI SYNCHRONIZATION
+  ======================================================= */
+
+  function syncPairUI() {
+    const pair = getPair();
+
+    if (dom.tradeBaseIcon) {
+      dom.tradeBaseIcon.hidden = false;
+      dom.tradeBaseIcon.src = getIconPath(pair.full);
+      dom.tradeBaseIcon.alt = pair.base;
+
+      dom.tradeBaseIcon.onerror = () => {
+        dom.tradeBaseIcon.hidden = true;
+      };
+    }
+
+    const symbols = {
+      bxBaseSymbol: pair.base,
+      tradeQuantityUnit: pair.base,
+      bxQuoteSymbol: pair.quote,
+      bxTotalSymbol: pair.quote,
+      tradeTotalUnit: pair.quote,
+    };
+
+    Object.entries(symbols).forEach(([id, value]) => {
+      setText($(id), value);
+    });
+
+    setText(
+      dom.marketPair,
+      `${pair.base}/${pair.quote}`
+    );
+
+    setText(
+      dom.tradeTitle,
+      `${pair.base}${pair.quote} ${
+        state.mode === "futures" ? "Perpetual" : "Spot"
+      }`
+    );
+
+    setText(
+      dom.tradeContractLabel,
+      state.mode === "futures" ? "Perpetual" : "Spot"
+    );
+
+    if (dom.pairSelect && dom.pairSelect.value !== pair.full) {
+      const exists = Array.from(
+        dom.pairSelect.options || []
+      ).some((option) => option.value === pair.full);
+
+      if (exists) {
+        dom.pairSelect.value = pair.full;
+      }
+    }
+
+    updateAvailableBalanceUI();
+    syncTotal();
+    updateRequiredMargin();
+  }
+
+  /* =======================================================
+     15. SIDE MANAGEMENT
+  ======================================================= */
+
+  function setSide(side) {
+    if (!CONFIG.validSides.includes(side)) return;
+
+    state.side = side;
+
+    const isBuy = side === "buy";
+
+    dom.buyTab?.classList.toggle("buy-active", isBuy);
+    dom.sellTab?.classList.toggle("sell-active", !isBuy);
+
+    dom.buyTab?.classList.toggle("active", isBuy);
+    dom.sellTab?.classList.toggle("active", !isBuy);
+
+    dom.buyTab?.setAttribute(
+      "aria-selected",
+      String(isBuy)
+    );
+
+    dom.sellTab?.setAttribute(
+      "aria-selected",
+      String(!isBuy)
+    );
+
+    dom.actionBuyBtn?.classList.toggle(
+      "is-buy",
+      isBuy
+    );
+
+    dom.actionBuyBtn?.classList.toggle(
+      "is-sell",
+      !isBuy
+    );
+
+    updateAvailableBalanceUI();
+
+    /*
+      Percentage amount depends on the selected side:
+      Spot Buy uses Quote; Spot Sell uses Base.
+    */
+
+    const pct = number(dom.percentInput?.value);
+
+    if (pct > 0) {
+      applyPercentToAmount(pct);
+    }
+  }
+
+  /* =======================================================
+     16. MODE MANAGEMENT
+  ======================================================= */
+
+  function setMode(mode, options = {}) {
+    if (!CONFIG.validModes.includes(mode)) return;
+
+    const changed = state.mode !== mode;
+
+    state.mode = mode;
+
+    $$("[data-bx-trade-mode]").forEach((button) => {
+      const active = button.dataset.bxTradeMode === mode;
+
+      button.classList.toggle("active", active);
+
+      button.setAttribute(
+        "aria-pressed",
+        String(active)
+      );
+    });
+
+    $$("[data-bx-market-mode]").forEach((button) => {
+      const active = button.dataset.bxMarketMode === mode;
+
+      button.classList.toggle("active", active);
+
+      button.setAttribute(
+        "aria-pressed",
+        String(active)
+      );
+    });
+
+    if (window.MARKET) {
+      window.MARKET.marketMode = mode;
+
+      safeCall(window.MARKET.renderBloxioPairs?.bind(window.MARKET));
+    }
+
+    if (dom.modeControls) {
+      dom.modeControls.hidden = mode === "spot";
+    }
+
+    if (changed && !options.preserveInputs) {
+      if (dom.amountInput) {
+        dom.amountInput.value = "";
+      }
+
+      resetPercent();
+    }
+
+    syncPairUI();
+    updateRequiredMargin();
+    updateAvailableBalanceUI();
+    refreshActionButtons();
+
+    dispatch("bloxio:trade-mode-changed", {
+      mode,
+    });
+  }
+
+  /* =======================================================
+     17. BUTTON STATES
+  ======================================================= */
+
+  function refreshActionButtons() {
+    const ready = isEngineReady();
+
+    const disabled =
+      !ready ||
+      state.isSubmitting ||
+      state.destroyed;
+
+    const buttons = [
+      dom.actionBuyBtn,
+      dom.actionSellBtn,
+    ];
+
+    buttons.forEach((button) => {
+      if (!button) return;
+
+      button.disabled = disabled;
+
+      button.setAttribute(
+        "aria-disabled",
+        String(disabled)
+      );
+
+      button.setAttribute(
+        "aria-busy",
+        String(state.isSubmitting)
+      );
+
+      button.title = ready
+        ? ""
+        : `${state.mode} execution engine is not ready`;
+    });
+  }
+
+  /* =======================================================
+     18. ORDER VALIDATION
+  ======================================================= */
+
+  function validateOrder(side) {
+    if (!CONFIG.validSides.includes(side)) {
+      throw new Error("Invalid order side");
+    }
+
+    const pair = getPair();
+
+    if (!pair.full) {
+      throw new Error("Select a trading pair");
+    }
+
+    const type =
+      dom.orderTypeSel?.value ||
+      CONFIG.defaultOrderType;
+
+    if (!CONFIG.validOrderTypes.includes(type)) {
+      throw new Error("Invalid order type");
+    }
+
+    const amount = number(dom.amountInput?.value);
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new Error("Enter a valid order amount");
+    }
+
+    const price = number(dom.priceInput?.value);
+
+    if (type === "limit" && price <= 0) {
+      throw new Error("Enter a valid limit price");
+    }
+
+    const timeInForce =
+      dom.timeInForceSel?.value ||
+      CONFIG.defaultTimeInForce;
+
+    const allowedTIF =
+      state.mode === "spot"
+        ? CONFIG.spotTimeInForce
+        : CONFIG.futuresTimeInForce;
+
+    if (!allowedTIF.includes(timeInForce)) {
+      throw new Error("Invalid time in force for this market");
+    }
+
+    if (type === "market" && timeInForce === "PostOnly") {
+      throw new Error("PostOnly is not valid for market orders");
+    }
+
+    const leverage = number(dom.leverageSel?.value);
+
+    if (
+      state.mode === "futures" &&
+      (
+        leverage < CONFIG.minLeverage ||
+        leverage > CONFIG.maxLeverage
+      )
+    ) {
+      throw new Error("Invalid leverage");
+    }
+
+    const marginMode =
+      String(dom.marginModeSel?.value || "isolated")
+        .toLowerCase();
+
+    if (
+      state.mode === "futures" &&
+      !["isolated", "cross"].includes(marginMode)
+    ) {
+      throw new Error("Invalid margin mode");
+    }
+
+    return {
+      pair: pair.full,
+      side,
+      type,
+      amount,
+      price: type === "limit" ? price : getMarketPrice(),
+      timeInForce,
+      leverage:
+        state.mode === "futures" ? leverage : undefined,
+      marginMode:
+        state.mode === "futures" ? marginMode : undefined,
+    };
+  }
+
+  /* =======================================================
+     19. ORDER SUBMISSION
+  ======================================================= */
+
   async function submitOrder(side) {
     if (state.isSubmitting) return;
+
     const engine = getEngine();
+
     if (typeof engine?.submitOrder !== "function") {
       refreshActionButtons();
+      notify("Trading engine is not ready", "error");
       return;
     }
 
-    // Validate
-    const amount = num(dom.amountInput?.value);
-    if (amount <= 0) {
-      window.MARKET?.notify?.("Enter a valid amount", "error");
+    if (!requireAuthentication()) return;
+
+    let order;
+
+    try {
+      order = validateOrder(side);
+    } catch (error) {
+      notify(error.message, "error");
       return;
     }
 
@@ -301,337 +1030,872 @@
     refreshActionButtons();
 
     const payload = {
-      pair: getPairParts().full,
-      side,
-      type: dom.orderTypeSel?.value || "limit",
-      timeInForce: byId("bxTimeInForce")?.value || "GTC",
-      price: num(dom.priceInput?.value),
-      amount,
+      pair: order.pair,
+      side: order.side,
+      type: order.type,
+      amount: order.amount,
+      timeInForce: order.timeInForce,
     };
 
+    if (order.type === "limit") {
+      payload.price = order.price;
+    }
+
     if (state.mode === "futures") {
-      payload.leverage = num(dom.leverageSel?.value) || 1;
-      payload.marginMode = dom.marginModeSel?.value || "isolated";
+      payload.leverage = order.leverage;
+      payload.marginMode = order.marginMode;
     }
 
     try {
       const result = await engine.submitOrder(payload);
-      if (result?.ok) {
-        if (dom.amountInput) dom.amountInput.value = "";
+
+      state.lastOrderResult = result || null;
+
+      if (result?.ok === true) {
+        if (dom.amountInput) {
+          dom.amountInput.value = "";
+        }
+
+        resetPercent();
         syncTotal();
         updateRequiredMargin();
-        window.MARKET?.notify?.("Order submitted", "success");
-      } else if (result?.error) {
-        window.MARKET?.notify?.(result.error, "error");
+
+        notify(
+          `${state.mode === "spot" ? "Spot" : "Futures"} ${side} order submitted`,
+          "success"
+        );
+
+        dispatch("bloxio:trade-order-submitted", {
+          mode: state.mode,
+          side,
+          payload,
+          result,
+        });
+
+        return result;
       }
-    } catch (err) {
-      console.error("[BLOXIO TRADE] submitOrder failed", err);
-      window.MARKET?.notify?.(err.message || "Order failed", "error");
+
+      const message =
+        result?.error ||
+        "Order submission failed";
+
+      notify(message, "error");
+
+      return result;
+    } catch (error) {
+      console.error(
+        "[BLOXIO TRADE] Order submission failed:",
+        error
+      );
+
+      notify(
+        error?.message || "Order submission failed",
+        "error"
+      );
+
+      return {
+        ok: false,
+        error: error?.message || "ORDER_FAILED",
+      };
     } finally {
       state.isSubmitting = false;
       refreshActionButtons();
+      updateAvailableBalanceUI();
     }
   }
 
-  /* =========================================================
-     6. ORDER BOOK CLICK → PRICE INPUT  (NEW in V2)
-     ========================================================= */
+  /* =======================================================
+     20. ORDER BOOK → PRICE INPUT
+  ======================================================= */
+
   function bindOrderBookClicks() {
-    onDoc("click", (e) => {
-      const row = e.target.closest(".orderbook-row");
+    onDocument("click", (event) => {
+      const target = event.target;
+
+      if (!(target instanceof Element)) return;
+
+      const row = target.closest(".orderbook-row");
+
       if (!row) return;
-      const priceEl = row.querySelector(".orderbook-price");
-      if (!priceEl) return;
-      const price = num(priceEl.textContent.replace(/,/g, ""));
-      if (price > 0 && dom.priceInput) {
-        dom.priceInput.value = String(price);
-        state.priceManuallyEdited = true;
-        syncTotal();
-        updateRequiredMargin();
-      }
+
+      const priceElement = row.querySelector(
+        ".orderbook-price"
+      );
+
+      if (!priceElement || !dom.priceInput) return;
+
+      const rawPrice = priceElement.textContent
+        .replace(/,/g, "")
+        .trim();
+
+      const price = number(rawPrice);
+
+      if (price <= 0) return;
+
+      dom.priceInput.value = formatInputNumber(price);
+
+      state.priceManuallyEdited = true;
+
+      syncTotal();
+      updateRequiredMargin();
     });
   }
 
-  /* =========================================================
-     7. EVENT BINDINGS
-     ========================================================= */
+  /* =======================================================
+     21. MARKET PRICE EVENTS
+  ======================================================= */
 
-  // A. Side tabs
-  on(byId("buyTab"), "click", () => setSide("buy"));
-  on(byId("sellTab"), "click", () => setSide("sell"));
+  function handleMarketPrice(event) {
+    const price = number(event.detail?.price);
 
-  // B. Inputs
-  on(dom.priceInput, "input", () => {
-    state.priceManuallyEdited = true;   // ← V2: احترام إدخال المستخدم
-    syncTotal();
-    updateRequiredMargin();
-  });
-  on(dom.amountInput, "input", () => {
-    syncTotal();
-    updateRequiredMargin();
-  });
-
-  // C. BBO button
-  on(byId("tradeBboBtn"), "click", () => {
-    const value = getMarketPrice();
-    if (value && dom.priceInput) {
-      dom.priceInput.value = String(value);
-      state.priceManuallyEdited = false;
-      syncTotal();
-      updateRequiredMargin();
-    }
-  });
-
-  // D. Percent slider — prevent double-apply
-  on(dom.percentInput, "input", () => {
-    const pct = num(dom.percentInput.value);
-    if (dom.percentOutput) dom.percentOutput.textContent = `${pct}%`;
-    dom.percentInput.style.setProperty("--trade-progress", `${pct}%`);
-    applyPercentToAmount(pct);
-  });
-
-  // E. Order type
-  on(dom.orderTypeSel, "change", (e) => {
-    const isMarket = e.target.value === "market";
-    if (dom.priceInput) {
-      dom.priceInput.disabled = isMarket;
-      if (isMarket) {
-        const p = getMarketPrice();
-        if (p) dom.priceInput.value = String(p);
-        state.priceManuallyEdited = false;
-      }
-    }
-    syncTotal();
-    updateRequiredMargin();
-  });
-
-  // F. Pair select
-  on(dom.pairSelect, "change", () => {
-    const val = dom.pairSelect.value;
-    if (window.MARKET?.connectPair) {
-      window.MARKET.connectPair(val);
-    } else {
-      syncPairUI();
-    }
-  });
-
-  // G. External market events
-  onDoc("bloxio:market-price", (e) => {
-    const price = Number(e.detail?.price);
-    if (!Number.isFinite(price) || price <= 0) return;
+    if (price <= 0) return;
 
     state.lastMarketPrice = price;
 
-    // Update mark price display always
-    if (dom.tradeMarkPrice) dom.tradeMarkPrice.textContent = formatNum(price);
+    setText(
+      dom.tradeMarkPrice,
+      formatNumber(price, 8)
+    );
 
-    // ← V2: only overwrite price input if:
-    //   - market order type, OR
-    //   - user hasn't manually edited, OR
-    //   - input is empty
-    const isMarketType = dom.orderTypeSel?.value === "market";
+    const orderType = dom.orderTypeSel?.value;
+    const isMarketOrder = orderType === "market";
+
     const isEmpty = !dom.priceInput?.value;
-    if (dom.priceInput && !dom.priceInput.disabled &&
-        (isMarketType || !state.priceManuallyEdited || isEmpty)) {
-      dom.priceInput.value = String(price);
+
+    /*
+      Do not overwrite manual input for a limit order.
+      Market orders may use the latest market price.
+    */
+
+    if (
+      dom.priceInput &&
+      (
+        isMarketOrder ||
+        !state.priceManuallyEdited ||
+        isEmpty
+      )
+    ) {
+      dom.priceInput.value = formatInputNumber(price);
+    }
+
+    syncTotal();
+    updateRequiredMargin();
+  }
+
+  function handleMarketPairChanged(event) {
+    const nextPair = event.detail?.pair;
+
+    if (!nextPair) return;
+
+    state.lastMarketPair = nextPair;
+    state.priceManuallyEdited = false;
+
+    if (dom.amountInput) {
+      dom.amountInput.value = "";
+    }
+
+    resetPercent();
+
+    syncPairUI();
+    updateAvailableBalanceUI();
+  }
+
+  /* =======================================================
+     22. ORDER TYPE
+  ======================================================= */
+
+  function handleOrderTypeChange() {
+    const isMarket =
+      dom.orderTypeSel?.value === "market";
+
+    if (dom.priceInput) {
+      dom.priceInput.disabled = isMarket;
+
+      if (isMarket) {
+        const marketPrice = getMarketPrice();
+
+        if (marketPrice > 0) {
+          dom.priceInput.value =
+            formatInputNumber(marketPrice);
+        }
+
+        state.priceManuallyEdited = false;
+      }
+    }
+
+    syncTotal();
+    updateRequiredMargin();
+  }
+
+  /* =======================================================
+     23. LEVERAGE
+  ======================================================= */
+
+  async function handleLeverageChange() {
+    updateRequiredMargin();
+
+    const leverage = number(dom.leverageSel?.value);
+
+    if (
+      leverage < CONFIG.minLeverage ||
+      leverage > CONFIG.maxLeverage
+    ) {
+      notify("Invalid leverage value", "error");
+      return;
+    }
+
+    const pct = number(dom.percentInput?.value);
+
+    if (pct > 0) {
+      applyPercentToAmount(pct);
+    }
+
+    if (state.mode !== "futures") return;
+
+    const engine = window.BLOXIO_FUTURES;
+
+    if (typeof engine?.setLeverage !== "function") {
+      return;
+    }
+
+    if (state.isChangingLeverage) return;
+
+    state.isChangingLeverage = true;
+
+    try {
+      const result = await engine.setLeverage(leverage);
+
+      if (result?.ok === false) {
+        notify(
+          result.error || "Unable to update leverage",
+          "error"
+        );
+      }
+    } catch (error) {
+      notify(
+        error?.message || "Unable to update leverage",
+        "error"
+      );
+    } finally {
+      state.isChangingLeverage = false;
+    }
+  }
+
+  /* =======================================================
+     24. MARGIN MODE
+  ======================================================= */
+
+  async function handleMarginModeChange() {
+    if (state.mode !== "futures") return;
+
+    const mode = String(
+      dom.marginModeSel?.value || "isolated"
+    ).toLowerCase();
+
+    if (!["isolated", "cross"].includes(mode)) {
+      notify("Invalid margin mode", "error");
+      return;
+    }
+
+    setText(
+      dom.riskBadge,
+      mode === "cross" ? "Cross" : "Isolated"
+    );
+
+    const engine = window.BLOXIO_FUTURES;
+
+    if (typeof engine?.setMarginMode !== "function") {
+      return;
+    }
+
+    if (state.isChangingMarginMode) return;
+
+    state.isChangingMarginMode = true;
+
+    try {
+      const result = await engine.setMarginMode(mode);
+
+      if (result?.ok === false) {
+        notify(
+          result.error || "Unable to update margin mode",
+          "error"
+        );
+      }
+    } catch (error) {
+      notify(
+        error?.message || "Unable to update margin mode",
+        "error"
+      );
+    } finally {
+      state.isChangingMarginMode = false;
+    }
+  }
+
+  /* =======================================================
+     25. BALANCE EVENTS
+  ======================================================= */
+
+  function handleSpotBalance(event) {
+    const balance = event.detail?.balance;
+
+    if (!balance) return;
+
+    state.spotBalance = balance;
+
+    updateAvailableBalanceUI();
+
+    const pct = number(dom.percentInput?.value);
+
+    if (pct > 0) {
+      applyPercentToAmount(pct);
+    }
+  }
+
+  function handleFuturesBalance(event) {
+    const balance = event.detail?.balance;
+
+    if (!balance) return;
+
+    state.futuresBalance = balance;
+
+    updateAvailableBalanceUI();
+
+    const pct = number(dom.percentInput?.value);
+
+    if (pct > 0) {
+      applyPercentToAmount(pct);
+    }
+  }
+
+  /* =======================================================
+     26. FUTURES MARKET INFORMATION
+  ======================================================= */
+
+  function handleFunding(event) {
+    const funding = event.detail?.funding;
+
+    if (!funding) return;
+
+    const rate = number(
+      funding.rate ?? funding.fundingRate
+    );
+
+    setText(
+      dom.fundingRate,
+      rate !== 0
+        ? `${(rate * 100).toFixed(4)}%`
+        : "—"
+    );
+  }
+
+  function handleOpenInterest(event) {
+    const interest = number(
+      event.detail?.openInterest
+    );
+
+    setText(
+      dom.openInterest,
+      interest > 0
+        ? formatNumber(interest, 2)
+        : "—"
+    );
+  }
+
+  /* =======================================================
+     27. CHART LIFECYCLE
+  ======================================================= */
+
+  function ensureChart() {
+    if (!dom.chartPanel) return;
+
+    if (dom.chartPanel.hasAttribute("hidden")) {
+      return;
+    }
+
+    if (!window.MARKET) return;
+
+    if (window.MARKET.chartReady) {
+      safeCall(window.BXChart?.resize?.bind(window.BXChart));
+      return;
+    }
+
+    safeCall(
+      window.MARKET.initChart?.bind(window.MARKET)
+    );
+
+    addTimer(() => {
+      safeCall(
+        window.BXChart?.resize?.bind(window.BXChart)
+      );
+    }, CONFIG.chartResizeDelay);
+  }
+
+  function bindChartResize() {
+    if (
+      !dom.chartPanel ||
+      typeof ResizeObserver === "undefined"
+    ) {
+      return;
+    }
+
+    state.observer = new ResizeObserver(() => {
+      if (
+        !state.destroyed &&
+        !dom.chartPanel.hasAttribute("hidden")
+      ) {
+        safeCall(
+          window.BXChart?.resize?.bind(window.BXChart)
+        );
+      }
+    });
+
+    state.observer.observe(dom.chartPanel);
+  }
+
+  /* =======================================================
+     28. VIEW TABS
+  ======================================================= */
+
+  function bindViewTabs() {
+    $$("[data-trade-view]").forEach((button) => {
+      on(button, "click", () => {
+        const isChart =
+          button.dataset.tradeView === "chart";
+
+        $$("[data-trade-view]").forEach((item) => {
+          const active = item === button;
+
+          item.classList.toggle("active", active);
+
+          item.setAttribute(
+            "aria-pressed",
+            String(active)
+          );
+        });
+
+        dom.chartPanel?.toggleAttribute(
+          "hidden",
+          !isChart
+        );
+
+        dom.recentPanel?.toggleAttribute(
+          "hidden",
+          isChart
+        );
+
+        if (isChart) ensureChart();
+      });
+    });
+  }
+
+  /* =======================================================
+     29. CONTENT TABS
+  ======================================================= */
+
+  function bindContentTabs() {
+    $$("[data-trade-content]").forEach((button) => {
+      on(button, "click", () => {
+        const tab = button.dataset.tradeContent;
+
+        $$("[data-trade-content]").forEach((item) => {
+          const active = item === button;
+
+          item.classList.toggle("active", active);
+
+          item.setAttribute(
+            "aria-selected",
+            String(active)
+          );
+        });
+
+        dom.recentPanel?.toggleAttribute(
+          "hidden",
+          tab !== "recent"
+        );
+
+        dom.chartPanel?.toggleAttribute(
+          "hidden",
+          tab !== "chart"
+        );
+
+        dom.infoPanel?.toggleAttribute(
+          "hidden",
+          tab !== "info"
+        );
+
+        if (tab === "chart") ensureChart();
+      });
+    });
+  }
+
+  /* =======================================================
+     30. TIMEFRAME
+  ======================================================= */
+
+  function bindTimeframes() {
+    $$("[data-tf], .chart-time").forEach((button) => {
+      on(button, "click", () => {
+        const timeframe =
+          button.dataset.tf ||
+          button.dataset.timeframe ||
+          button.textContent.trim().toLowerCase();
+
+        if (!timeframe) return;
+
+        if (typeof window.MARKET?.setTimeframe === "function") {
+          window.MARKET.setTimeframe(timeframe);
+        }
+      });
+    });
+  }
+
+  /* =======================================================
+     31. PAIR SELECT
+  ======================================================= */
+
+  function handlePairSelect() {
+    const pair = dom.pairSelect?.value;
+
+    if (!pair) return;
+
+    state.priceManuallyEdited = false;
+
+    if (typeof window.MARKET?.connectPair === "function") {
+      window.MARKET.connectPair(pair);
+    } else {
+      syncPairUI();
+    }
+  }
+
+  /* =======================================================
+     32. EVENT BINDINGS
+  ======================================================= */
+
+  function bindSideTabs() {
+    on(dom.buyTab, "click", () => setSide("buy"));
+    on(dom.sellTab, "click", () => setSide("sell"));
+  }
+
+  function bindInputs() {
+    on(dom.priceInput, "input", () => {
+      state.priceManuallyEdited = true;
+
       syncTotal();
       updateRequiredMargin();
+    });
+
+    on(dom.amountInput, "input", () => {
+      syncTotal();
+      updateRequiredMargin();
+    });
+
+    on(dom.percentInput, "input", () => {
+      const pct = clamp(
+        dom.percentInput.value,
+        0,
+        100
+      );
+
+      updatePercentUI(pct);
+      applyPercentToAmount(pct);
+    });
+  }
+
+  function bindBBO() {
+    on(dom.bboButton, "click", () => {
+      const price = getMarketPrice();
+
+      if (price <= 0 || !dom.priceInput) return;
+
+      dom.priceInput.value = formatInputNumber(price);
+
+      state.priceManuallyEdited = false;
+
+      syncTotal();
+      updateRequiredMargin();
+    });
+  }
+
+  function bindOrderControls() {
+    on(
+      dom.orderTypeSel,
+      "change",
+      handleOrderTypeChange
+    );
+
+    on(
+      dom.pairSelect,
+      "change",
+      handlePairSelect
+    );
+
+    on(
+      dom.leverageSel,
+      "change",
+      handleLeverageChange
+    );
+
+    on(
+      dom.marginModeSel,
+      "change",
+      handleMarginModeChange
+    );
+
+    /*
+      Important:
+      Buy button always submits BUY.
+      Sell button always submits SELL.
+      The active side tab cannot change their meaning.
+    */
+
+    on(
+      dom.actionBuyBtn,
+      "click",
+      () => submitOrder("buy")
+    );
+
+    on(
+      dom.actionSellBtn,
+      "click",
+      () => submitOrder("sell")
+    );
+  }
+
+  function bindModeTabs() {
+    $$("[data-bx-trade-mode]").forEach((button) => {
+      on(button, "click", () => {
+        const mode = button.dataset.bxTradeMode;
+
+        if (CONFIG.validModes.includes(mode)) {
+          setMode(mode);
+        }
+      });
+    });
+  }
+
+  function bindExternalEvents() {
+    onDocument(
+      "bloxio:market-price",
+      handleMarketPrice
+    );
+
+    onDocument(
+      "bloxio:market-pair-changed",
+      handleMarketPairChanged
+    );
+
+    onDocument(
+      "bloxio:spot-balance",
+      handleSpotBalance
+    );
+
+    onDocument(
+      "bloxio:futures-balance",
+      handleFuturesBalance
+    );
+
+    onDocument(
+      "bloxio:futures-funding",
+      handleFunding
+    );
+
+    onDocument(
+      "bloxio:futures-open-interest",
+      handleOpenInterest
+    );
+
+    onDocument(
+      "bloxio:spot-ready",
+      refreshActionButtons
+    );
+
+    onDocument(
+      "bloxio:futures-ready",
+      refreshActionButtons
+    );
+
+    onDocument(
+      "bloxio:auth-changed",
+      refreshActionButtons
+    );
+  }
+
+  /* =======================================================
+     33. INITIAL TIMEFRAME STATE
+  ======================================================= */
+
+  function syncTimeframeUI() {
+    const activeTimeframe =
+      window.MARKET?.timeframe || "1m";
+
+    $$("[data-tf], .chart-time").forEach((button) => {
+      const timeframe =
+        button.dataset.tf ||
+        button.dataset.timeframe ||
+        button.textContent.trim().toLowerCase();
+
+      button.classList.toggle(
+        "active",
+        timeframe === activeTimeframe
+      );
+    });
+  }
+
+  /* =======================================================
+     34. INITIAL PRICE
+  ======================================================= */
+
+  function syncInitialPrice() {
+    const price = getMarketPrice();
+
+    if (price <= 0) return;
+
+    setText(
+      dom.tradeMarkPrice,
+      formatNumber(price, 8)
+    );
+
+    if (
+      dom.priceInput &&
+      !state.priceManuallyEdited &&
+      !dom.priceInput.value
+    ) {
+      dom.priceInput.value = formatInputNumber(price);
     }
-  });
 
-  onDoc("bloxio:market-pair-changed", (e) => {
-    const next = e.detail?.pair;
-    if (!next) return;
-    // Reset manual edit flag on pair change
-    state.priceManuallyEdited = false;
-    syncPairUI();
-  });
-
-  // H. Mode tabs (trade.js side)
-  document.querySelectorAll("[data-bx-trade-mode]").forEach(btn => {
-    on(btn, "click", () => {
-      const mode = btn.dataset.bxTradeMode;
-      if (["futures", "spot"].includes(mode)) setMode(mode);
-    });
-  });
-
-  // I. View toggle (Chart / Recent)
-  document.querySelectorAll("[data-trade-view]").forEach(btn => {
-    on(btn, "click", () => {
-      document.querySelectorAll("[data-trade-view]").forEach(b => {
-        b.classList.toggle("active", b === btn);
-        b.setAttribute("aria-pressed", String(b === btn));
-      });
-
-      const isChart = btn.dataset.tradeView === "chart";
-      const chartPanel = byId("tradeChartPanel");
-      const recentPanel = byId("tradeRecentPanel");
-
-      if (chartPanel) chartPanel.toggleAttribute("hidden", !isChart);
-      if (recentPanel) recentPanel.toggleAttribute("hidden", isChart);
-
-      if (isChart) ensureChart();
-    });
-  });
-
-  // J. Content tabs
-  document.querySelectorAll("[data-trade-content]").forEach(btn => {
-    on(btn, "click", () => {
-      document.querySelectorAll("[data-trade-content]").forEach(b => {
-        b.classList.toggle("active", b === btn);
-        b.setAttribute("aria-selected", String(b === btn));
-      });
-
-      const tab = btn.dataset.tradeContent;
-      const chartPanel = byId("tradeChartPanel");
-      const recentPanel = byId("tradeRecentPanel");
-      const infoPanel = byId("tradeInfoPanel");
-
-      if (recentPanel) recentPanel.toggleAttribute("hidden", tab !== "recent");
-      if (chartPanel) chartPanel.toggleAttribute("hidden", tab !== "chart");
-      if (infoPanel) infoPanel.toggleAttribute("hidden", tab !== "info");
-
-      if (tab === "chart") ensureChart();
-    });
-  });
-
-  // K. Timeframe buttons — delegate to MARKET (single owner)
-  document.querySelectorAll("[data-tf], .chart-time").forEach(btn => {
-    on(btn, "click", () => {
-      const tf = btn.dataset.tf || btn.dataset.timeframe ||
-        btn.textContent.trim().toLowerCase();
-      if (!tf) return;
-      // MARKET handles chart + candles + active state
-      if (window.MARKET?.setTimeframe) {
-        window.MARKET.setTimeframe(tf);
-      }
-    });
-  });
-
-  // L. Leverage / margin mode
-  on(dom.leverageSel, "change", () => {
+    syncTotal();
     updateRequiredMargin();
-    const pct = num(dom.percentInput?.value);
-    if (pct > 0) applyPercentToAmount(pct);
-    const engine = window.BLOXIO_FUTURES;
-    if (engine?.setLeverage && isEngineReady()) {
-      engine.setLeverage(num(dom.leverageSel.value));
-    }
-  });
-
-  on(dom.marginModeSel, "change", () => {
-    const mode = dom.marginModeSel.value || "isolated";
-    if (dom.riskBadge) dom.riskBadge.textContent = mode === "cross" ? "Cross" : "Isolated";
-    const engine = window.BLOXIO_FUTURES;
-    if (engine?.setMarginMode && isEngineReady()) {
-      engine.setMarginMode(mode);
-    }
-  });
-
-  // M. Action buttons
-  on(dom.actionBuyBtn, "click", () => submitOrder(state.side));
-  on(dom.actionSellBtn, "click", () => submitOrder("sell"));
-
-  // N. Balance events
-  onDoc("bloxio:spot-balance", (e) => {
-    const data = e.detail?.balance;
-    if (!data || !dom.bxTradeAvailable) return;
-    const amount = window.BLOXIO_SPOT?.getAvailableBalance?.(data);
-    dom.bxTradeAvailable.textContent = amount > 0 ? formatNum(amount, 8) : "—";
-  });
-
-  onDoc("bloxio:futures-balance", (e) => {
-    const data = e.detail?.balance;
-    if (!data || !dom.bxTradeAvailable) return;
-    const amount = window.BLOXIO_FUTURES?.getAvailableBalance?.(data);
-    dom.bxTradeAvailable.textContent = amount > 0 ? formatNum(amount, 8) : "—";
-  });
-
-  // O. Futures info
-  onDoc("bloxio:futures-funding", (e) => {
-    const funding = e.detail?.funding;
-    if (!funding) return;
-    const rate = num(funding.rate ?? funding.fundingRate);
-    const el = byId("tradeFundingRate");
-    if (el) el.textContent = rate !== 0 ? `${(rate * 100).toFixed(4)}%` : "—";
-  });
-
-  onDoc("bloxio:futures-open-interest", (e) => {
-    const oi = num(e.detail?.openInterest);
-    const el = byId("tradeOpenInterest");
-    if (el) el.textContent = oi > 0 ? formatNum(oi, 2) : "—";
-  });
-
-  // P. Order book clicks → price input
-  bindOrderBookClicks();
-
-  // Q. Resize observer for chart panel
-  if (dom.chartPanel && typeof ResizeObserver !== "undefined") {
-    const ro = new ResizeObserver(() => {
-      if (!dom.chartPanel.hasAttribute("hidden")) {
-        window.BXChart?.resize?.();
-      }
-    });
-    ro.observe(dom.chartPanel);
-    state.listeners.push({ el: null, ro });
   }
 
-  /* =========================================================
-     8. INITIALIZATION
-     ========================================================= */
+  /* =======================================================
+     35. INITIALIZATION
+  ======================================================= */
+
+  function bindAll() {
+    bindSideTabs();
+    bindInputs();
+    bindBBO();
+    bindOrderControls();
+    bindModeTabs();
+
+    bindOrderBookClicks();
+
+    bindExternalEvents();
+
+    bindViewTabs();
+    bindContentTabs();
+    bindTimeframes();
+
+    bindChartResize();
+  }
+
   function init() {
-    // ← V2: sync mode with MARKET first
-    if (window.MARKET?.marketMode) {
-      state.mode = window.MARKET.marketMode;
+    if (state.initialized || state.destroyed) {
+      return false;
     }
+
+    state.initialized = true;
+
+    const initialMode =
+      CONFIG.validModes.includes(window.MARKET?.marketMode)
+        ? window.MARKET.marketMode
+        : CONFIG.defaultMode;
+
+    bindAll();
+
+    setSide(CONFIG.defaultSide);
+
+    setMode(initialMode, {
+      preserveInputs: true,
+    });
+
+    if (dom.marginModeSel) {
+      const marginMode = String(
+        dom.marginModeSel.value || "isolated"
+      ).toLowerCase();
+
+      setText(
+        dom.riskBadge,
+        marginMode === "cross" ? "Cross" : "Isolated"
+      );
+    }
+
+    if (dom.percentInput) {
+      dom.percentInput.value = "0";
+    }
+
+    resetPercent();
 
     syncPairUI();
-    setSide("buy");
-    setMode(state.mode);   // respects MARKET's current mode
+    syncInitialPrice();
+    syncTimeframeUI();
 
-    if (dom.percentOutput) dom.percentOutput.textContent = "0%";
+    updateAvailableBalanceUI();
+    refreshActionButtons();
 
-    const initialPrice = getMarketPrice();
-    if (initialPrice && dom.tradeMarkPrice) {
-      dom.tradeMarkPrice.textContent = formatNum(initialPrice);
-    }
+    console.log("[BLOXIO TRADE] V3.0 READY");
 
-    // Sync TF active state with MARKET
-    const activeTf = window.MARKET?.timeframe || "1m";
-    document.querySelectorAll("[data-tf], .chart-time").forEach(btn => {
-      const tf = btn.dataset.tf || btn.dataset.timeframe ||
-        btn.textContent.trim().toLowerCase();
-      btn.classList.toggle("active", tf === activeTf);
+    dispatch("bloxio:trade-ready", {
+      mode: state.mode,
+      pair: getPair().full,
     });
 
-    // Retry engine readiness
-    let retries = 0;
-    const retryTimer = setInterval(() => {
-      refreshActionButtons();
-      if (isEngineReady() || ++retries > 20) clearInterval(retryTimer);
-    }, 250);
-    state.listeners.push({ el: null, timer: retryTimer });
-
-    console.log("[BLOXIO TRADE] V2.0 READY");
+    return true;
   }
 
-  /* =========================================================
-     9. DESTROY (NEW in V2)
-     ========================================================= */
+  /* =======================================================
+     36. DESTROY
+  ======================================================= */
+
   function destroy() {
-    state.listeners.forEach(item => {
-      if (item.timer) clearInterval(item.timer);
-      if (item.ro) item.ro.disconnect();
-      if (item.el && item.event && item.handler) {
-        item.el.removeEventListener(item.event, item.handler, item.opts);
-      }
-    });
-    state.listeners = [];
+    if (state.destroyed) return;
+
+    state.destroyed = true;
+    state.initialized = false;
+
+    removeAllListeners();
+    removeAllTimers();
+
+    if (state.observer) {
+      state.observer.disconnect();
+      state.observer = null;
+    }
+
     window.__BLOXIO_TRADE_TERMINAL__ = false;
+
     console.log("[BLOXIO TRADE] DESTROYED");
   }
 
-  window.BLOXIO_TRADE = { state, destroy, setMode, setSide };
+  /* =======================================================
+     37. PUBLIC API
+  ======================================================= */
+
+  window.BLOXIO_TRADE = {
+    state,
+
+    init,
+    destroy,
+
+    setMode,
+    setSide,
+
+    syncPairUI,
+    syncTotal,
+
+    updateRequiredMargin,
+    updateAvailableBalanceUI,
+
+    applyPercentToAmount,
+
+    submitOrder,
+
+    refreshActionButtons,
+  };
+
+  /* =======================================================
+     38. START
+  ======================================================= */
 
   init();
+
 })();
