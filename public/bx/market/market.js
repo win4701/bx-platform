@@ -1,735 +1,1463 @@
+
 /* =========================================================
-   BLOXIO MARKET ENGINE V12.0
+   BLOXIO MARKET ENGINE V13.0
    public/bx/market.js
-   - Full Chart integration (BXChart lifecycle)
-   - Real Order Book (live + demo fallback + sync)
-   - AbortController for race-free fetches
-   - Optimized WS handling
-   - Resilient reconnect + visibility handling
+   - Secure Rendering & Validation
 ========================================================= */
+
 "use strict";
 
 (() => {
-  /* ========== Icon adapter (unchanged) ========== */
-  const BLOXIO_ICON = (() => {
-    const get = (kind, code, options) => {
+  if (window.MARKET?.__v13) return;
+
+  /* =======================================================
+     1. ICON ADAPTER
+  ======================================================= */
+
+  const ICON = (() => {
+    const get = (type, code, options) => {
       const api = window.BLOXIO_ICONS;
-      if (!api) return "";
-      const fn = api[kind];
-      if (typeof fn !== "function") return "";
-      try { return fn.call(api, code, options); } catch (_) { return ""; }
+      if (typeof api?.[type] !== "function") return "";
+
+      try {
+        return api[type](code, options) || "";
+      } catch {
+        return "";
+      }
     };
+
     return Object.freeze({
-      token: (code, fallback = "", options = { extension: "png" }) => get("token", code, options) || fallback,
-      game: (code, fallback = "") => get("game", code) || fallback,
-      casino: (code, fallback = "") => get("casino", code) || fallback,
-      commodity: (code, fallback = "") => get("commodity", code) || fallback,
-      flag: (code, fallback = "", options = { width: 40 }) => get("flag", code, options) || fallback,
-      action: (code, fallback = "") => get("action", code) || fallback
+      token: (code, fallback = "") =>
+        get("token", code, { extension: "png" }) || fallback,
+
+      commodity: (code, fallback = "") =>
+        get("commodity", code) || fallback,
+
+      action: (code, fallback = "") =>
+        get("action", code) || fallback
     });
   })();
 
-  /* ========== Constants (unchanged pairs) ========== */
-  const BLOXIO_MARKET_PAIRS = Object.freeze((() => {
-    const pairs = [];
-    const add = (base, quote, group, name, icon, extra = {}) => {
-      if (!base || !quote || base === quote) return;
-      pairs.push({ base, quote, group, name, icon, ...extra });
-    };
-    const coinIcon = (s) => `/assets/images/coins/${s.toLowerCase()}.png`;
-    const companyIcon = (s) => `/assets/images/companies/${s.toLowerCase()}.png`;
-    const metalIcon = (s) => `/assets/images/commodities/${({ XAU:"gold",XAG:"silver",XPT:"platinum",XPD:"palladium" })[s]||s.toLowerCase()}.png`;
+  /* =======================================================
+     2. MARKET ASSETS
+  ======================================================= */
 
-    add("BX","USDT","core","Bloxio",coinIcon("BX"));
-    add("EUBX","USDT","core","Bloxio Euro",coinIcon("EUBX"));
-    add("USDC","EUBX","core","USD Coin",coinIcon("USDC"));
+  const PAIRS = (() => {
+    const result = [];
+
+    const add = (base, quote, group, name, icon) => {
+      if (!base || !quote || base === quote) return;
+
+      result.push({
+        base,
+        quote,
+        group,
+        name: name || base,
+        icon: icon || ""
+      });
+    };
+
+    const coin = s => `/assets/images/coins/${s.toLowerCase()}.png`;
+    const company = s => `/assets/images/companies/${s.toLowerCase()}.png`;
+
+    const metals = {
+      XAU: "gold",
+      XAG: "silver",
+      XPT: "platinum",
+      XPD: "palladium"
+    };
+
+    const metal = s =>
+      `/assets/images/commodities/${metals[s] || s.toLowerCase()}.png`;
+
+    add("BX", "USDT", "core", "Bloxio", coin("BX"));
+    add("EUBX", "USDT", "core", "Bloxio Euro", coin("EUBX"));
+    add("USDC", "EUBX", "core", "USD Coin", coin("USDC"));
 
     const crypto = [
-      ["BTC","Bitcoin"],["ETH","Ethereum"],["BNB","BNB"],["XRP","XRP"],
-      ["ADA","Cardano"],["AVAX","Avalanche"],["DOT","Polkadot"],["LINK","Chainlink"],
-      ["LTC","Litecoin"],["BCH","Bitcoin Cash"],["TON","Toncoin"],["DOGE","Dogecoin"],
-      ["UNI","Uniswap"],["AAVE","Aave"],["MKR","Maker"],["TRX","TRON"]
+      ["BTC", "Bitcoin"],
+      ["ETH", "Ethereum"],
+      ["BNB", "BNB"],
+      ["XRP", "XRP"],
+      ["ADA", "Cardano"],
+      ["AVAX", "Avalanche"],
+      ["DOT", "Polkadot"],
+      ["LINK", "Chainlink"],
+      ["LTC", "Litecoin"],
+      ["BCH", "Bitcoin Cash"],
+      ["TON", "Toncoin"],
+      ["DOGE", "Dogecoin"],
+      ["UNI", "Uniswap"],
+      ["AAVE", "Aave"],
+      ["MKR", "Maker"],
+      ["TRX", "TRON"]
     ];
-    for (const [s,n] of crypto) {
-      const icon = coinIcon(s);
-      const quotes = s === "BNB" ? ["BX","EUBX"] : ["USDT","USDC","SOL","BX","EUBX"];
-      for (const q of quotes) add(s,q,"crypto",n,icon);
+
+    for (const [symbol, name] of crypto) {
+      const quotes = symbol === "BNB"
+        ? ["BX", "EUBX"]
+        : ["USDT", "USDC", "SOL", "BX", "EUBX"];
+
+      quotes.forEach(quote =>
+        add(symbol, quote, "crypto", name, coin(symbol))
+      );
     }
+
     const platformAssets = [
-      ...crypto.map(([s])=>s), "STR","USDT","USDC","TUSD","DAI","SOL","PI","ZEC","DASH","XMR",
-      "ATOM","ARB","APT","FIL","HBAR","ICP","NEAR","NEO","OP","POL","SUI","VET","ETC","XLM",
-      "ALGO","XTZ","FLOW","WAVES","KCS","CAKE","SNX","1INCH","YFI","KSM","CHZ","APE","PEPE",
-      "SHIB","BONK","BAT","ENJ","INJ","MASK","GMX","ICX","QTUM","HT","BGB"
+      ...crypto.map(x => x[0]),
+      "STR", "USDT", "USDC", "TUSD", "DAI", "SOL",
+      "PI", "ZEC", "DASH", "XMR", "ATOM", "ARB",
+      "APT", "FIL", "HBAR", "ICP", "NEAR", "NEO",
+      "OP", "POL", "SUI", "VET", "ETC", "XLM",
+      "ALGO", "XTZ", "FLOW", "WAVES", "KCS",
+      "CAKE", "SNX", "1INCH", "YFI", "KSM",
+      "CHZ", "APE", "PEPE", "SHIB", "BONK",
+      "BAT", "ENJ", "INJ", "MASK", "GMX",
+      "ICX", "QTUM", "HT", "BGB"
     ];
-    for (const s of [...new Set(platformAssets)].filter(x=>!["BX","EUBX","XBC"].includes(x))) {
-      const icon = coinIcon(s);
-      add(s,"BX","crypto",s,icon);
-      add(s,"EUBX","crypto",s,icon);
-    }
+
+    [...new Set(platformAssets)]
+      .filter(s => !["BX", "EUBX", "XBC"].includes(s))
+      .forEach(s => {
+        add(s, "BX", "crypto", s, coin(s));
+        add(s, "EUBX", "crypto", s, coin(s));
+      });
+
     const companies = [
-      ["AMZN","Amazon"],["AAPL","Apple"],["BABA","Alibaba"],["COIN","Coinbase"],
-      ["GOOGL","Google"],["INTC","Intel"],["META","Meta"],["MSFT","Microsoft"],
-      ["NFLX","Netflix"],["NVDA","Nvidia"],["PLTR","Palantir"],["TSLA","Tesla"]
+      ["AMZN", "Amazon"],
+      ["AAPL", "Apple"],
+      ["BABA", "Alibaba"],
+      ["COIN", "Coinbase"],
+      ["GOOGL", "Google"],
+      ["INTC", "Intel"],
+      ["META", "Meta"],
+      ["MSFT", "Microsoft"],
+      ["NFLX", "Netflix"],
+      ["NVDA", "Nvidia"],
+      ["PLTR", "Palantir"],
+      ["TSLA", "Tesla"]
     ];
-    for (const [s,n] of companies) {
-      const icon = companyIcon(s);
-      add(s,"BX","companies",n,icon);
-      add(s,"EUBX","companies",n,icon);
-    }
+
+    companies.forEach(([s, n]) => {
+      add(s, "BX", "companies", n, company(s));
+      add(s, "EUBX", "companies", n, company(s));
+    });
+
     const commodities = [
-      ["XAU","Gold"],["XAG","Silver"],["XPT","Platinum"],["XPD","Palladium"],
-      ["COPPER","Copper"],["OIL","Crude Oil"],["BRENT","Brent Oil"],["NG","Natural Gas"],
-      ["RHODIUM","Rhodium"],["IRIDIUM","Iridium"]
+      ["XAU", "Gold"],
+      ["XAG", "Silver"],
+      ["XPT", "Platinum"],
+      ["XPD", "Palladium"],
+      ["COPPER", "Copper"],
+      ["OIL", "Crude Oil"],
+      ["BRENT", "Brent Oil"],
+      ["NG", "Natural Gas"],
+      ["RHODIUM", "Rhodium"],
+      ["IRIDIUM", "Iridium"]
     ];
-    for (const [s,n] of commodities) {
-      const icon = metalIcon(s);
-      add(s,"BX","commodities",n,icon);
-      add(s,"EUBX","commodities",n,icon);
-    }
-    const fanTokens = [
-      ["PSG","Paris Saint-Germain","psg.png"],["BAR","Barcelona","bar.png"],
-      ["JUV","Juventus","juv.png"],["CITY","Manchester City","city.png"],
-      ["AFC","Arsenal","afc.png"],["ACM","AC Milan","acm.jpg"],
-      ["INTER","Inter Milan","inter.jpg"],["ATM","Atletico Madrid","atm.png"],
-      ["ASR","AS Roma","asr.jpg"],["GAL","Galatasaray","gal.jpg"],
-      ["TRA","Trabzonspor","tra.jpg"],["LAZIO","Lazio","lazio.png"]
+
+    commodities.forEach(([s, n]) => {
+      add(s, "BX", "commodities", n, metal(s));
+      add(s, "EUBX", "commodities", n, metal(s));
+    });
+
+    const fans = [
+      ["PSG", "Paris Saint-Germain", "psg.png"],
+      ["BAR", "Barcelona", "bar.png"],
+      ["JUV", "Juventus", "juv.png"],
+      ["CITY", "Manchester City", "city.png"],
+      ["AFC", "Arsenal", "afc.png"],
+      ["ACM", "AC Milan", "acm.jpg"],
+      ["INTER", "Inter Milan", "inter.jpg"],
+      ["ATM", "Atletico Madrid", "atm.png"],
+      ["ASR", "AS Roma", "asr.jpg"],
+      ["GAL", "Galatasaray", "gal.jpg"],
+      ["TRA", "Trabzonspor", "tra.jpg"],
+      ["LAZIO", "Lazio", "lazio.png"]
     ];
-    for (const [s,n,f] of fanTokens) {
-      const icon = `/assets/images/fan-tokens/${f}`;
-      for (const q of ["BX","EUBX","USDT","USDC"]) add(s,q,"fan-tokens",n,icon);
-    }
-    return [...new Map(pairs.map(p=>[`${p.base}_${p.quote}`,p])).values()];
+
+    fans.forEach(([s, n, file]) => {
+      const path = `/assets/images/fan-tokens/${file}`;
+
+      ["BX", "EUBX", "USDT", "USDC"].forEach(q =>
+        add(s, q, "fan-tokens", n, path)
+      );
+    });
+
+    return Object.freeze(
+      [...new Map(result.map(p => [
+        `${p.base}_${p.quote}`, p
+      ])).values()]
+    );
   })();
 
-  /* ========== Helpers (unchanged) ========== */
-  const byId = (id) => document.getElementById(id);
-  const number = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
-  const format = (v, d=8) => number(v).toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:d});
-  const escapeHTML = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"})[c]);
-  const safeUrl = (v, fb="") => {
-    const raw = String(v || "").trim();
-    if (!raw) return fb;
-    if (/^(?:https?:)?\/\//i.test(raw)) return raw;
-    if (raw.startsWith("/")) return raw;
-    if (/^data:image\//i.test(raw)) return raw;
-    return fb;
-  };
+  /* =======================================================
+     3. CONFIGURATION
+  ======================================================= */
 
-  const CONFIG = {
-    pair: "BX_USDT",
-    displayPair: "BX/USDT",
-    referencePrice: 45,
+  const CONFIG = Object.freeze({
+    version: "13.0",
+
+    defaultPair: "BX_USDT",
+    defaultPrice: 45,
+
     endpoints: {
-      price: "/market/price", prices: "/market/prices",
-      orderbook: "/market/orderbook", trades: "/market/trades",
-      candles: "/market/candles", stats: "/market/stats",
-      limitOrder: "/market/order", marketOrder: "/market/market",
+      price: "/market/price",
+      prices: "/market/prices",
+      orderbook: "/market/orderbook",
+      trades: "/market/trades",
+      candles: "/market/candles",
+      stats: "/market/stats",
+      limitOrder: "/market/order",
+      marketOrder: "/market/market",
       cancel: "/market/cancel"
     },
+
     refreshInterval: 5000,
+    requestTimeout: 12000,
+
     historyLimit: 50,
-    depthLimit: 12,          // ← زيادة عمق order book
+    depthLimit: 12,
+    demoDepth: 12,
+
     tickerTTL: 30000,
     tickerBatchSize: 12,
-    requestTimeout: 12000,    // ← مهلة الطلب
+
     candlesLimit: 300,
-    demoDepth: 12,            // ← عمق DEMO
-    timeframes: ["1m","5m","15m","1h","4h","1d","1w","1M"]
+
+    timeframes: [
+      "1m", "5m", "15m",
+      "1h", "4h", "1d",
+      "1w", "1M"
+    ]
+  });
+
+  /* =======================================================
+     4. HELPERS
+  ======================================================= */
+
+  const $ = id => document.getElementById(id);
+
+  const number = value => {
+    if (value === null || value === undefined || value === "") {
+      return 0;
+    }
+
+    const n = Number(value);
+    return Number.isFinite(n) ? n : 0;
   };
 
-  /* ========== State ========== */
+  const format = (value, digits = 8) =>
+    number(value).toLocaleString(undefined, {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: digits
+    });
+
+  const escapeHTML = value =>
+    String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;"
+    })[char]);
+
+  const validArray = value =>
+    Array.isArray(value) ? value : [];
+
+  const safeImage = (value, fallback = "") => {
+    const url = String(value || "").trim();
+
+    if (
+      url.startsWith("/") ||
+      /^https?:\/\//i.test(url)
+    ) {
+      return url;
+    }
+
+    return fallback;
+  };
+
+  const pairKey = pair =>
+    String(pair || "")
+      .toUpperCase()
+      .trim()
+      .replace(/\//g, "_")
+      .replace(/[-\s]/g, "_");
+
+  const sleepFrame = callback =>
+    requestAnimationFrame(callback);
+
+  /* =======================================================
+     5. MARKET ENGINE
+  ======================================================= */
+
   const MARKET = {
+
+    __v13: true,
+
     initialized: false,
     destroyed: false,
+
     loading: false,
     submitting: false,
 
-    pair: CONFIG.pair,
-    displayPair: CONFIG.displayPair,
+    pair: CONFIG.defaultPair,
+    displayPair: "BX/USDT",
+
     price: 0,
-    referencePrice: CONFIG.referencePrice,
     prevPrice: 0,
-    fixedReference: false,
+    referencePrice: CONFIG.defaultPrice,
+
     volume: 0,
     change: 0,
     spread: 0,
 
     tradeSide: "buy",
     orderType: "limit",
+
     timeframe: "1m",
-
-    orderBook: { asks: [], bids: [] },
-    orderBookDemo: false,
-    trades: [],
-    candles: [],
-
-    heartbeat: null,
-    listeners: [],
-    generation: 0,
-
-    lastUpdate: null,
-    lastError: null,
-    pairTickerCache: Object.create(null),
-    tickerQueue: Promise.resolve(),
 
     marketMode: "spot",
     marketCategory: "crypto",
 
-    // ← V12: Abort & chart lifecycle
-    inflight: new Map(),
+    orderBook: {
+      asks: [],
+      bids: []
+    },
+
+    orderBookDemo: false,
+
+    trades: [],
+    candles: [],
+
+    pairTickerCache: Object.create(null),
+
+    generation: 0,
+
+    lastUpdate: null,
+    lastError: null,
+
+    heartbeat: null,
+    chartTimer: null,
+    searchTimer: null,
+
     chartReady: false,
     chartFallback: false,
 
-    /* ========== Init ========== */
+    inflight: new Map(),
+    listeners: [],
+    wsListeners: [],
+
+    tickerQueue: Promise.resolve(),
+
+    /* =====================================================
+       6. INITIALIZATION
+    ===================================================== */
+
     init() {
-      if (this.initialized) { this.refresh(); return true; }
+      if (this.initialized) {
+        this.refresh();
+        return true;
+      }
+
       this.initialized = true;
       this.destroyed = false;
 
       this.restoreSavedPair();
+
+      this.bindEvents();
+
       this.renderBloxioPairs();
-      this.bindBloxioMarketFilters();
+      this.updatePairUI();
+
+      this.renderOrderBook();
+      this.renderHistory();
+      this.updateStats();
+
+      this.updateConnectionStatus("loading");
+
+      this.initChart();
+      this.subscribeWS();
+
+      this.refresh();
+      this.refreshTrades();
+      this.loadCandles();
+
+      this.startHeartbeat();
+
+      console.info(
+        `[BLOXIO MARKET] V${CONFIG.version} READY`
+      );
+
+      this.dispatch("bloxio:market-ready", {
+        version: CONFIG.version,
+        pair: this.pair
+      });
+
+      return true;
+    },
+
+    /* =====================================================
+       7. EVENT MANAGEMENT
+    ===================================================== */
+
+    listen(target, event, handler, options) {
+      if (!target) return;
+
+      target.addEventListener(event, handler, options);
+
+      this.listeners.push({
+        target,
+        event,
+        handler,
+        options
+      });
+    },
+
+    dispatch(name, detail = {}) {
+      document.dispatchEvent(
+        new CustomEvent(name, { detail })
+      );
+    },
+
+    bindEvents() {
       this.bindAssets();
       this.bindSearch();
       this.bindPairSelect();
       this.bindTradeTabs();
       this.bindTradeForm();
-      this.bindBloxioTradeInputs();
+      this.bindOrderTypeSelect();
+      this.bindTradeInputs();
+      this.bindMarketFilters();
       this.bindChartToolbar();
       this.bindMobileTabs();
-      this.bindOrderTypeSelect();
-      this.bindVisibility();
       this.bindTradeModeTabs();
       this.bindTradeViewTabs();
-
-      this.updatePairUI();
-      this.renderOrderBook();
-      this.renderHistory();
-      this.updateStats();
-      this.updateConnectionStatus("loading");
-
-      this.refresh();
-      this.refreshTrades();
-      this.loadCandles();
-
-      this.initChart();          // ← V12
-      this.subscribeWS();
-      this.startHeartbeat();
-
-      console.log("[BLOXIO MARKET] V12.0 READY");
-      return true;
+      this.bindVisibility();
+      this.bindAuthEvents();
     },
 
-    /* ========== Chart lifecycle (NEW in V12) ========== */
-    initChart() {
-      const container = byId("marketChart");
-      if (!container) { this.chartFallback = true; return; }
-
-      const tryInit = () => {
-        if (!window.BXChart) return false;
-        try {
-          window.BXChart.init({
-            container: "marketChart",
-            pair: this.pair,
-            timeframe: this.timeframe,
-            theme: "dark",
-            onReady: () => { this.chartReady = true; this._pushChartData(); }
-          });
-          // fallback: some versions don't call onReady
-          setTimeout(() => { this.chartReady = true; this._pushChartData(); }, 400);
-          return true;
-        } catch (err) {
-          console.warn("[MARKET] Chart init failed", err);
-          return false;
+    bindAuthEvents() {
+      this.listen(
+        document,
+        "bloxio:auth-changed",
+        () => {
+          this.dispatch("bloxio:market-auth-refresh", {});
         }
-      };
-
-      if (!tryInit()) {
-        // wait for BXChart to load (up to 6s)
-        let tries = 0;
-        const timer = setInterval(() => {
-          tries++;
-          if (tryInit() || tries > 30) {
-            clearInterval(timer);
-            if (tries > 30) {
-              this.chartFallback = true;
-              this._renderChartFallback();
-              this.notify("Chart engine unavailable — data still live", "warning");
-            }
-          }
-        }, 200);
-      }
+      );
     },
 
-    _pushChartData() {
-      if (!window.BXChart || !this.candles.length) return;
-      try {
-        window.BXChart.setData?.(this.candles);
-        window.BXChart.setPair?.(this.pair);
-        window.BXChart.setTimeframe?.(this.timeframe);
-        window.BXChart.resize?.();
-      } catch (e) { console.warn("[MARKET] chart push", e); }
-    },
+    /* =====================================================
+       8. PAIR MANAGEMENT
+    ===================================================== */
 
-    _renderChartFallback() {
-      const el = byId("marketChart");
-      if (!el) return;
-      el.innerHTML = `<div class="chart-fallback" style="display:flex;align-items:center;justify-content:center;height:100%;color:#888;font-size:14px">
-        Chart engine unavailable — live data continues
-      </div>`;
-    },
-
-    /* ========== Pair Management ========== */
     restoreSavedPair() {
-      let stored = null;
-      try { stored = localStorage.getItem("bloxio:selectedMarketPair"); } catch (_) {}
-      if (!stored) return;
-      const normalized = this.normalizePair(stored);
-      if (BLOXIO_MARKET_PAIRS.some(p => `${p.base}_${p.quote}` === normalized)) {
-        this.pair = normalized;
-        this.displayPair = normalized.replace("_","/");
+      try {
+        const stored = localStorage.getItem(
+          "bloxio:selectedMarketPair"
+        );
+
+        if (!stored) return;
+
+        const normalized = this.normalizePair(stored);
+
+        if (this.isValidPair(normalized)) {
+          this.pair = normalized;
+          this.displayPair = normalized.replace("_", "/");
+        }
+      } catch (error) {
+        console.warn("[MARKET] Pair restore failed", error);
       }
     },
 
-    normalizePair(pair) {
-      const raw = String(pair || CONFIG.displayPair).toUpperCase().trim();
-      const withU = raw.replace("/","_");
-      if (withU.includes("_")) {
-        const [b,q] = withU.split("_");
-        const m = BLOXIO_MARKET_PAIRS.find(p => p.base===b && p.quote===q);
-        return m ? `${m.base}_${m.quote}` : withU;
+    normalizePair(value) {
+      const raw = pairKey(value || this.pair);
+
+      if (this.isValidPair(raw)) return raw;
+
+      const parts = raw.split("_");
+
+      if (parts.length === 2) return raw;
+
+      const candidates = [...PAIRS].sort(
+        (a, b) => b.base.length - a.base.length
+      );
+
+      for (const item of candidates) {
+        if (raw === item.base + item.quote) {
+          return `${item.base}_${item.quote}`;
+        }
       }
-      const sorted = [...BLOXIO_MARKET_PAIRS].sort((a,b)=>b.base.length-a.base.length);
-      for (const p of sorted) if (raw === `${p.base}${p.quote}`) return `${p.base}_${p.quote}`;
-      return withU;
+
+      return raw;
     },
 
-    connectPair(pair) {
-      const normalized = this.normalizePair(pair);
-      if (!BLOXIO_MARKET_PAIRS.some(p => `${p.base}_${p.quote}` === normalized)) {
-        this.notify(`Unknown market pair: ${pair}`, "error"); return;
+    isValidPair(pair) {
+      return PAIRS.some(
+        item => `${item.base}_${item.quote}` === pair
+      );
+    },
+
+    connectPair(value) {
+      const next = this.normalizePair(value);
+
+      if (!this.isValidPair(next)) {
+        this.notify("Unknown market pair", "error");
+        return false;
       }
-      if (normalized === this.pair) { this.refresh(); return; }
 
-      // abort all in-flight
-      this._abortAll();
-
-      this.pair = normalized;
-      this.displayPair = normalized.replace("_","/");
-      this.fixedReference = false;
-      try { localStorage.setItem("bloxio:selectedMarketPair", this.displayPair); } catch {}
-
-      window.BXChart?.setPair?.(this.pair);
+      if (next === this.pair) {
+        this.refresh();
+        return true;
+      }
 
       this.generation++;
+
+      this._abortAll();
+
+      this.pair = next;
+      this.displayPair = next.replace("_", "/");
+
       this.price = 0;
       this.prevPrice = 0;
       this.volume = 0;
       this.change = 0;
-      this.orderBook = { asks: [], bids: [] };
+      this.spread = 0;
+
+      this.orderBook = {
+        asks: [],
+        bids: []
+      };
+
       this.orderBookDemo = false;
+
       this.trades = [];
       this.candles = [];
 
       this.updatePairUI();
+
       this.renderOrderBook();
       this.renderHistory();
       this.renderBloxioPairs();
 
-      document.querySelectorAll("#marketPairAssets .market-asset").forEach(btn => {
-        const active = btn.dataset.pair === normalized;
-        btn.classList.toggle("active", active);
-        btn.setAttribute("aria-pressed", String(active));
+      try {
+        localStorage.setItem(
+          "bloxio:selectedMarketPair",
+          this.displayPair
+        );
+      } catch {}
+
+      window.BXChart?.setPair?.(this.pair);
+
+      this.dispatch("bloxio:market-pair-changed", {
+        pair: this.pair,
+        displayPair: this.displayPair
       });
 
-      this.dispatch("bloxio:market-pair-changed", { pair: this.pair, displayPair: this.displayPair });
       this.refresh();
       this.refreshTrades();
       this.loadCandles();
+
+      return true;
     },
 
     updatePairUI() {
-      if (byId("marketPair")) byId("marketPair").textContent = this.displayPair;
-      document.querySelectorAll(".market-asset").forEach(b => {
-        b.classList.toggle("active", this.normalizePair(b.dataset.pair) === this.pair);
-      });
       const [base, quote] = this.displayPair.split("/");
-      if (byId("bxBaseSymbol")) byId("bxBaseSymbol").textContent = base || "BX";
-      if (byId("bxQuoteSymbol")) byId("bxQuoteSymbol").textContent = quote || "USDT";
-      if (byId("bxTotalSymbol")) byId("bxTotalSymbol").textContent = quote || "USDT";
-      if (byId("tradeTitle")) byId("tradeTitle").textContent = `${base || "BX"} Trading`;
 
-      const baseIcon = byId("tradeBaseIcon");
-      if (baseIcon) {
-        baseIcon.src = safeUrl(this.assetIconPath(base || "BX"));
-        baseIcon.alt = base || "BX";
+      if ($("marketPair")) {
+        $("marketPair").textContent = this.displayPair;
       }
-      if (byId("tradeContractLabel")) {
-        byId("tradeContractLabel").textContent = this.marketMode === "futures" ? "Perpetual" : "Spot";
+
+      if ($("bxBaseSymbol")) {
+        $("bxBaseSymbol").textContent = base;
       }
+
+      if ($("bxQuoteSymbol")) {
+        $("bxQuoteSymbol").textContent = quote;
+      }
+
+      if ($("bxTotalSymbol")) {
+        $("bxTotalSymbol").textContent = quote;
+      }
+
+      if ($("tradeTitle")) {
+        $("tradeTitle").textContent = `${base} Trading`;
+      }
+
+      const icon = $("tradeBaseIcon");
+
+      if (icon) {
+        icon.src = this.assetIconPath(base);
+        icon.alt = base;
+        icon.hidden = false;
+      }
+
+      if ($("tradeContractLabel")) {
+        $("tradeContractLabel").textContent =
+          this.marketMode === "futures"
+            ? "Perpetual"
+            : "Spot";
+      }
+
+      const select = $("tradePairSelect");
+
+      if (select) {
+        select.value = this.pair;
+      }
+
+      document.querySelectorAll(
+        "#marketPairAssets .market-asset"
+      ).forEach(button => {
+        const active = button.dataset.pair === this.pair;
+
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+
       this.refreshActionButton();
+      this.updateStats();
     },
 
-    assetIconPath(symbol, group="") {
+    assetIconPath(symbol, group = "") {
       const code = String(symbol || "").toUpperCase();
-      const pair = BLOXIO_MARKET_PAIRS.find(item => item.base === code);
-      if (pair?.icon) return pair.icon;
-      const aliases = { XAU:"gold",XAG:"silver",XPT:"platinum",XPD:"palladium" };
-      const key = aliases[code] || code.toLowerCase();
-      const folder = group === "commodities" ? "commodities" : "coins";
-      if (window.BLOXIO_ICONS) {
-        return folder === "commodities"
-          ? BLOXIO_ICON.commodity(code, `/assets/images/commodities/${key}.png`)
-          : BLOXIO_ICON.token(code, `/assets/images/${folder}/${key}.png`);
+
+      const item = PAIRS.find(p => p.base === code);
+
+      if (item?.icon) return item.icon;
+
+      const aliases = {
+        XAU: "gold",
+        XAG: "silver",
+        XPT: "platinum",
+        XPD: "palladium"
+      };
+
+      const folder =
+        group === "commodities"
+          ? "commodities"
+          : "coins";
+
+      const name = aliases[code] || code.toLowerCase();
+
+      if (folder === "commodities") {
+        return ICON.commodity(
+          code,
+          `/assets/images/commodities/${name}.png`
+        );
       }
-      return `/assets/images/${folder}/${key}.png`;
+
+      return ICON.token(
+        code,
+        `/assets/images/${folder}/${name}.png`
+      );
     },
+
+    /* =====================================================
+       9. ASSET DIRECTORY
+    ===================================================== */
 
     assetMarkup(symbol, name, icon) {
-      const src = safeUrl(icon || this.assetIconPath(symbol));
-      const safe = escapeHTML(symbol);
-      return `<span class="bx-token-icon"><img src="${src}" alt="${safe}" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${safe.slice(0,3)}</span></span>`;
+      const src = safeImage(
+        icon || this.assetIconPath(symbol)
+      );
+
+      const label = escapeHTML(symbol);
+
+      return `
+        <span class="bx-token-icon">
+          <img
+            src="${escapeHTML(src)}"
+            alt="${label}"
+            loading="lazy"
+            onerror="this.hidden=true;this.nextElementSibling.hidden=false"
+          >
+          <span hidden>${label.slice(0, 3)}</span>
+        </span>
+      `;
     },
 
-    /* ========== Rendering ========== */
     renderBloxioPairs() {
-      const pairs = byId("marketPairAssets");
-      if (!pairs) return;
-      const activeCategory = this.marketCategory;
-      const all = BLOXIO_MARKET_PAIRS.filter(pair =>
-        pair.group === activeCategory ||
-        (activeCategory === "crypto" && (pair.group === "core" || pair.group === "crypto"))
+      const container = $("marketPairAssets");
+      if (!container) return;
+
+      const category = this.marketCategory;
+
+      const all = PAIRS.filter(item =>
+        item.group === category ||
+        (
+          category === "crypto" &&
+          item.group === "core"
+        )
       );
-      const quoteFilter = byId("bxMarketQuote")?.value || "ALL";
-      const visible = all.filter(p => quoteFilter === "ALL" || p.quote === quoteFilter);
-      const query = (byId("marketSearch")?.value || "").trim().toLowerCase();
-      const filtered = visible.filter(p => `${p.base}${p.quote} ${p.name}`.toLowerCase().includes(query));
 
-      pairs.innerHTML = filtered.map(pair => {
-        const key = `${pair.base}_${pair.quote}`;
-        const selected = this.pair === key;
-        const cached = this.pairTickerCache[key] || {};
-        const shownPrice = cached.price > 0 ? format(cached.price, 8) : "—";
-        const cv = Number.isFinite(cached.change) ? cached.change : null;
-        const shownChange = cv === null ? "—" : `${cv > 0 ? "+" : ""}${cv.toFixed(2)}%`;
-        const changeClass = cv === null ? "is-neutral" : cv > 0 ? "is-positive" : cv < 0 ? "is-negative" : "is-neutral";
-        const shownVolume = cached.volume > 0 ? this.formatMarketVolume(cached.volume) : "—";
-        const displayName = pair.name && pair.name.toLowerCase() !== pair.base.toLowerCase() ? pair.name : pair.base;
-        const displayIcon = pair.icon || this.assetIconPath(pair.base, pair.group);
-        const catLabel = ({ commodities:"Commodity","fan-tokens":"Fan Token",companies:"Stock",core:"Crypto",crypto:"Crypto" })[pair.group] || pair.group;
+      const quote = $("bxMarketQuote")?.value || "ALL";
 
-        return `<button type="button" class="market-asset bx-market-asset ${selected?"active":""}" data-pair="${key}" aria-pressed="${selected}">
-          <span class="bx-market-card-identity">
-            ${this.assetMarkup(pair.base, displayName, displayIcon)}
-            <span class="bx-token-copy">
-              <strong>${escapeHTML(displayName)}</strong>
-              <small>${escapeHTML(pair.base)}/${escapeHTML(pair.quote)} · ${escapeHTML(catLabel)}${this.marketMode==="futures"?" · Perpetual":""}</small>
-            </span>
-          </span>
-          <span class="bx-market-card-metrics">
-            <span class="bx-market-metric bx-market-price-cell">
-              <small>Last Price</small>
-              <strong data-market-last="${key}">${shownPrice}</strong>
-            </span>
-            <span class="bx-market-metric bx-market-change-cell ${changeClass}">
-              <small>24h Change</small>
-              <strong data-market-change="${key}">${shownChange}</strong>
-            </span>
-            <span class="bx-market-metric bx-market-volume-cell">
-              <small>Volume</small>
-              <strong data-market-volume="${key}">${shownVolume}</strong>
-            </span>
-          </span>
-        </button>`;
-      }).join("") || `<p class="market-empty">No markets match your filters.</p>`;
+      const search = (
+        $("marketSearch")?.value || ""
+      ).trim().toLowerCase();
 
-      const empty = byId("bxMarketEmpty");
-      if (empty) empty.hidden = filtered.length > 0;
+      const filtered = all.filter(item => {
+        const matchesQuote =
+          quote === "ALL" || item.quote === quote;
+
+        const text = [
+          item.base,
+          item.quote,
+          item.name
+        ].join(" ").toLowerCase();
+
+        return matchesQuote && text.includes(search);
+      });
+
+      container.innerHTML = filtered.map(item => {
+        const key = `${item.base}_${item.quote}`;
+
+        const selected = key === this.pair;
+        const ticker = this.pairTickerCache[key] || {};
+
+        const price = ticker.price > 0
+          ? format(ticker.price)
+          : "—";
+
+        const change = Number.isFinite(ticker.change)
+          ? `${ticker.change > 0 ? "+" : ""}${ticker.change.toFixed(2)}%`
+          : "—";
+
+        const changeClass =
+          !Number.isFinite(ticker.change) || ticker.change === 0
+            ? "is-neutral"
+            : ticker.change > 0
+              ? "is-positive"
+              : "is-negative";
+
+        const volume = ticker.volume > 0
+          ? this.formatMarketVolume(ticker.volume)
+          : "—";
+
+        const categoryName = ({
+          core: "Crypto",
+          crypto: "Crypto",
+          companies: "Stock",
+          commodities: "Commodity",
+          "fan-tokens": "Fan Token"
+        })[item.group] || item.group;
+
+        const name = item.name || item.base;
+
+        return `
+          <button
+            type="button"
+            class="market-asset bx-market-asset ${selected ? "active" : ""}"
+            data-pair="${escapeHTML(key)}"
+            aria-pressed="${selected}"
+          >
+
+            <span class="bx-market-card-identity">
+
+              ${this.assetMarkup(item.base, name, item.icon)}
+
+              <span class="bx-token-copy">
+                <strong>${escapeHTML(name)}</strong>
+
+                <small>
+                  ${escapeHTML(item.base)}/${escapeHTML(item.quote)}
+                  · ${escapeHTML(categoryName)}
+                  ${this.marketMode === "futures" ? " · Perpetual" : ""}
+                </small>
+              </span>
+
+            </span>
+
+            <span class="bx-market-card-metrics">
+
+              <span class="bx-market-metric bx-market-price-cell">
+                <small>Last Price</small>
+                <strong data-market-last="${escapeHTML(key)}">${price}</strong>
+              </span>
+
+              <span class="bx-market-metric bx-market-change-cell ${changeClass}">
+                <small>24h Change</small>
+                <strong data-market-change="${escapeHTML(key)}">${change}</strong>
+              </span>
+
+              <span class="bx-market-metric bx-market-volume-cell">
+                <small>Volume</small>
+                <strong data-market-volume="${escapeHTML(key)}">${volume}</strong>
+              </span>
+
+            </span>
+
+          </button>
+        `;
+      }).join("");
+
+      if (!filtered.length) {
+        container.innerHTML =
+          '<p class="market-empty">No markets match your filters.</p>';
+      }
+
+      const empty = $("bxMarketEmpty");
+
+      if (empty) {
+        empty.hidden = filtered.length > 0;
+      }
+
+      if ($("marketPairsTitle")) {
+        $("marketPairsTitle").textContent =
+          `${this.marketMode === "futures" ? "Futures" : "Spot"} markets`;
+      }
+
+      if ($("marketPairsCount")) {
+        $("marketPairsCount").textContent =
+          `${filtered.length} pairs`;
+      }
+
+      if ($("marketCategoryDescription")) {
+        $("marketCategoryDescription").textContent = ({
+          crypto: "Digital assets and spot trading pairs",
+          "fan-tokens": "Football club Fan Tokens",
+          companies: "Company markets quoted in BX and EUBX",
+          commodities: "Precious metals and energy markets"
+        })[category] || "Market listings";
+      }
 
       this.loadPairTickers(filtered);
-
-      const title = byId("marketPairsTitle");
-      const count = byId("marketPairsCount");
-      const desc = byId("marketCategoryDescription");
-      if (title) { title.textContent = `${this.marketMode==="futures"?"Futures":"Spot"} markets`; title.hidden=false; }
-      if (count) { count.textContent = `${filtered.length} pairs`; count.hidden=false; }
-      if (desc) {
-        desc.textContent = this.marketMode==="futures"
-          ? "Perpetual contract market list. Order execution depends on enabled backend support."
-          : ({ crypto:"Digital assets and spot trading pairs","fan-tokens":"12 football club Fan Tokens",companies:"Company markets quoted only in BX and EUBX",commodities:"Precious metals and energy markets, including Rhodium and Iridium" })[this.marketCategory] || "Market listings";
-        desc.hidden = false;
-      }
     },
 
     formatMarketVolume(value) {
-      const n = Number(value);
-      if (!Number.isFinite(n) || n <= 0) return "—";
-      return new Intl.NumberFormat(undefined,{notation:"compact",maximumFractionDigits:2}).format(n);
+      const n = number(value);
+
+      if (n <= 0) return "—";
+
+      return new Intl.NumberFormat(undefined, {
+        notation: "compact",
+        maximumFractionDigits: 2
+      }).format(n);
     },
 
-    /* ========== Tickers ========== */
-    loadPairTickers(pairs=[]) {
-      const now = Date.now();
-      const requested = (Array.isArray(pairs)?pairs:[]).filter(p => {
-        const k = `${p.base}_${p.quote}`;
-        const c = this.pairTickerCache[k];
-        if (!c || !c.loaded) return true;
-        return (now - c.loadedAt) > CONFIG.tickerTTL;
-      });
-      if (!requested.length) return this.tickerQueue;
-      this.tickerQueue = this.tickerQueue.then(async () => {
-        const batch = await this.tryBatchTickers(requested);
-        if (batch) return;
-        for (let i=0;i<requested.length;i+=CONFIG.tickerBatchSize) {
-          const slice = requested.slice(i,i+CONFIG.tickerBatchSize);
-          await Promise.allSettled(slice.map(p => this.loadOneTicker(p)));
+    /* =====================================================
+       10. API LAYER
+    ===================================================== */
+
+    async apiGet(endpoint, params = {}, options = {}) {
+      if (typeof window.API?.get !== "function") {
+        throw new Error("API_UNAVAILABLE");
+      }
+
+      const query = new URLSearchParams();
+
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null) {
+          query.set(key, String(value));
         }
-      }).catch(e => console.warn("[MARKET TICKERS]", e));
+      });
+
+      const url = endpoint +
+        (query.toString() ? `?${query.toString()}` : "");
+
+      return window.API.get(url, {
+        auth: false,
+        cache: false,
+        signal: options.signal
+      });
+    },
+
+    async apiPost(endpoint, payload) {
+      if (typeof window.API?.post !== "function") {
+        throw new Error("API_UNAVAILABLE");
+      }
+
+      return window.API.post(endpoint, payload, {
+        auth: true,
+        cache: false
+      });
+    },
+
+    unwrap(response, key) {
+      if (!response || typeof response !== "object") {
+        throw new Error("INVALID_SERVER_RESPONSE");
+      }
+
+      if (response.error) {
+        const message =
+          typeof response.error === "string"
+            ? response.error
+            : response.error.message;
+
+        throw new Error(message || "REQUEST_FAILED");
+      }
+
+      if (response.success === false) {
+        throw new Error(response.message || "REQUEST_FAILED");
+      }
+
+      let data = response.data !== undefined
+        ? response.data
+        : response;
+
+      if (key && data && data[key] !== undefined) {
+        data = data[key];
+      }
+
+      return data;
+    },
+
+    async request(key, endpoint, params = {}) {
+      this._abort(key);
+
+      const controller = new AbortController();
+
+      const entry = {
+        controller,
+        timer: null
+      };
+
+      this.inflight.set(key, entry);
+
+      entry.timer = setTimeout(() => {
+        controller.abort();
+      }, CONFIG.requestTimeout);
+
+      try {
+        const response = await this.apiGet(
+          endpoint,
+          params,
+          { signal: controller.signal }
+        );
+
+        return response;
+      } finally {
+        clearTimeout(entry.timer);
+
+        if (this.inflight.get(key) === entry) {
+          this.inflight.delete(key);
+        }
+      }
+    },
+
+    _abort(key) {
+      const entry = this.inflight.get(key);
+
+      if (!entry) return;
+
+      clearTimeout(entry.timer);
+
+      try {
+        entry.controller.abort();
+      } catch {}
+
+      this.inflight.delete(key);
+    },
+
+    _abortAll() {
+      for (const key of this.inflight.keys()) {
+        this._abort(key);
+      }
+    },
+
+    /* =====================================================
+       11. TICKER SYSTEM
+    ===================================================== */
+
+    loadPairTickers(pairs = []) {
+      const now = Date.now();
+
+      const requested = validArray(pairs).filter(item => {
+        const key = `${item.base}_${item.quote}`;
+        const cache = this.pairTickerCache[key];
+
+        return !cache ||
+          now - cache.loadedAt > CONFIG.tickerTTL;
+      });
+
+      if (!requested.length) return this.tickerQueue;
+
+      this.tickerQueue = this.tickerQueue
+        .then(async () => {
+          for (
+            let i = 0;
+            i < requested.length;
+            i += CONFIG.tickerBatchSize
+          ) {
+            const batch = requested.slice(
+              i,
+              i + CONFIG.tickerBatchSize
+            );
+
+            if (this.destroyed) return;
+
+            const success = await this.tryBatchTickers(batch);
+
+            if (!success) {
+              await Promise.allSettled(
+                batch.map(item => this.loadOneTicker(item))
+              );
+            }
+          }
+        })
+        .catch(error => {
+          console.warn("[MARKET TICKERS]", error);
+        });
+
       return this.tickerQueue;
     },
 
     async tryBatchTickers(pairs) {
-      if (typeof window.API?.get !== "function") return false;
       try {
-        const keys = pairs.map(p=>`${p.base}_${p.quote}`).join(",");
-        const r = await this.apiGet(CONFIG.endpoints.prices, { pairs: keys }, { signal: this._signal("tickers") });
-        const data = this.unwrap(r,"prices");
+        const keys = pairs.map(item =>
+          `${item.base}_${item.quote}`
+        ).join(",");
+
+        const response = await this.request(
+          "tickers",
+          CONFIG.endpoints.prices,
+          { pairs: keys }
+        );
+
+        const data = this.unwrap(response, "prices");
+
         const map = Array.isArray(data)
-          ? Object.fromEntries(data.map(it=>[it.pair||it.symbol,it]))
-          : (data && typeof data==="object" ? data : null);
-        if (!map) return false;
-        pairs.forEach(p=>{
-          const k = `${p.base}_${p.quote}`;
-          if (map[k]) this.applyTicker(k, map[k]);
+          ? Object.fromEntries(
+              data.map(item => [
+                item.pair || item.symbol,
+                item
+              ])
+            )
+          : data;
+
+        if (!map || typeof map !== "object") return false;
+
+        pairs.forEach(item => {
+          const key = `${item.base}_${item.quote}`;
+
+          if (map[key]) {
+            this.applyTicker(key, map[key]);
+          }
         });
+
         return true;
-      } catch { return false; }
+      } catch {
+        return false;
+      }
     },
 
-    async loadOneTicker(pair) {
-      const k = `${pair.base}_${pair.quote}`;
+    async loadOneTicker(item) {
+      const key = `${item.base}_${item.quote}`;
+
       try {
-        const r = await this.apiGet(CONFIG.endpoints.price, { pair: k }, { signal: this._signal("tickers") });
-        const data = this.unwrap(r,"price");
-        const rec = data && typeof data==="object" ? data : { price: data };
-        this.applyTicker(k, rec);
-      } catch {
-        this.pairTickerCache[k] = { price:0, change:NaN, volume:0, loaded:true, loadedAt:Date.now() };
+        const response = await this.request(
+          `ticker:${key}`,
+          CONFIG.endpoints.price,
+          { pair: key }
+        );
+
+        const data = this.unwrap(response, "price");
+
+        this.applyTicker(
+          key,
+          typeof data === "object"
+            ? data
+            : { price: data }
+        );
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          this.pairTickerCache[key] = {
+            price: 0,
+            change: NaN,
+            volume: 0,
+            loadedAt: Date.now()
+          };
+        }
       }
     },
 
     applyTicker(key, record) {
-      if (!record) return;
-      const price = number(record.price ?? record.last ?? record.lastPrice);
-      const rawC = record.change24h ?? record.change_percent ?? record.change ?? record.priceChangePercent;
-      const rawV = record.volume24h ?? record.quoteVolume24h ?? record.quote_volume ?? record.volume ?? record.baseVolume;
-      const cv = rawC == null || rawC === "" ? NaN : Number(rawC);
-      const vv = rawV == null || rawV === "" ? NaN : Number(rawV);
+      if (!record || typeof record !== "object") return;
+
+      const price = number(
+        record.price ??
+        record.last ??
+        record.lastPrice
+      );
+
+      const rawChange =
+        record.change24h ??
+        record.change_percent ??
+        record.change ??
+        record.priceChangePercent;
+
+      const rawVolume =
+        record.volume24h ??
+        record.quoteVolume24h ??
+        record.quote_volume ??
+        record.volume ??
+        record.baseVolume;
+
+      const change = rawChange == null || rawChange === ""
+        ? NaN
+        : Number(rawChange);
+
+      const volume = rawVolume == null || rawVolume === ""
+        ? NaN
+        : Number(rawVolume);
+
       this.pairTickerCache[key] = {
         price: price > 0 ? price : 0,
-        change: Number.isFinite(cv) ? cv : NaN,
-        volume: Number.isFinite(vv) && vv > 0 ? vv : 0,
-        loaded: true, loadedAt: Date.now()
+        change: Number.isFinite(change) ? change : NaN,
+        volume: Number.isFinite(volume) && volume > 0 ? volume : 0,
+        loadedAt: Date.now()
       };
-      const sel = (attr) => {
-        try { return document.querySelector(`[${attr}="${CSS.escape(key)}"]`); }
-        catch { return document.querySelector(`[${attr}="${key}"]`); }
+
+      const find = attr => {
+        const nodes = document.querySelectorAll(`[${attr}]`);
+
+        return [...nodes].find(
+          node => node.getAttribute(attr) === key
+        );
       };
-      const pNode = sel("data-market-last");
-      const cNode = sel("data-market-change");
-      const vNode = sel("data-market-volume");
-      if (pNode) pNode.textContent = price > 0 ? format(price,8) : "—";
-      if (cNode) {
-        cNode.textContent = Number.isFinite(cv) ? `${cv>0?"+":""}${cv.toFixed(2)}%` : "—";
-        cNode.parentElement?.classList.toggle("is-positive", Number.isFinite(cv) && cv > 0);
-        cNode.parentElement?.classList.toggle("is-negative", Number.isFinite(cv) && cv < 0);
-        cNode.parentElement?.classList.toggle("is-neutral", !Number.isFinite(cv) || cv === 0);
+
+      const priceNode = find("data-market-last");
+      const changeNode = find("data-market-change");
+      const volumeNode = find("data-market-volume");
+
+      if (priceNode) {
+        priceNode.textContent =
+          price > 0 ? format(price) : "—";
       }
-      if (vNode) vNode.textContent = Number.isFinite(vv) && vv > 0 ? this.formatMarketVolume(vv) : "—";
-    },
 
-    /* ========== Abort helpers (NEW) ========== */
-    _signal(key) {
-      this._abort(key);
-      const ctrl = new AbortController();
-      this.inflight.set(key, ctrl);
-      // auto-timeout
-      setTimeout(() => { try { ctrl.abort(); } catch {} }, CONFIG.requestTimeout);
-      return ctrl.signal;
-    },
-    _abort(key) {
-      const ctrl = this.inflight.get(key);
-      if (ctrl) { try { ctrl.abort(); } catch {} this.inflight.delete(key); }
-    },
-    _abortAll() {
-      this.inflight.forEach(c => { try { c.abort(); } catch {} });
-      this.inflight.clear();
-    },
+      if (changeNode) {
+        changeNode.textContent =
+          Number.isFinite(change)
+            ? `${change > 0 ? "+" : ""}${change.toFixed(2)}%`
+            : "—";
 
-    /* ========== Fetch ========== */
-    async apiGet(endpoint, params={}, opts={}) {
-      if (!window.API?.get) throw new Error("API_UNAVAILABLE");
-      const q = new URLSearchParams();
-      Object.entries(params).forEach(([k,v]) => { if (v!=null) q.set(k,String(v)); });
-      const url = endpoint + (q.toString() ? "?" + q.toString() : "");
-      const res = await window.API.get(url, {
-        auth: false, cache: false,
-        signal: opts.signal
-      });
-      return this.unwrapResponse(res);
-    },
+        const parent = changeNode.parentElement;
 
-    async apiPost(endpoint, body) {
-      if (!window.API?.post) throw new Error("API_UNAVAILABLE");
-      const res = await window.API.post(endpoint, body, { auth:true, cache:false });
-      return this.unwrapResponse(res);
-    },
+        parent?.classList.toggle(
+          "is-positive",
+          Number.isFinite(change) && change > 0
+        );
 
-    unwrapResponse(res) {
-      if (!res || typeof res !== "object") throw new Error("INVALID_SERVER_RESPONSE");
-      if (res.error) {
-        const m = typeof res.error === "string" ? res.error : res.error.message;
-        throw new Error(m || "REQUEST_FAILED");
+        parent?.classList.toggle(
+          "is-negative",
+          Number.isFinite(change) && change < 0
+        );
+
+        parent?.classList.toggle(
+          "is-neutral",
+          !Number.isFinite(change) || change === 0
+        );
       }
-      if (res.success === false) throw new Error(res.message || "REQUEST_FAILED");
-      return res;
+
+      if (volumeNode) {
+        volumeNode.textContent =
+          volume > 0 ? this.formatMarketVolume(volume) : "—";
+      }
+
+      this.updateIndexCards(key, price);
     },
 
-    unwrap(res, key) {
-      let d = res;
-      if (d?.data !== undefined) d = d.data;
-      if (key && d && d[key] !== undefined) return d[key];
-      return d;
+    updateIndexCards(key, price) {
+      const symbols = {
+        BX_USDT: "bxIndexBX",
+        EUBX_USDT: "bxIndexEUBX",
+        BTC_USDT: "bxIndexBTC",
+        ETH_USDT: "bxIndexETH",
+        SOL_USDT: "bxIndexSOL"
+      };
+
+      const id = symbols[key];
+
+      if (id && $(id)) {
+        $(id).textContent = price > 0 ? format(price) : "—";
+      }
     },
 
-    /* ========== Refresh ========== */
+    /* =====================================================
+       12. MARKET REFRESH
+    ===================================================== */
+
     async refresh() {
-      if (this.destroyed || this.loading) return;
+      if (this.destroyed) return;
+
+      const generation = this.generation;
+
       this.loading = true;
-      const gen = this.generation;
 
-      // ← V12: always fetch price; book+stats in parallel when possible
-      const tasks = [
-        this.loadPrice(gen),
-        this.loadOrderBook(gen),
-        this.loadStats(gen)
-      ];
-      const results = await Promise.allSettled(tasks);
-      if (gen !== this.generation) { this.loading = false; return; }
-      const failed = results.some(r => r.status === "rejected");
-      this.updateConnectionStatus(failed ? (this.price > 0 ? "partial" : "offline") : "online");
-      this.loading = false;
-    },
+      const results = await Promise.allSettled([
+        this.loadPrice(generation),
+        this.loadOrderBook(generation),
+        this.loadStats(generation)
+      ]);
 
-    async loadPrice(gen = this.generation) {
-      try {
-        const r = await this.apiGet(CONFIG.endpoints.price, { pair: this.pair }, { signal: this._signal("price") });
-        if (gen !== this.generation || this.destroyed) return;
-        const d = this.unwrap(r,"price");
-        const price = number(typeof d === "object" ? d.price : d);
-        if (price <= 0) throw new Error("INVALID_MARKET_PRICE");
-        this.prevPrice = this.price || price;
-        this.price = price;
-        this.lastUpdate = Date.now();
-        this.lastError = null;
-        this.updateStats();
-        this.maybeRebuildDemoBook();   // ← V12
-      } finally {
-        this._abort("price");
+      if (
+        generation !== this.generation ||
+        this.destroyed
+      ) {
+        return;
       }
+
+      const success = results.filter(
+        item => item.status === "fulfilled"
+      ).length;
+
+      const status =
+        success === 3
+          ? "online"
+          : success > 0
+            ? "partial"
+            : "offline";
+
+      this.loading = false;
+
+      this.updateConnectionStatus(status);
     },
 
-    async loadOrderBook(gen = this.generation) {
+    async loadPrice(generation = this.generation) {
+      const response = await this.request(
+        "price",
+        CONFIG.endpoints.price,
+        { pair: this.pair }
+      );
+
+      if (
+        generation !== this.generation ||
+        this.destroyed
+      ) return;
+
+      const data = this.unwrap(response, "price");
+
+      const price = number(
+        typeof data === "object"
+          ? data.price ?? data.last ?? data.lastPrice
+          : data
+      );
+
+      if (price <= 0) {
+        throw new Error("INVALID_MARKET_PRICE");
+      }
+
+      this.prevPrice = this.price || price;
+      this.price = price;
+
+      this.lastUpdate = Date.now();
+      this.lastError = null;
+
+      this.updateStats();
+      this.maybeRebuildDemoBook();
+
+      return price;
+    },
+
+    async loadOrderBook(generation = this.generation) {
       try {
-        const r = await this.apiGet(CONFIG.endpoints.orderbook, { pair: this.pair }, { signal: this._signal("orderbook") });
-        if (gen !== this.generation || this.destroyed) return;
-        const d = this.unwrap(r,"depth");
-        const book = d?.depth || d;
-        this.orderBook.asks = Array.isArray(book?.asks) ? book.asks : [];
-        this.orderBook.bids = Array.isArray(book?.bids) ? book.bids : [];
+        const response = await this.request(
+          "orderbook",
+          CONFIG.endpoints.orderbook,
+          { pair: this.pair }
+        );
+
+        if (
+          generation !== this.generation ||
+          this.destroyed
+        ) return;
+
+        const data = this.unwrap(response, "depth");
+        const book = data?.depth || data;
+
+        if (
+          !Array.isArray(book?.asks) ||
+          !Array.isArray(book?.bids)
+        ) {
+          throw new Error("INVALID_ORDERBOOK");
+        }
+
+        this.orderBook = {
+          asks: this.normalizeBookRows(book.asks),
+          bids: this.normalizeBookRows(book.bids)
+        };
+
         this.orderBookDemo = false;
+
         this.renderOrderBook();
-      } catch (err) {
-        if (err?.name === "AbortError") return;
-        // fallback handled in renderOrderBook
-        this.renderOrderBook();
-      } finally {
-        this._abort("orderbook");
+
+        return this.orderBook;
+      } catch (error) {
+        if (error.name === "AbortError") return;
+
+        if (generation === this.generation) {
+          this.renderOrderBook();
+        }
+
+        throw error;
       }
     },
 
     normalizeBookRows(rows) {
-      if (!Array.isArray(rows)) return [];
-      return rows.map(row => ({
-        price: number(Array.isArray(row)?row[0]:row.price),
-        amount: number(Array.isArray(row)?row[1]:(row.amount ?? row.quantity))
-      })).filter(r => r.price > 0 && r.amount > 0);
+      return validArray(rows)
+        .map(row => ({
+          price: number(
+            Array.isArray(row) ? row[0] : row.price
+          ),
+
+          amount: number(
+            Array.isArray(row)
+              ? row[1]
+              : row.amount ?? row.quantity ?? row.size
+          )
+        }))
+        .filter(row =>
+          row.price > 0 &&
+          row.amount > 0
+        );
     },
 
+    /* =====================================================
+       13. ORDER BOOK
+    ===================================================== */
+
     maybeRebuildDemoBook() {
-      // rebuild demo when price moved >0.5% since last demo build
       if (!this.orderBookDemo) return;
-      const mid = this._demoMid || 0;
-      if (mid > 0 && Math.abs(this.price - mid) / mid > 0.005) {
-        this.orderBook = { asks: [], bids: [] };
+
+      const mid = number(this._demoMid);
+
+      if (
+        mid > 0 &&
+        Math.abs(this.price - mid) / mid > 0.005
+      ) {
+        this.orderBook = {
+          asks: [],
+          bids: []
+        };
+
         this.renderOrderBook();
       }
     },
 
     renderOrderBook() {
-      const grid = byId("orderBookGrid");
+      const grid = $("orderBookGrid");
+
       if (!grid) return;
+
       const [base, quote] = this.displayPair.split("/");
 
-      let asks = this.normalizeBookRows(this.orderBook.asks).sort((a,b)=>b.price-a.price).slice(0, CONFIG.depthLimit);
-      let bids = this.normalizeBookRows(this.orderBook.bids).sort((a,b)=>b.price-a.price).slice(0, CONFIG.depthLimit);
+      let asks = this.normalizeBookRows(
+        this.orderBook.asks
+      ).sort((a, b) => a.price - b.price);
 
-      // ← V12: use live price as fallback mid
+      let bids = this.normalizeBookRows(
+        this.orderBook.bids
+      ).sort((a, b) => b.price - a.price);
+
       if (!asks.length && !bids.length) {
-        const mid = number(this.price || this.referencePrice || 0);
+        const mid = number(this.price);
+
         if (mid > 0) {
-          const step = Math.max(mid * 0.00035, 0.00000001);
-          this.orderBook.asks = Array.from({length:CONFIG.demoDepth},(_,i)=>({
-            price: mid + step*(i+1),
-            amount: Number((0.18 + ((i*7)%13)*0.11).toFixed(6))
-          }));
-          this.orderBook.bids = Array.from({length:CONFIG.demoDepth},(_,i)=>({
-            price: Math.max(mid - step*(i+1), mid*0.5),
-            amount: Number((0.22 + ((i*5)%11)*0.13).toFixed(6))
-          }));
+          const step = Math.max(
+            mid * 0.00035,
+            0.00000001
+          );
+
+          asks = Array.from(
+            { length: CONFIG.demoDepth },
+            (_, i) => ({
+              price: mid + step * (i + 1),
+              amount: Number(
+                (0.18 + ((i * 7) % 13) * 0.11).toFixed(6)
+              )
+            })
+          );
+
+          bids = Array.from(
+            { length: CONFIG.demoDepth },
+            (_, i) => ({
+              price: Math.max(
+                mid - step * (i + 1),
+                mid * 0.5
+              ),
+
+              amount: Number(
+                (0.22 + ((i * 5) % 11) * 0.13).toFixed(6)
+              )
+            })
+          );
+
           this.orderBookDemo = true;
           this._demoMid = mid;
-          asks = this.normalizeBookRows(this.orderBook.asks).sort((a,b)=>b.price-a.price).slice(0, CONFIG.depthLimit);
-          bids = this.normalizeBookRows(this.orderBook.bids).sort((a,b)=>b.price-a.price).slice(0, CONFIG.depthLimit);
         }
       }
 
+      asks = asks.slice(0, CONFIG.depthLimit);
+      bids = bids.slice(0, CONFIG.depthLimit);
+
       if (!asks.length && !bids.length) {
         grid.innerHTML = `
-          <div class="orderbook-heading"><span>Price</span><span>Amount</span><span>Total</span></div>
-          <div class="market-empty">Order book data unavailable</div>`;
+          <div class="orderbook-heading">
+            <span>Price</span>
+            <span>Amount</span>
+            <span>Total</span>
+          </div>
+          <div class="market-empty">
+            Order book data unavailable
+          </div>
+        `;
+
         return;
       }
 
-      const maxAmount = Math.max(...asks.map(r=>r.amount), ...bids.map(r=>r.amount), 1);
+      const maxAmount = Math.max(
+        1,
+        ...asks.map(row => row.amount),
+        ...bids.map(row => row.amount)
+      );
 
       const renderRows = (rows, side) => {
         let total = 0;
+
         return rows.map(row => {
           total += row.amount;
-          const width = Math.min(100, row.amount / maxAmount * 100);
-          return `<div class="orderbook-row ${side}">
-            <span class="orderbook-price">${format(row.price,8)}</span>
-            <span class="orderbook-amount">${format(row.amount,6)}</span>
-            <span class="orderbook-total">${format(total*row.price,4)}</span>
-            <span class="orderbook-depth" style="width:${width}%"></span>
-          </div>`;
+
+          const width = Math.min(
+            100,
+            row.amount / maxAmount * 100
+          );
+
+          return `
+            <div class="orderbook-row ${side}">
+              <span class="orderbook-price">
+                ${format(row.price, 8)}
+              </span>
+
+              <span class="orderbook-amount">
+                ${format(row.amount, 6)}
+              </span>
+
+              <span class="orderbook-total">
+                ${format(total * row.price, 4)}
+              </span>
+
+              <span
+                class="orderbook-depth"
+                style="width:${width.toFixed(2)}%"
+              ></span>
+            </div>
+          `;
         }).join("");
       };
 
-      const bestAsk = asks.length ? Math.min(...asks.map(r=>r.price)) : 0;
-      const bestBid = bids.length ? Math.max(...bids.map(r=>r.price)) : 0;
-      this.spread = bestAsk>0 && bestBid>0 ? ((bestAsk-bestBid)/bestAsk)*100 : 0;
+      const bestAsk = asks.length
+        ? asks[0].price
+        : 0;
+
+      const bestBid = bids.length
+        ? bids[0].price
+        : 0;
+
+      this.spread =
+        bestAsk > 0 && bestBid > 0
+          ? ((bestAsk - bestBid) / bestAsk) * 100
+          : 0;
 
       grid.innerHTML = `
         <div class="orderbook-heading">
@@ -737,445 +1465,1122 @@
           <span>Amount (${escapeHTML(base)})</span>
           <span>Total (${escapeHTML(quote)})</span>
         </div>
-        <div class="orderbook-asks">${renderRows(asks,"ask")}</div>
-        <div class="orderbook-spread">
-          <span>${escapeHTML(this.displayPair)}${this.orderBookDemo?" · DEMO":""}</span>
-          <strong>${format(this.price||this.referencePrice,4)}</strong>
+
+        <div class="orderbook-asks">
+          ${renderRows(asks, "ask")}
         </div>
-        <div class="orderbook-bids">${renderRows(bids,"bid")}</div>`;
+
+        <div class="orderbook-spread">
+          <span>
+            ${escapeHTML(this.displayPair)}
+            ${this.orderBookDemo ? " · DEMO DATA" : ""}
+          </span>
+
+          <strong>
+            ${format(this.price || this.referencePrice, 8)}
+          </strong>
+        </div>
+
+        <div class="orderbook-bids">
+          ${renderRows(bids, "bid")}
+        </div>
+      `;
+
       grid.classList.add("orderbook-enhanced");
 
-      if (byId("spread")) byId("spread").textContent = this.spread.toFixed(4) + "%";
+      grid.dataset.demo = String(this.orderBookDemo);
+
+      if ($("spread")) {
+        $("spread").textContent =
+          this.spread.toFixed(4) + "%";
+      }
+
       this.updateIntel();
+
       this.dispatch("bloxio:market-depth", {
-        pair: this.pair, displayPair: this.displayPair,
-        asks: asks.map(r=>[r.price,r.amount]),
-        bids: bids.map(r=>[r.price,r.amount]),
-        spread: this.spread, demo: Boolean(this.orderBookDemo)
+        pair: this.pair,
+        displayPair: this.displayPair,
+        asks: asks.map(row => [row.price, row.amount]),
+        bids: bids.map(row => [row.price, row.amount]),
+        spread: this.spread,
+        demo: this.orderBookDemo
       });
     },
 
-    async loadStats(gen = this.generation) {
-      try {
-        const r = await this.apiGet(CONFIG.endpoints.stats, { pair: this.pair }, { signal: this._signal("stats") });
-        if (gen !== this.generation || this.destroyed) return;
-        const d = this.unwrap(r,"stats");
-        if (!d || typeof d !== "object") return;
-        this.volume = number(d.volume ?? d.quoteVolume ?? d.totalVolume);
-        if (d.change !== undefined) this.change = number(d.change);
-        this.updateStats();
-      } catch (err) {
-        if (err?.name !== "AbortError") console.warn("[MARKET STATS]", err);
-      } finally {
-        this._abort("stats");
+    /* =====================================================
+       14. MARKET STATISTICS
+    ===================================================== */
+
+    async loadStats(generation = this.generation) {
+      const response = await this.request(
+        "stats",
+        CONFIG.endpoints.stats,
+        { pair: this.pair }
+      );
+
+      if (
+        generation !== this.generation ||
+        this.destroyed
+      ) return;
+
+      const data = this.unwrap(response, "stats");
+
+      if (!data || typeof data !== "object") {
+        throw new Error("INVALID_MARKET_STATS");
       }
+
+      this.volume = number(
+        data.volume ??
+        data.quoteVolume ??
+        data.totalVolume
+      );
+
+      const rawChange =
+        data.change24h ??
+        data.change ??
+        data.priceChangePercent;
+
+      if (rawChange !== undefined && rawChange !== null) {
+        this.change = number(rawChange);
+      }
+
+      this.updateStats();
+
+      return data;
     },
 
     updateStats() {
-      const dp = this.price > 0 ? this.price : this.referencePrice;
-      if (byId("marketPrice")) byId("marketPrice").textContent = format(dp,8);
-      if (byId("marketVolume")) byId("marketVolume").textContent = "$" + Math.round(this.volume).toLocaleString();
-      if (byId("marketChange")) {
-        const c = this.change !== 0 ? this.change
-          : this.prevPrice > 0 ? ((this.price-this.prevPrice)/this.prevPrice)*100 : 0;
-        byId("marketChange").textContent = c.toFixed(2) + "%";
-        byId("marketChange").classList.toggle("positive", c >= 0);
-        byId("marketChange").classList.toggle("negative", c < 0);
+      const price = this.price > 0
+        ? this.price
+        : this.referencePrice;
+
+      if ($("marketPrice")) {
+        $("marketPrice").textContent = format(price);
       }
-      if (this.orderType === "market" && byId("orderPrice")) byId("orderPrice").value = format(dp,8);
-      if (byId("marketTooltip")) byId("marketTooltip").textContent = `${this.displayPair} ${format(dp,8)}`;
+
+      if ($("marketVolume")) {
+        $("marketVolume").textContent =
+          this.formatMarketVolume(this.volume);
+      }
+
+      if ($("marketChange")) {
+        const change = this.change;
+
+        $("marketChange").textContent =
+          `${change > 0 ? "+" : ""}${change.toFixed(2)}%`;
+
+        $("marketChange").classList.toggle(
+          "positive",
+          change > 0
+        );
+
+        $("marketChange").classList.toggle(
+          "negative",
+          change < 0
+        );
+      }
+
+      if (
+        this.orderType === "market" &&
+        $("orderPrice")
+      ) {
+        $("orderPrice").value = format(price);
+      }
+
+      if ($("marketTooltip")) {
+        $("marketTooltip").textContent =
+          `${this.displayPair} ${format(price)}`;
+      }
+
       this.updateOrderTotal();
       this.updateIntel();
-      this.dispatch("bloxio:market-price", { pair: this.pair, displayPair: this.displayPair, price: dp });
+
+      this.dispatch("bloxio:market-price", {
+        pair: this.pair,
+        displayPair: this.displayPair,
+        price,
+        change: this.change,
+        volume: this.volume
+      });
     },
 
+    updateIntel() {
+      const trend =
+        this.change > 0
+          ? "Bullish"
+          : this.change < 0
+            ? "Bearish"
+            : "Neutral";
+
+      const sentiment =
+        this.change > 0
+          ? "Positive"
+          : this.change < 0
+            ? "Negative"
+            : "Stable";
+
+      if ($("marketTrend")) {
+        $("marketTrend").textContent = trend;
+      }
+
+      if ($("marketSentiment")) {
+        $("marketSentiment").textContent = sentiment;
+      }
+
+      if ($("marketVolatility")) {
+        $("marketVolatility").textContent =
+          Math.abs(this.change) > 5
+            ? "High"
+            : Math.abs(this.change) > 1
+              ? "Medium"
+              : "Low";
+      }
+
+      if ($("marketLiquidity")) {
+        const count =
+          this.orderBook.asks.length +
+          this.orderBook.bids.length;
+
+        $("marketLiquidity").textContent =
+          count > 10 ? "Available" : "Limited";
+      }
+    },
+
+    /* =====================================================
+       15. TRADE HISTORY
+    ===================================================== */
+
     async refreshTrades() {
-      const gen = this.generation;
+      const generation = this.generation;
+
       try {
-        const r = await this.apiGet(CONFIG.endpoints.trades,
-          { pair: this.pair, limit: CONFIG.historyLimit },
-          { signal: this._signal("trades") });
-        if (gen !== this.generation || this.destroyed) return;
-        const d = this.unwrap(r,"trades");
-        if (!Array.isArray(d)) throw new Error("INVALID_TRADES_RESPONSE");
-        this.trades = d;
+        const response = await this.request(
+          "trades",
+          CONFIG.endpoints.trades,
+          {
+            pair: this.pair,
+            limit: CONFIG.historyLimit
+          }
+        );
+
+        if (
+          generation !== this.generation ||
+          this.destroyed
+        ) return;
+
+        const data = this.unwrap(response, "trades");
+
+        if (!Array.isArray(data)) {
+          throw new Error("INVALID_TRADES_RESPONSE");
+        }
+
+        this.trades = data.slice(0, CONFIG.historyLimit);
+
         this.renderHistory();
-      } catch (err) {
-        if (err?.name !== "AbortError") {
-          console.warn("[MARKET TRADES]", err);
+
+        return this.trades;
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.warn("[MARKET TRADES]", error);
           this.showEmptyHistory("Trade history unavailable");
         }
-      } finally {
-        this._abort("trades");
       }
     },
 
     renderHistory() {
-      const grid = byId("tradeHistoryGrid");
+      const grid = $("tradeHistoryGrid");
+
       if (!grid) return;
-      if (!this.trades.length) { this.showEmptyHistory("No completed trades"); return; }
-      grid.innerHTML = this.trades.slice(0, CONFIG.historyLimit).map(t => {
-        const side = String(t.side || t.type || "buy").toLowerCase();
-        const price = number(t.price);
-        const amount = number(t.amount ?? t.quantity);
-        const ts = t.time || t.timestamp || t.createdAt;
-        const time = ts ? new Date(ts).toLocaleTimeString() : "--";
-        return `<div class="trade-row ${escapeHTML(side)}">
-          <span>${escapeHTML(time)}</span>
-          <span>${escapeHTML(side.toUpperCase())}</span>
-          <span>${format(price,8)}</span>
-          <span>${format(amount,6)}</span>
-        </div>`;
-      }).join("");
+
+      if (!this.trades.length) {
+        this.showEmptyHistory("No completed trades");
+        return;
+      }
+
+      grid.innerHTML = this.trades
+        .slice(0, CONFIG.historyLimit)
+        .map(trade => {
+          const side = String(
+            trade.side || trade.type || "buy"
+          ).toLowerCase();
+
+          const price = number(trade.price);
+
+          const amount = number(
+            trade.amount ??
+            trade.quantity
+          );
+
+          const rawTime =
+            trade.time ??
+            trade.timestamp ??
+            trade.createdAt;
+
+          const timestamp = rawTime
+            ? Number.isFinite(Number(rawTime))
+              ? new Date(
+                  Number(rawTime) < 1e12
+                    ? Number(rawTime) * 1000
+                    : Number(rawTime)
+                )
+              : new Date(rawTime)
+            : null;
+
+          const time =
+            timestamp && !Number.isNaN(timestamp.getTime())
+              ? timestamp.toLocaleTimeString()
+              : "--";
+
+          return `
+            <div class="trade-row ${side === "sell" ? "sell" : "buy"}">
+              <span>${escapeHTML(time)}</span>
+              <span>${escapeHTML(side.toUpperCase())}</span>
+              <span>${format(price, 8)}</span>
+              <span>${format(amount, 6)}</span>
+            </div>
+          `;
+        }).join("");
+
       this.dispatch("bloxio:market-trades", {
-        pair: this.pair, displayPair: this.displayPair,
-        trades: this.trades.slice(0, CONFIG.historyLimit)
+        pair: this.pair,
+        displayPair: this.displayPair,
+        trades: this.trades
       });
     },
 
-    showEmptyHistory(msg) {
-      const g = byId("tradeHistoryGrid");
-      if (g) g.innerHTML = `<div class="trade-empty">${escapeHTML(msg)}</div>`;
+    showEmptyHistory(message) {
+      const grid = $("tradeHistoryGrid");
+
+      if (grid) {
+        grid.innerHTML = `
+          <div class="trade-empty">
+            ${escapeHTML(message)}
+          </div>
+        `;
+      }
+    },
+
+    /* =====================================================
+       16. CHART & CANDLES
+    ===================================================== */
+
+    initChart() {
+      const container = $("marketChart");
+
+      if (!container) {
+        this.chartFallback = true;
+        return;
+      }
+
+      const initialize = () => {
+        if (
+          this.destroyed ||
+          !window.BXChart ||
+          this.chartReady
+        ) return false;
+
+        try {
+          window.BXChart.init({
+            container: "marketChart",
+            pair: this.pair,
+            timeframe: this.timeframe,
+            theme: "dark",
+
+            onReady: () => {
+              if (this.destroyed) return;
+
+              this.chartReady = true;
+              this._pushChartData();
+            }
+          });
+
+          return true;
+        } catch (error) {
+          console.warn("[MARKET CHART]", error);
+          return false;
+        }
+      };
+
+      if (initialize()) return;
+
+      let attempts = 0;
+
+      this.chartTimer = setInterval(() => {
+        attempts++;
+
+        if (initialize()) {
+          clearInterval(this.chartTimer);
+          this.chartTimer = null;
+          return;
+        }
+
+        if (attempts >= 30) {
+          clearInterval(this.chartTimer);
+          this.chartTimer = null;
+
+          this.chartFallback = true;
+
+          this._renderChartFallback();
+
+          this.notify(
+            "Chart engine unavailable. Market data remains active.",
+            "warning"
+          );
+        }
+      }, 200);
     },
 
     async loadCandles() {
-      const gen = this.generation;
-      const tf = this.timeframe;
+      const generation = this.generation;
+      const timeframe = this.timeframe;
+
       try {
-        const r = await this.apiGet(CONFIG.endpoints.candles,
-          { pair: this.pair, timeframe: tf, limit: CONFIG.candlesLimit },
-          { signal: this._signal("candles") });
-        if (gen !== this.generation || this.destroyed || tf !== this.timeframe) return;
-        const d = this.unwrap(r,"candles");
-        if (!Array.isArray(d)) throw new Error("INVALID_CANDLES_RESPONSE");
-        this.candles = d;
-        this.dispatch("bloxio:market-candles", {
-          pair: this.pair, timeframe: tf,
-          currency: this.displayPair.split("/")[1] || "USDT",
-          fixedReference: false, candles: this.candles
-        });
-        this._pushChartData();   // ← V12: unified push
-      } catch (err) {
-        if (err?.name !== "AbortError") {
-          console.warn("[MARKET CANDLES]", err);
-          this.notify("Market chart data unavailable", "warning");
+        const response = await this.request(
+          "candles",
+          CONFIG.endpoints.candles,
+          {
+            pair: this.pair,
+            timeframe,
+            limit: CONFIG.candlesLimit
+          }
+        );
+
+        if (
+          generation !== this.generation ||
+          timeframe !== this.timeframe ||
+          this.destroyed
+        ) return;
+
+        const data = this.unwrap(response, "candles");
+
+        if (!Array.isArray(data)) {
+          throw new Error("INVALID_CANDLES_RESPONSE");
         }
-      } finally {
-        this._abort("candles");
+
+        this.candles = data;
+
+        this.dispatch("bloxio:market-candles", {
+          pair: this.pair,
+          timeframe,
+          currency: this.displayPair.split("/")[1],
+          fixedReference: false,
+          candles: this.candles
+        });
+
+        this._pushChartData();
+
+        return data;
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.warn("[MARKET CANDLES]", error);
+        }
       }
     },
 
-    setTimeframe(tf) {
-      if (!CONFIG.timeframes.includes(tf)) return;
-      this.timeframe = tf;
-      window.BXChart?.setTimeframe?.(tf);
-      // abort previous candle request
+    _pushChartData() {
+      if (!window.BXChart || !this.candles.length) return;
+
+      try {
+        window.BXChart.setPair?.(this.pair);
+        window.BXChart.setTimeframe?.(this.timeframe);
+        window.BXChart.setData?.(this.candles);
+        window.BXChart.resize?.();
+      } catch (error) {
+        console.warn("[MARKET CHART PUSH]", error);
+      }
+    },
+
+    _renderChartFallback() {
+      const container = $("marketChart");
+
+      if (!container) return;
+
+      container.innerHTML = `
+        <div class="chart-fallback">
+          Chart engine unavailable — live market data continues.
+        </div>
+      `;
+    },
+
+    setTimeframe(value) {
+      if (!CONFIG.timeframes.includes(value)) return;
+
+      if (value === this.timeframe) return;
+
+      this.timeframe = value;
+
       this._abort("candles");
+
+      window.BXChart?.setTimeframe?.(value);
+
       this.loadCandles();
     },
 
-    updateIntel() {
-      const diff = Math.abs(this.price - this.prevPrice);
-      const trend = this.price >= this.prevPrice ? "Bullish" : "Bearish";
-      const vol = diff < 0.001 ? "Low" : diff < 0.01 ? "Medium" : "High";
-      const sentiment = diff < 0.001 ? "Stable" : trend;
-      if (byId("marketTrend")) byId("marketTrend").textContent = trend;
-      if (byId("marketSentiment")) byId("marketSentiment").textContent = sentiment;
-      if (byId("marketVolatility")) byId("marketVolatility").textContent = vol;
-      if (byId("marketLiquidity")) {
-        const depth = this.orderBook.asks.length + this.orderBook.bids.length;
-        byId("marketLiquidity").textContent = depth > 10 ? "Available" : "Limited";
-      }
-    },
+    /* =====================================================
+       17. TRADING FORM
+    ===================================================== */
 
-    /* ========== Trade actions (unchanged) ========== */
     bindTradeTabs() {
-      byId("buyTab")?.addEventListener("click", () => this.setTradeSide("buy"));
-      byId("sellTab")?.addEventListener("click", () => this.setTradeSide("sell"));
+      this.listen($("buyTab"), "click", () =>
+        this.setTradeSide("buy")
+      );
+
+      this.listen($("sellTab"), "click", () =>
+        this.setTradeSide("sell")
+      );
+
       this.setTradeSide("buy");
     },
 
     setTradeSide(side) {
-      if (!["buy","sell"].includes(side)) return;
+      if (!["buy", "sell"].includes(side)) return;
+
       this.tradeSide = side;
-      byId("buyTab")?.classList.toggle("active", side === "buy");
-      byId("sellTab")?.classList.toggle("active", side === "sell");
+
+      const buy = $("buyTab");
+      const sell = $("sellTab");
+
+      buy?.classList.toggle("active", side === "buy");
+      sell?.classList.toggle("active", side === "sell");
+
+      buy?.setAttribute(
+        "aria-pressed",
+        String(side === "buy")
+      );
+
+      sell?.setAttribute(
+        "aria-pressed",
+        String(side === "sell")
+      );
+
       this.refreshActionButton();
-      this.updateOrderTotal();
     },
 
     refreshActionButton() {
-      const b = byId("actionBtn");
-      if (!b) return;
-      b.textContent = `PLACE ${this.tradeSide.toUpperCase()} ORDER`;
-      b.classList.toggle("is-buy", this.tradeSide === "buy");
-      b.classList.toggle("is-sell", this.tradeSide === "sell");
+      const button = $("actionBtn");
+
+      if (!button) return;
+
+      button.textContent =
+        `PLACE ${this.tradeSide.toUpperCase()} ORDER`;
+
+      button.classList.toggle(
+        "is-buy",
+        this.tradeSide === "buy"
+      );
+
+      button.classList.toggle(
+        "is-sell",
+        this.tradeSide === "sell"
+      );
     },
 
     bindOrderTypeSelect() {
-      const s = byId("bxOrderType");
-      if (!s || s.dataset.bound === "1") return;
-      s.dataset.bound = "1";
-      s.addEventListener("change", () => {
-        const t = s.value;
-        if (!["limit","market"].includes(t)) return;
-        this.orderType = t;
-        const p = byId("orderPrice");
-        if (p) {
-          p.disabled = t === "market";
-          if (t === "market") p.value = format(this.price || this.referencePrice, 8);
+      const select = $("bxOrderType");
+
+      this.listen(select, "change", () => {
+        const type = select.value;
+
+        if (!["limit", "market"].includes(type)) return;
+
+        this.orderType = type;
+
+        const price = $("orderPrice");
+
+        if (price) {
+          price.disabled = type === "market";
+
+          if (type === "market") {
+            price.value = format(this.price);
+          }
         }
+
         this.updateOrderTotal();
       });
     },
 
     bindTradeForm() {
-      byId("orderAmount")?.addEventListener("input", () => this.updateOrderTotal());
-      byId("orderPrice")?.addEventListener("input", () => this.updateOrderTotal());
-      byId("actionBtn")?.addEventListener("click", () => this.executeTrade());
+      this.listen($("orderAmount"), "input", () =>
+        this.updateOrderTotal()
+      );
+
+      this.listen($("orderPrice"), "input", () =>
+        this.updateOrderTotal()
+      );
+
+      this.listen($("actionBtn"), "click", () =>
+        this.executeTrade()
+      );
     },
 
-    bindBloxioTradeInputs() {
-      const s = byId("bxTradePercent");
-      if (!s || s.dataset.bound === "1") return;
-      s.dataset.bound = "1";
-      s.addEventListener("input", () => {
-        const pct = Number(s.value) || 0;
-        const o = byId("tradePercentOutput");
-        if (o) o.textContent = `${pct}%`;
-        s.style.setProperty("--trade-progress", `${pct}%`);
+    bindTradeInputs() {
+      const slider = $("bxTradePercent");
+
+      this.listen(slider, "input", () => {
+        const pct = Math.min(
+          100,
+          Math.max(0, number(slider.value))
+        );
+
+        if ($("tradePercentOutput")) {
+          $("tradePercentOutput").textContent = `${pct}%`;
+        }
+
+        slider.style.setProperty(
+          "--trade-progress",
+          `${pct}%`
+        );
+
         this.applyPercentToAmount(pct);
       });
     },
 
-    applyPercentToAmount(pct) {
+    getQuoteAvailableBalance() {
+      const quote = this.displayPair.split("/")[1];
+
+      const spot = window.BLOXIO_SPOT;
+
+      if (spot?.balance) {
+        const data = spot.balance;
+
+        if (Array.isArray(data)) {
+          const item = data.find(row =>
+            String(row.asset || row.currency || "")
+              .toUpperCase() === quote
+          );
+
+          return number(
+            item?.available ??
+            item?.free ??
+            item?.balance
+          );
+        }
+
+        if (typeof data === "object") {
+          return number(
+            data[quote]?.available ??
+            data[quote]?.free ??
+            data.available
+          );
+        }
+      }
+
+      return 0;
+    },
+
+    applyPercentToAmount(percent) {
+      const pct = number(percent);
+
       if (pct <= 0) return;
-      const avail = Number(window.BLOXIO_AVAILABLE_BALANCE);
-      const price = this.orderType === "market" ? this.price
-        : number(byId("orderPrice")?.value) || this.price || this.referencePrice;
-      if (!Number.isFinite(avail) || avail <= 0 || price <= 0) return;
-      const amt = (avail * (pct/100)) / price;
-      if (byId("orderAmount")) byId("orderAmount").value = amt.toFixed(8).replace(/0+$/,"").replace(/\.$/,"");
+
+      const available = this.getQuoteAvailableBalance();
+
+      const price = this.orderType === "market"
+        ? this.price
+        : number($("orderPrice")?.value) || this.price;
+
+      if (available <= 0 || price <= 0) {
+        this.notify(
+          "Quote asset balance is unavailable.",
+          "warning"
+        );
+        return;
+      }
+
+      const amount = available * (pct / 100) / price;
+
+      if ($("orderAmount")) {
+        $("orderAmount").value =
+          amount.toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
+      }
+
       this.updateOrderTotal();
     },
 
     updateOrderTotal() {
-      const amt = number(byId("orderAmount")?.value);
-      const price = this.orderType === "market" ? this.price
-        : number(byId("orderPrice")?.value) || this.price || this.referencePrice;
-      const total = amt * price;
-      if (byId("orderTotal")) byId("orderTotal").value = format(total, 8);
+      const amount = number($("orderAmount")?.value);
+
+      const price = this.orderType === "market"
+        ? this.price
+        : number($("orderPrice")?.value);
+
+      const total = amount * price;
+
+      if ($("orderTotal")) {
+        $("orderTotal").value = format(total, 8);
+      }
+
       return total;
     },
 
+    /* =====================================================
+       18. AUTHENTICATION
+    ===================================================== */
+
+    isAuthenticated() {
+      if (window.AUTH?.state?.authenticated === true) {
+        return true;
+      }
+
+      try {
+        return Boolean(
+          window.API?.token?.() ||
+          localStorage.getItem("accessToken") ||
+          localStorage.getItem("token")
+        );
+      } catch {
+        return false;
+      }
+    },
+
+    requireAuth() {
+      if (this.isAuthenticated()) return true;
+
+      this.notify(
+        "Login required to place an order.",
+        "warning"
+      );
+
+      if (window.AUTH?.openAuth) {
+        window.AUTH.openAuth("login");
+      } else if (window.AUTH?.showAuth) {
+        window.AUTH.showAuth("login");
+      } else {
+        window.location.href = "/pages/auth.html#login";
+      }
+
+      return false;
+    },
+
+    /* =====================================================
+       19. ORDER EXECUTION
+    ===================================================== */
+
     async executeTrade() {
       if (this.submitting) return;
-      if (this.marketMode === "futures") {
-        this.notify("Futures order execution is not connected to a backend yet.", "warning"); return;
-      }
-      if (!this.requireAuth()) return;
-      const amount = number(byId("orderAmount")?.value);
-      const price = this.orderType === "limit" ? number(byId("orderPrice")?.value) : 0;
-      if (amount <= 0) { this.notify("Enter a valid amount", "error"); return; }
-      if (this.orderType === "limit" && price <= 0) { this.notify("Enter a valid limit price", "error"); return; }
-      if (this.orderType === "market" && this.price <= 0) { this.notify("Live market price unavailable", "error"); return; }
 
-      const btn = byId("actionBtn");
+      if (!this.requireAuth()) return;
+
+      const amount = number($("orderAmount")?.value);
+
+      const price = this.orderType === "limit"
+        ? number($("orderPrice")?.value)
+        : 0;
+
+      if (amount <= 0) {
+        this.notify("Enter a valid amount.", "error");
+        return;
+      }
+
+      if (
+        this.orderType === "limit" &&
+        price <= 0
+      ) {
+        this.notify("Enter a valid limit price.", "error");
+        return;
+      }
+
+      if (
+        this.orderType === "market" &&
+        this.price <= 0
+      ) {
+        this.notify(
+          "Live market price unavailable.",
+          "error"
+        );
+        return;
+      }
+
+      const payload = {
+        pair: this.pair,
+        side: this.tradeSide,
+        type: this.orderType,
+        amount,
+        timeInForce: $("bxTimeInForce")?.value || "GTC"
+      };
+
+      if (this.orderType === "limit") {
+        payload.price = price;
+      }
+
+      if (
+        !["GTC", "IOC", "FOK"].includes(payload.timeInForce)
+      ) {
+        this.notify("Invalid time in force.", "error");
+        return;
+      }
+
+      if (this.marketMode === "futures") {
+        const futures = window.BLOXIO_FUTURES;
+
+        if (typeof futures?.submitOrder !== "function") {
+          this.notify(
+            "Futures engine is not loaded. No order was submitted.",
+            "warning"
+          );
+          return;
+        }
+
+        payload.leverage = futures.leverage;
+        payload.marginMode = futures.marginMode;
+
+        const result = await futures.submitOrder(payload);
+
+        if (result?.ok) {
+          this.notify("Futures order submitted.", "success");
+        }
+
+        return result;
+      }
+
       this.submitting = true;
-      if (btn) { btn.disabled = true; btn.dataset.previousText = btn.textContent; btn.textContent = "Processing..."; }
+
+      const button = $("actionBtn");
+
+      const oldText = button?.textContent;
+
+      if (button) {
+        button.disabled = true;
+        button.textContent = "Processing...";
+        button.setAttribute("aria-busy", "true");
+      }
+
       try {
-        const payload = { pair: this.pair, side: this.tradeSide, amount, timeInForce: byId("bxTimeInForce")?.value || "GTC" };
-        let res;
-        if (this.orderType === "limit") { payload.price = price; res = await this.apiPost(CONFIG.endpoints.limitOrder, payload); }
-        else { res = await this.apiPost(CONFIG.endpoints.marketOrder, payload); }
-        this.notify("Order submitted successfully", "success");
-        this.dispatch("bloxio:order-submitted", { pair: this.pair, side: this.tradeSide, order: res.order || res });
-        await Promise.allSettled([this.refresh(), this.refreshTrades()]);
-        if (byId("orderAmount")) byId("orderAmount").value = "";
+        let result;
+
+        if (
+          typeof window.BLOXIO_SPOT?.submitOrder === "function"
+        ) {
+          result = await window.BLOXIO_SPOT.submitOrder(payload);
+
+          if (!result?.ok) {
+            throw new Error(
+              result?.error || "ORDER_SUBMISSION_FAILED"
+            );
+          }
+        } else {
+          const endpoint =
+            this.orderType === "limit"
+              ? CONFIG.endpoints.limitOrder
+              : CONFIG.endpoints.marketOrder;
+
+          const response = await this.apiPost(
+            endpoint,
+            payload
+          );
+
+          result = this.unwrap(response, "order");
+        }
+
+        this.notify(
+          "Order submitted successfully.",
+          "success"
+        );
+
+        this.dispatch("bloxio:order-submitted", {
+          pair: this.pair,
+          side: this.tradeSide,
+          order: result
+        });
+
+        if ($("orderAmount")) {
+          $("orderAmount").value = "";
+        }
+
         this.updateOrderTotal();
-      } catch (err) {
-        console.error("[MARKET ORDER]", err);
-        this.notify(err.message || "Order submission failed", "error");
+
+        await Promise.allSettled([
+          this.refresh(),
+          this.refreshTrades()
+        ]);
+
+        return {
+          ok: true,
+          order: result
+        };
+      } catch (error) {
+        console.error("[MARKET ORDER]", error);
+
+        this.notify(
+          error.message || "Order submission failed.",
+          "error"
+        );
+
+        this.dispatch("bloxio:market-error", {
+          error: error.message
+        });
+
+        return {
+          ok: false,
+          error: error.message
+        };
       } finally {
         this.submitting = false;
-        if (btn) { btn.disabled = false; btn.textContent = btn.dataset.previousText || "PLACE ORDER"; }
+
+        if (button) {
+          button.disabled = false;
+          button.textContent = oldText || "PLACE ORDER";
+          button.removeAttribute("aria-busy");
+        }
       }
     },
 
     async cancelOrder(orderId) {
       if (!this.requireAuth()) return false;
+
       const id = Number(orderId);
-      if (!Number.isInteger(id) || id <= 0) { this.notify("Invalid order ID", "error"); return false; }
+
+      if (!Number.isInteger(id) || id <= 0) {
+        this.notify("Invalid order ID.", "error");
+        return false;
+      }
+
       try {
-        await this.apiPost(CONFIG.endpoints.cancel, { orderId: id });
-        this.notify("Order cancelled", "success");
+        await this.apiPost(
+          CONFIG.endpoints.cancel,
+          { orderId: id }
+        );
+
+        this.notify("Order cancelled.", "success");
+
         await this.refresh();
+
         return true;
-      } catch (err) {
-        this.notify(err.message || "Cancel failed", "error");
+      } catch (error) {
+        this.notify(
+          error.message || "Cancel failed.",
+          "error"
+        );
+
         return false;
       }
     },
 
-    isAuthenticated() {
-      if (window.AUTH?.state?.authenticated === true) return true;
-      try {
-        return Boolean(window.API?.token?.() || localStorage.getItem("accessToken") || localStorage.getItem("token"));
-      } catch { return false; }
-    },
+    /* =====================================================
+       20. MARKET FILTERS
+    ===================================================== */
 
-    requireAuth() {
-      if (this.isAuthenticated()) return true;
-      this.notify("Login required to place an order", "warning");
-      if (window.AUTH?.openAuth) window.AUTH.openAuth("login");
-      else if (window.AUTH?.showAuth) window.AUTH.showAuth("login");
-      else byId("headerLoginBtn")?.click();
-      return false;
-    },
+    bindMarketFilters() {
+      document.querySelectorAll(
+        "[data-bx-market-mode]"
+      ).forEach(button => {
+        this.listen(button, "click", () => {
+          const mode = button.dataset.bxMarketMode;
 
-    /* ========== Bindings (unchanged + chart tweaks) ========== */
-    bindBloxioMarketFilters() {
-      document.querySelectorAll("[data-bx-market-mode]").forEach(b => {
-        if (b.dataset.bound === "1") return;
-        b.dataset.bound = "1";
-        b.addEventListener("click", () => {
-          const m = b.dataset.bxMarketMode;
-          if (!["spot","futures"].includes(m)) return;
-          this.marketMode = m;
-          document.querySelectorAll("[data-bx-market-mode]").forEach(t => {
-            const a = t === b;
-            t.classList.toggle("active", a);
-            t.setAttribute("aria-pressed", String(a));
+          if (!["spot", "futures"].includes(mode)) return;
+
+          this.marketMode = mode;
+
+          document.querySelectorAll(
+            "[data-bx-market-mode]"
+          ).forEach(item => {
+            const active = item === button;
+
+            item.classList.toggle("active", active);
+            item.setAttribute(
+              "aria-pressed",
+              String(active)
+            );
           });
-          this.renderBloxioPairs();
-          window.BXChart?.resize?.();
-        });
-      });
-      document.querySelectorAll("[data-market-category]").forEach(b => {
-        if (b.dataset.bound === "1") return;
-        b.dataset.bound = "1";
-        b.addEventListener("click", () => {
-          this.marketCategory = b.dataset.marketCategory || "crypto";
-          document.querySelectorAll("[data-market-category]").forEach(t => {
-            const a = t === b;
-            t.classList.toggle("active", a);
-            t.setAttribute("aria-selected", String(a));
-          });
+
+          this.updatePairUI();
           this.renderBloxioPairs();
         });
       });
-      byId("bxMarketQuote")?.addEventListener("change", () => {
+
+      document.querySelectorAll(
+        "[data-market-category]"
+      ).forEach(button => {
+        this.listen(button, "click", () => {
+          this.marketCategory =
+            button.dataset.marketCategory || "crypto";
+
+          document.querySelectorAll(
+            "[data-market-category]"
+          ).forEach(item => {
+            const active = item === button;
+
+            item.classList.toggle("active", active);
+            item.setAttribute(
+              "aria-selected",
+              String(active)
+            );
+          });
+
+          this.renderBloxioPairs();
+        });
+      });
+
+      this.listen($("bxMarketQuote"), "change", () => {
         this.syncQuoteTriggerLabel();
         this.renderBloxioPairs();
       });
-      byId("marketBaseAssets")?.addEventListener("click", e => {
-        const b = e.target.closest("[data-bx-category]");
-        if (!b) return;
-        this.marketCategory = b.dataset.bxCategory;
-        document.querySelectorAll("[data-market-category]").forEach(t => {
-          const a = t.dataset.marketCategory === this.marketCategory;
-          t.classList.toggle("active", a);
-          t.setAttribute("aria-selected", String(a));
-        });
+
+      this.listen($("marketBaseAssets"), "click", event => {
+        const button = event.target.closest("[data-bx-category]");
+
+        if (!button) return;
+
+        this.marketCategory = button.dataset.bxCategory;
+
         this.renderBloxioPairs();
       });
     },
 
     syncQuoteTriggerLabel() {
-      const s = byId("bxMarketQuote");
-      const l = byId("bxQuoteValue");
-      if (s && l) l.textContent = s.value || "ALL";
-    },
+      const select = $("bxMarketQuote");
+      const label = $("bxQuoteValue");
 
-    bindPairSelect() {
-      const s = byId("tradePairSelect");
-      if (!s || s.dataset.bound === "1") return;
-      s.dataset.bound = "1";
-      if (Array.from(s.options).some(o => o.value === this.pair)) s.value = this.pair;
-      s.addEventListener("change", () => this.connectPair(s.value));
-    },
-
-    bindSearch() {
-      const i = byId("marketSearch");
-      if (!i || i.dataset.bound === "1") return;
-      i.dataset.bound = "1";
-      let t = null;
-      i.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => this.renderBloxioPairs(), 120); });
-    },
-
-    bindAssets() {
-      const c = byId("marketPairAssets");
-      if (!c || c.dataset.bound === "1") return;
-      c.dataset.bound = "1";
-      c.addEventListener("click", e => {
-        const a = e.target.closest(".market-asset[data-pair]");
-        if (a) this.connectPair(a.dataset.pair);
-      });
-    },
-
-    bindChartToolbar() {
-      const buttons = document.querySelectorAll(".chart-time");
-      buttons.forEach(b => {
-        if (b.dataset.bound === "1") return;
-        b.dataset.bound = "1";
-        b.addEventListener("click", () => {
-          buttons.forEach(i => i.classList.remove("active"));
-          b.classList.add("active");
-          const tf = b.dataset.tf || b.textContent.trim().toLowerCase();
-          const n = { "1m":"1m","5m":"5m","15m":"15m","1h":"1h","4h":"4h","1d":"1d","1w":"1w","1ma":"1M","1M":"1M" }[tf];
-          if (n) this.setTimeframe(n);
-        });
-      });
-      // V12: sync active TF button with state
-      const active = Array.from(buttons).find(b => (b.dataset.tf || b.textContent.trim().toLowerCase()) === this.timeframe);
-      if (active) {
-        buttons.forEach(i => i.classList.remove("active"));
-        active.classList.add("active");
+      if (select && label) {
+        label.textContent = select.value || "ALL";
       }
     },
 
-    bindMobileTabs() {
-      document.querySelectorAll("[data-trade-mobile-panel], .market-mobile-tab").forEach(tab => {
-        if (tab.dataset.bound === "1") return;
-        tab.dataset.bound = "1";
-        tab.addEventListener("click", () => {
-          document.querySelectorAll("[data-trade-mobile-panel], .market-mobile-tab").forEach(b => {
-            b.classList.remove("active");
-            b.setAttribute("aria-selected","false");
+    /* =====================================================
+       21. PAIR SELECT & SEARCH
+    ===================================================== */
+
+    bindPairSelect() {
+      const select = $("tradePairSelect");
+
+      if (!select) return;
+
+      if (
+        [...select.options].some(
+          option => option.value === this.pair
+        )
+      ) {
+        select.value = this.pair;
+      }
+
+      this.listen(select, "change", () =>
+        this.connectPair(select.value)
+      );
+    },
+
+    bindSearch() {
+      const input = $("marketSearch");
+
+      if (!input) return;
+
+      this.listen(input, "input", () => {
+        clearTimeout(this.searchTimer);
+
+        this.searchTimer = setTimeout(() => {
+          this.renderBloxioPairs();
+        }, 150);
+      });
+    },
+
+    bindAssets() {
+      this.listen($("marketPairAssets"), "click", event => {
+        const button = event.target.closest(
+          ".market-asset[data-pair]"
+        );
+
+        if (button) {
+          this.connectPair(button.dataset.pair);
+        }
+      });
+    },
+
+    /* =====================================================
+       22. CHART TOOLBAR
+    ===================================================== */
+
+    bindChartToolbar() {
+      document.querySelectorAll(".chart-time").forEach(button => {
+        this.listen(button, "click", () => {
+          const timeframe =
+            button.dataset.tf ||
+            button.textContent.trim();
+
+          if (!CONFIG.timeframes.includes(timeframe)) return;
+
+          document.querySelectorAll(
+            ".chart-time"
+          ).forEach(item => {
+            item.classList.toggle("active", item === button);
           });
+
+          this.setTimeframe(timeframe);
+        });
+      });
+    },
+
+    /* =====================================================
+       23. MOBILE TABS
+    ===================================================== */
+
+    bindMobileTabs() {
+      document.querySelectorAll(
+        "[data-trade-mobile-panel], .market-mobile-tab"
+      ).forEach(tab => {
+        this.listen(tab, "click", () => {
+          document.querySelectorAll(
+            "[data-trade-mobile-panel], .market-mobile-tab"
+          ).forEach(item => {
+            item.classList.remove("active");
+            item.setAttribute("aria-selected", "false");
+          });
+
           tab.classList.add("active");
-          tab.setAttribute("aria-selected","true");
-          const p = tab.dataset.tradeMobilePanel;
-          if (p) {
-            const ob = document.querySelector(".bx-trade-orderbook");
-            const rc = document.querySelector(".bx-trade-recent");
-            if (ob) ob.classList.toggle("mobile-active", p === "orderbook");
-            if (rc) rc.classList.toggle("mobile-active", p === "recent");
+          tab.setAttribute("aria-selected", "true");
+
+          const panel = tab.dataset.tradeMobilePanel;
+
+          if (panel) {
+            document.querySelector(
+              ".bx-trade-orderbook"
+            )?.classList.toggle(
+              "mobile-active",
+              panel === "orderbook"
+            );
+
+            document.querySelector(
+              ".bx-trade-recent"
+            )?.classList.toggle(
+              "mobile-active",
+              panel === "recent"
+            );
           }
+
           window.BXChart?.resize?.();
         });
       });
     },
 
+    /* =====================================================
+       24. TRADE MODE
+    ===================================================== */
+
     bindTradeModeTabs() {
-      document.querySelectorAll("[data-bx-trade-mode]").forEach(b => {
-        if (b.dataset.bound === "1") return;
-        b.dataset.bound = "1";
-        b.addEventListener("click", () => {
-          const m = b.dataset.bxTradeMode;
-          if (!["spot","futures"].includes(m)) return;
-          this.marketMode = m;
-          document.querySelectorAll("[data-bx-trade-mode]").forEach(t => {
-            const a = t === b;
-            t.classList.toggle("active", a);
-            t.setAttribute("aria-pressed", String(a));
+      document.querySelectorAll(
+        "[data-bx-trade-mode]"
+      ).forEach(button => {
+        this.listen(button, "click", () => {
+          const mode = button.dataset.bxTradeMode;
+
+          if (!["spot", "futures"].includes(mode)) return;
+
+          this.marketMode = mode;
+
+          document.querySelectorAll(
+            "[data-bx-trade-mode]"
+          ).forEach(item => {
+            const active = item === button;
+
+            item.classList.toggle("active", active);
+            item.setAttribute(
+              "aria-pressed",
+              String(active)
+            );
           });
-          document.querySelectorAll("[data-bx-market-mode]").forEach(t => {
-            const a = t.dataset.bxMarketMode === m;
-            t.classList.toggle("active", a);
-            t.setAttribute("aria-pressed", String(a));
-          });
-          if (byId("tradeModeNotice")) byId("tradeModeNotice").hidden = m !== "futures";
+
+          if ($("tradeModeNotice")) {
+            $("tradeModeNotice").hidden = mode !== "futures";
+          }
+
           this.updatePairUI();
           this.renderBloxioPairs();
         });
@@ -1183,161 +2588,385 @@
     },
 
     bindTradeViewTabs() {
-      document.querySelectorAll("[data-trade-view]").forEach(b => {
-        if (b.dataset.bound === "1") return;
-        b.dataset.bound = "1";
-        b.addEventListener("click", () => {
-          const v = b.dataset.tradeView;
-          document.querySelectorAll("[data-trade-view]").forEach(t => {
-            const a = t === b;
-            t.classList.toggle("active", a);
-            t.setAttribute("aria-selected", String(a));
+      document.querySelectorAll(
+        "[data-trade-view]"
+      ).forEach(button => {
+        this.listen(button, "click", () => {
+          const view = button.dataset.tradeView;
+
+          document.querySelectorAll(
+            "[data-trade-view]"
+          ).forEach(item => {
+            const active = item === button;
+
+            item.classList.toggle("active", active);
+            item.setAttribute(
+              "aria-selected",
+              String(active)
+            );
           });
-          const w = document.querySelector(".bx-trade-workspace");
-          if (w) w.classList.toggle("trade-chart-mode", v === "chart");
-          setTimeout(() => window.BXChart?.resize?.(), 50);
+
+          document.querySelector(
+            ".bx-trade-workspace"
+          )?.classList.toggle(
+            "trade-chart-mode",
+            view === "chart"
+          );
+
+          setTimeout(() => {
+            if (!this.destroyed) {
+              window.BXChart?.resize?.();
+            }
+          }, 50);
         });
       });
     },
 
-    /* ========== WS (optimized) ========== */
+    /* =====================================================
+       25. WEBSOCKET
+    ===================================================== */
+
     subscribeWS() {
-      if (!window.WS?.on) return;
-      const events = ["market:price","market:depth","market:trade","market:candle","market:kline","market:update"];
+      if (typeof window.WS?.on !== "function") return;
+
+      const events = [
+        "market:price",
+        "market:depth",
+        "market:trade",
+        "market:candle",
+        "market:kline",
+        "market:update"
+      ];
+
       events.forEach(event => {
         const handler = payload => {
           if (!payload || this.destroyed) return;
-          const inc = payload.pair;
-          if (inc && this.normalizePair(inc) !== this.pair) return;
-          if (event === "market:price") {
-            const price = number(payload.price);
-            if (price > 0) {
+
+          if (
+            payload.pair &&
+            this.normalizePair(payload.pair) !== this.pair
+          ) return;
+
+          switch (event) {
+            case "market:price": {
+              const price = number(payload.price);
+
+              if (price <= 0) return;
+
               this.prevPrice = this.price || price;
               this.price = price;
+              this.lastUpdate = Date.now();
+
               this.updateStats();
               this.maybeRebuildDemoBook();
+
+              break;
             }
-          } else if (event === "market:depth") {
-            const d = payload.depth || payload;
-            this.orderBook.asks = d.asks || [];
-            this.orderBook.bids = d.bids || [];
-            this.orderBookDemo = false;
-            this.renderOrderBook();
-          } else if (event === "market:trade") {
-            this.trades.unshift(payload);
-            this.trades = this.trades.slice(0, CONFIG.historyLimit);
-            this.renderHistory();
-          } else if (event === "market:candle" || event === "market:kline") {
-            this.dispatch("bloxio:market-candle", {
-              pair: this.pair,
-              timeframe: payload.timeframe || this.timeframe,
-              candle: payload.candle || payload.kline || payload
-            });
-          } else if (event === "market:update") {
-            // V12: don't do full refresh — just price+book
-            this.refresh();
+
+            case "market:depth": {
+              const depth = payload.depth || payload;
+
+              const asks = this.normalizeBookRows(depth.asks);
+              const bids = this.normalizeBookRows(depth.bids);
+
+              this.orderBook = { asks, bids };
+              this.orderBookDemo = false;
+
+              this.renderOrderBook();
+
+              break;
+            }
+
+            case "market:trade": {
+              this.trades.unshift(payload);
+
+              this.trades = this.trades.slice(
+                0,
+                CONFIG.historyLimit
+              );
+
+              this.renderHistory();
+
+              break;
+            }
+
+            case "market:candle":
+            case "market:kline": {
+              const timeframe =
+                payload.timeframe || this.timeframe;
+
+              const candle =
+                payload.candle ||
+                payload.kline ||
+                payload;
+
+              this.dispatch("bloxio:market-candle", {
+                pair: this.pair,
+                timeframe,
+                candle
+              });
+
+              break;
+            }
+
+            case "market:update": {
+              this.refresh();
+              break;
+            }
           }
         };
+
         window.WS.on(event, handler);
-        this.listeners.push({ event, handler });
+
+        this.wsListeners.push({
+          event,
+          handler
+        });
       });
+
       window.WS.subscribe?.("market");
     },
 
+    /* =====================================================
+       26. CONNECTION STATUS
+    ===================================================== */
+
     updateConnectionStatus(status) {
-      const el = byId("systemStatus");
-      if (el) {
-        el.dataset.marketStatus = status;
-        el.classList.toggle("market-online", status === "online");
-        el.classList.toggle("market-offline", status === "offline");
+      const system = $("systemStatus");
+
+      if (system) {
+        system.dataset.marketStatus = status;
+
+        system.classList.toggle(
+          "market-online",
+          status === "online"
+        );
+
+        system.classList.toggle(
+          "market-offline",
+          status === "offline"
+        );
       }
-      const msgs = { loading:"Connecting...", online:"Market Live", partial:"Partial Data", offline:"Market Offline" };
-      const lbl = byId("marketConnectionStatus");
-      if (lbl) lbl.textContent = msgs[status] || status;
-      const feeds = { loading:"Waiting for market feed...", online:"Live market feed", partial:"Partial market feed", offline:"Market feed offline" };
-      const feed = byId("bxMarketFeedLabel");
-      if (feed) { feed.textContent = feeds[status] || status; feed.dataset.state = status; }
-      const o = byId("bxMarketOverviewFeedLabel");
-      if (o) {
-        let t = o.querySelector(".bx-feed-label-text");
-        if (!t) { t = document.createElement("span"); t.className = "bx-feed-label-text"; o.appendChild(t); }
-        t.textContent = " " + (feeds[status] || status);
-        o.dataset.state = status;
+
+      const labels = {
+        loading: "Connecting...",
+        online: "Market Live",
+        partial: "Partial Data",
+        offline: "Market Offline"
+      };
+
+      const feeds = {
+        loading: "Waiting for market feed...",
+        online: "Live market feed",
+        partial: "Partial market feed",
+        offline: "Market feed offline"
+      };
+
+      if ($("marketConnectionStatus")) {
+        $("marketConnectionStatus").textContent =
+          labels[status] || status;
+      }
+
+      if ($("bxMarketFeedLabel")) {
+        $("bxMarketFeedLabel").textContent =
+          feeds[status] || status;
+
+        $("bxMarketFeedLabel").dataset.state = status;
+      }
+
+      const overview = $("bxMarketOverviewFeedLabel");
+
+      if (overview) {
+        const label = overview.querySelector(
+          ".bx-feed-label-text"
+        );
+
+        if (label) {
+          label.textContent = feeds[status] || status;
+        }
+
+        overview.dataset.state = status;
       }
     },
 
+    /* =====================================================
+       27. HEARTBEAT & VISIBILITY
+    ===================================================== */
+
     startHeartbeat() {
       clearInterval(this.heartbeat);
+
       this.heartbeat = setInterval(() => {
         if (this.destroyed || document.hidden) return;
+
         this.refresh();
         this.refreshTrades();
       }, CONFIG.refreshInterval);
     },
 
     bindVisibility() {
-      this.visibilityHandler = () => {
-        if (!document.hidden && this.initialized && !this.destroyed) {
-          window.BXChart?.resize?.();
-          this.refresh();
-          this.refreshTrades();
-          this.loadCandles();
-        }
-      };
-      document.addEventListener("visibilitychange", this.visibilityHandler);
+      this.listen(document, "visibilitychange", () => {
+        if (
+          document.hidden ||
+          !this.initialized ||
+          this.destroyed
+        ) return;
+
+        window.BXChart?.resize?.();
+
+        this.refresh();
+        this.refreshTrades();
+        this.loadCandles();
+      });
     },
+
+    /* =====================================================
+       28. NOTIFICATIONS
+    ===================================================== */
 
     notify(message, type = "info") {
-      console[type === "error" ? "error" : "log"]("[MARKET]", message);
-      const s = byId("marketStatus");
-      if (s) {
-        s.textContent = message;
-        s.dataset.type = type;
-        s.classList.remove("hidden");
+      const level = type === "error"
+        ? "error"
+        : "log";
+
+      console[level]("[BLOXIO MARKET]", message);
+
+      const status = $("marketStatus");
+
+      if (status) {
+        status.textContent = message;
+        status.dataset.type = type;
+        status.classList.remove("hidden");
+        status.hidden = false;
       }
-      this.dispatch("bloxio:market-message", { message, type });
+
+      this.dispatch("bloxio:market-message", {
+        message,
+        type
+      });
     },
 
-    dispatch(name, detail = {}) {
-      document.dispatchEvent(new CustomEvent(name, { detail }));
-    },
+    /* =====================================================
+       29. CLEANUP
+    ===================================================== */
 
     destroy() {
+      if (this.destroyed) return;
+
       this.destroyed = true;
       this.initialized = false;
+
       this.generation++;
+
       clearInterval(this.heartbeat);
+      clearInterval(this.chartTimer);
+      clearTimeout(this.searchTimer);
+
+      this.heartbeat = null;
+      this.chartTimer = null;
+      this.searchTimer = null;
+
       this._abortAll();
-      if (this.visibilityHandler) document.removeEventListener("visibilitychange", this.visibilityHandler);
-      this.listeners.forEach(({ event, handler }) => window.WS?.off?.(event, handler));
+
+      this.listeners.forEach(item => {
+        item.target.removeEventListener(
+          item.event,
+          item.handler,
+          item.options
+        );
+      });
+
       this.listeners = [];
+
+      this.wsListeners.forEach(({ event, handler }) => {
+        window.WS?.off?.(event, handler);
+      });
+
+      this.wsListeners = [];
+
       window.WS?.unsubscribe?.("market");
+
       window.BXChart?.destroy?.();
-      console.log("[BLOXIO MARKET] DESTROYED");
+
+      this.chartReady = false;
+
+      console.info("[BLOXIO MARKET] DESTROYED");
     },
+
+    /* =====================================================
+       30. PUBLIC STATE
+    ===================================================== */
 
     getState() {
       return {
-        pair: this.pair, displayPair: this.displayPair,
-        price: this.price, referencePrice: this.referencePrice,
-        fixedReference: this.fixedReference,
-        volume: this.volume, change: this.change, spread: this.spread,
-        orderBook: { asks:[...this.orderBook.asks], bids:[...this.orderBook.bids] },
+        version: CONFIG.version,
+
+        pair: this.pair,
+        displayPair: this.displayPair,
+
+        price: this.price,
+        previousPrice: this.prevPrice,
+
+        volume: this.volume,
+        change: this.change,
+        spread: this.spread,
+
+        tradeSide: this.tradeSide,
+        orderType: this.orderType,
+        marketMode: this.marketMode,
+
+        timeframe: this.timeframe,
+
+        orderBook: {
+          asks: [...this.orderBook.asks],
+          bids: [...this.orderBook.bids]
+        },
+
         orderBookDemo: this.orderBookDemo,
+
         trades: [...this.trades],
         candles: [...this.candles],
-        timeframe: this.timeframe, tradeSide: this.tradeSide,
-        initialized: this.initialized, authenticated: this.isAuthenticated(),
+
+        initialized: this.initialized,
+        destroyed: this.destroyed,
+
+        authenticated: this.isAuthenticated(),
+
         chartReady: this.chartReady,
-        lastUpdate: this.lastUpdate
+
+        lastUpdate: this.lastUpdate,
+        lastError: this.lastError
       };
     }
   };
 
-  window.MARKET = MARKET;
-  window.BLOXIO_MARKET_PAIRS = BLOXIO_MARKET_PAIRS;
+  /* =======================================================
+     31. GLOBAL EXPORT
+  ======================================================= */
 
-  function bootMarket() { if (window.MARKET) window.MARKET.init(); }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootMarket, { once: true });
-  else bootMarket();
+  window.MARKET = MARKET;
+  window.BLOXIO_MARKET_PAIRS = PAIRS;
+
+  window.BLOXIO_MARKET_CONFIG = CONFIG;
+
+  /* =======================================================
+     32. BOOTSTRAP
+  ======================================================= */
+
+  function bootMarket() {
+    if (!window.MARKET) return;
+
+    window.MARKET.init();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener(
+      "DOMContentLoaded",
+      bootMarket,
+      { once: true }
+    );
+  } else {
+    bootMarket();
+  }
+
 })();
