@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Bloxio | Game Arena</title>
   <meta name="theme-color" content="#061A17">
-  <meta name="description" content="Bloxio Game Arena">
+  <meta name="description" content="Bloxio Game Arena — server-authoritative casino games.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -53,7 +53,7 @@
           <details class="header-more-menu" id="headerMoreMenu">
             <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
               <img src="/assets/icons/more.svg" alt="" aria-hidden="true" class="header-icon-svg">
-              <span class="visually-hidden"></span>
+              <span class="visually-hidden">More</span>
             </summary>
             <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
               <a href="/pages/trade.html" data-view="trade">
@@ -108,7 +108,7 @@
           <button class="locale-trigger" id="localeTrigger" type="button"
                   aria-controls="localeMenu" aria-expanded="false">
             <img src="/assets/icons/translate.svg" alt="" aria-hidden="true" class="header-icon-svg">
-            <span id="currentLocale" class="visually-hidden"></span>
+            <span id="currentLocale" class="visually-hidden">EN</span>
           </button>
           <ul class="locale-menu" id="localeMenu">
             <li><button type="button" data-lang="EN">EN</button></li>
@@ -238,13 +238,21 @@
   <script type="module">
     (async function () {
       try {
+        // Load chart engine
         const chart = await import("/vendor/chart.games.js");
+        Object.assign(window, chart);
+        
+        // Load casino core (exports Registry, Currency, CasinoAPI, GameFactory, etc.)
         const casino = await import("/bx/casino.js");
-        const coinData = await import("/bx/data/coins.js");
-        Object.assign(window, chart, casino, coinData);
+        Object.assign(window, casino);
         window.BLOXIO_CASINO = Object.assign(window.BLOXIO_CASINO || {}, casino);
+        
+        // Load coin data
+        const coinData = await import("/bx/data/coins.js");
+        Object.assign(window, coinData);
         window.BLOXIO_CASINO_DATA = Object.assign(window.BLOXIO_CASINO_DATA || {}, coinData);
         
+        // Load game arena script after dependencies are ready
         const gameScript = document.createElement("script");
         gameScript.src = "/bx/game.js";
         gameScript.defer = true;
@@ -253,12 +261,17 @@
           if (status) status.textContent = "Game script failed to load. Check /bx/game.js.";
         };
         document.body.appendChild(gameScript);
+        
       } catch (error) {
         console.error("[BLOXIO] Game dependencies failed to load.", error);
         const status = document.getElementById("casinoRuntimeStatus");
-        if (status) status.textContent = "Game services could not be loaded. Check casino.js, coins.js and chart.games.js.";
+        if (status) {
+          status.textContent = "Game services could not be loaded. Check casino.js, coins.js and chart.games.js.";
+        }
         const host = document.getElementById("casinoGameContainer");
-        if (host) host.innerHTML = '<div class="bxg-not-found"><h2>Game services unavailable</h2><p>One or more required game dependencies could not be loaded.</p><a class="bxg-back-link" href="/pages/casino.html">Back to Casino</a></div>';
+        if (host) {
+          host.innerHTML = '<div class="bxg-not-found"><h2>Game services unavailable</h2><p>One or more required game dependencies could not be loaded.</p><a class="bxg-back-link" href="/pages/casino.html">Back to Casino</a></div>';
+        }
       }
     })();
   </script>
