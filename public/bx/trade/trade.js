@@ -1,27 +1,3 @@
-/* =========================================================
-   BLOXIO TRADE — Trading Terminal Controller V3.0
-   public/bx/trade.js
-
-   Responsibilities:
-   - Trade UI state and event orchestration
-   - Spot / Futures mode synchronization
-   - Explicit Buy / Sell order execution
-   - Asset-aware Spot balance calculations
-   - Futures margin estimation
-   - Market price and pair synchronization
-   - Order book → price input
-   - Chart lifecycle delegated to MARKET
-   - Safe listeners, timers and destroy lifecycle
-
-   Dependencies:
-   - window.MARKET
-   - window.BLOXIO_SPOT
-   - window.BLOXIO_FUTURES
-   - window.BXChart
-
-   This controller does NOT own API requests or chart creation.
-========================================================= */
-
 "use strict";
 
 (() => {
