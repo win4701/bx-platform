@@ -1,4 +1,3 @@
-
 "use strict";
 
 /**
@@ -179,7 +178,6 @@ const corsOptions = {
   maxAge: 86400,
 
   origin(origin, callback) {
-    // Non-browser requests may not send Origin.
     if (!origin) {
       return callback(null, true);
     }
@@ -188,7 +186,6 @@ const corsOptions = {
       return callback(null, true);
     }
 
-    // Development may use local frontend origins.
     if (
       !IS_PRODUCTION &&
       /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
@@ -213,7 +210,6 @@ const app = express();
 const server = http.createServer(app);
 
 app.disable("x-powered-by");
-
 app.set("trust proxy", parseTrustProxy());
 
 // ============================================================
@@ -260,7 +256,6 @@ app.use(
 
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
-
   next();
 });
 
@@ -323,8 +318,7 @@ async function collectHealth() {
     checkRedis()
   ]);
 
-  const redisRequired =
-    cache.required === true;
+  const redisRequired = cache.required === true;
 
   const ready =
     state.started &&
@@ -499,10 +493,9 @@ app.use((error, req, res, next) => {
 
   res.status(safeStatus).json({
     success: false,
-    error:
-      IS_PRODUCTION
-        ? errorCode
-        : error.message || errorCode
+    error: IS_PRODUCTION
+      ? errorCode
+      : error.message || errorCode
   });
 });
 
@@ -626,9 +619,7 @@ async function start() {
         );
       }
 
-      console.log(
-        `[Redis] ${cache.status}`
-      );
+      console.log(`[Redis] ${cache.status}`);
     } else if (process.env.REDIS_REQUIRED === "true") {
       throw new Error(
         "Redis is required but not configured"
@@ -728,11 +719,14 @@ async function shutdownResources() {
     }
   }
 
-  // Stop accepting new HTTP work first.
-  await runCleanup("HTTP", closeHttpServer);
+  // Stop accepting new HTTP work without waiting yet.
+  const httpClose = closeHttpServer();
 
-  // Stop WebSocket connections.
+  // Stop WebSocket connections before awaiting HTTP closure.
   await runCleanup("WebSocket", stopWebSocket);
+
+  // Finish HTTP shutdown after WebSocket sockets are released.
+  await runCleanup("HTTP", () => httpClose);
 
   // Close database pool.
   if (db.pool && typeof db.pool.end === "function") {
@@ -772,6 +766,11 @@ async function shutdown(signal = "MANUAL") {
 
       const timeoutPromise = new Promise((_, reject) => {
         timeout = setTimeout(() => {
+          // Force-close remaining HTTP connections at the deadline.
+          if (typeof server.closeAllConnections === "function") {
+            server.closeAllConnections();
+          }
+
           reject(
             new Error("Graceful shutdown timeout")
           );
