@@ -1,16 +1,3 @@
-
-/* =========================================================
-   BLOXIO — PROFESSIONAL TRADING TERMINAL
-   File: public/assets/css/pages/trade.css
-
-   Layout reference: Bitget Futures Trading Terminal
-   Brand identity: Bloxio Dark Green / Neon Green / Gold
-   Architecture: Mobile-first, responsive CSS Grid + Flexbox
-   Scope: body[data-page="trade"]
-
-   No external CSS framework.
-========================================================= */
-
 /* =========================================================
    01. DESIGN TOKENS
 ========================================================= */
@@ -1790,5 +1777,171 @@ body[data-page="trade"] button:focus:not(:focus-visible) {
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
+  }
+}
+
+/* =========================================================
+   BLOXIO TRADE — BITGET-INSPIRED TERMINAL LAYOUT
+   Preserve BLOXIO identity and existing HTML / JavaScript.
+========================================================= */
+
+body[data-page="trade"] .bx-trade-terminal {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(300px, .88fr);
+  grid-template-areas:
+    "nav nav"
+    "overview overview"
+    "order book"
+    "order recent"
+    "tabs tabs"
+    "data data"
+    "pairs pairs"
+    "positions positions";
+  align-items: start;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* Flatten existing wrappers without changing the DOM. */
+body[data-page="trade"] .trade-workspace,
+body[data-page="trade"] .trade-market-side {
+  display: contents !important;
+}
+
+/* Main navigation and market header */
+body[data-page="trade"] .trade-main-tabs {
+  grid-area: nav;
+  min-width: 0;
+}
+
+body[data-page="trade"] .trade-market-overview {
+  grid-area: overview;
+  min-width: 0;
+}
+
+/* Main trading workspace */
+body[data-page="trade"] .trade-order-panel {
+  grid-area: order;
+  width: 100%;
+  min-width: 0;
+  align-self: stretch;
+}
+
+body[data-page="trade"] .trade-orderbook-card {
+  grid-area: book;
+  width: 100%;
+  min-width: 0;
+}
+
+body[data-page="trade"] .trade-market-side > .trade-side-card:last-child {
+  grid-area: recent;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Market information below the trading workspace */
+body[data-page="trade"] .trade-content-tabs {
+  grid-area: tabs;
+  min-width: 0;
+}
+
+body[data-page="trade"] #tradeRecentPanel,
+body[data-page="trade"] #tradeChartPanel,
+body[data-page="trade"] #tradeInfoPanel {
+  grid-area: data;
+  width: 100%;
+  min-width: 0;
+}
+
+body[data-page="trade"] .trade-pairs-card {
+  grid-area: pairs;
+  width: 100%;
+  min-width: 0;
+}
+
+body[data-page="trade"] .trade-positions-panel {
+  grid-area: positions;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Order book */
+body[data-page="trade"] .trade-orderbook-card #orderBookGrid {
+  min-width: 0;
+  max-height: 420px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* Consistent terminal surfaces */
+body[data-page="trade"] .trade-order-panel,
+body[data-page="trade"] .trade-side-card,
+body[data-page="trade"] .trade-positions-panel,
+body[data-page="trade"] .trade-data-panel {
+  border: 1px solid var(--tr-border);
+  border-radius: var(--tr-radius-lg);
+  background: var(--tr-panel);
+}
+
+/* Market pair list */
+body[data-page="trade"] .bx-market-pair-list {
+  min-width: 0;
+  max-height: 440px;
+  overflow: auto;
+}
+
+/* Tablet and mobile */
+@media (max-width: 1000px) {
+  body[data-page="trade"] .bx-trade-terminal {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "nav"
+      "overview"
+      "order"
+      "book"
+      "recent"
+      "tabs"
+      "data"
+      "pairs"
+      "positions";
+    gap: 11px;
+  }
+
+  body[data-page="trade"] .trade-order-panel,
+  body[data-page="trade"] .trade-orderbook-card,
+  body[data-page="trade"] .trade-market-side > .trade-side-card:last-child,
+  body[data-page="trade"] .trade-pairs-card {
+    width: 100%;
+  }
+
+  body[data-page="trade"] .trade-market-overview {
+    padding: 13px;
+  }
+
+  body[data-page="trade"] .trade-orderbook-card #orderBookGrid {
+    max-height: 340px;
+  }
+
+  body[data-page="trade"] .trade-pairs-card .bx-market-pair-list {
+    max-height: 360px;
+  }
+}
+
+/* Small mobile */
+@media (max-width: 420px) {
+  body[data-page="trade"] .bx-trade-terminal {
+    gap: 9px;
+  }
+
+  body[data-page="trade"] .trade-order-panel {
+    padding: 12px;
+  }
+
+  body[data-page="trade"] .trade-market-overview {
+    padding: 11px;
+  }
+
+  body[data-page="trade"] .trade-orderbook-card #orderBookGrid {
+    max-height: 300px;
   }
 }
