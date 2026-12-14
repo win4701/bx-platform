@@ -1,192 +1,237 @@
+
+"use strict";
+
 /* =========================================================
-   BLOXIO MAIN ROUTER — PRO MAX
+   BLOXIO LEGACY ROUTER — COMPATIBILITY V2
+   Path: backend/routes/routes.js
+
+   Uses canonical project modules:
+   - middleware/auth.js
+   - modules/wallet.js
+   - modules/airdrop.js
+   - routes/admin.js
+
+   Financial operations are delegated to the
+   canonical Wallet / Ledger modules.
 ========================================================= */
 
 const express = require("express");
-const router  = express.Router();
 
-/* =========================================================
-   MIDDLEWARE
-========================================================= */
+const auth = require("../middleware/auth");
 
-// 🔐 JWT AUTH (مثال بسيط — عدله حسب auth.js عندك)
-function auth(req,res,next){
+const walletRoutes = require("../modules/wallet");
+const airdropRoutes = require("../modules/airdrop");
 
-  try{
-
-    const token = req.headers.authorization?.split(" ")[1];
-
-    if(!token){
-      return res.status(401).json({ error:"no_token" });
-    }
-
-    // ⚠️ عدل حسب نظامك (JWT verify)
-    const decoded = require("../core/jwt").verify(token);
-
-    req.user = decoded;
-
-    next();
-
-  }catch(e){
-    return res.status(401).json({ error:"invalid_token" });
+const routerFactory = (db) => {
+  if (!db || typeof db.query !== "function") {
+    throw new TypeError(
+      "BLOXIO ROUTER: A valid database instance is required"
+    );
   }
 
-}
+  // Create a fresh router for each initialization.
+  const router = express.Router();
 
-/* =========================================================
-   LOAD ROUTES
-========================================================= */
+  /* =======================================================
+     REQUEST CONTEXT
+  ======================================================= */
 
-module.exports = (db) => {
-
-  /* ================= CORE ROUTES ================= */
-
-  const adminRoutes   = require("./admin")(db);
-
-  // (اختياري) لو عندك ملفات أخرى:
-  // const authRoutes    = require("./auth")(db);
-  // const walletRoutes  = require("./wallet")(db);
-  // const marketRoutes  = require("./market")(db);
-
-  /* =========================================================
-     PUBLIC ROUTES (بدون auth)
-  ========================================================= */
-
-  router.get("/", (req,res)=>{
-    res.json({ status:"BLOXIO API RUNNING 🚀" });
+  router.use((req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    next();
   });
 
-  /* =========================================================
-     AUTH ROUTES
-  ========================================================= */
+  /* =======================================================
+     PUBLIC ROOT
+  ======================================================= */
 
-  // router.use("/auth", authRoutes);
+  router.get("/", (req, res) => {
+    return res.status(200).json({
+      success: true,
+      name: "BLOXIO API",
+      status: "online",
+      version: "2.0.0"
+    });
+  });
 
-  /* =========================================================
-     ADMIN ROUTES (🔐 محمية)
-  ========================================================= */
+  /* =======================================================
+     HEALTH CHECK
+  ======================================================= */
 
-  router.use("/admin", auth, adminRoutes);
+  router.get("/health", async (req, res) => {
+    try {
+      if (typeof db.health === "function") {
+        const healthy = await db.health();
 
-  /* =========================================================
-     WALLET ROUTES (مثال)
-  ========================================================= */
+        const ok =
+          healthy === true ||
+          healthy?.status === "ok" ||
+          healthy?.healthy === true;
 
-  router.get("/wallet/balance", auth, async (req,res)=>{
+        return res.status(ok ? 200 : 503).json({
+          success: ok,
+          status: ok ? "ok" : "degraded",
+          services: {
+            database: healthy
+          }
+        });
+      }
 
-    try{
+      await db.query("SELECT 1");
 
-      const userId = req.user.id;
-
-      const result = await db.query(`
-        SELECT bx_balance FROM users WHERE id=$1
-      `,[userId]);
-
-      res.json({
-        balance: result.rows[0]?.bx_balance || 0
+      return res.status(200).json({
+        success: true,
+        status: "ok"
       });
 
-    }catch(e){
-      res.status(500).json({ error:"wallet_error" });
-    }
+    } catch (error) {
+      console.error("[BLOXIO ROUTER HEALTH]", {
+        message: error.message
+      });
 
+      return res.status(503).json({
+        success: false,
+        status: "unhealthy",
+        error: "database_unavailable"
+      });
+    }
   });
 
-  /* =========================================================
-     TRANSFER (داخلي)
-  ========================================================= */
+  /* =======================================================
+     AUTHENTICATED ROUTES
+  ======================================================= */
 
-  router.post("/wallet/transfer", auth, async (req,res)=>{
-
-    const { to, amount } = req.body;
-    const from = req.user.id;
-
-    if(!to || !amount){
-      return res.status(400).json({ error:"missing_data" });
+  function requireAuthenticatedUser(req, res, next) {
+    if (
+      !req.user ||
+      req.user.id === undefined ||
+      req.user.id === null
+    ) {
+      return res.status(401).json({
+        success: false,
+        error: "authentication_required"
+      });
     }
 
-    const client = await db.connect();
+    return next();
+  }
 
-    try{
+  /* =======================================================
+     WALLET
+     Canonical module:
+     backend/modules/wallet.js
 
-      await client.query("BEGIN");
+     Includes:
+     - Balance
+     - Transfer
+     - Deposit / Withdraw routes
+     - Ledger integration
+  ======================================================= */
 
-      // خصم
-      await client.query(`
-        UPDATE users SET bx_balance = bx_balance - $1
-        WHERE id=$2
-      `,[amount,from]);
+  router.use(
+    "/wallet",
+    auth,
+    requireAuthenticatedUser,
+    walletRoutes
+  );
 
-      // إضافة
-      await client.query(`
-        UPDATE users SET bx_balance = bx_balance + $1
-        WHERE id=$2
-      `,[amount,to]);
-
-      // سجل العملية
-      await client.query(`
-        INSERT INTO transactions (from_id,to_id,amount,type)
-        VALUES ($1,$2,$3,'transfer')
-      `,[from,to,amount]);
-
-      await client.query("COMMIT");
-
-      res.json({ success:true });
-
-    }catch(e){
-
-      await client.query("ROLLBACK");
-
-      res.status(500).json({ error:"transfer_failed" });
-
-    }finally{
-      client.release();
-    }
-
-  });
-
-  /* =========================================================
+  /* =======================================================
      AIRDROP
-  ========================================================= */
+     Canonical module:
+     backend/modules/airdrop.js
 
-  router.post("/airdrop/claim", auth, async (req,res)=>{
+     Includes:
+     - Referral
+     - Status
+     - Tasks
+     - Claim
 
-    const userId = req.user.id;
+     This router expects req.user, so authentication
+     is enforced here.
+  ======================================================= */
 
-    try{
+  router.use(
+    "/airdrop",
+    auth,
+    requireAuthenticatedUser,
+    airdropRoutes
+  );
 
-      const reward = await db.query(`
-        SELECT value FROM system_settings
-        WHERE key='airdrop_reward'
-      `);
+  /* =======================================================
+     ADMIN
+     Canonical module:
+     backend/routes/admin.js
 
-      const amount = Number(reward.rows[0].value || 0);
+     Its internal requireAdmin guard checks superadmin.
+  ======================================================= */
 
-      await db.query(`
-        UPDATE users SET bx_balance = bx_balance + $1
-        WHERE id=$2
-      `,[amount,userId]);
+  const adminRoutes = require("./admin")(db);
 
-      res.json({ success:true, amount });
+  if (
+    typeof adminRoutes !== "function" ||
+    typeof adminRoutes.use !== "function"
+  ) {
+    throw new TypeError(
+      "BLOXIO ROUTER: Invalid admin Express router"
+    );
+  }
 
-    }catch(e){
-      res.status(500).json({ error:"airdrop_error" });
+  router.use(
+    "/admin",
+    auth,
+    requireAuthenticatedUser,
+    adminRoutes
+  );
+
+  /* =======================================================
+     NOT FOUND
+  ======================================================= */
+
+  router.use((req, res) => {
+    return res.status(404).json({
+      success: false,
+      error: "endpoint_not_found",
+      path: req.originalUrl,
+      method: req.method
+    });
+  });
+
+  /* =======================================================
+     ERROR HANDLER
+  ======================================================= */
+
+  router.use((err, req, res, next) => {
+    console.error("[BLOXIO LEGACY ROUTER ERROR]", {
+      method: req.method,
+      path: req.originalUrl,
+      message: err?.message || "unknown_error"
+    });
+
+    if (res.headersSent) {
+      return next(err);
     }
 
+    const candidate = Number(
+      err?.status || err?.statusCode
+    );
+
+    const status =
+      Number.isInteger(candidate) &&
+      candidate >= 400 &&
+      candidate < 600
+        ? candidate
+        : 500;
+
+    return res.status(status).json({
+      success: false,
+      error:
+        status >= 500
+          ? "internal_server_error"
+          : (err.message || "request_failed")
+    });
   });
-
-  /* =========================================================
-     HEALTH CHECK
-  ========================================================= */
-
-  router.get("/health", (req,res)=>{
-    res.json({ status:"ok" });
-  });
-
-  /* =========================================================
-     RETURN ROUTER
-  ========================================================= */
 
   return router;
-
 };
+
+module.exports = routerFactory;
