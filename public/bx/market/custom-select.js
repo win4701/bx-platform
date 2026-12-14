@@ -1,285 +1,289 @@
-
 /* =========================================================
-   BLOXIO — CUSTOM SELECT
-   Version: 2.0.0
-   Vanilla JavaScript | Accessible | Mobile Friendly
-   ========================================================= */
+   BLOXIO — CUSTOM SELECT V3.0
+   public/bx/trade/custom-select.js
+========================================================= */
 
 (() => {
-  'use strict';
+  "use strict";
 
-  const SELECTOR = '.custom-select';
-  const TRIGGER_SELECTOR = '.custom-select-trigger';
-  const MENU_SELECTOR = '.custom-select-menu';
-  const OPTION_SELECTOR = '.custom-select-option';
-  const VALUE_SELECTOR = '.custom-select-value';
-  const INPUT_SELECTOR = 'input[type="hidden"]';
+  const SELECTOR = ".custom-select";
+  const TRIGGER = ".custom-select-trigger";
+  const MENU = ".custom-select-menu";
+  const OPTION = ".custom-select-option";
+  const VALUE = ".custom-select-value";
+  const INPUT = 'input[type="hidden"]';
 
   const initialized = new WeakSet();
-  let generatedId = 0;
+  let idCounter = 0;
 
   /* ---------------------------------------------------------
      HELPERS
   --------------------------------------------------------- */
 
-  const getParts = (select) => ({
-    trigger: select.querySelector(TRIGGER_SELECTOR),
-    menu: select.querySelector(MENU_SELECTOR),
-    value: select.querySelector(VALUE_SELECTOR),
-    input: select.querySelector(INPUT_SELECTOR)
+  const parts = (sel) => ({
+    trigger: sel.querySelector(TRIGGER),
+    menu: sel.querySelector(MENU),
+    value: sel.querySelector(VALUE),
+    input: sel.querySelector(INPUT),
   });
 
-  const getOptions = (select) =>
-    Array.from(select.querySelectorAll(OPTION_SELECTOR))
-      .filter(option => !option.hasAttribute('disabled'));
+  const options = (sel) =>
+    Array.from(sel.querySelectorAll(OPTION)).filter(o => !o.hasAttribute("disabled"));
 
-  const getSelectedOption = (select) => {
-    const { input } = getParts(select);
+  const findOption = (sel, value) => {
+    if (value == null) return null;
+    return options(sel).find(o => String(o.dataset.value) === String(value)) || null;
+  };
+
+  const findSelected = (sel) => {
+    const { input } = parts(sel);
     if (!input) return null;
-
-    return getOptions(select).find(
-      option => option.dataset.value === input.value
-    ) || null;
+    return findOption(sel, input.value);
   };
 
-  const closeSelect = (select, restoreFocus = false) => {
-    if (!select) return;
-
-    const { trigger } = getParts(select);
-
-    select.classList.remove('open');
-
-    if (trigger) {
-      trigger.setAttribute('aria-expanded', 'false');
-
-      if (restoreFocus) trigger.focus();
-    }
-  };
-
-  const closeOtherSelects = (currentSelect) => {
-    document.querySelectorAll(`${SELECTOR}.open`).forEach(select => {
-      if (select !== currentSelect) {
-        closeSelect(select);
-      }
+  const setOptionState = (sel, active) => {
+    sel.querySelectorAll(OPTION).forEach(opt => {
+      const is = opt === active;
+      opt.setAttribute("aria-selected", String(is));
+      opt.classList.toggle("selected", is);
     });
   };
 
-  const openSelect = (select) => {
-    const { trigger, menu } = getParts(select);
+  /* ---------------------------------------------------------
+     OPEN / CLOSE
+  --------------------------------------------------------- */
 
-    if (!trigger || !menu || select.classList.contains('open')) return;
+  const closeSelect = (sel, restoreFocus = false) => {
+    if (!sel) return;
+    const { trigger } = parts(sel);
+    sel.classList.remove("open");
+    trigger?.setAttribute("aria-expanded", "false");
+    if (restoreFocus) trigger?.focus();
+  };
 
-    closeOtherSelects(select);
+  const closeOthers = (current) => {
+    document.querySelectorAll(`${SELECTOR}.open`).forEach(sel => {
+      if (sel !== current) closeSelect(sel);
+    });
+  };
 
-    select.classList.add('open');
-    trigger.setAttribute('aria-expanded', 'true');
+  const openSelect = (sel) => {
+    const { trigger, menu } = parts(sel);
+    if (!trigger || !menu || sel.classList.contains("open")) return;
+    closeOthers(sel);
+    sel.classList.add("open");
+    trigger.setAttribute("aria-expanded", "true");
   };
 
   /* ---------------------------------------------------------
-     OPTION SELECTION
+     SYNC VISUAL FROM INPUT  (NEW in V3)
   --------------------------------------------------------- */
 
-  const selectOption = (select, option) => {
-    if (!select || !option || option.hasAttribute('disabled')) return;
+  const syncFromInput = (sel, dispatch = false) => {
+    const { value, input } = parts(sel);
+    if (!value || !input) return;
 
-    const { trigger, menu, value, input } = getParts(select);
+    const selected = findOption(sel, input.value);
+    if (selected) {
+      value.textContent = selected.textContent.trim();
+      setOptionState(sel, selected);
+    } else {
+      // input value doesn't match any option — show first option as visual
+      const first = options(sel)[0];
+      if (first) {
+        value.textContent = first.textContent.trim();
+        setOptionState(sel, first);
+      }
+    }
 
+    if (dispatch) {
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  };
+
+  /* ---------------------------------------------------------
+     SELECT OPTION
+  --------------------------------------------------------- */
+
+  const selectOption = (sel, option) => {
+    if (!sel || !option || option.hasAttribute("disabled")) return;
+
+    const { trigger, menu, value, input } = parts(sel);
     if (!trigger || !menu || !value || !input) return;
 
     const nextValue = option.dataset.value ?? option.textContent.trim();
 
     value.textContent = option.textContent.trim();
     input.value = nextValue;
+    setOptionState(sel, option);
 
-    menu.querySelectorAll(OPTION_SELECTOR).forEach(item => {
-      const selected = item === option;
+    // Native events for trade.js / market.js
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
 
-      item.setAttribute('aria-selected', String(selected));
-      item.classList.toggle('selected', selected);
-    });
+    // Custom event for subscribers
+    sel.dispatchEvent(new CustomEvent("bloxio:select-change", {
+      bubbles: true,
+      detail: {
+        id: input.id,
+        value: nextValue,
+        label: option.textContent.trim(),
+        select: sel,
+      },
+    }));
 
-    // Notify existing application logic.
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-
-    closeSelect(select, true);
+    closeSelect(sel, true);
   };
 
   /* ---------------------------------------------------------
-     INITIALIZATION
+     PROGRAMMATIC SET  (NEW in V3)
   --------------------------------------------------------- */
 
-  const initializeSelect = (select) => {
-    if (!(select instanceof Element) || initialized.has(select)) return;
+  const setValue = (id, value, { dispatch = true } = {}) => {
+    if (!id) return false;
+    const input = document.getElementById(id);
+    if (!input) return false;
 
-    const { trigger, menu, value, input } = getParts(select);
+    const sel = input.closest(SELECTOR);
+    if (!sel) {
+      input.value = value;
+      if (dispatch) {
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      return true;
+    }
 
+    const option = findOption(sel, value);
+    if (!option) {
+      // No matching option — still update value + trigger text
+      const { value: valueEl } = parts(sel);
+      input.value = value;
+      if (valueEl) valueEl.textContent = value;
+      if (dispatch) {
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      return false;
+    }
+
+    const { value: valueEl } = parts(sel);
+    valueEl.textContent = option.textContent.trim();
+    input.value = String(option.dataset.value);
+    setOptionState(sel, option);
+
+    if (dispatch) {
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    return true;
+  };
+
+  /* ---------------------------------------------------------
+     INITIALIZE
+  --------------------------------------------------------- */
+
+  const initializeSelect = (sel) => {
+    if (!(sel instanceof Element) || initialized.has(sel)) return;
+
+    const { trigger, menu, value, input } = parts(sel);
     if (!trigger || !menu || !value || !input) return;
 
-    initialized.add(select);
+    initialized.add(sel);
 
-    if (!menu.id) {
-      menu.id = `bx-select-menu-${++generatedId}`;
+    if (!menu.id) menu.id = `bx-select-menu-${++idCounter}`;
+
+    trigger.setAttribute("aria-haspopup", "listbox");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.setAttribute("aria-controls", menu.id);
+    menu.setAttribute("role", "listbox");
+
+    if (!trigger.hasAttribute("tabindex") && !["BUTTON", "INPUT"].includes(trigger.tagName)) {
+      trigger.setAttribute("tabindex", "0");
     }
 
-    trigger.setAttribute('aria-haspopup', 'listbox');
-    trigger.setAttribute('aria-expanded', 'false');
-    trigger.setAttribute('aria-controls', menu.id);
-
-    menu.setAttribute('role', 'listbox');
-
-    if (!trigger.hasAttribute('tabindex') &&
-        !['BUTTON', 'INPUT'].includes(trigger.tagName)) {
-      trigger.setAttribute('tabindex', '0');
-    }
-
-    // Initialize options and current selection.
-    menu.querySelectorAll(OPTION_SELECTOR).forEach(option => {
-      option.setAttribute('role', 'option');
-
-      if (!option.hasAttribute('tabindex')) {
-        option.setAttribute('tabindex', '-1');
-      }
+    menu.querySelectorAll(OPTION).forEach(opt => {
+      opt.setAttribute("role", "option");
+      if (!opt.hasAttribute("tabindex")) opt.setAttribute("tabindex", "-1");
     });
 
-    const selected = getSelectedOption(select);
+    // ← FIX V3: read input.value first (was previously ignored)
+    syncFromInput(sel, false);
 
-    if (selected) {
-      value.textContent = selected.textContent.trim();
-
-      menu.querySelectorAll(OPTION_SELECTOR).forEach(option => {
-        const isSelected = option === selected;
-
-        option.setAttribute('aria-selected', String(isSelected));
-        option.classList.toggle('selected', isSelected);
-      });
-    } else {
-      menu.querySelectorAll(OPTION_SELECTOR).forEach(option => {
-        option.setAttribute('aria-selected', 'false');
-        option.classList.remove('selected');
-      });
-    }
-
-    // Toggle menu.
-    trigger.addEventListener('click', event => {
-      event.preventDefault();
-      event.stopPropagation();
-
-      if (select.classList.contains('open')) {
-        closeSelect(select);
-      } else {
-        openSelect(select);
-      }
+    // Toggle
+    trigger.addEventListener("click", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (sel.classList.contains("open")) closeSelect(sel);
+      else openSelect(sel);
     });
 
-    // Select options using event delegation.
-    menu.addEventListener('click', event => {
-      const option = event.target.closest(OPTION_SELECTOR);
-
-      if (!option || !menu.contains(option)) return;
-
-      event.preventDefault();
-      selectOption(select, option);
+    // Option click
+    menu.addEventListener("click", e => {
+      const opt = e.target.closest(OPTION);
+      if (!opt || !menu.contains(opt)) return;
+      e.preventDefault();
+      selectOption(sel, opt);
     });
 
-    // Keep the display synchronized with external input changes.
-    input.addEventListener('change', () => {
-      const selectedOption = getSelectedOption(select);
-
-      if (!selectedOption) return;
-
-      value.textContent = selectedOption.textContent.trim();
-
-      menu.querySelectorAll(OPTION_SELECTOR).forEach(option => {
-        const isSelected = option === selectedOption;
-
-        option.setAttribute('aria-selected', String(isSelected));
-        option.classList.toggle('selected', isSelected);
-      });
-    });
+    // External input mutation → visual sync
+    input.addEventListener("change", () => syncFromInput(sel, false));
   };
 
   /* ---------------------------------------------------------
-     KEYBOARD ACCESSIBILITY
+     KEYBOARD
   --------------------------------------------------------- */
 
-  document.addEventListener('keydown', event => {
-    const select = event.target.closest(SELECTOR);
+  document.addEventListener("keydown", e => {
+    const sel = e.target.closest(SELECTOR);
+    if (!sel) return;
 
-    if (!select) return;
-
-    const { trigger } = getParts(select);
+    const { trigger } = parts(sel);
     if (!trigger) return;
 
-    const options = getOptions(select);
-    if (!options.length) return;
+    const opts = options(sel);
+    if (!opts.length) return;
 
-    const activeIndex = options.indexOf(document.activeElement);
-    const isOpen = select.classList.contains('open');
+    const activeIndex = opts.indexOf(document.activeElement);
+    const open = sel.classList.contains("open");
 
-    switch (event.key) {
-      case 'ArrowDown': {
-        event.preventDefault();
-
-        if (!isOpen) {
-          openSelect(select);
-          options[0].focus();
-          return;
-        }
-
-        options[Math.min(activeIndex + 1, options.length - 1)].focus();
+    switch (e.key) {
+      case "ArrowDown": {
+        e.preventDefault();
+        if (!open) { openSelect(sel); opts[0].focus(); return; }
+        opts[Math.min(activeIndex + 1, opts.length - 1)].focus();
         break;
       }
-
-      case 'ArrowUp': {
-        event.preventDefault();
-
-        if (!isOpen) {
-          openSelect(select);
-          options[options.length - 1].focus();
-          return;
-        }
-
-        options[Math.max(activeIndex - 1, 0)].focus();
+      case "ArrowUp": {
+        e.preventDefault();
+        if (!open) { openSelect(sel); opts[opts.length - 1].focus(); return; }
+        opts[Math.max(activeIndex - 1, 0)].focus();
         break;
       }
-
-      case 'Home':
-        if (isOpen) {
-          event.preventDefault();
-          options[0].focus();
-        }
+      case "Home":
+        if (open) { e.preventDefault(); opts[0].focus(); }
         break;
-
-      case 'End':
-        if (isOpen) {
-          event.preventDefault();
-          options[options.length - 1].focus();
-        }
+      case "End":
+        if (open) { e.preventDefault(); opts[opts.length - 1].focus(); }
         break;
-
-      case 'Enter':
-      case ' ': {
-        if (isOpen && activeIndex >= 0) {
-          event.preventDefault();
-          selectOption(select, options[activeIndex]);
-        } else if (event.target === trigger) {
-          event.preventDefault();
-          openSelect(select);
-          getSelectedOption(select)?.focus() || options[0].focus();
+      case "Enter":
+      case " ": {
+        if (open && activeIndex >= 0) {
+          e.preventDefault();
+          selectOption(sel, opts[activeIndex]);
+        } else if (e.target === trigger) {
+          e.preventDefault();
+          openSelect(sel);
+          (findSelected(sel) || opts[0]).focus();
         }
         break;
       }
-
-      case 'Escape':
-        if (isOpen) {
-          event.preventDefault();
-          closeSelect(select, true);
-        }
+      case "Escape":
+        if (open) { e.preventDefault(); closeSelect(sel, true); }
         break;
-
-      case 'Tab':
-        closeSelect(select);
+      case "Tab":
+        closeSelect(sel);
         break;
     }
   });
@@ -288,11 +292,9 @@
      GLOBAL OUTSIDE CLICK
   --------------------------------------------------------- */
 
-  document.addEventListener('click', event => {
-    document.querySelectorAll(`${SELECTOR}.open`).forEach(select => {
-      if (!select.contains(event.target)) {
-        closeSelect(select);
-      }
+  document.addEventListener("click", e => {
+    document.querySelectorAll(`${SELECTOR}.open`).forEach(sel => {
+      if (!sel.contains(e.target)) closeSelect(sel);
     });
   });
 
@@ -300,56 +302,43 @@
      FORM RESET
   --------------------------------------------------------- */
 
-  document.addEventListener('reset', event => {
-    const form = event.target;
-
+  document.addEventListener("reset", e => {
+    const form = e.target;
     if (!(form instanceof HTMLFormElement)) return;
-
     requestAnimationFrame(() => {
-      form.querySelectorAll(SELECTOR).forEach(select => {
-        const { input, value, menu } = getParts(select);
-
-        if (!input || !value || !menu) return;
-
-        const selected = getSelectedOption(select);
-
-        if (selected) {
-          value.textContent = selected.textContent.trim();
+      form.querySelectorAll(SELECTOR).forEach(sel => {
+        const { input } = parts(sel);
+        if (!input) return;
+        // Restore to first option or default
+        const first = options(sel)[0];
+        if (first) {
+          input.value = first.dataset.value;
+          syncFromInput(sel, false);
         }
-
-        menu.querySelectorAll(OPTION_SELECTOR).forEach(option => {
-          const isSelected = option === selected;
-
-          option.setAttribute('aria-selected', String(isSelected));
-          option.classList.toggle('selected', isSelected);
-        });
-
-        closeSelect(select);
+        closeSelect(sel);
       });
     });
   });
 
   /* ---------------------------------------------------------
-     INITIALIZE EXISTING AND DYNAMIC SELECTS
+     INITIALIZE ALL + OBSERVER
   --------------------------------------------------------- */
 
   const initializeAll = (root = document) => {
-    if (root.matches?.(SELECTOR)) {
-      initializeSelect(root);
-    }
-
+    if (root.matches?.(SELECTOR)) initializeSelect(root);
     root.querySelectorAll?.(SELECTOR).forEach(initializeSelect);
   };
 
+  let observer = null;
   const start = () => {
     initializeAll();
 
-    // Support custom selects added dynamically.
-    const observer = new MutationObserver(records => {
-      records.forEach(record => {
-        record.addedNodes.forEach(node => {
-          if (node.nodeType === Node.ELEMENT_NODE) {
-            initializeAll(node);
+    observer = new MutationObserver(records => {
+      records.forEach(r => {
+        r.addedNodes.forEach(n => {
+          if (n.nodeType === Node.ELEMENT_NODE &&
+              !n.classList?.contains("custom-select-menu")) {
+            initializeAll(n);
           }
         });
       });
@@ -357,23 +346,41 @@
 
     observer.observe(document.body, {
       childList: true,
-      subtree: true
+      subtree: true,
     });
   };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', start, { once: true });
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start, { once: true });
   } else {
     start();
   }
 
-  // Public API for application integration.
+  /* ---------------------------------------------------------
+     PUBLIC API V3
+  --------------------------------------------------------- */
+
   window.BLOXIO_CUSTOM_SELECT = Object.freeze({
     init: initializeAll,
-    closeAll: () => {
-      document.querySelectorAll(`${SELECTOR}.open`).forEach(closeSelect);
+    setValue,
+    sync: (id) => {
+      if (!id) {
+        document.querySelectorAll(SELECTOR).forEach(s => syncFromInput(s, false));
+        return;
+      }
+      const input = document.getElementById(id);
+      const sel = input?.closest(SELECTOR);
+      if (sel) syncFromInput(sel, false);
     },
-    select: selectOption
+    closeAll: () => {
+      document.querySelectorAll(`${SELECTOR}.open`).forEach(s => closeSelect(s));
+    },
+    select: selectOption,
+    getValue: (id) => document.getElementById(id)?.value || "",
+    destroy: () => {
+      if (observer) observer.disconnect();
+      observer = null;
+    },
   });
 
 })();
