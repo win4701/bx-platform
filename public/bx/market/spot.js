@@ -1,10 +1,3 @@
-/* =========================================================
-   BLOXIO SPOT ENGINE
-   public/bx/spot.js
-   - Spot order placement, cancellation, balance query
-   - Integrates with market.js (window.MARKET) and trade.js
-   - Exposes window.BLOXIO_SPOT
-========================================================= */
 "use strict";
 
 (() => {
@@ -273,7 +266,7 @@
       try {
         const data = await this.apiGet(CONFIG.endpoints.balance);
         this.balance = data;
-        window.BLOXIO_AVAILABLE_BALANCE = this.getAvailableBalance(data);
+        window.BLOXIO_SPOT_AVAILABLE_BALANCE = this.getAvailableBalance(data);
         this.dispatch("bloxio:spot-balance", { balance: data });
         return data;
       } catch (error) {
@@ -292,7 +285,9 @@
           String(item.asset || item.currency || "").toUpperCase() === wanted
         );
         if (found) return number(found.available ?? found.free ?? found.balance);
-        return data.reduce((sum, item) => sum + number(item.available ?? item.free), 0);
+        // Never aggregate different assets into one spendable balance.
+        // Callers must request a specific asset (BTC, USDT, etc.).
+        return 0;
       }
       if (typeof data === "object") {
         return number(data.available ?? data.free ?? data.balance);
