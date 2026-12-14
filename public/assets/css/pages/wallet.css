@@ -1,8 +1,4 @@
 /* =========================================
-   BLOXIO WALLET CSS — Refactored & Enhanced
-   ========================================= */
-
-/* =========================================
    1. WALLET LAYOUT & OVERVIEW (Full Width)
    ========================================= */
 body[data-page="wallet"] .app-container {
@@ -1036,3 +1032,54 @@ body[data-page="wallet"] .wallet-operation-panel .wallet-status {
         animation: none;
     }
    }
+/* =========================================
+   9. V5.0 ADDITIONS
+   ========================================= */
+
+/* Quick sheet header with icon */
+body[data-page="wallet"] .wallet-quick-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+body[data-page="wallet"] .wallet-quick-head .bx-token-icon {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: rgba(255,255,255,0.05);
+}
+body[data-page="wallet"] .wallet-quick-head .bx-token-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+body[data-page="wallet"] .wallet-quick-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+body[data-page="wallet"] .wallet-quick-meta h4 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--bx-color-text);
+}
+body[data-page="wallet"] .wallet-quick-meta small {
+    font-size: .72rem;
+    color: var(--bx-color-text-muted);
+}
+
+/* Ensure reserve address box hidden state works */
+body[data-page="wallet"] #wallet-address-box.wallet-hidden {
+    display: none !important;
+}
+
+/* Ensure quick sheet hidden works */
+body[data-page="wallet"] .wallet-quick-sheet.wallet-hidden {
+    display: none !important;
+}
