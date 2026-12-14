@@ -1,10 +1,4 @@
-/* =========================================================
-   BLOXIO FUTURES ENGINE
-   public/bx/futures.js
-   - Perpetual contracts: orders, positions, margin, funding
-   - Integrates with market.js (window.MARKET) and trade.js
-   - Exposes window.BLOXIO_FUTURES
-========================================================= */
+
 "use strict";
 
 (() => {
@@ -397,7 +391,7 @@
       try {
         const data = await this.apiGet(CONFIG.endpoints.balance);
         this.balance = data;
-        window.BLOXIO_AVAILABLE_BALANCE = this.getAvailableBalance(data);
+        window.BLOXIO_FUTURES_AVAILABLE_BALANCE = this.getAvailableBalance(data);
         this.dispatch("bloxio:futures-balance", { balance: data });
         return data;
       } catch (error) {
