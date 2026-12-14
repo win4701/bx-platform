@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BLOXIO | Wallet</title>
   <meta name="theme-color" content="#061A17">
-  <meta name="description" content="BLOXIO Wallet — manage assets, deposits, withdrawals, transfers and swaps.">
+  <meta name="description" content="BLOXIO Wallet — manage assets, reserve addresses, send, transfer and swap.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Bloxio">
-  
+
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/images/branding/logo.svg">
-  
+
   <!-- Core Styles -->
   <link rel="stylesheet" href="/assets/css/core/variables.css">
   <link rel="stylesheet" href="/assets/css/core/base.css">
@@ -23,7 +23,7 @@
 </head>
 
 <body class="app-ready" data-motion="on" data-page="wallet" data-sound="on" data-theme="dark" data-ui="enterprise">
-  
+
   <!-- Background Effects -->
   <div class="bg-layer"></div>
   <div class="grid-overlay"></div>
@@ -153,7 +153,7 @@
     <!-- Main Content (Wallet) -->
     <main class="app-container" id="app">
       <section class="view active" id="wallet">
-        
+
         <!-- 1. Overview -->
         <section class="wallet-overview wallet-overview-compact">
           <div class="wallet-balance-card">
@@ -172,20 +172,37 @@
         <!-- 2. Quick Actions -->
         <section class="wallet-action-launcher wallet-action-launcher-compact" aria-label="Wallet quick actions">
           <div class="wallet-home-actions">
-            <button class="wallet-home-action" data-wallet-open="depositPanel" type="button">
-              <svg class="bxi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5"></path><path d="M5 17v3h14v-3"></path></svg>
-              <span>Receive</span>
+            <button class="wallet-home-action" data-wallet-open="reservePanel" type="button">
+              <svg class="bxi" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v12m0 0 5-5m-5 5-5-5"></path>
+                <path d="M5 17v3h14v-3"></path>
+              </svg>
+              <span>Reserve</span>
             </button>
-            <button class="wallet-home-action" data-wallet-open="withdrawPanel" type="button">
-              <svg class="bxi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9m0 0 5 5m-5-5-5 5"></path><path d="M5 7V4h14v3"></path></svg>
+
+            <button class="wallet-home-action" data-wallet-open="sendPanel" type="button">
+              <svg class="bxi" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 21V9m0 0 5 5m-5-5-5 5"></path>
+                <path d="M5 7V4h14v3"></path>
+              </svg>
               <span>Send</span>
             </button>
+
             <button class="wallet-home-action" data-wallet-home-swap type="button">
-              <svg class="bxi" viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4"></path><path d="M3 11V9a3 3 0 0 1 3-3h15"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v2a3 3 0 0 1-3 3H3"></path></svg>
+              <svg class="bxi" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m17 2 4 4-4 4"></path>
+                <path d="M3 11V9a3 3 0 0 1 3-3h15"></path>
+                <path d="m7 22-4-4 4-4"></path>
+                <path d="M21 13v2a3 3 0 0 1-3 3H3"></path>
+              </svg>
               <span>Swap</span>
             </button>
+
             <button class="wallet-home-action" data-wallet-open="transferPanel" type="button">
-              <svg class="bxi" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h13m0 0-4-4m4 4-4 4"></path><path d="M17 17H4m0 0 4 4m-4-4 4-4"></path></svg>
+              <svg class="bxi" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 7h13m0 0-4-4m4 4-4 4"></path>
+                <path d="M17 17H4m0 0 4 4m-4-4 4-4"></path>
+              </svg>
               <span>Transfer</span>
             </button>
           </div>
@@ -194,7 +211,7 @@
         <!-- 3. Swap Section (Hidden by default) -->
         <section class="bloxio-swap" id="bloxioSwap" aria-labelledby="bloxioSwapTitle" hidden>
           <div class="bxs-swap-card">
-            
+
             <!-- Header -->
             <header class="bxs-swap-header">
               <button class="bxs-swap-icon-btn" type="button" aria-label="Filters">
@@ -222,7 +239,6 @@
               <div class="bxs-swap-balance-row">
                 <span>Balance: <span id="bxsFromBalance">0</span></span>
               </div>
-              <!-- القائمة المنسدلة (مخفية افتراضياً) -->
               <div class="bxs-swap-menu" id="bxsFromMenu" hidden>
                 <input class="bxs-swap-search" id="bxsFromSearch" type="search" placeholder="Search asset" aria-label="Search from asset">
                 <div class="bxs-swap-options" id="bxsFromOptions" role="listbox"></div>
@@ -252,21 +268,20 @@
               <div class="bxs-swap-balance-row">
                 <span>Balance: <span id="bxsToBalance">0</span></span>
               </div>
-              <!-- القائمة المنسدلة (مخفية افتراضياً) -->
               <div class="bxs-swap-menu" id="bxsToMenu" hidden>
                 <input class="bxs-swap-search" id="bxsToSearch" type="search" placeholder="Search asset" aria-label="Search to asset">
                 <div class="bxs-swap-options" id="bxsToOptions" role="listbox"></div>
               </div>
             </div>
 
-            <!-- معلومات السعر والرسوم -->
+            <!-- Quote -->
             <div class="bxs-swap-quote">
               <div class="bxs-swap-quote-row">
                 <span>Rate</span>
                 <strong id="bxsSwapRate">—</strong>
               </div>
               <div class="bxs-swap-quote-row">
-                <span>Fee & Slippage</span>
+                <span>Fee &amp; Slippage</span>
                 <strong id="bxsSwapDeduction">—</strong>
               </div>
               <div class="bxs-swap-quote-row">
@@ -279,72 +294,135 @@
               </div>
             </div>
 
-            <!-- رسالة التنبيه -->
             <div class="bxs-swap-message" id="bxsSwapMessage" role="status"></div>
 
-            <!-- Execute Button -->
             <button class="bxs-swap-execute-btn" id="bxsSwapExecute" type="button" disabled>
               Confirm
             </button>
-            
+
           </div>
         </section>
 
-        <!-- 4. Operation Panels (Deposit, Withdraw, Transfer) -->
+        <!-- 4. Operation Panels: RESERVE / SEND / TRANSFER -->
         <div class="wallet-panels wallet-operation-layer">
-          <section class="wallet-panel wallet-operation-panel wallet-hidden" id="depositPanel" role="dialog" aria-modal="true" aria-hidden="true">
+
+          <!-- RESERVE (replaces depositPanel) -->
+          <section class="wallet-panel wallet-operation-panel wallet-hidden"
+                   id="reservePanel" role="dialog" aria-modal="true" aria-hidden="true">
             <div class="wallet-panel-head">
-              <div><span class="wallet-operation-eyebrow">WALLET / RECEIVE</span><h4>Receive crypto</h4></div>
-              <button class="wallet-panel-close" data-wallet-close="depositPanel" type="button" aria-label="Close">×</button>
+              <div>
+                <span class="wallet-operation-eyebrow">WALLET / RESERVE</span>
+                <h4>Reserve address</h4>
+              </div>
+              <button class="wallet-panel-close" data-wallet-close="reservePanel"
+                      type="button" aria-label="Close">×</button>
             </div>
-            <p class="wallet-operation-description">Choose the asset and network to generate your deposit address.</p>
+            <p class="wallet-operation-description">
+              Generate a reserve address to receive funds into your wallet.
+            </p>
             <div class="wallet-panel-grid">
-              <div class="wallet-field"><label for="depositAsset">Asset</label><select id="depositAsset"></select></div>
-              <div class="wallet-field"><label for="depositNetwork">Network</label><select id="depositNetwork"></select></div>
-              <button class="btn primary wallet-operation-submit" id="generateDepositBtn" type="button">Generate deposit address</button>
+              <div class="wallet-field">
+                <label for="reserveAsset">Asset</label>
+                <select id="reserveAsset"></select>
+              </div>
+              <div class="wallet-field">
+                <label for="reserveNetwork">Network</label>
+                <select id="reserveNetwork"></select>
+              </div>
+              <button class="btn primary wallet-operation-submit"
+                      id="generateReserveBtn" type="button">Generate reserve address</button>
             </div>
             <div class="wallet-address-box wallet-hidden" id="wallet-address-box">
               <div class="wallet-address-top">
-                <div><span class="wallet-address-label">Your deposit address</span><small>Send only the selected asset.</small></div>
-                <button class="btn secondary" id="copyDepositBtn" type="button">Copy</button>
+                <div>
+                  <span class="wallet-address-label">Your reserve address</span>
+                  <small>Send only the selected asset on this network.</small>
+                </div>
+                <button class="btn secondary" id="copyReserveBtn" type="button">Copy</button>
               </div>
-              <code id="depositAddressText">—</code>
+              <code id="reserveAddressText">—</code>
             </div>
-            <div class="wallet-qr hidden" id="depositQR"></div>
-            <div class="wallet-status hidden" id="depositStatus" role="status"></div>
+            <div class="wallet-qr hidden" id="reserveQR"></div>
+            <div class="wallet-status hidden" id="reserveStatus" role="status"></div>
           </section>
 
-          <section class="wallet-panel wallet-operation-panel wallet-hidden" id="withdrawPanel" role="dialog" aria-modal="true" aria-hidden="true">
+          <!-- SEND (replaces withdrawPanel) -->
+          <section class="wallet-panel wallet-operation-panel wallet-hidden"
+                   id="sendPanel" role="dialog" aria-modal="true" aria-hidden="true">
             <div class="wallet-panel-head">
-              <div><span class="wallet-operation-eyebrow">WALLET / SEND</span><h4>Send crypto</h4></div>
-              <button class="wallet-panel-close" data-wallet-close="withdrawPanel" type="button" aria-label="Close">×</button>
+              <div>
+                <span class="wallet-operation-eyebrow">WALLET / SEND</span>
+                <h4>Send crypto</h4>
+              </div>
+              <button class="wallet-panel-close" data-wallet-close="sendPanel"
+                      type="button" aria-label="Close">×</button>
             </div>
-            <p class="wallet-operation-description">Review the asset, network and destination carefully before sending.</p>
+            <p class="wallet-operation-description">
+              Review the asset, network and destination carefully before sending.
+            </p>
             <div class="wallet-panel-grid">
-              <div class="wallet-field"><label for="withdrawAsset">Asset</label><select id="withdrawAsset"></select></div>
-              <div class="wallet-field"><label for="withdrawNetwork">Network</label><select id="withdrawNetwork"></select></div>
-              <div class="wallet-field"><label for="withdrawAmount">Amount</label><input class="wallet-input" id="withdrawAmount" type="number" step="any" placeholder="0.00"></div>
-              <div class="wallet-field"><label for="withdrawAddress">Destination address</label><input class="wallet-input" id="withdrawAddress" type="text" placeholder="Enter wallet address"></div>
-              <p class="wallet-field-hint">Transfers to an incompatible network may be irreversible.</p>
-              <button class="btn primary wallet-operation-submit" id="submitWithdrawBtn" type="button">Confirm withdrawal</button>
+              <div class="wallet-field">
+                <label for="sendAsset">Asset</label>
+                <select id="sendAsset"></select>
+              </div>
+              <div class="wallet-field">
+                <label for="sendNetwork">Network</label>
+                <select id="sendNetwork"></select>
+              </div>
+              <div class="wallet-field">
+                <label for="sendAmount">Amount</label>
+                <input class="wallet-input" id="sendAmount" type="number"
+                       step="any" placeholder="0.00">
+              </div>
+              <div class="wallet-field">
+                <label for="sendAddress">Destination address</label>
+                <input class="wallet-input" id="sendAddress" type="text"
+                       placeholder="Enter wallet address">
+              </div>
+              <p class="wallet-field-hint">
+                Transfers to an incompatible network may be irreversible.
+              </p>
+              <button class="btn primary wallet-operation-submit"
+                      id="submitSendBtn" type="button">Confirm send</button>
             </div>
-            <div class="wallet-status hidden" id="withdrawStatus" role="status"></div>
+            <div class="wallet-status hidden" id="sendStatus" role="status"></div>
           </section>
 
-          <section class="wallet-panel wallet-operation-panel wallet-hidden" id="transferPanel" role="dialog" aria-modal="true" aria-hidden="true">
+          <!-- TRANSFER -->
+          <section class="wallet-panel wallet-operation-panel wallet-hidden"
+                   id="transferPanel" role="dialog" aria-modal="true" aria-hidden="true">
             <div class="wallet-panel-head">
-              <div><span class="wallet-operation-eyebrow">WALLET / INTERNAL</span><h4>Internal transfer</h4></div>
-              <button class="wallet-panel-close" data-wallet-close="transferPanel" type="button" aria-label="Close">×</button>
+              <div>
+                <span class="wallet-operation-eyebrow">WALLET / INTERNAL</span>
+                <h4>Internal transfer</h4>
+              </div>
+              <button class="wallet-panel-close" data-wallet-close="transferPanel"
+                      type="button" aria-label="Close">×</button>
             </div>
-            <p class="wallet-operation-description">Send assets to another BLOXIO account.</p>
+            <p class="wallet-operation-description">
+              Send assets to another BLOXIO account.
+            </p>
             <div class="wallet-panel-grid">
-              <div class="wallet-field"><label for="transferAsset">Asset</label><select id="transferAsset"></select></div>
-              <div class="wallet-field"><label for="transferUser">Recipient</label><input class="wallet-input" id="transferUser" type="text" placeholder="Email or UID"></div>
-              <div class="wallet-field"><label for="transferAmount">Amount</label><input class="wallet-input" id="transferAmount" type="number" step="any" placeholder="0.00"></div>
-              <button class="btn primary wallet-operation-submit" id="submitTransferBtn" type="button">Confirm transfer</button>
+              <div class="wallet-field">
+                <label for="transferAsset">Asset</label>
+                <select id="transferAsset"></select>
+              </div>
+              <div class="wallet-field">
+                <label for="transferUser">Recipient</label>
+                <input class="wallet-input" id="transferUser" type="text"
+                       placeholder="Email or UID">
+              </div>
+              <div class="wallet-field">
+                <label for="transferAmount">Amount</label>
+                <input class="wallet-input" id="transferAmount" type="number"
+                       step="any" placeholder="0.00">
+              </div>
+              <button class="btn primary wallet-operation-submit"
+                      id="submitTransferBtn" type="button">Confirm transfer</button>
             </div>
             <div class="wallet-status hidden" id="transferStatus" role="status"></div>
           </section>
+
         </div>
 
         <!-- 5. Assets List -->
@@ -395,15 +473,30 @@
         </section>
 
         <!-- Quick Sheet (Mobile) -->
-        <div class="wallet-quick-sheet wallet-hidden" id="walletQuickSheet">
+        <div class="wallet-quick-sheet wallet-hidden" id="walletQuickSheet"
+             role="dialog" aria-modal="true" aria-labelledby="walletQuickAssetName">
           <div class="wallet-quick-card">
-            <h4 id="walletQuickAssetName">Asset</h4>
+
+            <div class="wallet-quick-head">
+              <span class="bx-token-icon" id="assetSheetIconWrap">
+                <img id="assetSheetIcon" src="" alt="">
+              </span>
+              <div class="wallet-quick-meta">
+                <h4 id="walletQuickAssetName">Asset</h4>
+                <small>
+                  <span id="assetSheetSymbol">—</span> ·
+                  <span id="assetSheetName">—</span>
+                </small>
+              </div>
+            </div>
+
             <div class="wallet-quick-actions">
-              <button class="btn primary" id="walletQuickDeposit" type="button">Deposit</button>
-              <button class="btn" id="walletQuickWithdraw" type="button">Withdraw</button>
+              <button class="btn primary" id="walletQuickReserve" type="button">Reserve</button>
+              <button class="btn" id="walletQuickSend" type="button">Send</button>
               <button class="btn" id="walletQuickTransfer" type="button">Transfer</button>
               <button class="btn secondary" id="walletQuickSwap" type="button">Swap</button>
             </div>
+
           </div>
         </div>
       </section>
