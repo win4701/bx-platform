@@ -1,327 +1,812 @@
+
 "use strict";
 
-/* =========================================================
-   BLOXIO PAYMENTS ROUTES — ULTRA FINAL SECURE
-========================================================= */
+/*
+ * BLOXIO PAYMENTS API
+ * Secure payment routes:
+ * - NOWPayments deposits
+ * - Signed payment webhooks
+ * - Withdrawal requests
+ * - Payment history
+ */
 
 const express = require("express");
+const Joi = require("joi");
+
 const router = express.Router();
 
-const crypto = require("crypto");
-
 const db = require("../database");
+const auth = require("../middleware/auth");
+const now = require("../services/nowPayments");
 const ledger = require("../core/ledger");
 
-const now = require("../services/nowPayments");
-
-/* ===== CONFIG ===== */
-
-const IPN_SECRET = process.env.NOWPAY_IPN_SECRET;
-
 /* =========================================================
-   SUPPORTED COINS
+   CONFIGURATION
 ========================================================= */
 
-const SUPPORTED = [
-  "USDT","USDC","BTC","ETH","BNB","AVAX","SOL","LTC","TON","ZEC"
-];
+const SUPPORTED = new Set([
+  "USDT",
+  "USDC",
+  "BTC",
+  "ETH",
+  "BNB",
+  "LTC",
+  "SOL",
+  "ZEC",
+  "AVAX",
+  "TON"
+]);
+
+const MAX_DEPOSIT = "1000000";
+const MAX_WITHDRAW = "500000";
 
 /* =========================================================
-   HELPERS
+   ERROR HANDLING
 ========================================================= */
 
-function auth(req){
-  if(!req.user?.id){
-    const e = new Error("unauthorized");
-    e.status = 401;
-    throw e;
-  }
-  return req.user.id;
+function apiError(code, status = 400) {
+  const error = new Error(code);
+  error.code = code;
+  error.status = status;
+  return error;
 }
 
-function validateAmount(v){
-  const n = Number(v);
-  if(!n || n <= 0){
-    throw new Error("invalid_amount");
-  }
-  return n;
+function sendError(res, error, fallback = "request_failed") {
+  const status = Number.isInteger(error?.status)
+    ? error.status
+    : 500;
+
+  const code = status >= 500
+    ? fallback
+    : (error.code || error.message || fallback);
+
+  return res.status(status).json({
+    success: false,
+    error: code
+  });
 }
 
 /* =========================================================
-   CREATE DEPOSIT (CLEAN + SERVICE BASED)
+   DECIMAL VALIDATION
+   Financial values remain decimal strings.
 ========================================================= */
 
-router.post("/create", async (req,res)=>{
+function decimal(value, options = {}) {
+  const {
+    maxDecimals = 18,
+    maxValue
+  } = options;
 
-  try{
+  if (
+    typeof value !== "string" &&
+    typeof value !== "number"
+  ) {
+    throw apiError("invalid_amount");
+  }
 
-    const userId = auth(req);
+  const input = String(value).trim();
 
-    let { amount, asset="USDT" } = req.body;
+  if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(input)) {
+    throw apiError("invalid_amount");
+  }
 
-    amount = validateAmount(amount);
-    asset = String(asset).toUpperCase();
+  const [whole, fraction = ""] = input.split(".");
 
-    if(!SUPPORTED.includes(asset)){
-      return res.status(400).json({error:"unsupported_coin"});
+  if (
+    fraction.length > maxDecimals ||
+    !/[1-9]/.test(input)
+  ) {
+    throw apiError("invalid_amount");
+  }
+
+  const normalized = fraction
+    ? `${whole}.${fraction}`
+    : whole;
+
+  if (
+    maxValue &&
+    compareDecimal(normalized, maxValue) > 0
+  ) {
+    throw apiError("amount_limit_exceeded");
+  }
+
+  return normalized;
+}
+
+function compareDecimal(left, right) {
+  const [leftWhole, leftFraction = ""] =
+    String(left).split(".");
+
+  const [rightWhole, rightFraction = ""] =
+    String(right).split(".");
+
+  const a = leftWhole.replace(/^0+(?=\d)/, "");
+  const b = rightWhole.replace(/^0+(?=\d)/, "");
+
+  if (a.length !== b.length) {
+    return a.length > b.length ? 1 : -1;
+  }
+
+  if (a !== b) {
+    return a > b ? 1 : -1;
+  }
+
+  const scale = Math.max(
+    leftFraction.length,
+    rightFraction.length
+  );
+
+  const af = leftFraction.padEnd(scale, "0");
+  const bf = rightFraction.padEnd(scale, "0");
+
+  if (af === bf) return 0;
+
+  return af > bf ? 1 : -1;
+}
+
+function sameDecimal(a, b) {
+  try {
+    return (
+      compareDecimal(
+        decimal(String(a)),
+        decimal(String(b))
+      ) === 0
+    );
+  } catch {
+    return false;
+  }
+}
+
+/* =========================================================
+   INPUT VALIDATION
+========================================================= */
+
+function validateAsset(value) {
+  const asset = String(value || "")
+    .trim()
+    .toUpperCase();
+
+  if (!SUPPORTED.has(asset)) {
+    throw apiError("unsupported_coin");
+  }
+
+  return asset;
+}
+
+function getUserId(req) {
+  const id = req.user?.id;
+
+  if (
+    id === undefined ||
+    id === null ||
+    !/^[1-9]\d*$/.test(String(id))
+  ) {
+    throw apiError("unauthorized", 401);
+  }
+
+  return String(id);
+}
+
+function getIdempotencyKey(req) {
+  const key = String(
+    req.get("Idempotency-Key") ||
+    req.get("X-Idempotency-Key") ||
+    ""
+  ).trim();
+
+  if (
+    key &&
+    (
+      key.length > 150 ||
+      !/^[A-Za-z0-9._:-]+$/.test(key)
+    )
+  ) {
+    throw apiError("invalid_idempotency_key");
+  }
+
+  return key || null;
+}
+
+const createSchema = Joi.object({
+  amount: Joi.alternatives().try(
+    Joi.string().pattern(
+      /^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/
+    ),
+    Joi.number().positive()
+  ).required(),
+
+  asset: Joi.string()
+    .uppercase()
+    .valid(...SUPPORTED)
+    .default("USDT")
+}).unknown(false);
+
+const withdrawSchema = Joi.object({
+  amount: Joi.alternatives().try(
+    Joi.string().pattern(
+      /^(?:0|[1-9]\d*)(?:\.\d{1,18})?$/
+    ),
+    Joi.number().positive()
+  ).required(),
+
+  asset: Joi.string()
+    .uppercase()
+    .valid(...SUPPORTED)
+    .required(),
+
+  address: Joi.string()
+    .trim()
+    .min(10)
+    .max(256)
+    .required(),
+
+  memo: Joi.string()
+    .trim()
+    .max(128)
+    .allow("", null),
+
+  network: Joi.string()
+    .trim()
+    .max(50)
+    .allow("", null)
+}).unknown(false);
+
+/* =========================================================
+   CREATE DEPOSIT
+   POST /payments/create
+========================================================= */
+
+router.post("/create", auth, async (req, res) => {
+  try {
+    const userId = getUserId(req);
+
+    const validation = createSchema.validate(req.body);
+
+    if (validation.error) {
+      throw apiError("invalid_request");
     }
 
-    /* ===== SERVICE CALL ===== */
-    const payment = await now.createPayment({
-      amount,
-      currency: asset,
-      userId
+    const amount = decimal(validation.value.amount, {
+      maxDecimals: 2,
+      maxValue: MAX_DEPOSIT
     });
 
-    /* ===== STORE ===== */
-    await db.query(`
-      INSERT INTO payments
-      (user_id,type,provider,amount,asset,status,external_id,meta)
-      VALUES($1,'deposit','nowpayments',$2,$3,'pending',$4,$5)
-      ON CONFLICT (external_id) DO NOTHING
-    `,[
+    const asset = validateAsset(validation.value.asset);
+    const idempotencyKey = getIdempotencyKey(req);
+
+    /* Check previous request */
+
+    if (idempotencyKey) {
+      const existing = await db.query(
+        `SELECT
+           external_id,
+           asset,
+           amount,
+           status,
+           meta
+         FROM payments
+         WHERE idempotency_key = $1
+           AND user_id = $2
+         LIMIT 1`,
+        [idempotencyKey, userId]
+      );
+
+      if (existing.rows.length) {
+        const row = existing.rows[0];
+
+        if (
+          row.asset !== asset ||
+          !sameDecimal(row.amount, amount)
+        ) {
+          throw apiError(
+            "idempotency_key_conflict",
+            409
+          );
+        }
+
+        return res.json({
+          success: true,
+          payment_id: row.external_id,
+          address: row.meta?.address || null,
+          amount:
+            row.meta?.pay_amount ||
+            row.amount,
+          currency:
+            row.meta?.pay_currency ||
+            row.asset,
+          status: row.status,
+          replayed: true
+        });
+      }
+    }
+
+    /* Create payment with provider */
+
+    const payment = await now.createPayment({
       userId,
       amount,
-      asset,
-      payment.payment_id,
-      JSON.stringify({
-        address: payment.pay_address
-      })
-    ]);
+      currency: asset
+    });
 
-    res.json({
-      payment_id: payment.payment_id,
+    if (
+      !payment?.payment_id ||
+      !payment?.pay_address
+    ) {
+      throw apiError(
+        "invalid_nowpayments_response",
+        502
+      );
+    }
+
+    /* Save payment */
+
+    await db.query(
+      `INSERT INTO payments (
+         user_id,
+         provider,
+         external_id,
+         type,
+         asset,
+         amount,
+         status,
+         idempotency_key,
+         meta
+       )
+       VALUES (
+         $1,
+         'nowpayments',
+         $2,
+         'deposit',
+         $3,
+         $4::numeric,
+         'pending',
+         $5,
+         $6::jsonb
+       )`,
+      [
+        userId,
+        String(payment.payment_id),
+        asset,
+        amount,
+        idempotencyKey,
+        JSON.stringify({
+          order_id: payment.order_id || null,
+          address: payment.pay_address,
+          pay_amount: payment.pay_amount || null,
+          pay_currency:
+            payment.pay_currency || asset,
+          price_currency:
+            payment.price_currency || "usd"
+        })
+      ]
+    );
+
+    return res.status(201).json({
+      success: true,
+      payment_id: String(payment.payment_id),
       address: payment.pay_address,
       amount: payment.pay_amount,
-      currency: payment.pay_currency
+      currency: payment.pay_currency,
+      status: "pending"
     });
 
-  }catch(e){
+  } catch (error) {
+    if (error.code === "23505") {
+      return res.status(409).json({
+        success: false,
+        error: "duplicate_request"
+      });
+    }
 
-    res.status(e.status || 400).json({
-      error: e.message
-    });
-
+    return sendError(
+      res,
+      error,
+      "payment_creation_failed"
+    );
   }
-
 });
 
 /* =========================================================
-   WEBHOOK (ULTRA SECURE)
+   NOWPAYMENTS WEBHOOK
+   POST /payments/webhook
+
+   server.js uses express.json() globally.
+   Signature verification is delegated to the provider
+   service's verifySignature() implementation.
 ========================================================= */
 
-router.post("/webhook",
-  express.raw({ type:"application/json" }),
-  async (req,res)=>{
+router.post("/webhook", async (req, res) => {
+  try {
+    const signature = req.get("x-nowpayments-sig");
+    const payment = req.body;
 
-  try{
-
-    const signature = req.headers["x-nowpayments-sig"];
-    const rawBody   = req.body.toString();
-
-    /* ===== VERIFY ===== */
-    const hash = crypto
-      .createHmac("sha512", IPN_SECRET)
-      .update(rawBody)
-      .digest("hex");
-
-    if(hash !== signature){
-      return res.status(401).send("invalid_signature");
+    if (
+      !payment ||
+      typeof payment !== "object" ||
+      Array.isArray(payment) ||
+      !now.verifySignature(payment, signature)
+    ) {
+      return res.status(401).send(
+        "invalid_signature"
+      );
     }
 
-    const payment = JSON.parse(rawBody);
-
-    if(payment.payment_status !== "finished"){
-      return res.send("ignored");
+    if (!payment.payment_id) {
+      return res.status(400).send(
+        "invalid_payment"
+      );
     }
 
-    /* =====================================================
-       ATOMIC FLOW
-    ===================================================== */
+    if (payment.payment_status !== "finished") {
+      return res.status(200).send("ignored");
+    }
 
-    await db.transaction(async (tx)=>{
+    await db.transaction(async (tx) => {
 
-      /* 🔒 LOCK */
-      const r = await tx.query(`
-        SELECT * FROM payments
-        WHERE external_id=$1
-        FOR UPDATE
-      `,[payment.payment_id]);
+      /* Lock payment row */
 
-      if(!r.rows.length){
-        throw new Error("payment_not_found");
+      const result = await tx.query(
+        `SELECT
+           id,
+           user_id,
+           provider,
+           external_id,
+           asset,
+           amount,
+           status,
+           meta
+         FROM payments
+         WHERE provider = 'nowpayments'
+           AND external_id = $1
+         FOR UPDATE`,
+        [String(payment.payment_id)]
+      );
+
+      if (!result.rows.length) {
+        throw apiError("payment_not_found", 404);
       }
 
-      const p = r.rows[0];
+      const record = result.rows[0];
 
-      /* ===== IDEMPOTENT ===== */
-      if(p.status === "completed"){
+      /* Idempotent processing */
+
+      if (record.status === "completed") {
         return;
       }
 
-      /* ===== VALIDATION ===== */
-
-      if(payment.pay_currency !== p.asset){
-        throw new Error("currency_mismatch");
+      if (
+        record.status !== "pending" &&
+        record.status !== "processing"
+      ) {
+        throw apiError("payment_not_payable", 409);
       }
 
-      if(Number(payment.price_amount) !== Number(p.amount)){
-        throw new Error("amount_mismatch");
+      if (!record.user_id) {
+        throw apiError("payment_user_missing", 409);
       }
 
-      if(Number(payment.pay_amount) <= 0){
-        throw new Error("invalid_amount");
+      /* Validate currency */
+
+      const paidCurrency = String(
+        payment.pay_currency || ""
+      ).toUpperCase();
+
+      if (
+        paidCurrency !==
+        String(record.asset).toUpperCase()
+      ) {
+        throw apiError("currency_mismatch", 409);
       }
 
-      /* ===== CREDIT ===== */
+      /* Validate original payment amount */
+
+      if (
+        !sameDecimal(
+          payment.price_amount,
+          record.amount
+        )
+      ) {
+        throw apiError(
+          "price_amount_mismatch",
+          409
+        );
+      }
+
+      /* Validate actual paid amount */
+
+      const paidAmount = decimal(
+        payment.pay_amount
+      );
+
+      /* Validate order reference */
+
+      if (
+        payment.order_id &&
+        record.meta?.order_id &&
+        String(payment.order_id) !==
+        String(record.meta.order_id)
+      ) {
+        throw apiError("order_id_mismatch", 409);
+      }
+
+      /* Credit wallet inside same transaction */
 
       await ledger.credit({
-        user_id: p.user_id,
-        asset: p.asset,
-        amount: Number(payment.pay_amount),
-        reason: "deposit",
+        userId: record.user_id,
+        asset: record.asset,
+        amount: paidAmount,
+        reason: "nowpayments_deposit",
         tx
       });
 
-      /* ===== UPDATE ===== */
+      /* Mark payment completed */
 
-      await tx.query(`
-        UPDATE payments
-        SET status='completed',
-            confirmed_at=NOW(),
-            meta = meta || $2
-        WHERE id=$1
-      `,[
-        p.id,
-        JSON.stringify({
-          tx_hash: payment.tx_hash || null
-        })
-      ]);
-
-      /* ===== AUDIT ===== */
-
-      await tx.query(`
-        INSERT INTO audit_logs(user_id,action,meta)
-        VALUES($1,$2,$3)
-      `,[
-        p.user_id,
-        "deposit_confirmed",
-        JSON.stringify({
-          amount: payment.pay_amount,
-          asset: p.asset
-        })
-      ]);
-
+      await tx.query(
+        `UPDATE payments
+         SET status = 'completed',
+             meta = COALESCE(meta, '{}'::jsonb)
+                    || $2::jsonb,
+             updated_at = NOW()
+         WHERE id = $1`,
+        [
+          record.id,
+          JSON.stringify({
+            pay_amount: paidAmount,
+            pay_currency: paidCurrency,
+            payin_hash:
+              payment.payin_hash ||
+              payment.tx_hash ||
+              null,
+            confirmed_at:
+              new Date().toISOString()
+          })
+        ]
+      );
     });
 
-    res.send("ok");
+    return res.status(200).send("ok");
 
-  }catch(e){
+  } catch (error) {
+    console.error("[PAYMENTS WEBHOOK]", {
+      code: error.code || error.message,
+      paymentId: req.body?.payment_id || null
+    });
 
-    console.error("WEBHOOK ERROR:", e);
-
-    await db.query(`
-      INSERT INTO fraud_logs(user_id,reason)
-      VALUES($1,$2)
-    `,[null, e.message]);
-
-    res.status(500).send("error");
-
+    return res.status(
+      error.status === 404 ? 404 : 500
+    ).send("webhook_processing_failed");
   }
-
 });
 
 /* =========================================================
-   WITHDRAW (LOCKED + SAFE)
+   WITHDRAW REQUEST
+   POST /payments/withdraw
+
+   Funds are frozen until the withdrawal workflow
+   approves and processes the request.
 ========================================================= */
 
-router.post("/withdraw", async (req,res)=>{
+router.post("/withdraw", auth, async (req, res) => {
+  try {
+    const userId = getUserId(req);
 
-  try{
+    const validation = withdrawSchema.validate(req.body);
 
-    const userId = auth(req);
-
-    let { amount, asset, address } = req.body;
-
-    amount = validateAmount(amount);
-    asset = String(asset).toUpperCase();
-
-    if(!SUPPORTED.includes(asset)){
-      throw new Error("unsupported_coin");
+    if (validation.error) {
+      throw apiError("invalid_request");
     }
 
-    if(!address){
-      throw new Error("invalid_address");
-    }
+    const value = validation.value;
 
-    await db.transaction(async (tx)=>{
+    const amount = decimal(value.amount, {
+      maxDecimals: 18,
+      maxValue: MAX_WITHDRAW
+    });
 
-      const b = await tx.query(`
-        SELECT balance, locked
-        FROM wallet_balances
-        WHERE user_id=$1 AND asset=$2
-        FOR UPDATE
-      `,[userId,asset]);
+    const asset = validateAsset(value.asset);
+    const address = value.address.trim();
+    const idempotencyKey = getIdempotencyKey(req);
 
-      const balance = Number(b.rows[0]?.balance || 0);
+    const result = await db.transaction(async (tx) => {
 
-      if(balance < amount){
-        throw new Error("insufficient_balance");
+      /* Check duplicate request */
+
+      if (idempotencyKey) {
+        const existing = await tx.query(
+          `SELECT
+             id,
+             user_id,
+             asset,
+             amount,
+             status
+           FROM withdraw_requests
+           WHERE idempotency_key = $1
+           FOR UPDATE`,
+          [idempotencyKey]
+        );
+
+        if (existing.rows.length) {
+          const row = existing.rows[0];
+
+          if (
+            String(row.user_id) !== userId ||
+            row.asset !== asset ||
+            !sameDecimal(row.amount, amount)
+          ) {
+            throw apiError(
+              "idempotency_key_conflict",
+              409
+            );
+          }
+
+          return {
+            id: row.id,
+            status: row.status,
+            replayed: true
+          };
+        }
       }
 
-      /* 🔒 LOCK FUNDS */
-      await tx.query(`
-        UPDATE wallet_balances
-        SET balance = balance - $1,
-            locked  = COALESCE(locked,0) + $1
-        WHERE user_id=$2 AND asset=$3
-      `,[amount,userId,asset]);
+      /* Freeze funds */
 
-      /* 🧾 QUEUE */
-      await tx.query(`
-        INSERT INTO withdrawals
-        (user_id,asset,amount,address,status)
-        VALUES($1,$2,$3,$4,'pending')
-      `,[userId,asset,amount,address]);
+      await ledger.freeze({
+        userId,
+        asset,
+        amount,
+        reason: "withdraw_request",
+        tx
+      });
 
+      /* Create withdrawal request */
+
+      const inserted = await tx.query(
+        `INSERT INTO withdraw_requests (
+           user_id,
+           asset,
+           amount,
+           address,
+           memo,
+           network,
+           status,
+           idempotency_key
+         )
+         VALUES (
+           $1,
+           $2,
+           $3::numeric,
+           $4,
+           $5,
+           $6,
+           'pending',
+           $7
+         )
+         RETURNING id, status`,
+        [
+          userId,
+          asset,
+          amount,
+          address,
+          value.memo || null,
+          value.network || null,
+          idempotencyKey
+        ]
+      );
+
+      return {
+        id: inserted.rows[0].id,
+        status: inserted.rows[0].status,
+        replayed: false
+      };
     });
 
-    res.json({ status:"pending_review" });
-
-  }catch(e){
-
-    res.status(400).json({
-      error: e.message
+    return res.status(
+      result.replayed ? 200 : 201
+    ).json({
+      success: true,
+      withdrawal_id: result.id,
+      status: result.status,
+      replayed: result.replayed
     });
 
+  } catch (error) {
+    if (error.code === "23505") {
+      return res.status(409).json({
+        success: false,
+        error: "duplicate_request"
+      });
+    }
+
+    return sendError(
+      res,
+      error,
+      "withdrawal_request_failed"
+    );
   }
-
 });
 
 /* =========================================================
-   HISTORY
+   PAYMENT HISTORY
+   GET /payments/history
 ========================================================= */
 
-router.get("/history", async (req,res)=>{
+router.get("/history", auth, async (req, res) => {
+  try {
+    const userId = getUserId(req);
 
-  try{
+    const rawLimit =
+      req.query.limit === undefined
+        ? "50"
+        : String(req.query.limit);
 
-    const userId = auth(req);
+    if (!/^\d+$/.test(rawLimit)) {
+      throw apiError("invalid_limit");
+    }
 
-    const r = await db.query(`
-      SELECT id,type,amount,asset,status,created_at
-      FROM payments
-      WHERE user_id=$1
-      ORDER BY created_at DESC
-      LIMIT 50
-    `,[userId]);
+    const limit = Math.min(
+      Math.max(Number(rawLimit), 1),
+      100
+    );
 
-    res.json(r.rows);
+    const result = await db.query(
+      `SELECT
+         id,
+         provider,
+         type,
+         amount,
+         asset,
+         status,
+         meta,
+         created_at,
+         updated_at
+       FROM payments
+       WHERE user_id = $1
+       ORDER BY created_at DESC, id DESC
+       LIMIT $2`,
+      [userId, limit]
+    );
 
-  }catch(e){
-    res.status(500).json({error:"history_failed"});
+    return res.json({
+      success: true,
+      payments: result.rows
+    });
+
+  } catch (error) {
+    return sendError(
+      res,
+      error,
+      "history_failed"
+    );
   }
-
 });
 
+/* =========================================================
+   PROVIDER HEALTH
+   GET /payments/health
+========================================================= */
+
+router.get("/health", (req, res) => {
+  return res.json({
+    success: true,
+    provider: "nowpayments",
+    enabled: Boolean(
+      process.env.NOWPAY_API_KEY &&
+      process.env.NOWPAY_IPN_SECRET
+    ),
+    timestamp: Date.now()
+  });
+});
+
+/* =========================================================
+   EXPORTS
+========================================================= */
+
 module.exports = router;
+
+/* Test helpers */
+
+module.exports._test = {
+  decimal,
+  compareDecimal,
+  sameDecimal,
+  validateAsset
+};
