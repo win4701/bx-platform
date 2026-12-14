@@ -1,159 +1,229 @@
+
 "use strict";
 
-/* =========================================================
-   BLOXIO WORKER ENGINE — ULTRA ENTERPRISE
-========================================================= */
+/**
+ * BLOXIO SYSTEM JOB PROCESSOR
+ *
+ * لا ينشئ BullMQ Worker جديدًا.
+ * العامل الفعلي موجود في backend/queues/systemQueue.js.
+ */
 
-const { Worker } = require("bullmq");
+const { UnrecoverableError } = require("bullmq");
 const redis = require("../core/redis");
-const config = require("../config");
-
-const connection = redis.redis;
-
-/* =========================================================
-   ENGINES (PRELOAD 🔥)
-========================================================= */
 
 const marketEngine = require("../engines/marketEngine");
 const casinoEngine = require("../engines/casinoEngine");
 const miningEngine = require("../engines/miningEngine");
 
-/* =========================================================
-   JOB VALIDATION
-========================================================= */
+const VALID_JOB_NAMES = new Set([
+  "market_match",
+  "casino_play",
+  "mining_tick",
+  "email_send"
+]);
 
-function validate(job){
-
-  if(!job.name) throw new Error("invalid_job");
-
-  switch(job.name){
-
-    case "market_match":
-      if(!job.data?.pair) throw new Error("missing_pair");
-      break;
-
-    case "casino_play":
-      if(!job.data?.userId) throw new Error("missing_user");
-      break;
-
-  }
-
+function invalidJob(message) {
+  throw new UnrecoverableError(message);
 }
 
-/* =========================================================
-   WORKER
-========================================================= */
+// ============================================================
+// VALIDATION
+// ============================================================
 
-const worker = new Worker(
-  "system",
-  async (job)=>{
+function validateJob(job) {
+  if (!job || typeof job !== "object") {
+    invalidJob("Invalid job payload");
+  }
 
-    const { name, data, id } = job;
+  if (typeof job.name !== "string" || !job.name.trim()) {
+    invalidJob("Invalid job name");
+  }
 
-    console.log(`⚙️ ${name} (${id})`);
+  if (!VALID_JOB_NAMES.has(job.name)) {
+    invalidJob(`Unknown job type: ${job.name}`);
+  }
 
-    /* 🔐 distributed lock */
-    const locked = await redis.lock("job:" + id, 10000);
+  if (
+    !job.data ||
+    typeof job.data !== "object" ||
+    Array.isArray(job.data)
+  ) {
+    invalidJob(`Invalid data for job: ${job.name}`);
+  }
 
-    if(!locked){
-      console.warn("🔁 Duplicate skipped:", id);
-      return null;
+  switch (job.name) {
+    case "market_match": {
+      const pair = job.data.pair;
+
+      if (
+        typeof pair !== "string" ||
+        !pair.trim() ||
+        pair.length > 32
+      ) {
+        invalidJob("market_match requires a valid pair");
+      }
+      break;
     }
 
-    try{
+    case "casino_play": {
+      const userId = job.data.userId;
 
-      validate(job);
+      if (
+        (typeof userId !== "string" &&
+          typeof userId !== "number") ||
+        !String(userId).trim()
+      ) {
+        invalidJob("casino_play requires a valid userId");
+      }
+      break;
+    }
 
-      switch(name){
-
-        /* ================= MARKET ================= */
-        case "market_match":
-          return await marketEngine.matchOrders(data.pair);
-
-        /* ================= CASINO ================= */
-        case "casino_play":
-          return await casinoEngine.processGame(data);
-
-        /* ================= MINING ================= */
-        case "mining_tick":
-          return await miningEngine.processMining();
-
-        default:
-          console.warn("Unknown job:", name);
-          return null;
-
+    case "email_send": {
+      if (
+        typeof job.data.type !== "string" ||
+        !job.data.type.trim() ||
+        typeof job.data.to !== "string" ||
+        !job.data.to.trim()
+      ) {
+        invalidJob("email_send requires type and recipient");
       }
 
-    }catch(err){
-
-      console.error(`🔥 ${name} error:`, err.message);
-      throw err;
-
-    }finally{
-      await redis.unlock("job:" + id);
+      if (
+        job.data.data !== undefined &&
+        (
+          !job.data.data ||
+          typeof job.data.data !== "object" ||
+          Array.isArray(job.data.data)
+        )
+      ) {
+        invalidJob("email_send data must be an object");
+      }
+      break;
     }
 
-  },
-  {
-    connection,
+    case "mining_tick":
+      break;
+  }
 
-    concurrency: config.queue?.concurrency || 10,
+  return job;
+}
 
-    limiter: {
-      max: 100,
-      duration: 1000
+// ============================================================
+// JOB PROCESSOR
+// ============================================================
+
+async function processJob(job) {
+  validateJob(job);
+
+  const { name, data } = job;
+  const jobId = job.id || "unknown";
+
+  console.info(
+    `[BLOXIO Worker] Processing ${name} (${jobId})`
+  );
+
+  try {
+    switch (name) {
+      case "market_match":
+        if (typeof marketEngine.matchOrders !== "function") {
+          invalidJob("marketEngine.matchOrders is unavailable");
+        }
+
+        return await marketEngine.matchOrders(data.pair.trim());
+
+      case "casino_play":
+        if (typeof casinoEngine.processGame !== "function") {
+          invalidJob("casinoEngine.processGame is unavailable");
+        }
+
+        return await casinoEngine.processGame(data);
+
+      case "mining_tick":
+        if (typeof miningEngine.processMining !== "function") {
+          invalidJob("miningEngine.processMining is unavailable");
+        }
+
+        return await miningEngine.processMining();
+
+      case "email_send": {
+        // Lazy loading prevents a circular dependency.
+        const emailService = require("../services/email");
+
+        if (typeof emailService.process !== "function") {
+          invalidJob("emailService.process is unavailable");
+        }
+
+        return await emailService.process(job);
+      }
+
+      default:
+        invalidJob(`Unsupported job type: ${name}`);
     }
+  } catch (error) {
+    console.error(
+      `[BLOXIO Worker] ${name} failed (${jobId}):`,
+      error.message
+    );
+
+    throw error;
   }
-);
-
-/* =========================================================
-   EVENTS
-========================================================= */
-
-worker.on("completed",(job)=>{
-  console.log("✔ Done:", job.name, job.id);
-});
-
-worker.on("failed",(job,err)=>{
-  console.error("❌ Failed:", job?.name, err.message);
-});
-
-worker.on("error",(err)=>{
-  console.error("💥 Worker crash:", err.message);
-});
-
-/* =========================================================
-   HEALTH CHECK
-========================================================= */
-
-async function health(){
-
-  try{
-    return await redis.health();
-  }catch{
-    return false;
-  }
-
 }
 
-/* =========================================================
-   GRACEFUL SHUTDOWN
-========================================================= */
+// ============================================================
+// HEALTH CHECK
+// ============================================================
 
-async function shutdown(){
+async function health() {
+  try {
+    if (
+      !redis ||
+      redis.disabled ||
+      typeof redis.health !== "function"
+    ) {
+      return {
+        available: false,
+        status: "redis_disabled"
+      };
+    }
 
-  console.log("🛑 Closing worker...");
+    const result = await redis.health();
 
-  await worker.close();
+    const connected =
+      result === true ||
+      (
+        result &&
+        typeof result === "object" &&
+        result.connected === true
+      );
 
+    return {
+      available: connected,
+      redis: result
+    };
+  } catch (error) {
+    return {
+      available: false,
+      error: error.message
+    };
+  }
 }
 
-/* =========================================================
-   EXPORT
-========================================================= */
+// ============================================================
+// LIFECYCLE
+// ============================================================
+
+// systemQueue.js owns the actual BullMQ Worker lifecycle.
+async function shutdown() {
+  return true;
+}
+
+// ============================================================
+// EXPORTS
+// ============================================================
 
 module.exports = {
-  worker,
+  processJob,
+  validateJob,
   health,
   shutdown
 };
