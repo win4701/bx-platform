@@ -1,233 +1,457 @@
+
 "use strict";
 
-class WithdrawEngine{
+const ledgerDefault = require("../core/ledger");
 
-  constructor(db){
-    this.db = db;
+const STATUSES = Object.freeze({
+  PENDING: "pending",
+  APPROVED: "approved",
+  PROCESSING: "processing",
+  COMPLETED: "completed",
+  FAILED: "failed"
+});
+
+function requiredId(value, name) {
+  const id = String(value ?? "").trim();
+  if (!/^\d+$/.test(id) || id === "0") {
+    throw new Error(`invalid_${name}`);
+  }
+  return id;
+}
+
+function normalizeAmount(ledger, value) {
+  if (typeof value === "number" && !Number.isFinite(value)) {
+    throw new Error("invalid_amount");
   }
 
-  /* =====================================================
-     REQUEST WITHDRAW (USER)
-  ===================================================== */
+  const amount = ledger.normalizeAmount(String(value ?? ""));
 
-  async request({ userId, asset, amount, address, ip }){
+  if (!amount || /^0(?:\.0+)?$/.test(amount)) {
+    throw new Error("invalid_amount");
+  }
 
-    if(amount <= 0) throw new Error("invalid_amount");
+  return amount;
+}
 
-    const client = await this.db.connect();
+class WithdrawEngine {
+  constructor(db, ledger = ledgerDefault) {
+    if (!db || typeof db.transaction !== "function" ||
+        typeof db.query !== "function") {
+      throw new Error("invalid_database_adapter");
+    }
 
-    try{
+    if (!ledger || typeof ledger.freeze !== "function" ||
+        typeof ledger.unfreeze !== "function") {
+      throw new Error("invalid_ledger_adapter");
+    }
 
-      await client.query("BEGIN");
+    this.db = db;
+    this.ledger = ledger;
+  }
 
-      /* 🔒 LOCK USER */
-      const u = await client.query(`
-        SELECT id, banned, frozen
-        FROM users
-        WHERE id=$1
-        FOR UPDATE
-      `,[userId]);
+  async writeAudit(tx, { userId, action, meta, ip }) {
+    await tx.query(
+      `INSERT INTO audit_logs (user_id, action, ip_address, meta)
+       VALUES ($1, $2, $3, $4::jsonb)`,
+      [
+        userId || null,
+        action,
+        ip || null,
+        JSON.stringify(meta || {})
+      ]
+    );
+  }
 
-      if(!u.rows.length) throw new Error("user_not_found");
+  async request({ userId, asset, amount, address, ip = null }) {
+    userId = requiredId(userId, "user_id");
 
-      if(u.rows[0].banned || u.rows[0].frozen){
+    if (
+      typeof asset !== "string" ||
+      !/^[A-Z0-9._-]{2,20}$/.test(asset.trim().toUpperCase())
+    ) {
+      throw new Error("invalid_asset");
+    }
+
+    asset = asset.trim().toUpperCase();
+    amount = normalizeAmount(this.ledger, amount);
+
+    if (
+      typeof address !== "string" ||
+      !address.trim() ||
+      address.trim().length > 512
+    ) {
+      throw new Error("invalid_address");
+    }
+
+    address = address.trim();
+
+    return this.db.transaction(async (tx) => {
+      const user = await tx.query(
+        `SELECT id, banned, frozen
+         FROM users
+         WHERE id = $1
+         FOR UPDATE`,
+        [userId]
+      );
+
+      if (!user.rows.length) {
+        throw new Error("user_not_found");
+      }
+
+      if (user.rows[0].banned || user.rows[0].frozen) {
         throw new Error("account_blocked");
       }
 
-      /* 🔒 LOCK BALANCE */
-      const b = await client.query(`
-        SELECT balance FROM wallet_balances
-        WHERE user_id=$1 AND asset=$2
-        FOR UPDATE
-      `,[userId,asset]);
-
-      const balance = Number(b.rows[0]?.balance || 0);
-
-      if(balance < amount){
-        throw new Error("insufficient_balance");
-      }
-
-      /* 💰 FREEZE (NOT REMOVE) */
-      await client.query(`
-        UPDATE wallet_balances
-        SET balance = balance - $1,
-            locked  = COALESCE(locked,0) + $1
-        WHERE user_id=$2 AND asset=$3
-      `,[amount,userId,asset]);
-
-      /* 🧾 CREATE REQUEST */
-      const w = await client.query(`
-        INSERT INTO withdrawals
-        (user_id,asset,amount,address,status,ip)
-        VALUES($1,$2,$3,$4,'pending',$5)
-        RETURNING id
-      `,[userId,asset,amount,address,ip]);
-
-      /* 📜 AUDIT */
-      await client.query(`
-        INSERT INTO audit_logs(user_id,action,meta)
-        VALUES($1,$2,$3)
-      `,[
+      await this.ledger.freeze({
         userId,
-        "withdraw_request",
-        JSON.stringify({amount,asset})
-      ]);
+        asset,
+        amount,
+        reason: "withdrawal",
+        tx
+      });
 
-      await client.query("COMMIT");
+      const result = await tx.query(
+        `INSERT INTO withdrawals
+         (user_id, asset, amount, address, status, ip_address)
+         VALUES ($1, $2, $3::numeric, $4, 'pending', $5)
+         RETURNING id`,
+        [userId, asset, amount, address, ip]
+      );
 
-      return { withdrawId: w.rows[0].id };
+      const withdrawal = result.rows[0];
 
-    }catch(e){
+      await this.writeAudit(tx, {
+        userId,
+        action: "withdraw_request",
+        ip,
+        meta: {
+          withdrawId: withdrawal.id,
+          asset,
+          amount
+        }
+      });
 
-      await client.query("ROLLBACK");
-      throw e;
-
-    }finally{
-      client.release();
-    }
-
+      return {
+        withdrawId: withdrawal.id,
+        status: STATUSES.PENDING
+      };
+    });
   }
 
-  /* =====================================================
-     ADMIN APPROVE
-  ===================================================== */
+  async approve({ withdrawId, adminId, ip = null }) {
+    withdrawId = requiredId(withdrawId, "withdraw_id");
+    adminId = requiredId(adminId, "admin_id");
 
-  async approve({ withdrawId, adminId }){
+    return this.db.transaction(async (tx) => {
+      const result = await tx.query(
+        `SELECT id, user_id, asset, amount, status
+         FROM withdrawals
+         WHERE id = $1
+         FOR UPDATE`,
+        [withdrawId]
+      );
 
-    const client = await this.db.connect();
-
-    try{
-
-      await client.query("BEGIN");
-
-      const r = await client.query(`
-        SELECT * FROM withdrawals
-        WHERE id=$1
-        FOR UPDATE
-      `,[withdrawId]);
-
-      if(!r.rows.length){
+      if (!result.rows.length) {
         throw new Error("withdraw_not_found");
       }
 
-      const w = r.rows[0];
+      const withdrawal = result.rows[0];
 
-      if(w.status !== "pending"){
+      if (withdrawal.status !== STATUSES.PENDING) {
         throw new Error("already_processed");
       }
 
-      /* 🔐 UPDATE STATUS */
-      await client.query(`
-        UPDATE withdrawals
-        SET status='approved',
-            approved_by=$2,
-            approved_at=NOW()
-        WHERE id=$1
-      `,[withdrawId,adminId]);
+      const admin = await tx.query(
+        `SELECT id, role FROM users WHERE id = $1`,
+        [adminId]
+      );
 
-      await client.query("COMMIT");
+      if (
+        !admin.rows.length ||
+        !["admin", "superadmin"].includes(admin.rows[0].role)
+      ) {
+        throw new Error("admin_required");
+      }
 
-      return { success:true, withdraw:w };
+      await tx.query(
+        `UPDATE withdrawals
+         SET status = 'approved',
+             approved_by = $2,
+             approved_at = NOW(),
+             updated_at = NOW()
+         WHERE id = $1`,
+        [withdrawId, adminId]
+      );
 
-    }catch(e){
+      await this.writeAudit(tx, {
+        userId: adminId,
+        action: "withdraw_approved",
+        ip,
+        meta: {
+          withdrawId,
+          ownerId: withdrawal.user_id
+        }
+      });
 
-      await client.query("ROLLBACK");
-      throw e;
-
-    }finally{
-      client.release();
-    }
-
+      return {
+        success: true,
+        withdrawId,
+        status: STATUSES.APPROVED
+      };
+    });
   }
 
-  /* =====================================================
-     EXECUTE PAYOUT (SYSTEM ONLY)
-  ===================================================== */
+  async execute({ withdrawId, payoutFn }) {
+    withdrawId = requiredId(withdrawId, "withdraw_id");
 
-  async execute({ withdraw, payoutFn }){
+    if (typeof payoutFn !== "function") {
+      throw new Error("invalid_payout_provider");
+    }
 
-    const client = await this.db.connect();
+    // Claim the withdrawal before contacting the provider.
+    const withdrawal = await this.db.transaction(async (tx) => {
+      const result = await tx.query(
+        `SELECT id, user_id, asset, amount, address, status
+         FROM withdrawals
+         WHERE id = $1
+         FOR UPDATE`,
+        [withdrawId]
+      );
 
-    try{
+      if (!result.rows.length) {
+        throw new Error("withdraw_not_found");
+      }
 
-      await client.query("BEGIN");
+      const row = result.rows[0];
 
-      /* 🔒 LOCK AGAIN */
-      const r = await client.query(`
-        SELECT * FROM withdrawals
-        WHERE id=$1
-        FOR UPDATE
-      `,[withdraw.id]);
-
-      const w = r.rows[0];
-
-      if(w.status !== "approved"){
+      if (row.status !== STATUSES.APPROVED) {
         throw new Error("not_approved");
       }
 
-      /* 💸 CALL PROVIDER */
-      const payout = await payoutFn({
-        address: w.address,
-        amount: w.amount,
-        currency: w.asset
+      await tx.query(
+        `UPDATE withdrawals
+         SET status = 'processing',
+             processing_started_at = NOW(),
+             updated_at = NOW()
+         WHERE id = $1`,
+        [withdrawId]
+      );
+
+      return row;
+    });
+
+    let payout;
+
+    try {
+      payout = await payoutFn({
+        address: withdrawal.address,
+        amount: String(withdrawal.amount),
+        currency: withdrawal.asset,
+        idempotencyKey: `withdrawal:${withdrawal.id}`
+      });
+    } catch (error) {
+      // Refund only after an explicit provider failure.
+      await this.db.transaction(async (tx) => {
+        const locked = await tx.query(
+          `SELECT id, user_id, asset, amount, status
+           FROM withdrawals
+           WHERE id = $1
+           FOR UPDATE`,
+          [withdrawId]
+        );
+
+        if (
+          !locked.rows.length ||
+          locked.rows[0].status !== STATUSES.PROCESSING
+        ) {
+          throw new Error("withdrawal_state_changed");
+        }
+
+        const row = locked.rows[0];
+
+        await this.ledger.unfreeze({
+          userId: row.user_id,
+          asset: row.asset,
+          amount: String(row.amount),
+          reason: "withdrawal_failed",
+          tx
+        });
+
+        await tx.query(
+          `UPDATE withdrawals
+           SET status = 'failed',
+               failure_reason = $2,
+               processed_at = NOW(),
+               updated_at = NOW()
+           WHERE id = $1`,
+          [
+            withdrawId,
+            String(error.message || "payout_failed").slice(0, 500)
+          ]
+        );
+
+        await this.writeAudit(tx, {
+          userId: row.user_id,
+          action: "withdraw_failed",
+          meta: {
+            withdrawId,
+            reason: String(error.message || "payout_failed").slice(0, 200)
+          }
+        });
       });
 
-      /* 🔓 RELEASE LOCKED BALANCE */
-      await client.query(`
-        UPDATE wallet_balances
-        SET locked = locked - $1
-        WHERE user_id=$2 AND asset=$3
-      `,[w.amount,w.user_id,w.asset]);
-
-      /* ✅ COMPLETE */
-      await client.query(`
-        UPDATE withdrawals
-        SET status='completed',
-            tx_hash=$2,
-            processed_at=NOW()
-        WHERE id=$1
-      `,[w.id,payout.payout_id]);
-
-      await client.query("COMMIT");
-
-      return { success:true };
-
-    }catch(e){
-
-      await client.query("ROLLBACK");
-
-      /* 🔁 REFUND ON FAILURE */
-      await this.refund(withdraw);
-
-      throw e;
-
-    }finally{
-      client.release();
+      throw error;
     }
 
+    const payoutId = payout &&
+      (payout.payout_id || payout.id || payout.tx_hash);
+
+    // Ambiguous provider response: keep funds reserved for reconciliation.
+    if (typeof payoutId !== "string" || !payoutId.trim()) {
+      throw new Error(
+        "payout_reference_missing_reconciliation_required"
+      );
+    }
+
+    // If this transaction fails after provider success, do not refund.
+    await this.db.transaction(async (tx) => {
+      const result = await tx.query(
+        `SELECT id, user_id, asset, amount, status
+         FROM withdrawals
+         WHERE id = $1
+         FOR UPDATE`,
+        [withdrawId]
+      );
+
+      if (
+        !result.rows.length ||
+        result.rows[0].status !== STATUSES.PROCESSING
+      ) {
+        throw new Error("withdrawal_state_changed_after_payout");
+      }
+
+      const row = result.rows[0];
+
+      // Consume the locked amount and reduce the total balance.
+      const settled = await tx.query(
+        `UPDATE wallet_balances
+         SET balance = balance - $1::numeric,
+             locked = locked - $1::numeric,
+             updated_at = NOW()
+         WHERE user_id = $2
+           AND asset = $3
+           AND locked >= $1::numeric
+           AND balance >= $1::numeric
+         RETURNING user_id`,
+        [String(row.amount), row.user_id, row.asset]
+      );
+
+      if (!settled.rows.length) {
+        throw new Error("withdrawal_locked_balance_inconsistent");
+      }
+
+      await tx.query(
+        `INSERT INTO wallet_transactions
+         (user_id, asset, amount, type, reason, meta)
+         VALUES ($1, $2, $3::numeric, 'debit',
+                 'withdrawal_completed', $4::jsonb)`,
+        [
+          row.user_id,
+          row.asset,
+          String(row.amount),
+          JSON.stringify({ withdrawId })
+        ]
+      );
+
+      await tx.query(
+        `UPDATE withdrawals
+         SET status = 'completed',
+             tx_hash = $2,
+             processed_at = NOW(),
+             updated_at = NOW()
+         WHERE id = $1`,
+        [withdrawId, payoutId.trim()]
+      );
+
+      await this.writeAudit(tx, {
+        userId: row.user_id,
+        action: "withdraw_completed",
+        meta: {
+          withdrawId,
+          payoutId: payoutId.trim()
+        }
+      });
+    });
+
+    return {
+      success: true,
+      withdrawId,
+      status: STATUSES.COMPLETED,
+      payoutId: payoutId.trim()
+    };
   }
 
-  /* =====================================================
-     REFUND (FAIL SAFE)
-  ===================================================== */
+  // Manual refund after confirming that the provider did not pay.
+  async refund({
+    withdrawId,
+    reason = "provider_confirmed_not_paid"
+  }) {
+    withdrawId = requiredId(withdrawId, "withdraw_id");
 
-  async refund(withdraw){
+    return this.db.transaction(async (tx) => {
+      const result = await tx.query(
+        `SELECT id, user_id, asset, amount, status
+         FROM withdrawals
+         WHERE id = $1
+         FOR UPDATE`,
+        [withdrawId]
+      );
 
-    await this.db.query(`
-      UPDATE wallet_balances
-      SET balance = balance + $1,
-          locked  = locked - $1
-      WHERE user_id=$2 AND asset=$3
-    `,[withdraw.amount,withdraw.user_id,withdraw.asset]);
+      if (!result.rows.length) {
+        throw new Error("withdraw_not_found");
+      }
 
-    await this.db.query(`
-      UPDATE withdrawals
-      SET status='failed'
-      WHERE id=$1
-    `,[withdraw.id]);
+      const row = result.rows[0];
 
+      if (
+        ![STATUSES.APPROVED, STATUSES.PROCESSING].includes(row.status)
+      ) {
+        throw new Error("withdrawal_not_refundable");
+      }
+
+      await this.ledger.unfreeze({
+        userId: row.user_id,
+        asset: row.asset,
+        amount: String(row.amount),
+        reason: "withdrawal_refund",
+        tx
+      });
+
+      await tx.query(
+        `UPDATE withdrawals
+         SET status = 'failed',
+             failure_reason = $2,
+             processed_at = NOW(),
+             updated_at = NOW()
+         WHERE id = $1`,
+        [withdrawId, String(reason).slice(0, 500)]
+      );
+
+      await this.writeAudit(tx, {
+        userId: row.user_id,
+        action: "withdraw_refunded",
+        meta: { withdrawId, reason }
+      });
+
+      return {
+        success: true,
+        withdrawId,
+        status: STATUSES.FAILED
+      };
+    });
   }
-
 }
+
+WithdrawEngine.STATUSES = STATUSES;
 
 module.exports = WithdrawEngine;
