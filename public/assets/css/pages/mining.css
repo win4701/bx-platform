@@ -36,7 +36,7 @@ body[data-page="mining"] .mining-tabs button, body[data-page="mining"] #miningTa
 display: flex;flex-direction: row;/* <--- هذا هو السر: يجعل الأيقونة والنص بجانب بعضهما */align-items: center;justify-content: center;/* توسيط المحتوى */gap: 6px;/* مسافة صغيرة بين الأيقونة والنص */min-width: 0;min-height: 38px;/* <--- تقليل الارتفاع لجعله مستطيلاً */padding: 6px 4px;/* تقليل الحواف الداخلية */border: 0.5px solid var(--bx-color-border);border-radius: var(--radius-md);background: var(--bx-color-surface-raised);color: var(--bx-color-text-muted);font-size: .75rem;font-weight: 800;transition: transform 0.2s ease, opacity 0.2s ease;white-space: nowrap;/* منع النص من النزول لسطر جديد */
 }
 body[data-page="mining"] .mining-tabs button img, body[data-page="mining"] #miningTabs button img {
-width: 24px;/* تصغير الأيقونة قليلاً */height: 24px;flex-shrink: 0;/* منع الأيقونة من الانكماش */object-fit: contain;
+width: 28px;/* تصغير الأيقونة قليلاً */height: 28px;flex-shrink: 0;/* منع الأيقونة من الانكماش */object-fit: contain;
 }
 body[data-page="mining"] .mining-tabs button.active, body[data-page="mining"] #miningTabs button.active, body[data-page="mining"] .mining-tabs button:hover, body[data-page="mining"] #miningTabs button:hover {
 border-color: var(--bx-color-accent);background: var(--bx-color-accent-soft);color: var(--bx-color-accent);
