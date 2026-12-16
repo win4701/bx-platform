@@ -1,9 +1,8 @@
 /* ==========================================================================
-   BLOXIO WALLET ENGINE — V5.0
+   BLOXIO WALLET ENGINE — V6.0 (Binance-Style Flow & Active Wallet Service)
    - Reserve (address generation) replaces Deposit
    - Send replaces Withdraw
-   - Full cleanup of dead code
-   - All buttons wired
+   - Full Swap integration, Charts & Activity Score
    ========================================================================== */
 
 const BLOXIO_ICON = (() => {
@@ -36,8 +35,8 @@ const BLOXIO_ICON = (() => {
     COINS_PATH: "./data/coins.js",
     API: {
       WALLET:   "/wallet",
-      RESERVE:  "/payments/create",      // كان DEPOSIT
-      SEND:     "/payments/withdraw",    // كان WITHDRAW
+      RESERVE:  "/payments/create",
+      SEND:     "/payments/withdraw",
       TRANSFER: "/finance/transfer"
     },
     SYNC_INTERVAL: 30000,
@@ -45,6 +44,7 @@ const BLOXIO_ICON = (() => {
     MAX_TRANSACTIONS: 20,
     DEFAULT_GROUP: "main",
     DEFAULT_ASSET: "BX",
+    DEFAULT_SWAP_TARGET: "XBC",
     LOG_PREFIX: "[BLOXIO WALLET]"
   });
 
@@ -74,6 +74,7 @@ const BLOXIO_ICON = (() => {
     activeAsset: null,
     activeGroup: CONFIG.DEFAULT_GROUP,
     search: "",
+    hideBalances: false,
     authenticated: false,
     initialized: false,
     initializing: false,
@@ -235,7 +236,6 @@ const BLOXIO_ICON = (() => {
     return k ? state.COINS.find(c => c.symbol === k) || null : null;
   };
   const getWalletCoins = () => state.COINS.filter(c => c.wallet !== false);
-  const getSwapCoins   = () => state.COINS.filter(c => c.swap !== false);
 
   /* ======================================================================
      08. BALANCES / PRICES
@@ -305,7 +305,7 @@ const BLOXIO_ICON = (() => {
   }
 
   /* ======================================================================
-     10. ASSET CARD  (FIX: role="button" + tabindex)
+     10. ASSET CARD
      ====================================================================== */
   function buildAssetCard(asset) {
     const card = document.createElement("button");
@@ -339,16 +339,20 @@ const BLOXIO_ICON = (() => {
     wrap.className = "asset-balance-wrap";
     const bal = document.createElement("strong");
     bal.className = "asset-balance";
-    bal.textContent = state.authenticated
-      ? `${formatAmount(getBalance(asset.symbol), 6)} ${asset.symbol}`
-      : "—";
+    if (!state.authenticated) {
+      bal.textContent = "—";
+    } else if (state.hideBalances) {
+      bal.textContent = "••••••";
+    } else {
+      bal.textContent = `${formatAmount(getBalance(asset.symbol), 6)} ${asset.symbol}`;
+    }
     wrap.appendChild(bal);
 
     const eur = state.authenticated ? getAssetValueEUR(asset.symbol) : null;
     if (eur != null) {
       const v = document.createElement("small");
       v.className = "asset-value-eur";
-      v.textContent = formatEUR(eur);
+      v.textContent = state.hideBalances ? "••••" : formatEUR(eur);
       wrap.appendChild(v);
     }
 
@@ -372,23 +376,89 @@ const BLOXIO_ICON = (() => {
   }
 
   /* ======================================================================
-     12. PORTFOLIO
+     12. PORTFOLIO & ANALYTICS CHARTS
      ====================================================================== */
   function calculatePortfolio() {
     let total = 0, active = 0;
+    const breakdown = [];
     Object.entries(state.balances).forEach(([sym, bal]) => {
       const amt = safeNumber(bal, 0);
       if (amt > 0) active++;
       const p = safeNumber(state.prices[normalizeSymbol(sym)], NaN);
-      if (Number.isFinite(p)) total += amt * p;
+      if (Number.isFinite(p) && amt * p > 0) {
+        const val = amt * p;
+        total += val;
+        breakdown.push({ symbol: normalizeSymbol(sym), value: val });
+      }
     });
-    return { total, active };
+    breakdown.sort((a, b) => b.value - a.value);
+    return { total, active, breakdown };
+  }
+
+  function drawBarChart(canvasId, items) {
+    const canvas = $(canvasId);
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const width = canvas.clientWidth || 240;
+    const height = canvas.clientHeight || 85;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    const top = items.slice(0, 4);
+    if (!top.length) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+      ctx.font = "12px sans-serif";
+      ctx.fillText("No active allocation", 8, Math.round(height / 2));
+      return;
+    }
+
+    const maxVal = Math.max(...top.map(i => i.value), 1);
+    const rowH = Math.max(14, Math.floor((height - 8) / top.length));
+
+    top.forEach((item, idx) => {
+      const y = 4 + idx * rowH;
+      const barMaxW = Math.max(40, width - 68);
+      const barW = Math.max(6, Math.round((item.value / maxVal) * barMaxW));
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+      ctx.fillRect(54, y + 2, barMaxW, Math.max(6, rowH - 6));
+
+      ctx.fillStyle = "#a3e635";
+      ctx.fillRect(54, y + 2, barW, Math.max(6, rowH - 6));
+
+      ctx.fillStyle = "#c4d2cd";
+      ctx.font = "11px monospace";
+      ctx.fillText(item.symbol, 4, y + rowH - 3);
+    });
+  }
+
+  function renderAnalytics(portfolio) {
+    drawBarChart("walletAllocationChart", portfolio.breakdown);
+    drawBarChart("walletDistributionChart", portfolio.breakdown.slice().reverse());
+
+    const txCount = state.transactions.length;
+    const score = state.authenticated
+      ? Math.min(100, portfolio.active * 12 + txCount * 5)
+      : 0;
+    setText("walletActivityScore", score);
   }
 
   function renderWalletTotal() {
     const p = calculatePortfolio();
-    setText("walletTotal", state.authenticated ? formatEUR(p.total) : "—");
+    if (!state.authenticated) {
+      setText("walletTotal", "—");
+    } else if (state.hideBalances) {
+      setText("walletTotal", "••••••");
+    } else {
+      setText("walletTotal", formatEUR(p.total));
+    }
     setText("walletActiveAssets", state.authenticated ? p.active : "—");
+    renderAnalytics(p);
   }
 
   /* ======================================================================
@@ -397,6 +467,10 @@ const BLOXIO_ICON = (() => {
   function renderPnL() {
     const el = $("walletPnL");
     if (!el) return;
+    if (!state.authenticated || state.hideBalances) {
+      el.textContent = state.hideBalances ? "••••" : "€0.00";
+      return;
+    }
     el.textContent = "€0.00";
   }
 
@@ -429,8 +503,9 @@ const BLOXIO_ICON = (() => {
       const title = document.createElement("strong");
       title.textContent = t.type || t.action || "Transaction";
       const detail = document.createElement("span");
-      detail.textContent = [t.asset || t.symbol || "", t.amount ?? ""]
-        .filter(Boolean).join(" ");
+      detail.textContent = state.hideBalances
+        ? "••••••"
+        : [t.asset || t.symbol || "", t.amount ?? ""].filter(Boolean).join(" ");
       row.append(title, detail);
       frag.appendChild(row);
     });
@@ -476,17 +551,25 @@ const BLOXIO_ICON = (() => {
   }
 
   /* ======================================================================
-     16. SEARCH
+     16. SEARCH & PRIVACY TOGGLE
      ====================================================================== */
   function bindSearch() {
     if (state.searchBound) return;
     state.searchBound = true;
     const i = $("walletAssetSearch");
-    if (!i) return;
-    i.addEventListener("input", () => {
-      state.search = i.value.trim().toLowerCase();
-      renderAssets();
-    });
+    if (i) {
+      i.addEventListener("input", () => {
+        state.search = i.value.trim().toLowerCase();
+        renderAssets();
+      });
+    }
+  }
+
+  function toggleBalancePrivacy() {
+    state.hideBalances = !state.hideBalances;
+    const btn = $("walletPrivacyToggle");
+    if (btn) btn.setAttribute("aria-pressed", String(state.hideBalances));
+    renderBalances();
   }
 
   /* ======================================================================
@@ -497,7 +580,6 @@ const BLOXIO_ICON = (() => {
     if (!asset) return;
     const networks = Array.isArray(asset.networks) ? asset.networks : [];
 
-    // FIX: reserveNetwork + sendNetwork only
     [$("reserveNetwork"), $("sendNetwork")].forEach(select => {
       if (!select) return;
       const prev = select.value;
@@ -598,7 +680,6 @@ const BLOXIO_ICON = (() => {
     setText("assetSheetName", asset.name || key);
     renderNetworks(key);
 
-    // Sync panel selects
     ["reserveAsset", "sendAsset", "transferAsset"].forEach(id => {
       const s = $(id);
       if (s && Array.from(s.options).some(o => o.value === key)) s.value = key;
@@ -632,7 +713,6 @@ const BLOXIO_ICON = (() => {
     }
     closeAllPanels();
 
-    // Pre-fill networks
     if (id === "reservePanel") renderNetworks($("reserveAsset")?.value);
     if (id === "sendPanel")    renderNetworks($("sendAsset")?.value);
 
@@ -846,7 +926,7 @@ const BLOXIO_ICON = (() => {
   }
 
   /* ======================================================================
-     27. RESERVE (كان handleDeposit)
+     27. RESERVE
      ====================================================================== */
   async function handleReserve() {
     if (!requireAuth()) return;
@@ -877,7 +957,7 @@ const BLOXIO_ICON = (() => {
   }
 
   /* ======================================================================
-     28. SEND (كان handleWithdraw)
+     28. SEND
      ====================================================================== */
   async function handleSend() {
     if (!requireAuth()) return;
@@ -946,10 +1026,10 @@ const BLOXIO_ICON = (() => {
   }
 
   /* ======================================================================
-     30. SWAP
+     30. SWAP (Synced with BloxioSwap)
      ====================================================================== */
   function launchSwap() {
-    const asset = state.activeAsset;
+    const asset = state.activeAsset || getCoin(CONFIG.DEFAULT_ASSET) || getWalletCoins()[0] || null;
     if (!asset) { notify("Select an asset first", "warning"); return; }
     const swap = $("bloxioSwap");
     if (!swap) { notify("Bloxio Swap interface is unavailable", "error"); return; }
@@ -959,14 +1039,24 @@ const BLOXIO_ICON = (() => {
     swap.classList.add("wallet-swap-open");
     swap.scrollIntoView({ behavior: "smooth", block: "center" });
 
-    const trigger = $("bxsFromTrigger");
-    if (trigger) trigger.dataset.walletSelectedAsset = asset.symbol;
+    const fromSym = normalizeSymbol(asset.symbol);
+    const toSym = fromSym === CONFIG.DEFAULT_SWAP_TARGET
+      ? (getCoin(CONFIG.DEFAULT_ASSET)?.symbol || "BX")
+      : CONFIG.DEFAULT_SWAP_TARGET;
 
-    // Notify swap.js if loaded
-    if (window.SWAP && typeof window.SWAP.setFromAsset === "function") {
-      try { window.SWAP.setFromAsset(asset.symbol); } catch {}
+    if (window.BloxioSwap && typeof window.BloxioSwap.setPair === "function") {
+      try {
+        window.BloxioSwap.setPair(fromSym, toSym);
+        window.BloxioSwap.refreshPrices?.();
+      } catch {}
+    } else {
+      const trigger = $("bxsFromTrigger");
+      if (trigger) trigger.dataset.walletSelectedAsset = fromSym;
     }
-    notify(`Swap interface opened for ${asset.symbol}`, "success");
+
+    setText("bxsFromBalance", formatAmount(getBalance(fromSym), 6));
+    setText("bxsToBalance", formatAmount(getBalance(toSym), 6));
+    notify(`Swap interface opened for ${fromSym}`, "success");
   }
 
   /* ======================================================================
@@ -1011,20 +1101,28 @@ const BLOXIO_ICON = (() => {
       const t = event.target;
       if (!exists(t)) return;
 
-      // Backdrop click → close panels
+      if (t.closest("#walletPrivacyToggle")) {
+        toggleBalancePrivacy();
+        return;
+      }
+
+      if (t.closest("#walletSyncBtn")) {
+        if (!requireAuth()) return;
+        syncWallet();
+        return;
+      }
+
       if (t.classList.contains("wallet-operation-layer")) {
         closeAllPanels();
         return;
       }
 
-      // Home swap
       if (t.closest("[data-wallet-home-swap]")) {
-        state.activeAsset = getCoin("BX") || getWalletCoins()[0] || null;
+        state.activeAsset = getCoin(CONFIG.DEFAULT_ASSET) || getWalletCoins()[0] || null;
         launchSwap();
         return;
       }
 
-      // Asset action (delegated on legacy rows)
       const assetAction = t.closest("[data-asset-action]");
       if (assetAction) {
         event.preventDefault();
@@ -1036,7 +1134,6 @@ const BLOXIO_ICON = (() => {
         const act = assetAction.dataset.assetAction;
         if (act === "swap") { launchSwap(); return; }
         if (!requireAuth()) return;
-        // map legacy actions to new panels
         const panelMap = {
           deposit:  "reservePanel",
           reserve:  "reservePanel",
@@ -1056,11 +1153,9 @@ const BLOXIO_ICON = (() => {
         return;
       }
 
-      // Asset card click
       const card = t.closest(".wallet-asset-card");
       if (card) { openAssetSheet(card.dataset.symbol, card); return; }
 
-      // Quick sheet actions
       if (t.closest("[data-wallet-close-sheet]")) { closeAssetSheet(); return; }
       if (t.closest("#walletQuickReserve")) {
         if (!requireAuth()) return;
@@ -1088,20 +1183,17 @@ const BLOXIO_ICON = (() => {
       }
       if (t.closest("#walletQuickSwap")) { launchSwap(); return; }
 
-      // Panel primary buttons
       if (t.closest("#generateReserveBtn")) { handleReserve(); return; }
       if (t.closest("#submitSendBtn"))      { handleSend();    return; }
       if (t.closest("#submitTransferBtn"))  { handleTransfer(); return; }
       if (t.closest("#copyReserveBtn"))     { copyReserveAddress(); return; }
 
-      // Open/close panel via [data-wallet-open] / [data-wallet-close]
       const openBtn = t.closest("[data-wallet-open]");
       if (openBtn) { if (!requireAuth()) return; openPanel(openBtn.dataset.walletOpen); return; }
 
       const closeBtn = t.closest("[data-wallet-close]");
       if (closeBtn) { closePanel(closeBtn.dataset.walletClose); return; }
 
-      // Click outside quick sheet → close
       const sheet = $("walletQuickSheet");
       if (sheet && !sheet.classList.contains("wallet-hidden") && !t.closest("#walletQuickSheet")) {
         closeAssetSheet();
@@ -1162,7 +1254,7 @@ const BLOXIO_ICON = (() => {
       }
 
       state.initialized = true;
-      console.info(CONFIG.LOG_PREFIX, "Wallet Engine V5.0 initialized");
+      console.info(CONFIG.LOG_PREFIX, "Wallet Engine V6.0 initialized");
     } catch (err) {
       console.error(CONFIG.LOG_PREFIX, "Initialization failed:", err);
       notify("Wallet initialization failed", "error");
@@ -1224,6 +1316,7 @@ const BLOXIO_ICON = (() => {
       transactions: [...state.transactions],
       activeGroup: state.activeGroup,
       activeAsset: state.activeAsset?.symbol || null,
+      hideBalances: state.hideBalances,
       authenticated: state.authenticated,
       initialized: state.initialized,
       coinsReady: state.coinsReady,
