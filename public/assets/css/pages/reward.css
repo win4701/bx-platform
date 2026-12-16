@@ -38,6 +38,87 @@ body[data-page="reward"] .reward-live-status {
   font-weight: 600;
 }
 
+/* --- Promotional Economic Banner --- */
+body[data-page="reward"] .reward-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 18px 24px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: 16px;
+  background: var(--bx-color-surface-raised);
+}
+
+body[data-page="reward"] .reward-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 680px;
+}
+
+body[data-page="reward"] .reward-banner-badge {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bx-color-accent-soft);
+  color: var(--bx-color-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+body[data-page="reward"] .reward-banner-copy strong {
+  font-size: 16px;
+  color: var(--bx-color-text);
+}
+
+body[data-page="reward"] .reward-banner-copy p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--bx-color-text-muted);
+}
+
+body[data-page="reward"] .reward-banner-coins {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* --- Coin Badge & Image --- */
+body[data-page="reward"] .reward-coin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--bx-color-text);
+}
+
+body[data-page="reward"] .reward-coin-img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+body[data-page="reward"] .reward-coin-badge i {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bx-color-accent-soft);
+  color: var(--bx-color-accent);
+  font-size: 11px;
+  font-style: normal;
+  flex-shrink: 0;
+}
+
 /* --- Hero Section --- */
 body[data-page="reward"] .reward-hero {
   position: relative;
@@ -163,7 +244,7 @@ body[data-page="reward"] .reward-stat:hover {
   border-color: var(--bx-color-accent);
 }
 
-body[data-page="reward"] .reward-stat span {
+body[data-page="reward"] .reward-stat > span {
   color: var(--bx-color-text-muted);
   font-size: 13px;
   font-weight: 500;
@@ -173,6 +254,59 @@ body[data-page="reward"] .reward-stat strong {
   color: var(--bx-color-text);
   font-size: 24px;
   font-weight: 700;
+}
+
+/* --- Missions Grid --- */
+body[data-page="reward"] .reward-missions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+body[data-page="reward"] .reward-mission-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: 12px;
+  background: var(--bx-color-surface-raised);
+}
+
+body[data-page="reward"] .reward-mission-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+body[data-page="reward"] .reward-mission-head strong {
+  font-size: 15px;
+  color: var(--bx-color-text);
+}
+
+body[data-page="reward"] .reward-mission-tag {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--bx-color-accent-soft);
+  color: var(--bx-color-accent);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+body[data-page="reward"] .reward-mission-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--bx-color-text-muted);
+}
+
+body[data-page="reward"] .reward-mission-payout {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--bx-color-accent);
 }
 
 /* --- Sections (Campaigns & Allocation) --- */
@@ -228,18 +362,6 @@ body[data-page="reward"] .reward-asset-label {
   font-size: 14px;
   font-weight: 700;
   color: var(--bx-color-text);
-}
-
-body[data-page="reward"] .reward-asset-label i {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--bx-color-accent-soft);
-  color: var(--bx-color-accent);
-  font-size: 11px;
-  font-style: normal;
 }
 
 body[data-page="reward"] .reward-asset strong {
@@ -345,7 +467,8 @@ body[data-page="reward"] .reward-note {
   body[data-page="reward"] .reward-stats {
     grid-template-columns: repeat(2, 1fr);
   }
-  body[data-page="reward"] .reward-allocation {
+  body[data-page="reward"] .reward-allocation,
+  body[data-page="reward"] .reward-missions-grid {
     grid-template-columns: 1fr;
   }
 }
