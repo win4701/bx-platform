@@ -159,40 +159,44 @@
       <section class="view active" id="casino">
         <div class="casino-shell">
 
-          <!-- 1. Header -->
-          <header class="casino-top">
+          <!-- 1. BC.Game Style Hero Header -->
+          <header class="casino-top bcg-hero">
             <div class="casino-brand">
               <div class="casino-brand-icon">
                 <img src="/assets/icons/casino.svg" alt="" aria-hidden="true" width="28" height="28">
               </div>
               <div>
+                <div class="bcg-pill-row">
+                  <span class="bcg-badge-live">● BC-STYLE ORIGINALS &amp; SLOTS</span>
+                  <span class="bcg-badge-fair">PROVABLY FAIR</span>
+                </div>
                 <h2>BLOXIO CASINO</h2>
-                <p>Provably Fair • BX • XBC • Enterprise Gaming</p>
+                <p>Instant Wagers • Multi-Asset Balances • Provably Fair Engine</p>
               </div>
             </div>
 
             <div class="casino-top-stats">
               <div class="casino-stat">
-                <span>Wallet</span>
+                <span>Active Wallet</span>
                 <strong id="casinoWalletText">0 BX</strong>
               </div>
               <div class="casino-stat">
-                <span>Players</span>
+                <span>Online Players</span>
                 <strong id="casinoOnlineText">0</strong>
               </div>
               <div class="casino-stat">
-                <span>Volume</span>
+                <span>Wager Volume</span>
                 <strong id="casinoVolumeText">0 BX</strong>
               </div>
               <div class="casino-stat">
-                <span>Games</span>
+                <span>Total Games</span>
                 <strong id="casinoGamesCount">0</strong>
               </div>
             </div>
           </header>
 
-          <!-- 2. Economy -->
-          <section class="casino-economy">
+          <!-- 2. Economy Balances -->
+          <section class="casino-economy" aria-label="Balances and bet limits">
             <div class="casino-economy-card">
               <span>BX Balance</span>
               <strong id="casinoBXBalance">0.0000</strong>
@@ -250,7 +254,103 @@
             </button>
           </section>
 
-          <!-- 4. Provably Fair Ledger -->
+          <!-- 4. Filter & Search Toolbar (BC.Game style) -->
+          <section class="bcg-lobby-toolbar" aria-label="Game categories and search">
+            <div class="casino-filter" role="tablist" aria-label="Game categories">
+              <button class="casino-filter-btn active" data-tab="all" role="tab" aria-selected="true">All Games</button>
+              <button class="casino-filter-btn" data-tab="originals" role="tab" aria-selected="false">BC Originals</button>
+              <button class="casino-filter-btn" data-tab="arcade" role="tab" aria-selected="false">Arcade</button>
+              <button class="casino-filter-btn" data-tab="slots" role="tab" aria-selected="false">Slots</button>
+              <button class="casino-filter-btn" data-tab="cards" role="tab" aria-selected="false">Table &amp; Cards</button>
+              <button class="casino-filter-btn" data-tab="roulette" role="tab" aria-selected="false">Roulette &amp; Wheel</button>
+            </div>
+
+            <div class="casino-search">
+              <input id="casinoSearch" type="search" placeholder="Search Crash, Mines, Plinko, Limbo, Slots..." aria-label="Search casino games">
+            </div>
+          </section>
+
+          <!-- 5. Category Stats -->
+          <section class="casino-category-stats" aria-label="Games by category">
+            <div><span>Originals</span><strong id="catOriginals">0</strong></div>
+            <div><span>Arcade</span><strong id="catArcade">0</strong></div>
+            <div><span>Cards</span><strong id="catCards">0</strong></div>
+            <div><span>Slots</span><strong id="catSlots">0</strong></div>
+            <div><span>Roulette</span><strong id="catRoulette">0</strong></div>
+          </section>
+
+          <!-- 6. Featured Games -->
+          <section class="casino-featured">
+            <div class="casino-section-head">
+              <h3>Hot &amp; Featured</h3>
+              <span>Instant Launch</span>
+            </div>
+            <div class="casino-featured-track" id="casinoFeaturedTrack"></div>
+          </section>
+
+          <!-- 7. Games Grid -->
+          <section class="bcg-games-section" aria-label="All casino games">
+            <div class="casino-section-head">
+              <h3>All Games</h3>
+              <span>Click any card to launch</span>
+            </div>
+            <div class="casino-games-grid" id="casinoGamesGrid"></div>
+          </section>
+
+          <!-- 8. Game View -->
+          <section id="casinoGameView" class="hidden">
+            <div id="casinoGameContainer"></div>
+          </section>
+
+          <!-- 9. Live Feed -->
+          <section class="casino-feed">
+            <span>LIVE WAGER FEED</span>
+            <div class="casino-ticker-track" id="casinoTickerTrack"></div>
+          </section>
+
+          <!-- 10. BC.Game Style Bet Activity Tabs -->
+          <section class="bcg-bet-activity" aria-label="Bet activity feed">
+            <div class="casino-section-head">
+              <h3>Bet Activity</h3>
+              <div class="bcg-activity-tabs" role="tablist">
+                <button type="button" class="bcg-activity-tab active" data-bet-tab="all" role="tab" aria-selected="true">All Bets</button>
+                <button type="button" class="bcg-activity-tab" data-bet-tab="mine" role="tab" aria-selected="false">My Bets</button>
+                <button type="button" class="bcg-activity-tab" data-bet-tab="high" role="tab" aria-selected="false">High Rollers</button>
+              </div>
+            </div>
+            <div id="casinoBetActivityRows" class="bcg-activity-rows">
+              <div class="casino-bet-empty">Live bet data will appear here when the casino feed is connected.</div>
+            </div>
+          </section>
+
+          <!-- 11. Jackpots -->
+          <section class="casino-jackpots">
+            <div class="casino-section-head">
+              <h3>Progressive Jackpots</h3>
+              <span>Live Pool</span>
+            </div>
+            <div class="casino-jackpot-grid">
+              <div class="casino-jackpot-card">
+                <span>Crash</span>
+                <strong id="jackpotCrash">0 BX</strong>
+                <small id="crashMultiplier">1.00x</small>
+              </div>
+              <div class="casino-jackpot-card">
+                <span>Mines</span>
+                <strong id="jackpotMines">0 BX</strong>
+              </div>
+              <div class="casino-jackpot-card">
+                <span>Plinko</span>
+                <strong id="jackpotPlinko">0 BX</strong>
+              </div>
+              <div class="casino-jackpot-card">
+                <span>Wheel</span>
+                <strong id="jackpotWheel">0 BX</strong>
+              </div>
+            </div>
+          </section>
+
+          <!-- 12. Provably Fair Ledger -->
           <section class="casino-ledger">
             <div class="ledger-head">
               <h3>Provably Fair Ledger</h3>
@@ -276,74 +376,7 @@
             </div>
           </section>
 
-          <!-- 5. Live Feed -->
-          <section class="casino-feed">
-            <span>LIVE FEED</span>
-            <div class="casino-ticker-track" id="casinoTickerTrack"></div>
-          </section>
-
-          <!-- 6. Jackpots -->
-          <section class="casino-jackpots">
-            <div class="casino-section-head">
-              <h3>Progressive Jackpots</h3>
-            </div>
-            <div class="casino-jackpot-grid">
-              <div class="casino-jackpot-card">
-                <span>Crash</span>
-                <strong id="jackpotCrash">0 BX</strong>
-                <small id="crashMultiplier">1.00x</small>
-              </div>
-              <div class="casino-jackpot-card">
-                <span>Mines</span>
-                <strong id="jackpotMines">0 BX</strong>
-              </div>
-              <div class="casino-jackpot-card">
-                <span>Plinko</span>
-                <strong id="jackpotPlinko">0 BX</strong>
-              </div>
-              <div class="casino-jackpot-card">
-                <span>Wheel</span>
-                <strong id="jackpotWheel">0 BX</strong>
-              </div>
-            </div>
-          </section>
-
-          <!-- 7. Featured Games -->
-          <section class="casino-featured">
-            <div class="casino-section-head">
-              <h3>Featured Games</h3>
-            </div>
-            <div class="casino-featured-track" id="casinoFeaturedTrack"></div>
-          </section>
-
-          <!-- 8. Search -->
-          <section class="casino-search">
-            <input id="casinoSearch" type="search" placeholder="Search Games">
-          </section>
-
-          <!-- 9. Category Stats -->
-          <section class="casino-category-stats">
-            <div><span>Originals</span><strong id="catOriginals">0</strong></div>
-            <div><span>Arcade</span><strong id="catArcade">0</strong></div>
-            <div><span>Cards</span><strong id="catCards">0</strong></div>
-            <div><span>Slots</span><strong id="catSlots">0</strong></div>
-            <div><span>Roulette</span><strong id="catRoulette">0</strong></div>
-          </section>
-
-          <!-- 10. Filter Buttons -->
-          <div class="casino-filter">
-            <button class="casino-filter-btn active" data-tab="all">All</button>
-            <button class="casino-filter-btn" data-tab="originals">Originals</button>
-            <button class="casino-filter-btn" data-tab="arcade">Arcade</button>
-            <button class="casino-filter-btn" data-tab="slots">Slots</button>
-            <button class="casino-filter-btn" data-tab="cards">Cards</button>
-            <button class="casino-filter-btn" data-tab="roulette">Roulette</button>
-          </div>
-
-          <!-- 11. Games Grid -->
-          <div class="casino-games-grid" id="casinoGamesGrid"></div>
-
-          <!-- 12. Tournaments -->
+          <!-- 13. Tournaments -->
           <section class="casino-tournaments">
             <div class="casino-section-head">
               <h3>Tournaments</h3>
@@ -353,7 +386,7 @@
             <div id="casinoTournamentList"></div>
           </section>
 
-          <!-- 13. Live Winners -->
+          <!-- 14. Live Winners -->
           <section class="casino-live-winners">
             <div class="casino-section-head">
               <h3>Live Winners</h3>
@@ -362,19 +395,19 @@
             <div id="casinoLiveWinners"></div>
           </section>
 
-          <!-- 14. Rain & Tips -->
+          <!-- 15. Rain & Tips -->
           <section class="casino-rain">
             <div class="casino-section-head">
               <h3>Rain &amp; Tips</h3>
             </div>
             <div class="casino-rain-grid">
-              <button id="joinRainBtn">Join Rain</button>
-              <button id="claimRainBtn">Claim Rain</button>
-              <button id="sendTipBtn">Send Tip</button>
+              <button id="joinRainBtn" type="button">Join Rain</button>
+              <button id="claimRainBtn" type="button">Claim Rain</button>
+              <button id="sendTipBtn" type="button">Send Tip</button>
             </div>
           </section>
 
-          <!-- 15. Leaderboard -->
+          <!-- 16. Leaderboard -->
           <section class="casino-leaderboard">
             <div class="casino-section-head">
               <h3>Leaderboard</h3>
@@ -384,18 +417,13 @@
             <div id="casinoLeaderboard"></div>
           </section>
 
-          <!-- 16. Big Wins -->
+          <!-- 17. Big Wins -->
           <section class="casino-bigwins">
             <div class="casino-section-head">
               <h3>Big Wins</h3>
             </div>
             <div id="casinoBigWinStats"></div>
             <div id="bigWinsTrack"></div>
-          </section>
-
-          <!-- 17. Game View -->
-          <section id="casinoGameView" class="hidden">
-            <div id="casinoGameContainer"></div>
           </section>
 
         </div>
