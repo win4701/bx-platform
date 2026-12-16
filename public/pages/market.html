@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1210">
+  <meta name="theme-color" content="#061A17">
   <meta name="description" content="Wallet • Market • Mining • Casino • Airdrop • Mint">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Bloxio">
-  <title>BLOXIO | Market</title>
+  <title>BLOXIO | Markets</title>
 
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/images/branding/logo.svg">
@@ -21,11 +21,10 @@
   <link rel="stylesheet" href="/assets/css/core/responsive.css">
 
   <!-- Page Specific Styles -->
-  <link rel="stylesheet" href="/assets/css/pages/trade.css">
   <link rel="stylesheet" href="/assets/css/pages/market.css">
 </head>
 
-<body data-motion="on" data-page="market" data-feed-mode="real" data-sound="on" data-theme="dark" data-ui="enterprise">
+<body data-motion="on" data-page="market" data-sound="on" data-theme="dark" data-ui="enterprise">
   <div class="bg-layer" aria-hidden="true"></div>
   <div class="grid-overlay" aria-hidden="true"></div>
   <div class="ambient-glow" aria-hidden="true"></div>
@@ -38,7 +37,7 @@
           <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
           <img class="brand-text-img" src="/assets/images/branding/bloxio.svg" alt="BLOXIO">
         </a>
-        <div class="system-status" id="systemStatus" data-feed-mode="real">
+        <div class="system-status" id="systemStatus">
           <span class="status-dot" aria-hidden="true"></span>
           <div class="status-meta">
             <strong>SYSTEM ONLINE</strong>
@@ -137,7 +136,7 @@
       <a href="/index.html" data-view="wallet">
         <img class="sidebar-icon sidebar-glyph" src="/assets/icons/home.svg" alt="" aria-hidden="true"> Wallet
       </a>
-      <a href="/pages/market.html" data-view="market">
+      <a href="/pages/market.html" data-view="market" class="active">
         <img class="sidebar-icon sidebar-glyph" src="/assets/icons/market.svg" alt="" aria-hidden="true"> Market
       </a>
       <a href="/pages/casino.html" data-view="casino">
@@ -156,67 +155,109 @@
       <section class="view active" id="market">
         <div class="market-shell">
 
-          <!-- 1. Market Header -->
-          <div class="market-header">
-            <div class="market-header-left">
-              <span class="market-kicker">BLOXIO EXCHANGE</span>
-              <h2>Global Markets</h2>
-            </div>
-            <div class="market-header-right">
-              <div class="market-live-indicator" data-feed-mode="real">
-                <span class="market-live-dot" aria-hidden="true"></span>
-                <span>REAL LIVE</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 2. Market Overview (Index) -->
-          <section class="bx-market-overview" aria-label="BLOXIO market overview">
+          <!-- 1. Bitget Top Market Navigation & Live Ticker Strip -->
+          <section class="bx-market-overview" aria-label="BLOXIO markets overview">
             <div class="bx-market-overview-head">
-              <div>
-                <span class="bx-market-eyebrow">BLOXIO EXCHANGE</span>
-                <h3>Global Market Overview</h3>
-                <p>Real market watchlist · Spot markets</p>
+              <div class="bx-market-title-group">
+                <span class="bx-market-eyebrow">MARKETS</span>
+                <h2>Markets Overview</h2>
               </div>
 
-              <span class="bx-market-feed-state" id="bxMarketOverviewFeedLabel" data-feed-mode="real">
-                <i aria-hidden="true"></i>
-                <span class="bx-feed-label-text">Waiting for real market feed</span>
-              </span>
+              <div class="bx-market-head-actions">
+                <a href="/pages/trade.html" class="bx-goto-terminal-btn">
+                  <span>Open Pro Terminal</span>
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17L17 7M7 7h10v10"/></svg>
+                </a>
+                <span class="bx-market-feed-state" id="bxMarketOverviewFeedLabel">
+                  <i aria-hidden="true"></i>
+                  <span class="bx-feed-label-text">Connecting...</span>
+                </span>
+              </div>
             </div>
 
+            <!-- Bitget Highlight Ticker Strip (Hot / Top Coins) -->
             <div class="bx-market-index-grid">
-              <article class="bx-index-card">
-                <span>BX / USDT</span>
+              <article class="bx-index-card" data-jump-pair="BX_USDT" role="button" tabindex="0">
+                <div class="bx-index-top">
+                  <div class="bx-index-coin">
+                    <img src="/assets/images/coins/bx.png" alt="BX" onerror="this.hidden=true">
+                    <span>BX/USDT</span>
+                  </div>
+                  <em class="bx-index-change" id="bxIndexBXChange">0.00%</em>
+                </div>
                 <strong id="bxIndexBX">—</strong>
-                <small>Platform asset</small>
+                <small>Bloxio Core</small>
               </article>
-              <article class="bx-index-card">
-                <span>EUBX / USDT</span>
+
+              <article class="bx-index-card" data-jump-pair="EUBX_USDT" role="button" tabindex="0">
+                <div class="bx-index-top">
+                  <div class="bx-index-coin">
+                    <img src="/assets/images/coins/eubx.png" alt="EUBX" onerror="this.hidden=true">
+                    <span>EUBX/USDT</span>
+                  </div>
+                  <em class="bx-index-change" id="bxIndexEUBXChange">0.00%</em>
+                </div>
                 <strong id="bxIndexEUBX">—</strong>
-                <small>Platform quote asset</small>
+                <small>Bloxio Euro</small>
               </article>
-              <article class="bx-index-card">
-                <span>BTC / USDT</span>
+
+              <article class="bx-index-card" data-jump-pair="BTC_USDT" role="button" tabindex="0">
+                <div class="bx-index-top">
+                  <div class="bx-index-coin">
+                    <img src="/assets/images/coins/btc.png" alt="BTC" onerror="this.hidden=true">
+                    <span>BTC/USDT</span>
+                  </div>
+                  <em class="bx-index-change" id="bxIndexBTCChange">0.00%</em>
+                </div>
                 <strong id="bxIndexBTC">—</strong>
                 <small>Bitcoin</small>
               </article>
-              <article class="bx-index-card">
-                <span>ETH / USDT</span>
+
+              <article class="bx-index-card" data-jump-pair="ETH_USDT" role="button" tabindex="0">
+                <div class="bx-index-top">
+                  <div class="bx-index-coin">
+                    <img src="/assets/images/coins/eth.png" alt="ETH" onerror="this.hidden=true">
+                    <span>ETH/USDT</span>
+                  </div>
+                  <em class="bx-index-change" id="bxIndexETHChange">0.00%</em>
+                </div>
                 <strong id="bxIndexETH">—</strong>
                 <small>Ethereum</small>
               </article>
-              <article class="bx-index-card">
-                <span>SOL / USDT</span>
+
+              <article class="bx-index-card" data-jump-pair="SOL_USDT" role="button" tabindex="0">
+                <div class="bx-index-top">
+                  <div class="bx-index-coin">
+                    <img src="/assets/images/coins/sol.png" alt="SOL" onerror="this.hidden=true">
+                    <span>SOL/USDT</span>
+                  </div>
+                  <em class="bx-index-change" id="bxIndexSOLChange">0.00%</em>
+                </div>
                 <strong id="bxIndexSOL">—</strong>
                 <small>Solana</small>
               </article>
             </div>
           </section>
 
-          <!-- 3. Asset Directory (Market Pairs) -->
+          <!-- 2. Bitget Market Directory & Screener Table -->
           <section class="market-assets-selector bx-market-directory" aria-label="Market directory">
+            <!-- Primary Product Tabs (Spot / Futures) + Search -->
             <div class="bx-market-topline">
+              <div class="bx-market-modes" role="tablist" aria-label="Trading market type">
+                <button class="active" type="button" data-bx-market-mode="spot" aria-pressed="true">Spot Markets</button>
+                <button type="button" data-bx-market-mode="futures" aria-pressed="false">Futures Markets</button>
+              </div>
+
+              <label class="bx-market-search-wrap">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input class="market-search" id="marketSearch" type="search"
+                       placeholder="Search coin name or pair..." autocomplete="off"
+                       aria-label="Search markets">
+              </label>
+            </div>
+
+            <!-- Secondary Category Pills & Quote Currency Filter -->
+            <div class="bx-market-modebar">
               <div class="bx-market-product-tabs" role="tablist" aria-label="Asset classes">
                 <button class="active" type="button" data-market-category="crypto" role="tab" aria-selected="true">Crypto</button>
                 <button type="button" data-market-category="fan-tokens" role="tab" aria-selected="false">Fan Tokens</button>
@@ -224,229 +265,143 @@
                 <button type="button" data-market-category="commodities" role="tab" aria-selected="false">Commodities</button>
               </div>
 
-              <label class="bx-market-search-wrap">
-                <span aria-hidden="true">⌕</span>
-                <input class="market-search" id="marketSearch" type="search"
-                       placeholder="Search markets" autocomplete="off"
-                       aria-label="Search markets">
-              </label>
-            </div>
-
-            <div class="bx-market-modebar">
-              <div class="bx-market-modes" role="tablist" aria-label="Trading market type">
-                <button class="active" type="button" data-bx-market-mode="spot" aria-pressed="true">Spot</button>
-                <button type="button" data-bx-market-mode="futures" aria-pressed="false">Futures</button>
-              </div>
-
-              <div class="bx-market-quote">
-                <span>Quote currency</span>
-                <div class="custom-select custom-select-sm" id="bxMarketQuoteWrapper">
-                  <button class="custom-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
-                    <span class="custom-select-value">All</span>
-                  </button>
-                  <div class="custom-select-menu" role="listbox">
-                    <div class="custom-select-option" data-value="ALL" role="option" aria-selected="true">All</div>
-                    <div class="custom-select-option" data-value="BX" role="option">BX</div>
-                    <div class="custom-select-option" data-value="EUBX" role="option">EUBX</div>
-                    <div class="custom-select-option" data-value="USDT" role="option">USDT</div>
-                    <div class="custom-select-option" data-value="USDC" role="option">USDC</div>
-                    <div class="custom-select-option" data-value="SOL" role="option">SOL</div>
+              <div class="bx-market-filter-right">
+                <div class="bx-market-quote">
+                  <span>Quote</span>
+                  <div class="custom-select custom-select-sm" id="bxMarketQuoteWrapper">
+                    <button class="custom-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+                      <span class="custom-select-value">All</span>
+                    </button>
+                    <div class="custom-select-menu" role="listbox">
+                      <div class="custom-select-option" data-value="ALL" role="option" aria-selected="true">All</div>
+                      <div class="custom-select-option" data-value="USDT" role="option">USDT</div>
+                      <div class="custom-select-option" data-value="BX" role="option">BX</div>
+                      <div class="custom-select-option" data-value="EUBX" role="option">EUBX</div>
+                      <div class="custom-select-option" data-value="USDC" role="option">USDC</div>
+                      <div class="custom-select-option" data-value="SOL" role="option">SOL</div>
+                    </div>
+                    <input type="hidden" id="bxMarketQuote" value="ALL">
                   </div>
-                  <input type="hidden" id="bxMarketQuote" value="ALL">
                 </div>
+                <span class="bx-market-count-badge" id="marketPairsCount">0 pairs</span>
               </div>
-
-              <span class="bx-market-mode-note" id="bxMarketModeNote">Spot markets</span>
             </div>
 
+            <!-- Bitget Table Column Headers -->
             <div class="bx-market-list-head">
-              <span>Pair</span>
-              <span>Last Price</span>
-              <span>24h Change</span>
-              <span>Volume</span>
+              <button type="button" class="bx-sort-btn" data-sort-col="pair">Trading Pair</button>
+              <button type="button" class="bx-sort-btn align-end" data-sort-col="price">Last Price</button>
+              <button type="button" class="bx-sort-btn align-end" data-sort-col="change">24h Change</button>
+              <span class="bx-col-highlow align-end">24h High / Low</span>
+              <button type="button" class="bx-sort-btn align-end" data-sort-col="volume">24h Volume</button>
+              <span class="bx-col-action align-end">Action</span>
             </div>
 
+            <!-- Pairs List -->
             <div class="market-assets-scroll bx-market-pair-list"
                  id="marketPairAssets" role="list"
-                 aria-label="Available trading pairs"
-                 aria-busy="true">
-              <p class="bx-market-empty">Loading real markets…</p>
+                 aria-label="Available trading pairs">
+              <p class="bx-market-empty">Loading markets…</p>
             </div>
 
             <div class="bx-market-empty" id="bxMarketEmpty" hidden>
               No markets match this filter.
             </div>
 
-            <p class="bx-market-footnote" id="bxMarketFeedLabel" role="status" data-feed-mode="real">
-              Real market prices and order book data appear when the live feed is connected.
-            </p>
-
             <div class="bx-market-list-meta">
-              <strong id="marketPairsTitle">Markets</strong>
-              <span id="marketPairsCount">0 pairs</span>
-              <p id="marketCategoryDescription">Browse crypto, Fan Tokens, Companies, and commodities</p>
+              <p class="bx-market-footnote" id="bxMarketFeedLabel" role="status">
+                Live market data feed active. Click any pair to inspect live chart &amp; depth below or launch Pro Trade.
+              </p>
+              <strong id="marketPairsTitle" hidden>Markets</strong>
+              <p id="marketCategoryDescription" hidden>Browse crypto, Fan Tokens, Companies, and commodities</p>
             </div>
           </section>
 
-          <!-- 4. Stats Bar -->
-          <div class="market-stats-bar">
-            <div class="market-stat"><span>PAIR</span><strong id="marketPair">BX/USDT</strong></div>
-            <div class="market-stat"><span>PRICE</span><strong id="marketPrice">—</strong></div>
-            <div class="market-stat"><span>CHANGE</span><strong id="marketChange">0.00%</strong></div>
-            <div class="market-stat"><span>VOLUME</span><strong id="marketVolume">$0</strong></div>
-            <div class="market-stat"><span>SPREAD</span><strong id="spread">0.00%</strong></div>
-          </div>
-
-          <!-- 5. Chart -->
-          <div class="market-chart-shell">
-            <div class="market-chart-toolbar" role="group" aria-label="Chart timeframe">
-              <button class="chart-time active" type="button" data-tf="1m">1m</button>
-              <button class="chart-time" type="button" data-tf="5m">5m</button>
-              <button class="chart-time" type="button" data-tf="15m">15m</button>
-              <button class="chart-time" type="button" data-tf="1h">1H</button>
-              <button class="chart-time" type="button" data-tf="4h">4H</button>
-              <button class="chart-time" type="button" data-tf="1d">1D</button>
-              <button class="chart-time" type="button" data-tf="1w">1W</button>
-              <button class="chart-time" type="button" data-tf="1M">1M</button>
+          <!-- 3. Selected Pair Live Chart & Depth Preview (Bitget Quick Terminal) -->
+          <section class="bx-market-preview-terminal" aria-label="Selected pair live preview">
+            <div class="market-stats-bar">
+              <div class="market-stat market-stat-pair">
+                <img id="tradeBaseIcon" src="/assets/images/coins/bx.png" alt="" aria-hidden="true">
+                <div>
+                  <strong id="marketPair">BX/USDT</strong>
+                  <span id="tradeContractLabel">Spot</span>
+                </div>
+              </div>
+              <div class="market-stat"><span>LAST PRICE</span><strong id="marketPrice">—</strong></div>
+              <div class="market-stat"><span>24H CHANGE</span><strong id="marketChange">0.00%</strong></div>
+              <div class="market-stat"><span>24H VOLUME</span><strong id="marketVolume">$0</strong></div>
+              <div class="market-stat"><span>SPREAD</span><strong id="spread">0.00%</strong></div>
+              <div class="market-stat market-stat-cta">
+                <a href="/pages/trade.html" id="previewTradeLink" class="bx-trade-now-btn">Trade Now</a>
+              </div>
             </div>
 
-            <div id="marketChart" role="img" aria-label="Real price chart"></div>
-            <div id="marketTooltip" role="tooltip" hidden></div>
-          </div>
-
-          <!-- 6. Mobile Tabs -->
-          <div class="market-mobile-tabs">
-            <button class="market-mobile-tab active" data-tab="trade" type="button">TRADE</button>
-            <button class="market-mobile-tab" data-tab="book" type="button">BOOK</button>
-            <button class="market-mobile-tab" data-tab="history" type="button">HISTORY</button>
-            <button class="market-mobile-tab" data-tab="intel" type="button">INTEL</button>
-          </div>
-
-          <!-- 7. Trade Grid (Order Entry + Book) -->
-          <div class="market-grid">
-            <div class="market-trade-column">
-              <section class="market-card" id="tradeBox">
-                <div class="trade-head">
-                  <h3 id="tradeTitle">BX Trading</h3>
+            <!-- Chart + Orderbook Split -->
+            <div class="market-grid">
+              <div class="market-chart-shell">
+                <div class="market-chart-toolbar" role="group" aria-label="Chart timeframe">
+                  <button class="chart-time active" type="button" data-tf="1m">1m</button>
+                  <button class="chart-time" type="button" data-tf="5m">5m</button>
+                  <button class="chart-time" type="button" data-tf="15m">15m</button>
+                  <button class="chart-time" type="button" data-tf="1h">1H</button>
+                  <button class="chart-time" type="button" data-tf="4h">4H</button>
+                  <button class="chart-time" type="button" data-tf="1d">1D</button>
+                  <button class="chart-time" type="button" data-tf="1w">1W</button>
+                  <button class="chart-time" type="button" data-tf="1M">1M</button>
                 </div>
 
-                <div class="trade-tabs">
-                  <button class="trade-tab active" id="buyTab" type="button">BUY</button>
-                  <button class="trade-tab" id="sellTab" type="button">SELL</button>
-                </div>
+                <div id="marketChart" role="img" aria-label="Price chart"></div>
+                <div id="marketTooltip" role="tooltip" hidden></div>
+              </div>
 
-                <div class="bx-trade-options">
-                  <div class="trade-order-type">
-                    <span>Order type</span>
-                    <div class="custom-select" id="bxOrderTypeWrapper">
-                      <button class="custom-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
-                        <span class="custom-select-value">Limit</span>
-                      </button>
-                      <div class="custom-select-menu" role="listbox">
-                        <div class="custom-select-option" data-value="limit" role="option" aria-selected="true">Limit</div>
-                        <div class="custom-select-option" data-value="market" role="option">Market</div>
-                      </div>
-                      <input type="hidden" id="bxOrderType" value="limit">
+              <div class="market-book-column">
+                <section class="market-card">
+                  <div class="trade-head">
+                    <h3>Order Book</h3>
+                    <span class="bx-panel-live">Live Depth</span>
+                  </div>
+                  <div id="orderBookGrid">
+                    <p class="market-empty">Loading order book…</p>
+                  </div>
+                  <!-- Bitget Sentiment Bar -->
+                  <div class="trade-ratio-bar">
+                    <span class="trade-ratio-buy" id="ratioBuy">B 50%</span>
+                    <div class="trade-ratio-track">
+                      <div class="trade-ratio-fill-buy" style="width: 50%"></div>
+                      <div class="trade-ratio-fill-sell" style="width: 50%"></div>
                     </div>
+                    <span class="trade-ratio-sell" id="ratioSell">50% S</span>
                   </div>
-
-                  <div class="trade-order-type">
-                    <span>Time in force</span>
-                    <div class="custom-select" id="bxTimeInForceWrapper">
-                      <button class="custom-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
-                        <span class="custom-select-value">GTC</span>
-                      </button>
-                      <div class="custom-select-menu" role="listbox">
-                        <div class="custom-select-option" data-value="GTC" role="option" aria-selected="true">GTC</div>
-                        <div class="custom-select-option" data-value="IOC" role="option">IOC</div>
-                        <div class="custom-select-option" data-value="FOK" role="option">FOK</div>
-                      </div>
-                      <input type="hidden" id="bxTimeInForce" value="GTC">
-                    </div>
-                  </div>
-                </div>
-
-                <div class="trade-form bx-trade-form">
-                  <label class="bx-trade-field" for="orderPrice">
-                    <span>Price <small id="bxQuoteSymbol">USDT</small></span>
-                    <input class="market-input" id="orderPrice" type="number"
-                           min="0" step="any" inputmode="decimal"
-                           placeholder="Limit price">
-                  </label>
-
-                  <label class="bx-trade-field" for="orderAmount">
-                    <span>Amount <small id="bxBaseSymbol">BX</small></span>
-                    <input class="market-input" id="orderAmount" type="number"
-                           min="0" step="any" inputmode="decimal"
-                           placeholder="Amount">
-                  </label>
-
-                  <div class="bx-trade-percent">
-                    <input id="bxTradePercent" type="range" min="0" max="100" step="25" value="0"
-                           aria-label="Order size percentage">
-                    <div>
-                      <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
-                    </div>
-                    <output id="tradePercentOutput" for="bxTradePercent">0%</output>
-                  </div>
-
-                  <label class="bx-trade-field" for="orderTotal">
-                    <span>Estimated total <small id="bxTotalSymbol">USDT</small></span>
-                    <input class="market-input" id="orderTotal" type="number"
-                           placeholder="Total" readonly>
-                  </label>
-
-                  <div class="bx-trade-meta">
-                    <span>Available balance</span>
-                    <strong id="bxTradeAvailable">Sign in to view</strong>
-                  </div>
-
-                  <button class="btn primary" id="actionBtn" type="button"
-                          aria-describedby="marketStatus">PLACE BUY ORDER</button>
-
-                  <p class="bx-trade-note">
-                    Real market trading · Orders require account authentication and server validation.
-                  </p>
-
-                  <p id="marketStatus" role="status" aria-live="polite"></p>
-                </div>
-              </section>
-            </div>
-
-            <div class="market-book-column">
-              <section class="market-card">
-                <div class="trade-head">
-                  <h3>Order Book</h3>
-                </div>
-                <div id="orderBookGrid" aria-busy="true">
-                  <p class="market-empty">Loading real order book…</p>
-                </div>
-              </section>
-            </div>
-          </div>
-
-          <!-- 8. Trade History -->
-          <section class="market-history-section market-card">
-            <div class="trade-head">
-              <h3>Trade History</h3>
-            </div>
-            <div id="tradeHistoryGrid" aria-busy="true">
-              <p class="trade-empty">Loading real trades…</p>
+                </section>
+              </div>
             </div>
           </section>
 
-          <!-- 9. Market Intel -->
-          <section class="market-intel-section market-card">
-            <div class="trade-head">
-              <h3>Market Intel</h3>
-            </div>
-            <div class="market-intel-grid">
-              <div class="market-intel-item"><span>Trend</span><strong id="marketTrend">Bullish</strong></div>
-              <div class="market-intel-item"><span>Sentiment</span><strong id="marketSentiment">Positive</strong></div>
-              <div class="market-intel-item"><span>Volatility</span><strong id="marketVolatility">Medium</strong></div>
-              <div class="market-intel-item"><span>Liquidity</span><strong id="marketLiquidity">Strong</strong></div>
-            </div>
-          </section>
+          <!-- 4. Recent Market Trades & Intel -->
+          <div class="bx-market-bottom-grid">
+            <section class="market-history-section market-card">
+              <div class="trade-head">
+                <h3>Recent Market Trades</h3>
+                <span id="marketConnectionStatus">Connecting...</span>
+              </div>
+              <div id="tradeHistoryGrid">
+                <p class="trade-empty">Loading trades…</p>
+              </div>
+            </section>
+
+            <section class="market-intel-section market-card">
+              <div class="trade-head">
+                <h3>Market Sentiment &amp; Intel</h3>
+              </div>
+              <div class="market-intel-grid">
+                <div class="market-intel-item"><span>Trend</span><strong id="marketTrend">Neutral</strong></div>
+                <div class="market-intel-item"><span>Sentiment</span><strong id="marketSentiment">Stable</strong></div>
+                <div class="market-intel-item"><span>Volatility</span><strong id="marketVolatility">Low</strong></div>
+                <div class="market-intel-item"><span>Liquidity</span><strong id="marketLiquidity">Available</strong></div>
+              </div>
+              <p id="marketStatus" role="status" aria-live="polite" hidden></p>
+            </section>
+          </div>
 
         </div>
       </section>
@@ -455,7 +410,7 @@
     <!-- Mobile Nav -->
     <nav class="mobile-nav" aria-label="Primary navigation">
       <a class="nav-btn" href="/index.html" data-view="wallet"><img class="sidebar-glyph" src="/assets/icons/home.svg" alt=""><span>Wallet</span></a>
-      <a class="nav-btn" href="/pages/market.html" data-view="market"><img class="sidebar-glyph" src="/assets/icons/market.svg" alt=""><span>Market</span></a>
+      <a class="nav-btn active" href="/pages/market.html" data-view="market"><img class="sidebar-glyph" src="/assets/icons/market.svg" alt=""><span>Market</span></a>
       <a class="nav-btn" href="/pages/casino.html" data-view="casino"><img class="sidebar-glyph" src="/assets/icons/casino.svg" alt=""><span>Casino</span></a>
       <a class="nav-btn" href="/pages/mining.html" data-view="mining"><img class="sidebar-glyph" src="/assets/icons/mining.svg" alt=""><span>Mining</span></a>
       <a class="nav-btn" href="/pages/mint.html" data-view="mint"><img class="sidebar-glyph" src="/assets/icons/mint.svg" alt=""><span>Mint</span></a>
@@ -471,11 +426,6 @@
       <p>© 2026 BLOXIO</p>
     </footer>
   </div>
-
-  <!-- Audio Elements -->
-  <audio id="snd-click" src="/assets/sounds/click.mp3" preload="auto" hidden></audio>
-  <audio id="snd-success" src="/assets/sounds/success.mp3" preload="auto" hidden></audio>
-  <audio id="snd-notification" src="/assets/sounds/notification.mp3" preload="auto" hidden></audio>
 
   <!-- Scripts -->
   <script src="/vendor/chart.bloxio.js"></script>
