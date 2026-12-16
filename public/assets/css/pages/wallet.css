@@ -1083,3 +1083,84 @@ body[data-page="wallet"] #wallet-address-box.wallet-hidden {
 body[data-page="wallet"] .wallet-quick-sheet.wallet-hidden {
     display: none !important;
 }
+/* =========================================
+   10. BINANCE-STYLE CONTROLS & STATUS (Preserved Palette)
+   ========================================= */
+body[data-page="wallet"] .wallet-balance-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+body[data-page="wallet"] .wallet-mini-btn {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--bx-color-text-muted);
+    font-size: .72rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color .18s ease, color .18s ease;
+}
+
+body[data-page="wallet"] .wallet-mini-btn:hover,
+body[data-page="wallet"] .wallet-mini-btn[aria-pressed="true"] {
+    border-color: var(--bx-color-accent);
+    color: var(--bx-color-accent);
+}
+
+body[data-page="wallet"] .wallet-balance-period strong {
+    color: var(--bx-color-text);
+    font-weight: 700;
+}
+
+body[data-page="wallet"] .wallet-assets-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+body[data-page="wallet"] .wallet-assets-count-pill {
+    font-size: .75rem;
+    color: var(--bx-color-text-muted);
+}
+
+body[data-page="wallet"] .wallet-assets-count-pill strong {
+    color: var(--bx-color-accent);
+}
+
+body[data-page="wallet"] .wallet-transaction {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.02);
+    margin-bottom: 8px;
+}
+
+body[data-page="wallet"] .wallet-transaction:last-child {
+    margin-bottom: 0;
+}
+
+body[data-page="wallet"] .wallet-transaction strong {
+    font-size: .86rem;
+    color: var(--bx-color-text);
+}
+
+body[data-page="wallet"] .wallet-transaction span {
+    font-size: .8rem;
+    color: var(--bx-color-text-muted);
+    font-family: var(--font-mono);
+}
+
+body[data-page="wallet"] .wallet-empty-state {
+    padding: 18px;
+    text-align: center;
+    font-size: .85rem;
+    color: var(--bx-color-text-muted);
+}
