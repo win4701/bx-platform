@@ -8,13 +8,13 @@
   <meta name="description" content="Manage your BLOXIO rewards and reward history.">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/images/branding/logo.svg">
-  
+
   <!-- Core Styles -->
   <link rel="stylesheet" href="/assets/css/core/variables.css">
   <link rel="stylesheet" href="/assets/css/core/base.css">
   <link rel="stylesheet" href="/assets/css/core/components.css">
   <link rel="stylesheet" href="/assets/css/core/responsive.css">
-  
+
   <!-- Page Specific Styles -->
   <link rel="stylesheet" href="/assets/css/pages/reward.css">
 </head>
@@ -138,12 +138,13 @@
     <!-- Main Content -->
     <main class="app-container" id="app">
       <section class="reward-page">
-        
+
         <div class="reward-heading">
           <div>
             <h1>Rewards Center</h1>
-            <p>Explore and manage your BLOXIO rewards.</p>
+            <p>Weekly &amp; cycle rewards across EUBX, STR, and XBC.</p>
           </div>
+          <span class="reward-live-status" id="rewardLiveStatus" role="status" aria-live="polite">Ready to claim eligible cycle rewards.</span>
         </div>
 
         <!-- Hero Section -->
@@ -151,9 +152,8 @@
           <div class="reward-hero-copy">
             <div class="reward-kicker">BLOXIO REWARD PROGRAM</div>
             <h2>Make every move count.</h2>
-            <p>Explore weekly rewards, follow your progress and take part in BLOXIO campaigns built around eligible platform activity.</p>
-            <div class="reward-actions" style="margin-top: 24px;">
-              <!-- الأزرار التي يبحث عنها rewards.js -->
+            <p>Earn and claim cycle rewards across EUBX, STR, and XBC through consistent activity, weekly challenges, and completed missions.</p>
+            <div class="reward-actions">
               <button class="reward-btn primary" id="rewardClaimDaily" type="button">Claim Daily</button>
               <button class="reward-btn secondary" id="rewardClaimWeekly" type="button">Claim Weekly</button>
               <button class="reward-btn secondary" id="rewardClaimMonthly" type="button">Claim Monthly</button>
@@ -171,16 +171,16 @@
             <strong id="rewardStreak">0</strong>
           </div>
           <div class="reward-stat">
-            <span>Total BX Earned</span>
-            <strong id="rewardBX">0.00</strong>
+            <span>Total EUBX Earned</span>
+            <strong id="rewardEUBX">0.00</strong>
+          </div>
+          <div class="reward-stat">
+            <span>Total STR Earned</span>
+            <strong id="rewardSTR">0.00</strong>
           </div>
           <div class="reward-stat">
             <span>Total XBC Earned</span>
             <strong id="rewardXBC">0.00</strong>
-          </div>
-          <div class="reward-stat">
-            <span>Missions Completed</span>
-            <strong id="rewardMissions">0</strong>
           </div>
         </section>
 
@@ -189,7 +189,7 @@
           <summary>Eligibility &amp; reward rules</summary>
           <ul>
             <li>Account must pass BLOXIO identity and security checks.</li>
-            <li>Only eligible completed activities count.</li>
+            <li>Only eligible completed activities count toward streaks and missions.</li>
             <li>Weekly participation must span at least four different days.</li>
             <li>One eligible account may claim once per reward cycle.</li>
             <li>Automated, duplicate or abusive activity may be disqualified.</li>
@@ -201,24 +201,24 @@
         <section class="reward-section" aria-labelledby="weeklyRewardTitle">
           <div class="reward-section-head">
             <h3 id="weeklyRewardTitle">Weekly reward pool</h3>
-            <span>Planned weekly allocation · 30,000 units</span>
+            <span>Planned weekly allocation · 30,000 units · Completed missions: <strong id="rewardMissions">0</strong></span>
           </div>
 
           <div class="reward-allocation">
             <article class="reward-asset">
+              <div class="reward-asset-label"><i>E</i> EUBX</div>
+              <strong>10,000</strong>
+              <small>Stable &amp; guaranteed weekly rewards</small>
+            </article>
+            <article class="reward-asset">
               <div class="reward-asset-label"><i>S</i> STR</div>
               <strong>10,000</strong>
-              <small>Weekly allocation</small>
+              <small>Activity &amp; streak weekly pool</small>
             </article>
             <article class="reward-asset">
               <div class="reward-asset-label"><i>X</i> XBC</div>
               <strong>10,000</strong>
-              <small>Weekly allocation</small>
-            </article>
-            <article class="reward-asset">
-              <div class="reward-asset-label"><i>E</i> EUBX</div>
-              <strong>10,000</strong>
-              <small>Weekly allocation</small>
+              <small>Competitive &amp; top-tier weekly pool</small>
             </article>
           </div>
         </section>
@@ -255,8 +255,8 @@
           </div>
         </section>
 
-        <div class="reward-note" style="font-size: 13px; color: var(--bx-color-text-muted); text-align: center; margin-top: 16px;">
-          Weekly figures represent the planned campaign allocation, not a personal balance or guaranteed payout. Eligibility, final results and token credits must be confirmed by authenticated BLOXIO services.
+        <div class="reward-note">
+          Weekly figures represent the planned campaign allocation across EUBX, STR, and XBC, not a personal balance or guaranteed payout. Eligibility, final results and token credits must be confirmed by authenticated BLOXIO services.
         </div>
       </section>
     </main>
