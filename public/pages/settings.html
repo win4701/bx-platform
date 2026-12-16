@@ -289,20 +289,21 @@
                 <div class="security-grid">
                   <div class="security-box">
                     <span>2FA</span>
-                    <strong>—</strong>
-                    <button class="btn primary" type="button">Enable</button>
+                    <strong id="security2faValue">—</strong>
+                    <button class="btn primary" id="security2faBtn" data-security-action="2fa" type="button">Enable</button>
                   </div>
                   <div class="security-box">
                     <span>Device Trust</span>
-                    <strong>—</strong>
-                    <button class="btn" type="button">Manage</button>
+                    <strong id="securityDeviceTrustValue">—</strong>
+                    <button class="btn" id="securityDeviceTrustBtn" data-security-action="device-trust" type="button">Manage</button>
                   </div>
                   <div class="security-box">
                     <span>Sessions</span>
-                    <strong>—</strong>
-                    <button class="btn" type="button">View</button>
+                    <strong id="securitySessionsValue">—</strong>
+                    <button class="btn" id="securitySessionsBtn" data-security-action="sessions" type="button">View</button>
                   </div>
                 </div>
+                <div class="security-status-note" id="securityCenterStatus" role="status" hidden></div>
               </section>
 
               <!-- PWA Status -->
