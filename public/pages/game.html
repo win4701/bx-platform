@@ -26,9 +26,9 @@
 <body data-motion="on" data-page="game" data-sound="on" data-theme="dark" data-ui="enterprise">
 
   <!-- Background Effects -->
-  <div class="bg-layer"></div>
-  <div class="grid-overlay"></div>
-  <div class="ambient-glow"></div>
+  <div class="bg-layer" aria-hidden="true"></div>
+  <div class="grid-overlay" aria-hidden="true"></div>
+  <div class="ambient-glow" aria-hidden="true"></div>
 
   <div id="app-shell">
 
@@ -155,11 +155,14 @@
     <!-- Main Content -->
     <main class="app-container bxg-app" id="app">
       <section class="view active bxg-page" id="game" aria-label="Game session">
-        
+
         <!-- Page Intro -->
         <div class="bxg-page-intro">
           <div>
-            <span class="bxg-eyebrow">BLOXIO CASINO</span>
+            <div class="bxg-badge-row">
+              <span class="bxg-eyebrow">BLOXIO CASINO</span>
+              <span class="bxg-fair-pill">PROVABLY FAIR</span>
+            </div>
             <h1>Game Arena</h1>
             <p>Configure your game and place wagers through the server-authoritative engine.</p>
           </div>
@@ -177,7 +180,7 @@
 
         <!-- Runtime Status -->
         <p class="casino-runtime-status" id="casinoRuntimeStatus" role="status">Preparing game session…</p>
-        
+
       </section>
     </main>
 
@@ -238,21 +241,17 @@
   <script type="module">
     (async function () {
       try {
-        // Load chart engine
         const chart = await import("/vendor/chart.games.js");
         Object.assign(window, chart);
-        
-        // Load casino core (exports Registry, Currency, CasinoAPI, GameFactory, etc.)
+
         const casino = await import("/bx/casino.js");
         Object.assign(window, casino);
         window.BLOXIO_CASINO = Object.assign(window.BLOXIO_CASINO || {}, casino);
-        
-        // Load coin data
+
         const coinData = await import("/bx/data/coins.js");
         Object.assign(window, coinData);
         window.BLOXIO_CASINO_DATA = Object.assign(window.BLOXIO_CASINO_DATA || {}, coinData);
-        
-        // Load game arena script after dependencies are ready
+
         const gameScript = document.createElement("script");
         gameScript.src = "/bx/game.js";
         gameScript.defer = true;
@@ -261,7 +260,6 @@
           if (status) status.textContent = "Game script failed to load. Check /bx/game.js.";
         };
         document.body.appendChild(gameScript);
-        
       } catch (error) {
         console.error("[BLOXIO] Game dependencies failed to load.", error);
         const status = document.getElementById("casinoRuntimeStatus");
