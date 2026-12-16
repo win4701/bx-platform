@@ -18,8 +18,7 @@ const BLOXIO_ICON = (() => {
 })();
 
 /* =========================================================
-   BLOXIO CASINO V4.0 — ENTERPRISE REBUILD
-   Central WS • Backend-authoritative • Lifecycle-safe
+   BLOXIO CASINO V4.1 — BC.GAME ALIGNED & RESILIENT
    ========================================================= */
 
 "use strict";
@@ -29,7 +28,7 @@ import { CASINO_GAMES } from "./data/games.js";
 import { createBloxioChartEngine, createBloxioFullscreenController } from "./chart.games.js";
 
 /* =========================================================
-   1. HELPERS
+   1. HELPERS & CONSTANTS
    ========================================================= */
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -37,6 +36,12 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const clamp = (value, min, max) => Math.min(Math.max(Number(value) || 0, min), max);
 const safeNumber = value => { const number = Number(value); return Number.isFinite(number) ? number : 0; };
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+
+const ALL_GAME_IDS = [
+  "crash", "mines", "plinko", "tower-rush", "chicken-road", "dice",
+  "limbo", "roulette", "wheel", "keno", "hilo", "blackjack",
+  "baccarat", "coinflip", "airboss", "birds-party", "bananafarm", "fruitparty"
+];
 
 const STORAGE = { SETTINGS: "bloxio_casino_settings", STATE: "bloxio_casino_state" };
 const API = {
@@ -48,14 +53,10 @@ const API = {
   crashCashout: "/api/casino/crash/cashout"
 };
 
-/* =========================================================
-   2. VERSION
-   ========================================================= */
-
-export const VERSION = { name: "BLOXIO CASINO", version: "4.0.0", build: "ENTERPRISE", release: "2026" };
+export const VERSION = { name: "BLOXIO CASINO", version: "4.1.0", build: "ENTERPRISE-BC", release: "2026" };
 
 /* =========================================================
-   3. EVENT BUS
+   2. EVENT BUS & STATE
    ========================================================= */
 
 class EventBus {
@@ -77,14 +78,10 @@ class EventBus {
 
 export const BUS = new EventBus();
 
-/* =========================================================
-   4. STATE
-   ========================================================= */
-
 export const STATE = {
   ready: false,
   booted: false,
-  version: "4.0.0",
+  version: "4.1.0",
   currency: "BX",
   online: false,
   activeGame: null,
@@ -97,10 +94,6 @@ export const STATE = {
   analytics: { wagered: 0, won: 0, lost: 0, profit: 0, bets: 0, wins: 0, losses: 0 },
   runtime: { socket: false, pixi: false, audio: false, charts: false }
 };
-
-/* =========================================================
-   5. SETTINGS
-   ========================================================= */
 
 export const Settings = {
   sound: true,
@@ -121,26 +114,18 @@ export const Settings = {
   save() {
     try {
       localStorage.setItem(STORAGE.SETTINGS, JSON.stringify({
-        sound: this.sound,
-        music: this.music,
-        animations: this.animations,
-        currency: this.currency,
-        theme: this.theme
+        sound: this.sound, music: this.music, animations: this.animations,
+        currency: this.currency, theme: this.theme
       }));
     } catch (error) { console.warn("[CASINO SETTINGS]", error); }
   }
 };
 
-/* =========================================================
-   6. PERSISTENCE
-   ========================================================= */
-
 export const Persistence = {
   saveState() {
     try {
       localStorage.setItem(STORAGE.STATE, JSON.stringify({
-        currency: STATE.currency,
-        analytics: STATE.analytics
+        currency: STATE.currency, analytics: STATE.analytics
       }));
     } catch (error) { console.warn("[CASINO STATE]", error); }
   },
@@ -152,10 +137,6 @@ export const Persistence = {
     } catch (error) { console.warn("[CASINO STATE]", error); }
   }
 };
-
-/* =========================================================
-   7. WALLET DISPLAY ADAPTER
-   ========================================================= */
 
 export const Wallet = {
   get(currency = STATE.currency) { return safeNumber(STATE.wallet[currency]); },
@@ -175,13 +156,9 @@ export const Wallet = {
     }
     BUS.emit("wallet:update", STATE.wallet);
   },
-  credit() { console.warn("[CASINO] Wallet changes must be confirmed by backend."); return false; },
-  debit() { console.warn("[CASINO] Wallet changes must be confirmed by backend."); return false; }
+  credit() { return false; },
+  debit() { return false; }
 };
-
-/* =========================================================
-   8. CURRENCY
-   ========================================================= */
 
 export const Currency = {
   supported: [...CASINO_COINS],
@@ -196,10 +173,6 @@ export const Currency = {
   get() { return STATE.currency; },
   minBet(currency = STATE.currency) { return Number(MIN_BETS[currency]) || 0.1; }
 };
-
-/* =========================================================
-   9. GAME REGISTRY
-   ========================================================= */
 
 export const Registry = {
   games: [],
@@ -230,35 +203,16 @@ export const Registry = {
   }
 };
 
-/* =========================================================
-   10. ANALYTICS
-   ========================================================= */
-
 export const Analytics = {
-  bet(amount) {
-    STATE.analytics.bets++;
-    STATE.analytics.wagered += safeNumber(amount);
-    this.save();
-  },
-  win(amount) {
-    STATE.analytics.wins++;
-    STATE.analytics.won += safeNumber(amount);
-    this.recalculate();
-  },
-  loss(amount) {
-    STATE.analytics.losses++;
-    STATE.analytics.lost += safeNumber(amount);
-    this.recalculate();
-  },
-  recalculate() {
-    STATE.analytics.profit = STATE.analytics.won - STATE.analytics.lost;
-    this.save();
-  },
+  bet(amount) { STATE.analytics.bets++; STATE.analytics.wagered += safeNumber(amount); this.save(); },
+  win(amount) { STATE.analytics.wins++; STATE.analytics.won += safeNumber(amount); this.recalculate(); },
+  loss(amount) { STATE.analytics.losses++; STATE.analytics.lost += safeNumber(amount); this.recalculate(); },
+  recalculate() { STATE.analytics.profit = STATE.analytics.won - STATE.analytics.lost; this.save(); },
   save() { Persistence.saveState(); }
 };
 
 /* =========================================================
-   11. BACKEND API
+   3. BACKEND API & BET ENGINE
    ========================================================= */
 
 export const CasinoAPI = {
@@ -284,7 +238,7 @@ export const CasinoAPI = {
   get(path) { return this.request(path); },
   post(path, payload) { return this.request(path, { method: "POST", body: JSON.stringify(payload) }); },
   async play(payload) {
-    const key = (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+    const key = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
     return this.request(API.play, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Idempotency-Key": key },
@@ -298,8 +252,70 @@ export const CasinoAPI = {
   async verify(payload) { return this.post(API.verify, payload); }
 };
 
+export const BetEngine = {
+  pending: false,
+  async place(amount, gameId = STATE.activeGame, extra = {}) {
+    amount = safeNumber(amount);
+    if (this.pending) throw new Error("A bet is already being processed.");
+    if (!gameId || amount < Currency.minBet()) throw new Error("Invalid game or bet amount.");
+    this.pending = true;
+    BUS.emit("bet:pending", { amount, gameId });
+    try {
+      const result = await CasinoAPI.play({ game: gameId, bet: amount, data: { currency: STATE.currency, ...extra } });
+      if (result?.balance) Wallet.sync(result.balance);
+      if (result?.wallet) Wallet.sync(result.wallet);
+      if (result?.analytics) { Object.assign(STATE.analytics, result.analytics); Persistence.saveState(); }
+      BUS.emit("bet:confirmed", result);
+      return result;
+    } catch (error) {
+      BUS.emit("bet:error", error);
+      throw error;
+    } finally {
+      this.pending = false;
+    }
+  }
+};
+
+export const CrashGame = {
+  running: false,
+  multiplier: 1,
+  roundId: null,
+  async start(amount) {
+    if (this.running) throw new Error("Crash round already active.");
+    const result = await CasinoAPI.crashJoin({ bet: safeNumber(amount), autoCashout: null });
+    this.running = true;
+    this.multiplier = safeNumber(result?.multiplier) || 1;
+    this.roundId = result?.roundId || result?.id || "server-managed";
+    BUS.emit("crash:joined", result);
+    return result;
+  },
+  async cashout() {
+    if (!this.running) throw new Error("No active Crash round.");
+    const result = await CasinoAPI.crashCashout({});
+    this.running = false;
+    BUS.emit("crash:cashout", result);
+    return result;
+  },
+  update(payload) {
+    if (!payload) return;
+    this.multiplier = safeNumber(payload.multiplier) || 1;
+    this.running = payload.running !== false;
+    BUS.emit("crash:update", this.multiplier);
+  },
+  stop() { this.running = false; this.roundId = null; }
+};
+
+export const GameFactory = {
+  get(id) {
+    if (!ALL_GAME_IDS.includes(id)) return null;
+    if (id === "crash") return CrashGame;
+    const run = (payload = {}) => BetEngine.place(payload.amount, id, payload);
+    return { play: run, drop: run, spin: run, roll: run, flip: run, draw: run };
+  }
+};
+
 /* =========================================================
-   12. CASINO CORE
+   4. CORE, DOM, TEMPLATES & UI
    ========================================================= */
 
 export const CasinoCore = {
@@ -324,10 +340,6 @@ export const CasinoCore = {
     BUS.emit("casino:destroyed");
   }
 };
-
-/* =========================================================
-   13. DOM REFERENCES
-   ========================================================= */
 
 export const DOM = {
   gamesGrid: $("#casinoGamesGrid"),
@@ -362,14 +374,11 @@ export const DOM = {
   jackpotWheel: $("#jackpotWheel")
 };
 
-/* =========================================================
-   14. TEMPLATES
-   ========================================================= */
-
 export const Templates = {
   game(game) {
+    const imgSrc = game.image || (window.BLOXIO_ICONS ? (BLOXIO_ICON.casino(game.id) || BLOXIO_ICON.game(game.id)) : "");
     return `<button class="casino-game-card" type="button" data-game="${escapeHTML(game.id)}" data-category="${escapeHTML(game.category || "all")}">
-      <div class="casino-game-cover"><img loading="lazy" src="${escapeHTML(game.image || (window.BLOXIO_ICONS ? (BLOXIO_ICON.casino(game.id) || BLOXIO_ICON.game(game.id)) : ""))}" alt="${escapeHTML(game.name || "Casino game")}" onerror="this.style.visibility='hidden'"></div>
+      <div class="casino-game-cover"><img loading="lazy" src="${escapeHTML(imgSrc)}" alt="${escapeHTML(game.name || "Casino game")}" onerror="this.style.visibility='hidden'"></div>
       <div class="casino-game-body">
         <h3>${escapeHTML(game.name)}</h3>
         <p>${escapeHTML(game.provider || "BLOXIO")}</p>
@@ -377,7 +386,8 @@ export const Templates = {
       </div></button>`;
   },
   featured(game) {
-    return `<button class="casino-featured-card" type="button" data-game="${escapeHTML(game.id)}"><img loading="lazy" src="${escapeHTML(game.image || (window.BLOXIO_ICONS ? (BLOXIO_ICON.casino(game.id) || BLOXIO_ICON.game(game.id)) : ""))}" alt="${escapeHTML(game.name || "Featured game")}"><div><h4>${escapeHTML(game.name)}</h4><p>${escapeHTML(game.provider || "BLOXIO")}</p></div></button>`;
+    const imgSrc = game.image || (window.BLOXIO_ICONS ? (BLOXIO_ICON.casino(game.id) || BLOXIO_ICON.game(game.id)) : "");
+    return `<button class="casino-featured-card" type="button" data-game="${escapeHTML(game.id)}"><img loading="lazy" src="${escapeHTML(imgSrc)}" alt="${escapeHTML(game.name || "Featured game")}"><div><h4>${escapeHTML(game.name)}</h4><p>${escapeHTML(game.provider || "BLOXIO")}</p></div></button>`;
   },
   feed(row) {
     return `<div class="feed-row"><span>${escapeHTML(row.user)}</span><span>${escapeHTML(row.game)}</span><strong>${escapeHTML(row.amount)} ${escapeHTML(row.currency || "BX")}</strong></div>`;
@@ -392,10 +402,6 @@ export const Templates = {
     return `<div class="tournament-card"><h4>${escapeHTML(row.name)}</h4><p>Prize: ${escapeHTML(row.prize)}</p><p>Players: ${escapeHTML(row.players ?? 0)}</p></div>`;
   }
 };
-
-/* =========================================================
-   15. RENDERING
-   ========================================================= */
 
 export const VirtualList = {
   render(root, items, renderer) {
@@ -427,46 +433,19 @@ export const CategoryUI = {
   }
 };
 
-export const GamesUI = {
-  render(games = Registry.all()) { VirtualList.render(DOM.gamesGrid, games, Templates.game); },
-  refresh() { this.render(); }
-};
-
-export const FeaturedUI = {
-  render() { VirtualList.render(DOM.featuredTrack, Registry.featured(), Templates.featured); }
-};
-
-export const FeedUI = {
-  render() { VirtualList.render(DOM.liveFeed, STATE.feeds.live, Templates.feed); }
-};
-
-export const WinnersUI = {
-  render() { VirtualList.render(DOM.liveWinners, STATE.feeds.winners, Templates.winner); }
-};
-
-export const LeaderboardUI = {
-  render() { VirtualList.render(DOM.leaderboard, STATE.casino.leaderboard, Templates.leaderboard); }
-};
-
-export const TournamentUI = {
-  render() { VirtualList.render(DOM.tournaments, STATE.casino.tournaments, Templates.tournament); }
-};
-
+export const GamesUI = { render(games = Registry.all()) { VirtualList.render(DOM.gamesGrid, games, Templates.game); }, refresh() { this.render(); } };
+export const FeaturedUI = { render() { VirtualList.render(DOM.featuredTrack, Registry.featured(), Templates.featured); } };
+export const FeedUI = { render() { VirtualList.render(DOM.liveFeed, STATE.feeds.live, Templates.feed); } };
+export const WinnersUI = { render() { VirtualList.render(DOM.liveWinners, STATE.feeds.winners, Templates.winner); } };
+export const LeaderboardUI = { render() { VirtualList.render(DOM.leaderboard, STATE.casino.leaderboard, Templates.leaderboard); } };
+export const TournamentUI = { render() { VirtualList.render(DOM.tournaments, STATE.casino.tournaments, Templates.tournament); } };
 export const JackpotUI = {
   update() {
     const values = STATE.casino.jackpots;
-    const elements = {
-      crash: DOM.jackpotCrash,
-      mines: DOM.jackpotMines,
-      plinko: DOM.jackpotPlinko,
-      wheel: DOM.jackpotWheel
-    };
-    Object.entries(elements).forEach(([key, element]) => {
-      if (element && values[key] !== undefined) element.textContent = String(values[key]);
-    });
+    const map = { crash: DOM.jackpotCrash, mines: DOM.jackpotMines, plinko: DOM.jackpotPlinko, wheel: DOM.jackpotWheel };
+    Object.entries(map).forEach(([k, el]) => { if (el && values[k] !== undefined) el.textContent = String(values[k]); });
   }
 };
-
 export const StatsUI = {
   update() {
     if (DOM.gamesCount) DOM.gamesCount.textContent = Registry.all().length;
@@ -475,7 +454,7 @@ export const StatsUI = {
 };
 
 /* =========================================================
-   16. SEARCH AND FILTERS
+   5. SEARCH, FILTERS, ROUTER & REALTIME
    ========================================================= */
 
 export const SearchUI = {
@@ -487,8 +466,7 @@ export const SearchUI = {
       STATE.filters.search = event.target.value.trim();
       let games = Registry.search(STATE.filters.search);
       if (STATE.filters.category !== "all") {
-        const category = Registry.category(STATE.filters.category);
-        const ids = new Set(category.map(game => game.id));
+        const ids = new Set(Registry.category(STATE.filters.category).map(game => game.id));
         games = games.filter(game => ids.has(game.id));
       }
       GamesUI.render(games);
@@ -503,8 +481,12 @@ export const FilterUI = {
     this.bound = true;
     $$(".casino-filter-btn").forEach(button => {
       button.addEventListener("click", () => {
-        $$(".casino-filter-btn").forEach(item => item.classList.remove("active"));
+        $$(".casino-filter-btn").forEach(item => {
+          item.classList.remove("active");
+          item.setAttribute("aria-selected", "false");
+        });
         button.classList.add("active");
+        button.setAttribute("aria-selected", "true");
         const category = button.dataset.tab || "all";
         STATE.filters.category = category;
         let games = Registry.category(category);
@@ -518,10 +500,6 @@ export const FilterUI = {
   }
 };
 
-/* =========================================================
-   17. GAME VIEW
-   ========================================================= */
-
 export const GameView = {
   open(id) {
     const game = Registry.get(id);
@@ -529,12 +507,7 @@ export const GameView = {
     this.close(false);
     STATE.activeGame = game.id;
     DOM.gameView.classList.remove("hidden");
-    if (game.status && game.status !== "active") {
-      DOM.gameContainer.innerHTML = `<div class="casino-active-view casino-coming-soon"><div class="casino-active-header"><div><span class="casino-game-kicker">BLOXIO CASINO</span><h2>${escapeHTML(game.name)}</h2></div><button type="button" id="closeGame">Back to games</button></div><div class="casino-coming-soon-body"><div class="casino-coming-soon-icon" aria-hidden="true">🎮</div><h3>Coming soon</h3><p>${escapeHTML(game.name)} is listed in the casino lobby, but its verified game engine is not enabled yet.</p><span>Choose an available game to play.</span></div></div>`;
-      requestAnimationFrame(() => DOM.gameView.scrollIntoView({ behavior: "smooth", block: "start" }));
-      return true;
-    }
-    DOM.gameContainer.innerHTML = `<div class="casino-active-view"><div class="casino-active-header"><div><span class="casino-game-kicker">BLOXIO CASINO</span><h2>${escapeHTML(game.name)}</h2></div><button type="button" id="closeGame">Back to games</button></div><div id="casinoRuntime" data-game="${escapeHTML(game.id)}"><div class="casino-runtime-placeholder"><p>${escapeHTML(game.name)}</p><span>Connecting to game service...</span></div></div><p class="casino-runtime-status" id="casinoRuntimeStatus" role="status"></p></div>`;
+    DOM.gameContainer.innerHTML = `<div class="casino-active-view"><div class="casino-active-header"><div><span class="casino-game-kicker">BLOXIO CASINO</span><h2>${escapeHTML(game.name)}</h2></div><button type="button" id="closeGame">Back to games</button></div><div id="casinoRuntime" data-game="${escapeHTML(game.id)}"></div><p class="casino-runtime-status" id="casinoRuntimeStatus" role="status"></p></div>`;
     BUS.emit("game:open", game);
     requestAnimationFrame(() => DOM.gameView.scrollIntoView({ behavior: "smooth", block: "start" }));
     return true;
@@ -549,10 +522,6 @@ export const GameView = {
     if (emit && previous) BUS.emit("game:close", previous);
   }
 };
-
-/* =========================================================
-   18. CLICK ROUTER
-   ========================================================= */
 
 export const ClickRouter = {
   bound: false,
@@ -574,16 +543,12 @@ export const ClickRouter = {
   }
 };
 
-/* =========================================================
-   19. CENTRAL REALTIME ADAPTER
-   ========================================================= */
-
 export const SocketEngine = {
   connected: false,
   cleanups: [],
   connect() {
     const ws = window.WS;
-    if (!ws) { console.warn("[CASINO WS] Central WS service unavailable."); return false; }
+    if (!ws) return false;
     if (typeof ws.on === "function") {
       const events = {
         "casino:online": count => { STATE.casino.onlinePlayers = safeNumber(count); StatsUI.update(); },
@@ -618,90 +583,6 @@ export const SocketEngine = {
   }
 };
 
-/* =========================================================
-   20. CONFIRMED GAME OPERATIONS
-   ========================================================= */
-
-export const BetEngine = {
-  pending: false,
-  async place(amount, gameId = STATE.activeGame, extra = {}) {
-    amount = safeNumber(amount);
-    if (this.pending) throw new Error("A bet is already being processed.");
-    if (!gameId || amount < Currency.minBet()) throw new Error("Invalid game or bet amount.");
-    this.pending = true;
-    BUS.emit("bet:pending", { amount, gameId });
-    try {
-      const result = await CasinoAPI.play({ game: gameId, bet: amount, data: { currency: STATE.currency, ...extra } });
-      if (result?.balance) Wallet.sync(result.balance);
-      if (result?.wallet) Wallet.sync(result.wallet);
-      if (result?.analytics) { Object.assign(STATE.analytics, result.analytics); Persistence.saveState(); }
-      BUS.emit("bet:confirmed", result);
-      return result;
-    } catch (error) {
-      BUS.emit("bet:error", error);
-      throw error;
-    } finally {
-      this.pending = false;
-    }
-  }
-};
-
-/* =========================================================
-   21. CRASH GAME
-   ========================================================= */
-
-export const CrashGame = {
-  running: false,
-  multiplier: 1,
-  roundId: null,
-  async start(amount) {
-    if (this.running) throw new Error("Crash round already active.");
-    const result = await CasinoAPI.crashJoin({ bet: safeNumber(amount), autoCashout: null });
-    this.running = true;
-    this.multiplier = safeNumber(result?.multiplier) || 1;
-    this.roundId = result?.roundId || result?.id || "server-managed";
-    BUS.emit("crash:joined", result);
-    return result;
-  },
-  async cashout() {
-    if (!this.running) throw new Error("No active Crash round.");
-    const result = await CasinoAPI.crashCashout({});
-    this.running = false;
-    BUS.emit("crash:cashout", result);
-    return result;
-  },
-  update(payload) {
-    if (!payload) return;
-    this.multiplier = safeNumber(payload.multiplier) || 1;
-    this.running = payload.running !== false;
-    BUS.emit("crash:update", this.multiplier);
-  },
-  stop() { this.running = false; this.roundId = null; }
-};
-
-/* =========================================================
-   22. LEGACY GAME ADAPTERS
-   ========================================================= */
-
-export const MinesGame = { async play(payload = {}) { return BetEngine.place(payload.amount, "mines", payload); } };
-export const PlinkoGame = { async drop(payload = {}) { return BetEngine.place(payload.amount, "plinko", payload); } };
-export const WheelGame = { async spin(payload = {}) { return BetEngine.place(payload.amount, "wheel", payload); } };
-export const DiceGame = { async roll(payload = {}) { return BetEngine.place(payload.amount, "dice", payload); } };
-export const CoinflipGame = { async flip(payload = {}) { return BetEngine.place(payload.amount, "coinflip", payload); } };
-export const LimboGame = { async roll(payload = {}) { return BetEngine.place(payload.amount, "limbo", payload); } };
-export const HiloGame = { async draw(payload = {}) { return BetEngine.place(payload.amount, "hilo", payload); } };
-
-export const GameFactory = {
-  get(id) {
-    const games = { crash: CrashGame, mines: MinesGame, plinko: PlinkoGame, wheel: WheelGame, dice: DiceGame, coinflip: CoinflipGame, limbo: LimboGame, hilo: HiloGame };
-    return games[id] || null;
-  }
-};
-
-/* =========================================================
-   23. RAIN AND TIPS
-   ========================================================= */
-
 export const RainRuntime = {
   current: null,
   update(payload) { this.current = payload || null; BUS.emit("rain:update", this.current); },
@@ -719,14 +600,14 @@ export const TipsEngine = {
 };
 
 /* =========================================================
-   24. VISUAL ENGINES
+   6. VISUAL ENGINES
    ========================================================= */
 
 export const AnimationEngine = {
   enabled: false,
   init() { this.enabled = Settings.animations && typeof window.gsap !== "undefined"; return this.enabled; },
-  cards() { if (!this.enabled) return; window.gsap.from(".casino-game-card", { opacity: 0, y: 20, duration: 0.35, stagger: 0.025 }); },
-  featured() { if (!this.enabled) return; window.gsap.from(".casino-featured-card", { opacity: 0, scale: 0.96, duration: 0.35, stagger: 0.04 }); },
+  cards() { if (!this.enabled) return; window.gsap.from(".casino-game-card", { opacity: 0, y: 16, duration: 0.35, stagger: 0.02 }); },
+  featured() { if (!this.enabled) return; window.gsap.from(".casino-featured-card", { opacity: 0, scale: 0.97, duration: 0.35, stagger: 0.04 }); },
   kill() { if (this.enabled) window.gsap.killTweensOf(".casino-game-card, .casino-featured-card"); }
 };
 
@@ -738,9 +619,8 @@ export const PixiEngine = {
     if (!this.enabled || !container) return null;
     if (this.apps.has(id)) return this.apps.get(id);
     const PIXI = window.PIXI;
-    let app;
     try {
-      app = new PIXI.Application();
+      let app = new PIXI.Application();
       if (typeof app.init === "function") {
         await app.init({ resizeTo: container, antialias: true, backgroundAlpha: 0 });
       } else {
@@ -759,7 +639,7 @@ export const PixiEngine = {
   destroy(id) {
     const app = this.apps.get(id);
     if (!app) return;
-    try { app.destroy(true, { children: true, texture: false, textureSource: false }); } catch (error) { console.warn("[PIXI DESTROY]", error); }
+    try { app.destroy(true, { children: true, texture: false, textureSource: false }); } catch (_) {}
     this.apps.delete(id);
   },
   destroyAll() { [...this.apps.keys()].forEach(id => this.destroy(id)); }
@@ -781,7 +661,7 @@ export const AudioEngine = {
   play(name) { if (!this.enabled) return; this.sounds[name]?.play(); },
   stop(name) { this.sounds[name]?.stop(); },
   toggle() { this.enabled = !this.enabled; Settings.sound = this.enabled; Settings.save(); return this.enabled; },
-  destroy() { Object.values(this.sounds).forEach(sound => sound.unload()); this.sounds = {}; }
+  destroy() { Object.values(this.sounds).forEach(s => s.unload()); this.sounds = {}; }
 };
 
 export const ChartsEngine = {
@@ -819,8 +699,7 @@ export const ChartsEngine = {
     }
   },
   update(point) {
-    if (!this.series || !point) return;
-    if (point.time == null || point.value == null) return;
+    if (!this.series || !point || point.time == null || point.value == null) return;
     this.series.update({ time: point.time, value: safeNumber(point.value) });
   },
   destroy() {
@@ -832,10 +711,6 @@ export const ChartsEngine = {
     STATE.runtime.charts = false;
   }
 };
-
-/* =========================================================
-   25. GAME RENDER BRIDGES
-   ========================================================= */
 
 export const CrashPixi = {
   app: null,
@@ -852,25 +727,14 @@ export const CrashPixi = {
     if (this.line.moveTo && this.line.lineTo) {
       this.line.moveTo(0, 200);
       this.line.lineTo(clamp(multiplier, 1, 30) * 12, 200 - clamp(multiplier, 1, 30) * 5);
-      this.line.stroke?.({ width: 4, color: 0x22d68a });
+      this.line.stroke?.({ width: 4, color: 0x00e6a0 });
     }
   },
   stop() { this.line = null; this.app = null; }
 };
 
-export const PlinkoPixi = {
-  app: null,
-  async mount(container) { this.app = await PixiEngine.create("plinko", container); return this.app; }
-};
-
-export const RoulettePixi = {
-  app: null,
-  async mount(container) { this.app = await PixiEngine.create("roulette", container); return this.app; }
-};
-
-/* =========================================================
-   26. VISUAL EVENTS
-   ========================================================= */
+export const PlinkoPixi = { async mount(container) { return PixiEngine.create("plinko", container); } };
+export const RoulettePixi = { async mount(container) { return PixiEngine.create("roulette", container); } };
 
 BUS.on("wallet:update", () => WalletUI.update());
 BUS.on("currency:change", () => WalletUI.update());
@@ -879,13 +743,11 @@ BUS.on("winner:update", () => WinnersUI.render());
 BUS.on("leaderboard:update", () => LeaderboardUI.render());
 BUS.on("tournament:update", () => TournamentUI.render());
 BUS.on("jackpot:update", () => JackpotUI.update());
-
 BUS.on("crash:update", value => {
   const element = $("#crashMultiplier");
   if (element) element.textContent = `${safeNumber(value).toFixed(2)}x`;
   CrashPixi.render(value);
 });
-
 BUS.on("game:open", async game => {
   const runtime = $("#casinoRuntime");
   if (!runtime) return;
@@ -893,11 +755,10 @@ BUS.on("game:open", async game => {
   else if (game.id === "plinko") await PlinkoPixi.mount(runtime);
   else if (["roulette", "wheel"].includes(game.id)) await RoulettePixi.mount(runtime);
 });
-
 BUS.on("game:close", () => { CrashPixi.stop(); PixiEngine.destroyAll(); });
 
 /* =========================================================
-   27. APP UTILITIES
+   7. LIFECYCLE & GLOBALS
    ========================================================= */
 
 export const HealthEngine = {
@@ -918,11 +779,8 @@ export const CasinoAnalytics = {
   sessionDuration() { return Math.floor((Date.now() - this.sessionStart) / 1000); },
   snapshot() {
     return {
-      version: STATE.version,
-      currency: STATE.currency,
-      analytics: { ...STATE.analytics },
-      online: STATE.casino.onlinePlayers,
-      games: Registry.all().length
+      version: STATE.version, currency: STATE.currency, analytics: { ...STATE.analytics },
+      online: STATE.casino.onlinePlayers, games: Registry.all().length
     };
   }
 };
@@ -947,9 +805,7 @@ export const VisibilityEngine = {
   init() {
     if (this.bound) return;
     this.bound = true;
-    document.addEventListener("visibilitychange", () => {
-      BUS.emit(document.hidden ? "app:hidden" : "app:visible");
-    });
+    document.addEventListener("visibilitychange", () => BUS.emit(document.hidden ? "app:hidden" : "app:visible"));
   }
 };
 
@@ -964,9 +820,31 @@ export const MobileEngine = {
   }
 };
 
-/* =========================================================
-   28. APP LIFECYCLE
-   ========================================================= */
+export const GameLoader = {
+  load() {
+    const games = Registry.all();
+    games.forEach(game => { if (!game.provider) game.provider = "BLOXIO"; });
+    return games.length;
+  }
+};
+
+export const WalletSync = { start() { WalletUI.update(); BUS.emit("wallet:sync"); } };
+export const FeedSync = { start() { FeedUI.render(); WinnersUI.render(); } };
+export const JackpotSync = { start() { JackpotUI.update(); } };
+export const TournamentSync = { start() { TournamentUI.render(); } };
+export const LeaderboardSync = { start() { LeaderboardUI.render(); } };
+export const RealtimeRuntime = { start() { return SocketEngine.connect(); }, stop() { SocketEngine.disconnect(); } };
+
+export const DevTools = {
+  mount() {
+    window.BLOXIO = { VERSION, STATE, BUS, Wallet, Currency, Registry, Analytics, CasinoAPI, SocketEngine, CasinoAnalytics, GameFactory };
+    window.CasinoCore = CasinoCore;
+    window.CasinoState = STATE;
+    window.CasinoWallet = Wallet;
+    window.CasinoRegistry = Registry;
+    window.CasinoBus = BUS;
+  }
+};
 
 export const CasinoApp = {
   started: false,
@@ -974,6 +852,10 @@ export const CasinoApp = {
     if (this.started) return true;
     CasinoCore.start();
     GameLoader.load();
+    StatsUI.update();
+    CategoryUI.update();
+    GamesUI.render();
+    FeaturedUI.render();
     WalletSync.start();
     FeedSync.start();
     JackpotSync.start();
@@ -998,8 +880,7 @@ export const CasinoApp = {
       button.dataset.casinoBound = "1";
       button.addEventListener("click", () => {
         const currency = button.dataset.currency;
-        if (!Currency.supported.includes(currency)) return;
-        if (!Currency.set(currency)) return;
+        if (!Currency.supported.includes(currency) || !Currency.set(currency)) return;
         $$(".casino-currency").forEach(item => {
           const active = item.dataset.currency === currency;
           item.classList.toggle("active", active);
@@ -1017,7 +898,6 @@ export const CasinoApp = {
     STATE.ready = true;
     this.started = true;
     BUS.emit("casino:started", STATE);
-    console.log(`[${VERSION.name} ${VERSION.version}] READY`);
     return true;
   },
   stop() {
@@ -1035,47 +915,13 @@ export const CasinoApp = {
   destroy() { this.stop(); CasinoCore.destroy(); }
 };
 
-/* =========================================================
-   29. SYNC ADAPTERS
-   ========================================================= */
-
-export const GameLoader = {
-  load() {
-    const games = Registry.all();
-    games.forEach(game => { if (!game.provider) game.provider = "BLOXIO"; });
-    return games.length;
-  }
-};
-
-export const WalletSync = { start() { WalletUI.update(); BUS.emit("wallet:sync"); } };
-export const FeedSync = { start() { FeedUI.render(); WinnersUI.render(); } };
-export const JackpotSync = { start() { JackpotUI.update(); } };
-export const TournamentSync = { start() { TournamentUI.render(); } };
-export const LeaderboardSync = { start() { LeaderboardUI.render(); } };
-export const RealtimeRuntime = { start() { return SocketEngine.connect(); }, stop() { SocketEngine.disconnect(); } };
-
-/* =========================================================
-   30. COMPATIBILITY GLOBALS
-   ========================================================= */
-
-export const DevTools = {
-  mount() {
-    window.BLOXIO = { VERSION, STATE, BUS, Wallet, Currency, Registry, Analytics, CasinoAPI, SocketEngine, CasinoAnalytics };
-    window.CasinoCore = CasinoCore;
-    window.CasinoState = STATE;
-    window.CasinoWallet = Wallet;
-    window.CasinoRegistry = Registry;
-    window.CasinoBus = BUS;
-  }
-};
-
 window.CasinoApp = CasinoApp;
 window.CasinoVersion = VERSION;
 window.CasinoAnalytics = CasinoAnalytics;
 window.CASINO = CasinoApp;
 
 /* =========================================================
-   31. PREMIUM EXPERIENCE (MERGED)
+   8. PREMIUM EXPERIENCE & BET ACTIVITY TABS
    ========================================================= */
 
 const premium$ = (s, r = document) => r.querySelector(s);
@@ -1084,10 +930,7 @@ const CHART_ENGINE = createBloxioChartEngine();
 const premiumEsc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 }[c]));
-const premiumNumber = value => {
-  const n = Number(value);
-  return Number.isFinite(n) ? n : 0;
-};
+const premiumNumber = value => { const n = Number(value); return Number.isFinite(n) ? n : 0; };
 
 const GAME_META = {
   crash: { tagline: "Ride the curve. Cash out in time.", mode: "Multiplier", options: [["autoCashout", "Auto cashout (x)", "number", "2.00"]] },
@@ -1148,7 +991,7 @@ const PREMIUM = {
     const style = document.createElement("style");
     style.id = "bloxio-premium-responsive-styles";
     style.textContent = `
-      .bxp-game-shell{color:var(--text-platinum,#F4F7F5);background:var(--bg-base-core,#071C17);border:1px solid rgba(212,175,55,.22);border-radius:18px;overflow:hidden;min-width:0}
+      .bxp-game-shell{color:var(--text-platinum,#F4F7F5);background:var(--bg-base-core,#071C17);border:1px solid rgba(212,175,55,.25);border-radius:18px;overflow:hidden;min-width:0}
       .bxp-game-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:var(--bg-card,#0A261F)}
       .bxp-game-top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
       .bxp-fullscreen,.bxp-close{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border:1px solid rgba(212,175,55,.35);border-radius:12px;background:var(--bg-panel,#0E332B);color:var(--gold-solid,#D4AF37);font-size:22px;cursor:pointer;touch-action:manipulation}
@@ -1160,17 +1003,14 @@ const PREMIUM = {
       .bxp-options select,.bxp-options input,.bxp-amount-row input{width:100%;min-height:44px;box-sizing:border-box}
       .bxp-play{width:100%;min-height:50px;touch-action:manipulation}
       .bxp-game-shell:fullscreen{width:100vw;height:100vh;overflow:auto;border-radius:0;background:var(--bg-base-deep,#04120E)}
-      .bxp-game-shell.bloxio-fullscreen-fallback{overflow:auto;overscroll-behavior:contain}
-      @media(max-width:900px){.bxp-game-layout{grid-template-columns:minmax(0,1fr)}.bxp-game-top{align-items:flex-start}.bxp-visual-stage{min-height:260px}}
-      @media(max-width:560px){.bxp-game-shell{border-radius:12px}.bxp-game-top{padding:10px;gap:8px}.bxp-game-top-actions{gap:6px}.bxp-status{max-width:120px;font-size:11px}.bxp-game-layout{padding:8px;gap:8px}.bxp-stage-card,.bxp-control-card{padding:10px}.bxp-visual-stage{min-height:230px}.bxp-chart{min-height:190px}.bxp-game-identity h2{font-size:20px}.bxp-game-identity p{font-size:12px}}
-      @media(orientation:landscape) and (max-height:520px){.bxp-game-shell:fullscreen .bxp-game-layout,.bxp-game-shell.bloxio-fullscreen-fallback .bxp-game-layout{grid-template-columns:minmax(0,1fr) 280px}.bxp-game-shell:fullscreen .bxp-visual-stage,.bxp-game-shell.bloxio-fullscreen-fallback .bxp-visual-stage{min-height:180px}}
-      @media(prefers-reduced-motion:reduce){.bxp-game-shell *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+      @media(max-width:900px){.bxp-game-layout{grid-template-columns:minmax(0,1fr)}.bxp-visual-stage{min-height:260px}}
+      @media(max-width:560px){.bxp-game-layout{padding:8px;gap:8px}.bxp-stage-card,.bxp-control-card{padding:10px}.bxp-visual-stage{min-height:230px}}
     `;
     document.head.appendChild(style);
   },
   exposeHealth() {
     window.BloxioCasinoPremium = {
-      version: "1.0.0",
+      version: "1.1.0",
       status: () => ({
         activeGame: this.activeGame,
         chart: !!this.chart,
@@ -1191,7 +1031,7 @@ const PREMIUM = {
         <header class="bxp-game-top">
           <div class="bxp-game-identity">
             <span class="bxp-live-dot"></span>
-            <div><span class="bxp-eyebrow">BLOXIO ORIGINALS</span><h2>${premiumEsc(game.name)}</h2><p>${premiumEsc(meta.tagline)}</p></div>
+            <div><span class="bxp-eyebrow">BLOXIO CASINO</span><h2>${premiumEsc(game.name)}</h2><p>${premiumEsc(meta.tagline)}</p></div>
           </div>
           <div class="bxp-game-top-actions">
             <span class="bxp-status" data-bxp-status>Ready to connect</span>
@@ -1224,7 +1064,6 @@ const PREMIUM = {
             <div class="bxp-control-foot"><span>Currency</span><div class="bxp-currencies"><button type="button" data-bxp-currency="BX" class="${STATE.currency === "BX" ? "active" : ""}">BX</button><button type="button" data-bxp-currency="XBC" class="${STATE.currency === "XBC" ? "active" : ""}">XBC</button></div></div>
             <button type="button" class="bxp-play" data-bxp-play>${game.id === "crash" ? "JOIN CRASH" : "PLACE BET"} <span>→</span></button>
             <p class="bxp-feedback" data-bxp-feedback role="status" aria-live="polite">Bets, outcomes and payouts must be confirmed by Bloxio servers.</p>
-            <div class="bxp-fairness-note"><span>◇</span><span>Server-authoritative gameplay<br><small>Never trust client-side results for payouts.</small></span></div>
           </aside>
         </div>
       </section>`;
@@ -1232,18 +1071,12 @@ const PREMIUM = {
       element: premium$(".bxp-game-shell", host),
       button: premium$("[data-bxp-fullscreen]", host),
       lockLandscape: false,
-      onChange: () => requestAnimationFrame(() => {
-        this.chart?.refresh?.(game.id);
-      })
+      onChange: () => requestAnimationFrame(() => this.chart?.refresh?.(game.id))
     });
     this.renderOptions(meta.options || []);
     this.bindControls(game);
     this.mountPixi(game.id, premium$("[data-bxp-pixi]", host));
     this.mountChart(game.id, premium$("[data-bxp-chart]", host));
-    if (window.gsap && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      window.gsap.fromTo(".bxp-game-shell", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: .35, ease: "power2.out" });
-      window.gsap.fromTo(".bxp-control-card", { x: 12, opacity: 0 }, { x: 0, opacity: 1, duration: .4, delay: .08 });
-    }
     this.setStatus("UI ready · waiting for backend", "neutral");
   },
   renderOptions(options) {
@@ -1299,28 +1132,20 @@ const PREMIUM = {
     this.feedback("Submitting a secure round request…", "pending");
     this.setStatus("Request in progress", "pending");
     try {
-      let result;
-      if (game.id === "crash") {
-        result = CrashGame.running ? await CrashGame.cashout() : await CrashGame.start(amount);
-      } else {
-        result = await BetEngine.place(amount, game.id, { options, ...options });
-      }
+      const result = game.id === "crash"
+        ? (CrashGame.running ? await CrashGame.cashout() : await CrashGame.start(amount))
+        : await BetEngine.place(amount, game.id, { options, ...options });
       const display = result?.multiplier != null ? `${premiumNumber(result.multiplier).toFixed(2)}×` :
         result?.payout != null ? `${premiumNumber(result.payout).toFixed(4)} ${STATE.currency}` :
         result?.result?.multiplier != null ? `${premiumNumber(result.result.multiplier).toFixed(2)}×` :
         result?.status || "Round accepted";
       const output = premium$("[data-bxp-result]", host);
       if (output) output.textContent = display;
-      const label = premium$("[data-bxp-result-label]", host);
-      if (label) label.textContent = "Server response · not a client-generated outcome";
-      this.feedback("The server accepted the request. Result details are shown only when returned by the backend.", "success");
+      this.feedback("The server accepted the request.", "success");
       this.setStatus("Server response received", "success");
-      if (game.id === "crash" && button) {
-        button.innerHTML = CrashGame.running ? 'CASH OUT <span>↗</span>' : 'JOIN CRASH <span>→</span>';
-      }
       BUS.emit("premium:round", { gameId: game.id, result });
     } catch (error) {
-      this.feedback(error?.message || "The server could not process this round. Check the casino API.", "error");
+      this.feedback(error?.message || "The server could not process this round.", "error");
       this.setStatus("Backend action unavailable", "error");
     } finally {
       this.busy = false;
@@ -1345,42 +1170,28 @@ const PREMIUM = {
     try {
       const canvas = document.createElement("canvas");
       canvas.className = "bxp-chart-canvas";
-      canvas.setAttribute("role", "img");
-      canvas.setAttribute("aria-label", `${gameId} verified round history chart`);
       node.replaceChildren(canvas);
       this.chart = CHART_ENGINE;
       CHART_ENGINE.mount(gameId, canvas, {
-        height: 250,
-        responsive: true,
-        showVolume: true,
-        currency: STATE.currency,
-        theme: {
-          background: "#051411",
-          text: "#F4F7F5",
-          grid: "rgba(140,163,157,.12)",
-          accent: "#D4AF37"
-        }
+        height: 250, responsive: true, showVolume: true, currency: STATE.currency,
+        theme: { background: "#051411", text: "#F4F7F5", grid: "rgba(140,163,157,.12)", accent: "#D4AF37" }
       });
       const response = await CasinoAPI.history();
       const sessions = Array.isArray(response) ? response : (response?.sessions || []);
-      const rows = sessions
+      const records = sessions
         .filter(row => row && row.game === gameId && row.created_at)
-        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-      const records = rows.map(row => {
-        const bet = Math.max(0, premiumNumber(row.bet));
-        const payout = Math.max(0, premiumNumber(row.payout));
-        const multiplier = premiumNumber(row.multiplier) || (bet > 0 ? payout / bet : 0);
-        const timestamp = new Date(row.created_at).getTime();
-        if (!Number.isFinite(timestamp) || timestamp <= 0) return null;
-        return {
-          gameId,
-          roundId: String(row.id ?? `${gameId}-${timestamp}`),
-          timestamp,
-          currency: null,
-          result: multiplier,
-          metadata: { bet, payout, outcome: row.result ?? null }
-        };
-      }).filter(Boolean);
+        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+        .map(row => {
+          const bet = Math.max(0, premiumNumber(row.bet));
+          const payout = Math.max(0, premiumNumber(row.payout));
+          const multiplier = premiumNumber(row.multiplier) || (bet > 0 ? payout / bet : 0);
+          const timestamp = new Date(row.created_at).getTime();
+          if (!Number.isFinite(timestamp) || timestamp <= 0) return null;
+          return {
+            gameId, roundId: String(row.id ?? `${gameId}-${timestamp}`), timestamp,
+            currency: null, result: multiplier, metadata: { bet, payout, outcome: row.result ?? null }
+          };
+        }).filter(Boolean);
       if (records.length) {
         CHART_ENGINE.ingestMany(records);
         CHART_ENGINE.refresh(gameId, { currency: STATE.currency });
@@ -1391,7 +1202,6 @@ const PREMIUM = {
     } catch (error) {
       premium$("[data-bxp-chart-status]").textContent =
         error?.status === 401 ? "Sign in to view round history" : "Round history unavailable";
-      console.warn("[BLOXIO CHART]", error);
     }
   },
   async mountPixi(gameId, node) {
@@ -1417,24 +1227,13 @@ const PREMIUM = {
         }
       }
       app.stage.addChild(graphics);
-      if (app.renderer?.resize) {
-        const resize = () => app.renderer.resize(Math.max(1, node.clientWidth), Math.max(1, node.clientHeight));
-        if (window.ResizeObserver) {
-          this.pixiObserver = new ResizeObserver(resize);
-          this.pixiObserver.observe(node);
-        }
-      }
-    } catch (error) {
-      console.warn("[BLOXIO PREMIUM PIXI]", error);
-    }
+    } catch (_) {}
   },
   cleanup() {
     try { this.fullscreenController?.destroy(); } catch (_) {}
     this.fullscreenController = null;
     try { if (this.activeGame?.id) CHART_ENGINE.unmount(this.activeGame.id); } catch (_) {}
     this.chart = null;
-    this.pixiObserver?.disconnect();
-    this.pixiObserver = null;
     if (this.activeGame) {
       try { PixiEngine.destroy(`premium-${this.activeGame.id}`); } catch (_) {}
     }
@@ -1445,10 +1244,6 @@ const PREMIUM = {
 };
 
 PREMIUM.init();
-
-/* =========================================================
-   32. CASINO BET ACTIVITY TABS (MERGED)
-   ========================================================= */
 
 (() => {
   "use strict";
@@ -1474,10 +1269,6 @@ PREMIUM.init();
     host.append(empty);
   }));
 })();
-
-/* =========================================================
-   33. SINGLE MODULE STARTUP
-   ========================================================= */
 
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", () => CasinoApp.start(), { once: true });
