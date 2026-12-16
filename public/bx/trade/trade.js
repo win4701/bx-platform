@@ -1,23 +1,14 @@
 /* =========================================================
-   BLOXIO TRADE — Trading Terminal Controller V4.0
+   BLOXIO TRADE — Trading Terminal Controller V4.1 (Real)
    public/bx/trade.js
 
    Compatible with:
    - trade.html V2.0 (Bitget Clone)
    - trade.css V2.0
    - custom-select.js (hidden inputs)
-   - market.js V12.0
+   - market.js V14.2 (Real Market Edition)
+   - chart.bloxio.js (Real Market Edition)
    - futures.js / spot.js
-
-   Responsibilities:
-   - Open / Close tab semantics → buy / sell submission
-   - Sync hidden inputs written by custom-select.js
-   - Spot / Futures mode orchestration
-   - Asset-aware Spot balance resolution
-   - Futures margin estimation
-   - Order book row click → price input
-   - Chart lifecycle delegated to MARKET
-   - Safe listeners, timers, destroy lifecycle
 ========================================================= */
 
 "use strict";
@@ -117,10 +108,14 @@
   };
 
   /* =======================================================
-     3. STATE
+     3. STATE — REAL MARKET EDITION
   ======================================================= */
 
   const state = {
+    version: "4.1",
+    feedMode: "real",
+    isRealMarket: true,
+
     initialized: false,
     destroyed: false,
 
@@ -135,6 +130,7 @@
     priceManuallyEdited: false,
     lastMarketPrice: 0,
     lastMarketPair: null,
+    realFeedOnline: true,
 
     spotBalance: null,
     futuresBalance: null,
@@ -151,6 +147,7 @@
   ======================================================= */
 
   const CONFIG = {
+    feedMode: "real",
     defaultPair: "BTC_USDT",
     defaultMode: "futures",
     defaultSide: "buy",
@@ -170,6 +167,7 @@
     validSides: ["buy", "sell"],
     validModes: ["spot", "futures"],
     validOrderTypes: ["limit", "market"],
+    validTimeframes: ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"],
 
     spotTimeInForce: ["GTC", "IOC", "FOK"],
     futuresTimeInForce: ["GTC", "IOC", "FOK", "PostOnly"],
@@ -287,23 +285,15 @@
   }
 
   /* =======================================================
-     7. CUSTOM SELECT SYNC (NEW in V4)
+     7. CUSTOM SELECT SYNC
   ======================================================= */
 
-  /**
-   * Custom selects write to hidden inputs and may not dispatch
-   * native `change` events. This helper keeps our state
-   * in sync by observing hidden inputs and re-firing our
-   * own handlers.
-   */
   function syncCustomSelectState() {
-    // Margin mode
     const marginMode = String(dom.marginModeSel?.value || "isolated").toLowerCase();
     if (dom.riskBadge) {
       setText(dom.riskBadge, marginMode === "cross" ? "Cross" : "Isolated");
     }
 
-    // Order type — adjust price input
     const orderType = dom.orderTypeSel?.value || CONFIG.defaultOrderType;
     if (dom.priceInput) {
       const isMarket = orderType === "market";
@@ -316,10 +306,6 @@
     }
   }
 
-  /**
-   * Watch hidden inputs for programmatic value changes
-   * (custom-select.js sets value directly, not via events).
-   */
   function observeHiddenInputs() {
     const map = [
       { el: dom.orderTypeSel, handler: handleOrderTypeChange },
@@ -332,7 +318,6 @@
     map.forEach(({ el, handler }) => {
       if (!el) return;
       let lastValue = el.value;
-      // Poll every 120ms (lightweight) — custom-select has no onChange API
       const timer = setInterval(() => {
         if (state.destroyed) {
           clearInterval(timer);
@@ -345,6 +330,38 @@
       }, 120);
       state.timers.add(timer);
     });
+  }
+
+  function handleCustomSelectChange(event) {
+    const detail = event.detail || {};
+    const id = detail.id;
+    const value = detail.value;
+
+    if (!id) return;
+
+    if (id === "tradePairSelect" && value) {
+      state.priceManuallyEdited = false;
+      if (typeof window.MARKET?.connectPair === "function") {
+        window.MARKET.connectPair(value);
+      } else {
+        syncPairUI();
+      }
+      return;
+    }
+
+    if (id === "bxOrderType") {
+      handleOrderTypeChange();
+      return;
+    }
+
+    if (id === "bxLeverage") {
+      handleLeverageChange();
+      return;
+    }
+
+    if (id === "bxMarginMode") {
+      handleMarginModeChange();
+    }
   }
 
   /* =======================================================
@@ -499,7 +516,6 @@
     dom.tradeAvailable.textContent =
       amount > 0 ? `${formatNumber(amount, 8)} ${asset}` : `— ${asset}`;
 
-    // Max amount row
     if (dom.tradeMaxAmount) {
       const price = getCurrentPrice();
       if (amount > 0 && price > 0) {
@@ -647,14 +663,12 @@
       state.mode === "futures" ? "Perpetual" : "Spot"
     );
 
-    // Update hidden select (may be custom-select driven)
     if (dom.pairSelect && dom.pairSelect.value !== pair.full) {
       const exists = Array.from(dom.pairSelect.options || []).some(
         (opt) => opt.value === pair.full
       );
       if (exists) dom.pairSelect.value = pair.full;
 
-      // If custom-select, also update trigger label
       const trigger = dom.pairSelectWrapper?.querySelector(".custom-select-value");
       if (trigger) {
         trigger.textContent = `${pair.base}/${pair.quote}`;
@@ -682,7 +696,6 @@
     dom.buyTab?.setAttribute("aria-selected", String(isBuy));
     dom.sellTab?.setAttribute("aria-selected", String(!isBuy));
 
-    // Update action button colors
     dom.actionBuyBtn?.classList.toggle("is-buy", isBuy);
     dom.actionBuyBtn?.classList.toggle("is-sell", !isBuy);
 
@@ -732,7 +745,7 @@
     updateAvailableBalanceUI();
     refreshActionButtons();
 
-    dispatch("bloxio:trade-mode-changed", { mode });
+    dispatch("bloxio:trade-mode-changed", { mode, feedMode: state.feedMode });
   }
 
   /* =======================================================
@@ -902,7 +915,7 @@
   }
 
   /* =======================================================
-     22. MARKET PRICE / CHANGE BADGE
+     22. MARKET PRICE / CHANGE / FEED EVENTS
   ======================================================= */
 
   function handleMarketPrice(event) {
@@ -910,9 +923,9 @@
     if (price <= 0) return;
 
     state.lastMarketPrice = price;
+    state.realFeedOnline = true;
     setText(dom.tradeMarkPrice, formatNumber(price, 8));
 
-    // Update change badge if event carries change
     const change = number(event.detail?.change);
     if (dom.changeBadge && Number.isFinite(change)) {
       dom.changeBadge.textContent = `${change > 0 ? "+" : ""}${change.toFixed(2)}%`;
@@ -946,8 +959,20 @@
     if (dom.amountInput) dom.amountInput.value = "";
     resetPercent();
 
+    if (window.BXChart) {
+      safeCall(window.BXChart.setPair?.bind(window.BXChart), nextPair);
+      if (Array.isArray(window.MARKET?.candles) && window.MARKET.candles.length) {
+        safeCall(window.BXChart.setData?.bind(window.BXChart), window.MARKET.candles);
+      }
+      safeCall(window.BXChart.resize?.bind(window.BXChart));
+    }
+
     syncPairUI();
     updateAvailableBalanceUI();
+  }
+
+  function handleMarketError() {
+    state.realFeedOnline = false;
   }
 
   /* =======================================================
@@ -1066,20 +1091,38 @@
   }
 
   /* =======================================================
-     26. CHART LIFECYCLE
+     26. CHART LIFECYCLE — REAL MARKET SYNC
   ======================================================= */
 
   function ensureChart() {
     if (!dom.chartPanel) return;
     if (dom.chartPanel.hasAttribute("hidden")) return;
-    if (!window.MARKET) return;
 
-    if (window.MARKET.chartReady) {
+    const chartReady = Boolean(
+      window.MARKET?.chartReady ||
+      window.BXChart?.isReady?.()
+    );
+
+    if (chartReady) {
+      safeCall(window.BXChart?.setPair?.bind(window.BXChart), getPair().full);
+      if (Array.isArray(window.MARKET?.candles) && window.MARKET.candles.length) {
+        safeCall(window.BXChart?.setData?.bind(window.BXChart), window.MARKET.candles);
+      }
       safeCall(window.BXChart?.resize?.bind(window.BXChart));
       return;
     }
 
-    safeCall(window.MARKET.initChart?.bind(window.MARKET));
+    if (window.MARKET) {
+      safeCall(window.MARKET.initChart?.bind(window.MARKET));
+    } else if (typeof window.BXChart?.init === "function") {
+      safeCall(window.BXChart.init.bind(window.BXChart), {
+        container: "marketChart",
+        pair: getPair().full,
+        timeframe: "1m",
+        theme: "dark",
+      });
+    }
+
     addTimer(() => {
       safeCall(window.BXChart?.resize?.bind(window.BXChart));
     }, CONFIG.chartResizeDelay);
@@ -1135,13 +1178,23 @@
   function bindTimeframes() {
     $$("[data-tf], .chart-time").forEach((button) => {
       on(button, "click", () => {
-        const timeframe =
+        const rawTf =
           button.dataset.tf ||
           button.dataset.timeframe ||
-          button.textContent.trim().toLowerCase();
+          button.textContent.trim();
+        const timeframe = CONFIG.validTimeframes.includes(rawTf)
+          ? rawTf
+          : rawTf.toLowerCase();
         if (!timeframe) return;
+
+        $$("[data-tf], .chart-time").forEach((item) => {
+          item.classList.toggle("active", item === button);
+        });
+
         if (typeof window.MARKET?.setTimeframe === "function") {
           window.MARKET.setTimeframe(timeframe);
+        } else if (typeof window.BXChart?.setTimeframe === "function") {
+          window.BXChart.setTimeframe(timeframe);
         }
       });
     });
@@ -1203,7 +1256,6 @@
     on(dom.leverageSel, "change", handleLeverageChange);
     on(dom.marginModeSel, "change", handleMarginModeChange);
 
-    // Action buttons: explicit Buy / Sell
     on(dom.actionBuyBtn, "click", () => submitOrder("buy"));
     on(dom.actionSellBtn, "click", () => submitOrder("sell"));
   }
@@ -1218,8 +1270,10 @@
   }
 
   function bindExternalEvents() {
+    onDocument("bloxio:select-change", handleCustomSelectChange);
     onDocument("bloxio:market-price", handleMarketPrice);
     onDocument("bloxio:market-pair-changed", handleMarketPairChanged);
+    onDocument("bloxio:market-error", handleMarketError);
     onDocument("bloxio:spot-balance", handleSpotBalance);
     onDocument("bloxio:futures-balance", handleFuturesBalance);
     onDocument("bloxio:futures-funding", handleFunding);
@@ -1236,10 +1290,13 @@
   function syncTimeframeUI() {
     const activeTimeframe = window.MARKET?.timeframe || "1m";
     $$("[data-tf], .chart-time").forEach((button) => {
-      const timeframe =
+      const rawTf =
         button.dataset.tf ||
         button.dataset.timeframe ||
-        button.textContent.trim().toLowerCase();
+        button.textContent.trim();
+      const timeframe = CONFIG.validTimeframes.includes(rawTf)
+        ? rawTf
+        : rawTf.toLowerCase();
       button.classList.toggle("active", timeframe === activeTimeframe);
     });
   }
@@ -1253,6 +1310,19 @@
     }
     syncTotal();
     updateRequiredMargin();
+  }
+
+  function getRealMarketState() {
+    return {
+      feedMode: state.feedMode,
+      isRealMarket: state.isRealMarket,
+      realFeedOnline: state.realFeedOnline,
+      mode: state.mode,
+      side: state.side,
+      pair: getPair().full,
+      marketPrice: getMarketPrice(),
+      chartReady: Boolean(window.MARKET?.chartReady || window.BXChart?.isReady?.()),
+    };
   }
 
   /* =======================================================
@@ -1282,12 +1352,11 @@
       : CONFIG.defaultMode;
 
     bindAll();
-    observeHiddenInputs();   // ← NEW: keeps custom-select in sync
+    observeHiddenInputs();
 
     setSide(CONFIG.defaultSide);
     setMode(initialMode, { preserveInputs: true });
 
-    // Sync risk badge from current margin mode
     syncCustomSelectState();
 
     if (dom.percentInput) dom.percentInput.value = "0";
@@ -1299,8 +1368,10 @@
     updateAvailableBalanceUI();
     refreshActionButtons();
 
-    console.log("[BLOXIO TRADE] V4.0 READY");
+    console.log("[BLOXIO TRADE] V4.1 READY (REAL MARKET)");
     dispatch("bloxio:trade-ready", {
+      feedMode: state.feedMode,
+      isRealMarket: state.isRealMarket,
       mode: state.mode,
       pair: getPair().full,
     });
@@ -1331,6 +1402,7 @@
 
   window.BLOXIO_TRADE = {
     state,
+    getRealMarketState,
     init,
     destroy,
     setMode,
