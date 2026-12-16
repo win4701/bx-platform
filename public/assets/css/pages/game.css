@@ -1,5 +1,5 @@
 /* =========================================================
-   BLOXIO GAME ARENA — V3 (Refactored & Enhanced)
+   BLOXIO GAME ARENA — V3.1 (BC.Game Styled & Responsive)
    File: /assets/css/pages/game.css
    ========================================================= */
 
@@ -40,11 +40,28 @@
 /* ---------- 2. Common Text & Labels ---------- */
 .bxg-eyebrow {
   display: block;
-  color: var(--bx-color-accent, #A3E635);
+  color: #00E6A0;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+}
+
+.bxg-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bxg-fair-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(212, 175, 55, 0.14);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  color: #D4AF37;
+  font-size: 9px;
+  font-weight: 800;
 }
 
 .bxg-layout {
@@ -62,15 +79,17 @@
   gap: 16px;
   flex-wrap: wrap;
   padding: 16px;
-  border: 1px solid rgba(163, 230, 53, 0.12);
-  border-radius: 15px;
-  background: var(--bx-color-surface, #10201A);
+  border: 1px solid rgba(212, 175, 55, 0.24);
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 95% 15%, rgba(0, 230, 160, 0.12), transparent 45%),
+    var(--bx-color-surface, #0A261F);
   width: 100%;
   box-sizing: border-box;
 }
 
 .bxg-back-link {
-  color: var(--bx-color-accent, #A3E635);
+  color: #00E6A0;
   text-decoration: none;
   font-size: 12px;
   font-weight: 800;
@@ -85,10 +104,11 @@
 }
 
 .bxg-game-art {
-  width: 52px;
-  height: 52px;
+  width: 54px;
+  height: 54px;
   object-fit: cover;
   border-radius: 12px;
+  border: 1px solid rgba(212, 175, 55, 0.3);
   background: var(--bx-color-surface-raised, #172A22);
 }
 
@@ -105,7 +125,7 @@
 }
 
 .bxg-status {
-  padding: 7px 10px;
+  padding: 7px 11px;
   border-radius: 30px;
   font-size: 9px;
   font-weight: 900;
@@ -113,8 +133,9 @@
 }
 
 .bxg-status.is-ready {
-  color: var(--bx-color-accent, #A3E635);
-  background: rgba(163, 230, 53, 0.1);
+  color: #00E6A0;
+  background: rgba(0, 230, 160, 0.12);
+  border: 1px solid rgba(0, 230, 160, 0.3);
 }
 
 .bxg-status.is-pending {
@@ -136,9 +157,9 @@
   gap: 7px;
   min-width: 0;
   padding: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 10px;
-  background: var(--bx-color-surface, #10201A);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 11px;
+  background: var(--bx-color-surface, #0A261F);
   color: var(--bx-color-text, #DDE9E0);
   text-align: left;
   cursor: pointer;
@@ -146,12 +167,13 @@
 }
 
 .bxg-asset:hover {
-  border-color: rgba(163, 230, 53, 0.5);
+  border-color: rgba(212, 175, 55, 0.5);
 }
 
 .bxg-asset.is-active {
-  border-color: var(--bx-color-accent, #A3E635);
-  background: rgba(163, 230, 53, 0.08);
+  border-color: #00E6A0;
+  background: rgba(0, 230, 160, 0.1);
+  color: #00E6A0;
 }
 
 .bxg-asset.is-catalog-only {
@@ -166,7 +188,7 @@
   height: 27px;
   border-radius: 50%;
   background: var(--bx-color-surface-raised, #20382B);
-  color: var(--bx-color-accent, #C7F58D);
+  color: #D4AF37;
   font-size: 9px;
   font-weight: 900;
 }
@@ -194,12 +216,12 @@
 
 /* ---------- 5. Unified Main Card ---------- */
 .bxg-unified-card {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(290px, 0.85fr);
   width: 100%;
-  background: var(--bx-color-surface, #10201A);
-  border: 1px solid rgba(163, 230, 53, 0.12);
-  border-radius: 15px;
+  background: var(--bx-color-surface, #0A261F);
+  border: 1px solid rgba(212, 175, 55, 0.2);
+  border-radius: 16px;
   overflow: hidden;
   box-sizing: border-box;
 }
@@ -208,7 +230,7 @@
 .bxg-chart-section {
   width: 100%;
   padding: 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
   box-sizing: border-box;
 }
 
@@ -248,27 +270,27 @@
   height: 6px;
   margin-right: 6px;
   border-radius: 50%;
-  background: var(--bx-color-accent, #A3E635);
+  background: #00E6A0;
 }
 
 .bxg-demo-toggle {
   min-height: 32px;
   padding: 0 12px;
-  border: 1px solid rgba(0, 229, 195, 0.42);
+  border: 1px solid rgba(0, 230, 160, 0.42);
   border-radius: 8px;
-  background: rgba(0, 229, 195, 0.09);
-  color: #00E5C3;
+  background: rgba(0, 230, 160, 0.1);
+  color: #00E6A0;
   font-size: 10px;
   font-weight: 800;
   cursor: pointer;
 }
 
 .bxg-demo-toggle:hover {
-  background: rgba(0, 229, 195, 0.16);
+  background: rgba(0, 230, 160, 0.18);
 }
 
 .bxg-demo-toggle:focus-visible {
-  outline: 2px solid var(--bx-color-accent, #A3E635);
+  outline: 2px solid #00E6A0;
   outline-offset: 2px;
 }
 
@@ -278,9 +300,9 @@
   width: 100%;
   height: 380px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 11px;
-  background: var(--bx-color-bg, #0B1713);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  background: #051411;
 }
 
 .bxg-chart canvas {
@@ -303,7 +325,7 @@
   gap: 7px;
   padding: 20px;
   text-align: center;
-  background: rgba(11, 23, 19, 0.22);
+  background: rgba(5, 20, 17, 0.35);
   pointer-events: none;
 }
 
@@ -332,7 +354,7 @@
 }
 
 .bxg-chart-foot strong {
-  color: var(--bx-color-accent, #A3E635);
+  color: #D4AF37;
 }
 
 /* ---------- 7. Play Section ---------- */
@@ -360,10 +382,10 @@
   width: 100%;
   min-height: 42px;
   padding: 10px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
   outline: none;
-  background: var(--bx-color-bg, #0B1713);
+  background: #051411;
   color: var(--bx-color-text, #F4F7F5);
   font: inherit;
   font-size: 12px;
@@ -374,7 +396,7 @@
 }
 
 .bxg-form select {
-  background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23A3E635%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2300E6A0%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
   background-repeat: no-repeat;
   background-position: right 12px top 50%;
   background-size: 10px auto;
@@ -382,7 +404,7 @@
 }
 
 .bxg-form select option {
-  background: var(--bx-color-surface, #10201A);
+  background: #0A261F;
   color: var(--bx-color-text, #F4F7F5);
   font-size: 14px;
   padding: 10px;
@@ -391,8 +413,8 @@
 .bxg-input-wrap input:focus,
 .bxg-form select:focus,
 .bxg-form input:focus {
-  border-color: var(--bx-color-accent, #A3E635);
-  box-shadow: 0 0 0 3px rgba(163, 230, 53, 0.08);
+  border-color: #00E6A0;
+  box-shadow: 0 0 0 3px rgba(0, 230, 160, 0.1);
 }
 
 .bxg-input-wrap span {
@@ -400,7 +422,7 @@
   right: 12px;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--bx-color-accent, #A3E635);
+  color: #D4AF37;
   font-size: 10px;
   font-weight: 800;
   pointer-events: none;
@@ -414,10 +436,10 @@
 }
 
 .bxg-quick-bets button {
-  min-height: 33px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.035);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--bx-color-text, #DDE9E0);
   font-size: 10px;
   font-weight: 800;
@@ -425,8 +447,8 @@
 }
 
 .bxg-quick-bets button:hover {
-  border-color: var(--bx-color-accent, #A3E635);
-  color: var(--bx-color-accent, #A3E635);
+  border-color: #D4AF37;
+  color: #D4AF37;
 }
 
 .bxg-submit {
@@ -435,12 +457,12 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 47px;
+  min-height: 48px;
   margin-top: 17px;
   border: 0;
-  border-radius: 9px;
-  background: var(--bx-color-accent, #A3E635);
-  color: var(--bx-color-bg, #101B12);
+  border-radius: 11px;
+  background: linear-gradient(135deg, #00E6A0, #00B884);
+  color: #041712;
   font-size: 11px;
   font-weight: 900;
   cursor: pointer;
@@ -448,7 +470,7 @@
 }
 
 .bxg-submit:hover {
-  filter: brightness(1.07);
+  filter: brightness(1.06);
 }
 
 .bxg-submit:disabled {
@@ -467,14 +489,14 @@
 .bxg-result-message {
   min-height: 18px;
   margin: 10px 0 0;
-  color: var(--bx-color-accent, #A3E635);
+  color: #00E6A0;
   font-size: 10px;
   line-height: 1.5;
 }
 
 .bxg-disabled-panel {
   padding: 22px 10px;
-  border: 1px dashed rgba(246, 185, 66, 0.2);
+  border: 1px dashed rgba(246, 185, 66, 0.25);
   border-radius: 11px;
   text-align: center;
 }
@@ -507,9 +529,9 @@
 .bxg-history-card,
 .bxg-competition-card {
   padding: 17px;
-  border: 1px solid rgba(163, 230, 53, 0.1);
-  border-radius: 15px;
-  background: var(--bx-color-surface, #10201A);
+  border: 1px solid rgba(212, 175, 55, 0.16);
+  border-radius: 16px;
+  background: var(--bx-color-surface, #0A261F);
   min-width: 0;
   box-sizing: border-box;
 }
@@ -537,7 +559,7 @@
 }
 
 .bxg-result-row strong {
-  color: var(--bx-color-text, #DDE9E0);
+  color: #D4AF37;
 }
 
 .bxg-empty-row {
@@ -566,6 +588,10 @@
   letter-spacing: 0.08em;
 }
 
+.bxg-muted strong {
+  color: #D4AF37;
+}
+
 /* ---------- 9. Footer & Loading ---------- */
 .bxg-fair-footer {
   display: flex;
@@ -584,9 +610,9 @@
   gap: 10px;
   min-height: 240px;
   padding: 25px;
-  border: 1px solid rgba(163, 230, 53, 0.12);
-  border-radius: 15px;
-  background: var(--bx-color-surface, #10201A);
+  border: 1px solid rgba(212, 175, 55, 0.2);
+  border-radius: 16px;
+  background: var(--bx-color-surface, #0A261F);
   color: var(--bx-color-text, #F4F7F5);
   text-align: center;
 }
@@ -594,8 +620,8 @@
 .bxg-spinner {
   width: 24px;
   height: 24px;
-  border: 2px solid rgba(163, 230, 53, 0.18);
-  border-top-color: var(--bx-color-accent, #A3E635);
+  border: 2px solid rgba(0, 230, 160, 0.2);
+  border-top-color: #00E6A0;
   border-radius: 50%;
   animation: bxg-spin 0.8s linear infinite;
 }
@@ -633,7 +659,7 @@
 
 .bxp-mine-cell.is-safe {
   background: var(--bx-color-surface-raised, #20382B);
-  border-color: var(--bx-color-success, #A3E635);
+  border-color: #00E6A0;
 }
 
 .bxp-mine-cell.is-mine {
@@ -656,6 +682,15 @@
 @media (max-width: 1100px) {
   .bxg-asset-strip {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .bxg-unified-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bxg-chart-section {
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
 }
 
@@ -716,269 +751,5 @@
   .bxg-root * {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
-  }
-   }
-
-
-/* ---------- 12. Unified responsive system ---------- */
-.bxg-root,
-.bxg-layout,
-.bxg-unified-card,
-.bxg-chart-section,
-.bxg-play-section,
-.bxg-bottom-grid,
-.bxg-history-card,
-.bxg-competition-card {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.bxg-layout {
-  --bxg-gap: clamp(12px, 1.5vw, 18px);
-  gap: var(--bxg-gap);
-}
-
-.bxg-page-intro,
-.bxg-game-head,
-.bxg-unified-card,
-.bxg-bottom-grid {
-  width: 100%;
-}
-
-.bxg-unified-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.9fr);
-  align-items: stretch;
-}
-
-.bxg-chart-section {
-  border-right: 1px solid rgba(255, 255, 255, 0.05);
-  border-bottom: 0;
-}
-
-.bxg-play-section {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-}
-
-.bxg-form {
-  width: 100%;
-}
-
-.bxg-form input,
-.bxg-form select,
-.bxg-quick-bets button,
-.bxg-submit,
-.bxg-asset {
-  min-height: 42px;
-  touch-action: manipulation;
-}
-
-.bxg-asset-strip {
-  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
-}
-
-.bxg-asset {
-  min-height: 52px;
-}
-
-.bxg-chart {
-  height: clamp(280px, 32vw, 420px);
-  min-height: 240px;
-}
-
-.bxg-chart canvas {
-  max-width: 100%;
-}
-
-.bxg-result-row span,
-.bxg-result-row strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.bxg-page-intro > *,
-.bxg-panel-heading > *,
-.bxg-game-identity > * {
-  min-width: 0;
-}
-
-.bxg-root button:focus-visible,
-.bxg-root a:focus-visible,
-.bxg-root input:focus-visible,
-.bxg-root select:focus-visible {
-  outline: 2px solid var(--bx-color-accent, #D4AF37);
-  outline-offset: 2px;
-}
-
-@media (max-width: 1024px) {
-  .bxg-unified-card {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .bxg-chart-section {
-    border-right: 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  }
-
-  .bxg-chart {
-    height: clamp(280px, 42vw, 360px);
-  }
-
-  .bxg-asset-strip {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 768px) {
-  .bxg-layout {
-    gap: 12px;
-  }
-
-  .bxg-game-head {
-    gap: 12px;
-    padding: 14px;
-  }
-
-  .bxg-game-identity {
-    flex: 1 1 190px;
-  }
-
-  .bxg-chart-section,
-  .bxg-play-section {
-    padding: 16px;
-  }
-
-  .bxg-chart {
-    height: 300px;
-  }
-
-  .bxg-bottom-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .bxg-asset-strip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .bxg-fair-footer {
-    flex-wrap: wrap;
-    gap: 8px 16px;
-  }
-}
-
-@media (max-width: 480px) {
-  .bxg-layout {
-    gap: 10px;
-  }
-
-  .bxg-game-head {
-    padding: 12px;
-    border-radius: 12px;
-  }
-
-  .bxg-game-art {
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
-  }
-
-  .bxg-game-heading h1 {
-    font-size: 17px;
-  }
-
-  .bxg-status {
-    width: 100%;
-    margin: 0;
-    text-align: center;
-  }
-
-  .bxg-asset-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-
-  .bxg-asset {
-    min-height: 48px;
-    padding: 7px;
-  }
-
-  .bxg-chart-section,
-  .bxg-play-section {
-    padding: 13px;
-  }
-
-  .bxg-panel-heading {
-    gap: 8px;
-  }
-
-  .bxg-panel-heading h2 {
-    font-size: 14px;
-  }
-
-  .bxg-chart {
-    height: 260px;
-    min-height: 220px;
-    border-radius: 9px;
-  }
-
-  .bxg-chart-foot {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .bxg-quick-bets {
-    gap: 6px;
-  }
-
-  .bxg-quick-bets button {
-    min-height: 40px;
-  }
-
-  .bxg-submit {
-    min-height: 48px;
-    font-size: 12px;
-  }
-
-  .bxg-history-card,
-  .bxg-competition-card {
-    padding: 13px;
-  }
-
-  .bxg-fair-footer {
-    font-size: 9px;
-  }
-}
-
-@media (max-width: 360px) {
-  .bxg-chart {
-    height: 230px;
-  }
-
-  .bxg-asset-icon {
-    flex-basis: 23px;
-    width: 23px;
-    height: 23px;
-  }
-
-  .bxg-asset-icon img {
-    width: 17px;
-    height: 17px;
-  }
-
-  .bxg-asset strong {
-    font-size: 9px;
-  }
-}
-
-@media (min-width: 1440px) {
-  .bxg-layout {
-    max-width: 1500px;
-    margin-inline: auto;
-  }
-
-  .bxg-chart {
-    height: 430px;
   }
 }
