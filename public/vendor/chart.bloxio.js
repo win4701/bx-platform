@@ -1,18 +1,6 @@
 /*!
- * BLOXIO CHART ENGINE V8.1.0 — Real Market Edition
+ * BLOXIO CHART ENGINE V8.2.0 — Responsive Real Market Edition
  * Standalone, zero-dependency, real-data-only financial chart.
- * public/vendor/chart.bloxio.js
- *
- * - Dual export: window.BloxioChart === window.BXChart
- * - Legacy Bridge: init/setData/setPair/setTimeframe/resize/update/destroy/getState
- * - No DEMO data anywhere — real candles only
- * - Strict but tolerant candle normalization
- * - Defers mount when container hidden (ResizeObserver)
- * - Event bus: bloxio:chart-* out, bloxio:market-* in
- * - Preserves every V7.2.0 feature (createMulti, createTerminal,
- *   createDepthHeatmap, createCasinoAnalytics, createMarketAggregator,
- *   createPaperTrader, createRiskManager, createAlertEngine, backtest,
- *   registerPlugin, indicators, calculate, replay, orderbook, drawings)
  */
 (function (root, factory) {
   'use strict';
@@ -25,7 +13,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : window, function (root) {
   'use strict';
 
-  const VERSION = '8.1.0';
+  const VERSION = '8.2.0';
 
   const DEFAULTS = {
     symbol: 'BX/USDT',
@@ -37,6 +25,8 @@
     locale: 'en-US',
     height: 480,
     minHeight: 220,
+    mobileHeight: 300,
+    tabletHeight: 390,
     background: '#0b1210',
     panelBackground: '#0B1B17',
     text: '#91A49A',
@@ -96,47 +86,87 @@
 
   const CSS_ID = 'bloxio-chart-engine-css';
   const CSS = `
-.bx-chart{--bx-bg:#0b1210;--bx-panel:#10201A;--bx-text:#91A49A;--bx-muted:#65738A;--bx-border:rgba(150,170,205,.16);display:flex;flex-direction:column;position:relative;width:100%;min-width:0;overflow:hidden;color:var(--bx-text);background:var(--bx-bg);border:1px solid var(--bx-border);border-radius:14px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;isolation:isolate}
+.bx-chart{--bx-bg:#0b1210;--bx-panel:#10201A;--bx-text:#91A49A;--bx-muted:#65738A;--bx-border:rgba(150,170,205,.16);--bx-stage-h:480px;display:flex;flex-direction:column;position:relative;width:100%;max-width:100%;min-width:0;overflow:hidden;color:var(--bx-text);background:var(--bx-bg);border:1px solid var(--bx-border);border-radius:14px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;isolation:isolate}
 .bx-chart *{box-sizing:border-box}
-.bx-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-bottom:1px solid var(--bx-border);background:linear-gradient(180deg,rgba(255,255,255,.025),transparent)}
-.bx-brand{display:flex;align-items:center;gap:10px;min-width:0}
+.bx-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--bx-border);background:linear-gradient(180deg,rgba(255,255,255,.025),transparent);min-width:0}
+.bx-brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 auto}
 .bx-logo{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:linear-gradient(135deg,#08747B,#B8F56A);color:#06130F;font-weight:950;font-size:17px;box-shadow:0 0 22px rgba(0,230,160,.16)}
-.bx-symbol{color:#F3F7FF;font-size:14px;font-weight:800;white-space:nowrap}
-.bx-interval{margin-top:3px;color:var(--bx-muted);font-size:11px}
-.bx-quote{text-align:right;min-width:0}
-.bx-price{color:#F4F7FC;font-size:19px;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums}
-.bx-change{margin-top:3px;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums}
+.bx-symbol{color:#F3F7FF;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bx-interval{margin-top:2px;color:var(--bx-muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bx-quote{text-align:right;min-width:0;flex:0 0 auto}
+.bx-price{color:#F4F7FC;font-size:19px;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bx-change{margin-top:2px;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bx-change.up{color:var(--bx-up,#00E6A0)}.bx-change.down{color:var(--bx-down,#FF5576)}
-.bx-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--bx-border);background:rgba(255,255,255,.012);flex-wrap:wrap}
-.bx-tool-group{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.bx-tool{appearance:none;border:1px solid transparent;border-radius:7px;padding:6px 9px;background:transparent;color:var(--bx-muted);font:600 11px inherit;cursor:pointer}
+
+.bx-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--bx-border);background:rgba(255,255,255,.012);flex-wrap:wrap;min-width:0}
+.bx-tool-group{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}
+.bx-tool{appearance:none;border:1px solid transparent;border-radius:7px;padding:6px 9px;background:transparent;color:var(--bx-muted);font:600 11px/1 inherit;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
 .bx-tool:hover{color:#F3F7FF;background:rgba(255,255,255,.05)}
 .bx-tool[aria-pressed=true]{color:#00E6A0;border-color:rgba(0,230,160,.22);background:rgba(0,230,160,.08)}
-.bx-range-group{padding:2px;border:1px solid var(--bx-border);border-radius:9px;background:rgba(255,255,255,.018)}
-.bx-range-tool{min-width:34px;padding:6px 8px;font-variant-numeric:tabular-nums}
+.bx-range-group{padding:2px;border:1px solid var(--bx-border);border-radius:9px;background:rgba(255,255,255,.018);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.bx-range-group::-webkit-scrollbar{display:none}
+.bx-range-tool{min-width:34px;padding:6px 8px;font-variant-numeric:tabular-nums;flex:0 0 auto}
 .bx-range-tool[aria-pressed=true]{color:#071710;background:linear-gradient(135deg,#00E6A0,#7CFFD5);border-color:transparent;box-shadow:0 2px 12px rgba(0,230,160,.16)}
-@media(max-width:760px){.bx-range-group{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap}.bx-range-tool{flex:0 0 auto}.bx-tools{align-items:flex-start}}
-.bx-stage{position:relative;width:100%;min-height:180px;background:var(--bx-bg);touch-action:pan-y;isolation:isolate}
+
+.bx-stage{position:relative;width:100%;height:var(--bx-stage-h);min-height:180px;background:var(--bx-bg);touch-action:pan-y;isolation:isolate;overflow:hidden}
 .bx-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .bx-stage .bx-bg-canvas{z-index:0;pointer-events:none}
 .bx-stage .bx-canvas{z-index:1;background:transparent;outline:none;touch-action:none}
-.bx-stage .bx-watermark{z-index:2;opacity:.03;pointer-events:none;position:absolute;left:18px;bottom:25px;font-size:29px;line-height:1;font-weight:950;letter-spacing:.16em;user-select:none}
-.bx-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:30px;padding:7px 12px;border-top:1px solid var(--bx-border);background:rgba(255,255,255,.012);color:var(--bx-muted);font-size:10px}
-.bx-live{display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#00E6A0;box-shadow:0 0 8px rgba(0,230,160,.65)}
+.bx-stage .bx-watermark{z-index:2;opacity:.03;pointer-events:none;position:absolute;left:16px;bottom:24px;font-size:clamp(20px,3vw,32px);line-height:1;font-weight:950;letter-spacing:.16em;user-select:none}
+
+.bx-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:30px;padding:7px 12px;border-top:1px solid var(--bx-border);background:rgba(255,255,255,.012);color:var(--bx-muted);font-size:10px;min-width:0}
+.bx-foot>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bx-live{display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#00E6A0;box-shadow:0 0 8px rgba(0,230,160,.65);vertical-align:middle}
+
 .bx-chart button:focus-visible{outline:2px solid #8B7CFF;outline-offset:2px}
-.bx-fullscreen-tool{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:42px;min-height:40px;padding:7px 10px;color:#F3F7FF;border-color:rgba(0,230,160,.24);background:rgba(0,230,160,.07);font-size:12px}
+.bx-fullscreen-tool{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:6px 10px;color:#F3F7FF;border-color:rgba(0,230,160,.24);background:rgba(0,230,160,.07);font-size:11px}
 .bx-fullscreen-tool[aria-pressed=true]{color:#04130E;background:#00E6A0;border-color:#00E6A0}
-.bx-chart.bx-fullscreen-fallback{position:fixed!important;inset:0!important;z-index:2147483000!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;overflow:auto!important;overscroll-behavior:contain!important}
-.bx-chart.bx-fullscreen-fallback .bx-stage{height:calc(100dvh - 116px)!important;min-height:180px!important;flex:1 1 auto}
+
+.bx-chart.bx-fullscreen-fallback{position:fixed!important;inset:0!important;z-index:2147483000!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;overflow:hidden!important;overscroll-behavior:contain!important}
+.bx-chart.bx-fullscreen-fallback .bx-stage{height:calc(100dvh - 108px)!important;min-height:180px!important;flex:1 1 auto}
 html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden!important;overscroll-behavior:none!important}
-.bx-empty-state{position:absolute;z-index:4;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#91A49A;background:rgba(11,18,16,.42);pointer-events:none;font:600 12px system-ui,sans-serif}
+
+.bx-empty-state{position:absolute;z-index:4;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#91A49A;background:rgba(11,18,16,.42);pointer-events:none;font:600 12px system-ui,sans-serif;padding:12px}
 .bx-empty-spinner{width:25px;height:25px;border:2px solid rgba(184,245,106,.16);border-top-color:#B8F56A;border-radius:50%;animation:bx-chart-spin .8s linear infinite}
 @keyframes bx-chart-spin{to{transform:rotate(360deg)}}
 .bx-chart.bx-no-data .bx-empty-state{pointer-events:auto;background:rgba(11,18,16,.78)}
-.bx-empty-state .bx-empty-text{text-align:center;line-height:1.5}
+.bx-empty-state .bx-empty-text{text-align:center;line-height:1.5;max-width:280px}
 .bx-empty-state .bx-empty-retry{margin-top:6px;padding:7px 14px;border:1px solid rgba(0,230,160,.28);border-radius:8px;background:rgba(0,230,160,.08);color:#00E6A0;font:700 11px inherit;cursor:pointer}
 .chart-fallback{display:flex;align-items:center;justify-content:center;width:100%;min-height:180px;color:#91A49A;font-size:13px;text-align:center;padding:20px}
-@media(max-width:600px){.bx-head{padding:10px 11px}.bx-tools{padding:7px 8px}.bx-price{font-size:16px}.bx-tool{padding:6px 7px}}
+
+.bx-terminal{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,28%);gap:10px;padding:10px;border-radius:14px;min-width:0}
+.bx-terminal-side-box{border:1px solid rgba(150,170,205,.16);border-radius:10px;padding:10px;background:#0D1422;color:#A8B4C8}
+.bx-terminal-book{display:block;width:100%;height:var(--bx-book-h,360px)}
+.bx-depth-v5{padding:12px;border-top:1px solid rgba(150,170,205,.16);background:#0D1422;color:#A8B4C8}
+
+/* iPad / Tablet Portrait & Landscape (641px - 1024px) */
+@media(max-width:1024px) and (min-width:641px){
+  .bx-chart{border-radius:12px}
+  .bx-head{padding:11px 14px}
+  .bx-price{font-size:18px}
+  .bx-terminal{grid-template-columns:minmax(0,1fr) minmax(210px,32%);gap:8px;padding:8px}
+}
+
+/* Mobile Phones (<= 640px) */
+@media(max-width:640px){
+  .bx-chart{border-radius:10px}
+  .bx-head{padding:9px 10px;gap:8px}
+  .bx-logo{width:30px;height:30px;flex:0 0 30px;font-size:15px;border-radius:8px}
+  .bx-symbol{font-size:13px}
+  .bx-interval{font-size:10px}
+  .bx-price{font-size:15px}
+  .bx-change{font-size:10px}
+  .bx-tools{padding:6px 8px;gap:6px;flex-direction:column;align-items:stretch}
+  .bx-tool-group{justify-content:flex-start}
+  .bx-range-group{order:2;width:100%}
+  .bx-tool{padding:6px 7px;font-size:10.5px;min-height:30px}
+  .bx-fullscreen-tool span[data-bx-fullscreen-label]{display:none}
+  .bx-fullscreen-tool{min-width:34px;min-height:30px;padding:5px 7px}
+  .bx-foot{padding:6px 9px;font-size:9.5px}
+  .bx-terminal{grid-template-columns:minmax(0,1fr);gap:8px;padding:8px}
+  .bx-terminal-book{--bx-book-h:220px}
+}
+
 @media(prefers-reduced-motion:reduce){.bx-chart *{transition:none!important;animation:none!important}}
 `;
 
@@ -151,6 +181,24 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
   function esc(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, c =>
       ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function getViewportProfile(width) {
+    const w = Number(width) || (root.innerWidth || 1280);
+    if (w <= 640) return 'mobile';
+    if (w <= 1024) return 'tablet';
+    return 'desktop';
+  }
+
+  function resolveResponsiveStageHeight(options, width) {
+    const minH = Math.max(160, Number(options.minHeight) || 220);
+    const desktopH = Math.max(minH, Number(options.height) || 480);
+    const tabletH = Math.max(minH, Number(options.tabletHeight) || Math.min(desktopH, 390));
+    const mobileH = Math.max(minH, Number(options.mobileHeight) || Math.min(desktopH, 300));
+    const profile = getViewportProfile(width);
+    if (profile === 'mobile') return mobileH;
+    if (profile === 'tablet') return tabletH;
+    return desktopH;
   }
 
   function timeNumber(t) {
@@ -246,6 +294,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       this.frame = 0;
       this.dpr = 1;
       this.plot = null;
+      this._deviceProfile = getViewportProfile(this.target.clientWidth || root.innerWidth);
 
       this._indicatorDefinitions = [];
       this._indicatorCache = [];
@@ -303,6 +352,25 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       }
     }
 
+    _syncResponsiveStageHeight() {
+      if (!this.stage || this._fullscreenFallback) return;
+      const refWidth = this.target.clientWidth || root.innerWidth || 1280;
+      const profile = getViewportProfile(refWidth);
+      const nextH = resolveResponsiveStageHeight(this.options, refWidth);
+      this.target.style.setProperty('--bx-stage-h', nextH + 'px');
+      this.target.dataset.bxDevice = profile;
+      if (profile !== this._deviceProfile) {
+        this._deviceProfile = profile;
+        if (this.options.autoFit && this.data.length) {
+          const idealBars = profile === 'mobile' ? 45 : (profile === 'tablet' ? 75 : 90);
+          this.visibleBars = Math.min(
+            this.options.maxVisibleBars,
+            Math.max(this.options.minVisibleBars, Math.min(this.data.length, idealBars))
+          );
+        }
+      }
+    }
+
     _mount() {
       if (this._mounted || this.destroyed) return;
       this._mounted = true;
@@ -315,6 +383,12 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       this.target.style.setProperty('--bx-border', this.options.border);
       this.target.style.setProperty('--bx-up', this.options.up);
       this.target.style.setProperty('--bx-down', this.options.down);
+
+      const initialStageH = resolveResponsiveStageHeight(
+        this.options,
+        this.target.clientWidth || root.innerWidth || 1280
+      );
+      this.target.style.setProperty('--bx-stage-h', initialStageH + 'px');
 
       this.target.innerHTML = `
         ${this.options.showHeader ? `<div class="bx-head">
@@ -345,7 +419,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
             ${this.options.enableFullscreen ? `<button class="bx-tool bx-fullscreen-tool" data-action="fullscreen" type="button" aria-label="${esc(this.options.fullscreenLabel)}" aria-pressed="false"><span aria-hidden="true">⛶</span><span data-bx-fullscreen-label>Full screen</span></button>` : ''}
           </div>
         </div>` : ''}
-        <div class="bx-stage" style="height:${Math.max(this.options.minHeight, this.options.height)}px">
+        <div class="bx-stage">
           <canvas class="bx-bg-canvas" aria-hidden="true"></canvas>
           <canvas class="bx-canvas" tabindex="0" role="img" aria-label="${esc(this.options.symbol)} price chart"></canvas>
           ${this.options.showWatermark ? `<div class="bx-watermark">${esc(this.options.watermark)}</div>` : ''}
@@ -371,6 +445,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
 
       this._buttons();
       this._events();
+      this._syncResponsiveStageHeight();
       if (Array.isArray(this.options.data) && this.options.data.length) {
         this.setData(this.options.data);
       } else {
@@ -485,6 +560,12 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       this.target.ownerDocument.addEventListener('fullscreenchange', this._onFullscreenChange);
       this.target.ownerDocument.addEventListener('keydown', this._onFullscreenKeyDown);
 
+      this._onOrientationChange = () => {
+        this._syncResponsiveStageHeight();
+        root.setTimeout(() => { if (!this.destroyed) this.resize(); }, 120);
+      };
+      root.addEventListener('orientationchange', this._onOrientationChange);
+
       if (typeof root.ResizeObserver === 'function') {
         this.observer = new root.ResizeObserver(() => this.resize());
         this.observer.observe(this.target);
@@ -510,6 +591,25 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       if (icon) icon.textContent = active ? '×' : '⛶';
     }
 
+    async _tryLockLandscape() {
+      if (!this.options.lockLandscape) return;
+      try {
+        const scr = root.screen;
+        if (scr && scr.orientation && typeof scr.orientation.lock === 'function') {
+          await scr.orientation.lock('landscape');
+        }
+      } catch (_) {}
+    }
+
+    _tryUnlockOrientation() {
+      try {
+        const scr = root.screen;
+        if (scr && scr.orientation && typeof scr.orientation.unlock === 'function') {
+          scr.orientation.unlock();
+        }
+      } catch (_) {}
+    }
+
     async enterFullscreen() {
       this._assert();
       if (this._isFullscreen()) return this;
@@ -517,18 +617,21 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       if (typeof this.target.requestFullscreen === 'function') {
         try {
           await this.target.requestFullscreen({ navigationUI: 'hide' });
+          await this._tryLockLandscape();
           this._updateFullscreenButton();
           this.resize();
           return this;
         } catch (_) {}
       }
       this._applyFullscreenFallback();
+      await this._tryLockLandscape();
       return this;
     }
 
     async exitFullscreen() {
       this._assert();
       const doc = this.target.ownerDocument;
+      this._tryUnlockOrientation();
       if (doc.fullscreenElement === this.target && typeof doc.exitFullscreen === 'function') {
         try {
           await doc.exitFullscreen();
@@ -573,6 +676,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       this._fullscreenFallback = false;
       this._fullscreenPrevious = null;
       this._updateFullscreenButton();
+      this._syncResponsiveStageHeight();
       this.resize();
     }
 
@@ -647,10 +751,27 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       return Math.max(0, Math.min(this.data.length - 1, raw));
     }
 
+    _layoutMetrics(w, h) {
+      const isCompact = w < 640;
+      const left = isCompact ? 8 : 12;
+      const right = isCompact ? 62 : 82;
+      const top = isCompact ? 26 : 18;
+      const bottom = isCompact ? 24 : 28;
+      const panelCount = (this.options.showRSI ? 1 : 0) + (this.options.showMACD ? 1 : 0);
+      const oscUnit = isCompact ? Math.max(58, (Number(this.options.oscillatorHeight) || 92) * 0.78) : Math.max(64, Number(this.options.oscillatorHeight) || 92);
+      const oscillatorTotal = panelCount * oscUnit;
+      const volumeHeight = this.options.showVolume ? Math.max(28, h * this.options.volumeRatio) : 0;
+      const priceBottom = Math.max(top + 40, h - bottom - volumeHeight - oscillatorTotal);
+      const plotWidth = Math.max(20, w - left - right);
+      const priceHeight = Math.max(40, priceBottom - top);
+      return { left, right, top, bottom, oscUnit, volumeHeight, priceBottom, plotWidth, priceHeight, isCompact };
+    }
+
     resize() {
       if (this.destroyed || !this._mounted) return this;
+      this._syncResponsiveStageHeight();
       const width = Math.max(1, this.stage.clientWidth);
-      const height = Math.max(this.options.minHeight, this.stage.clientHeight || this.options.height);
+      const height = Math.max(this.options.minHeight, this.stage.clientHeight || resolveResponsiveStageHeight(this.options, width));
       this.dpr = Math.max(1, Math.min(4, Number(root.devicePixelRatio) || 1));
       [this.canvas, this.backgroundCanvas].forEach(canvas => {
         if (!canvas) return;
@@ -676,13 +797,8 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       ctx.clearRect(0, 0, width, height);
       ctx.fillStyle = this.options.background;
       ctx.fillRect(0, 0, width, height);
-      const left = 12, right = 82, top = 18, bottom = 28;
-      const panelCount = (this.options.showRSI ? 1 : 0) + (this.options.showMACD ? 1 : 0);
-      const oscillatorTotal = panelCount * Math.max(64, Number(this.options.oscillatorHeight) || 92);
-      const volumeHeight = this.options.showVolume ? Math.max(34, height * this.options.volumeRatio) : 0;
-      const priceBottom = height - bottom - volumeHeight - oscillatorTotal;
-      const plotWidth = Math.max(20, width - left - right);
-      const priceHeight = Math.max(40, priceBottom - top);
+      const m = this._layoutMetrics(width, height);
+      const { left, right, top, bottom, priceBottom, plotWidth, priceHeight, isCompact } = m;
       const visible = this._visible();
       const rows = visible.rows;
       let min = Infinity, max = -Infinity;
@@ -691,25 +807,31 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       let span = max - min;
       if (!Number.isFinite(span) || span <= 0) span = Math.max(Math.abs(max) * .002, this.options.minMove || .01);
       min -= span * .09; max += span * .09;
-      this.plot = { left, right: width-right, top, bottom: priceBottom, start: visible.start,
-        end: visible.end, candleStep: plotWidth / Math.max(1,this.visibleBars), priceHeight,
-        volumeTop: priceBottom+10, width: plotWidth, priceMinMax:{min,max} };
+      this.plot = {
+        left, right: width - right, top, bottom: priceBottom,
+        start: visible.start, end: visible.end,
+        candleStep: plotWidth / Math.max(1, this.visibleBars),
+        priceHeight, volumeTop: priceBottom + 10, width: plotWidth,
+        priceMinMax: { min, max }, oscUnit: m.oscUnit
+      };
       if (this.options.showGrid) {
         ctx.save(); ctx.strokeStyle = 'rgba(145,164,154,.05)'; ctx.lineWidth = 1;
-        for (let i=0;i<=5;i++) {
+        for (let i = 0; i <= 5; i++) {
           const py = top + priceHeight * i / 5;
-          ctx.beginPath(); ctx.moveTo(left, Math.round(py)+.5); ctx.lineTo(width-right, Math.round(py)+.5); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(left, Math.round(py) + .5); ctx.lineTo(width - right, Math.round(py) + .5); ctx.stroke();
         }
-        for (let i=0;i<=6;i++) {
-          const px = left + plotWidth * i / 6;
-          ctx.beginPath(); ctx.moveTo(Math.round(px)+.5,top); ctx.lineTo(Math.round(px)+.5,height-bottom); ctx.stroke();
+        const vCols = isCompact ? 4 : 6;
+        for (let i = 0; i <= vCols; i++) {
+          const px = left + plotWidth * i / vCols;
+          ctx.beginPath(); ctx.moveTo(Math.round(px) + .5, top); ctx.lineTo(Math.round(px) + .5, height - bottom); ctx.stroke();
         }
         ctx.restore();
       }
       if (this.options.showWatermark) {
-        ctx.save(); ctx.globalAlpha=.03; ctx.fillStyle='#B8F56A';
-        ctx.font='800 54px '+this.options.font; ctx.textAlign='center'; ctx.textBaseline='middle';
-        ctx.fillText(this.options.watermark || 'BLOXIO', width/2, height/2); ctx.restore();
+        const wmSize = isCompact ? Math.max(24, Math.min(36, Math.round(width * 0.08))) : Math.min(54, Math.round(width * 0.055));
+        ctx.save(); ctx.globalAlpha = .03; ctx.fillStyle = '#B8F56A';
+        ctx.font = '800 ' + wmSize + 'px ' + this.options.font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(this.options.watermark || 'BLOXIO', left + plotWidth / 2, top + priceHeight / 2); ctx.restore();
       }
     }
 
@@ -801,19 +923,17 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       if (!w || !h) return;
       ctx.clearRect(0, 0, w, h);
 
-      const left = 12, right = 82, top = 18, bottom = 28;
-      const panelCount = (this.options.showRSI ? 1 : 0) + (this.options.showMACD ? 1 : 0);
-      const oscillatorTotal = panelCount * Math.max(64, Number(this.options.oscillatorHeight) || 92);
-      const volumeHeight = this.options.showVolume ? Math.max(34, h * this.options.volumeRatio) : 0;
-      const priceBottom = h - bottom - volumeHeight - oscillatorTotal;
-      const plotWidth = Math.max(20, w - left - right);
-      const priceHeight = Math.max(40, priceBottom - top);
+      const m = this._layoutMetrics(w, h);
+      const { left, right, bottom, volumeHeight, priceBottom, plotWidth, priceHeight } = m;
       const visible = this._visible();
       const rows = visible.rows;
       const candleStep = plotWidth / Math.max(1, this.visibleBars);
-      this.plot = { left, right: w - right, top, bottom: priceBottom, start: visible.start,
-        end: visible.end, candleStep, priceHeight, volumeTop: priceBottom + 10, width: plotWidth,
-        priceMinMax: null };
+      this.plot = {
+        left, right: w - right, top: m.top, bottom: priceBottom,
+        start: visible.start, end: visible.end, candleStep,
+        priceHeight, volumeTop: priceBottom + 10, width: plotWidth,
+        priceMinMax: null, oscUnit: m.oscUnit
+      };
 
       if (!rows.length) {
         this._showNoData('No market data available');
@@ -832,9 +952,9 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       const padding = range * 0.09;
       min -= padding; max += padding;
       this.plot.priceMinMax = { min, max };
-      const y = value => top + (max - value) / (max - min) * priceHeight;
+      const y = value => m.top + (max - value) / (max - min) * priceHeight;
       const x = index => left + (index - visible.start + 0.5) * candleStep;
-      const priceAtY = py => max - ((py - top) / priceHeight) * (max - min);
+      const priceAtY = py => max - ((py - m.top) / priceHeight) * (max - min);
 
       if (this.options.chartType === 'candles') this._candles(ctx, rows, visible.start, x, y, candleStep);
       else this._line(ctx, rows, visible.start, x, y, priceBottom, this.options.chartType === 'area');
@@ -955,7 +1075,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     }
 
     _drawRSIPanel(ctx, rows, start, x, yTop, width) {
-      const height = Math.max(64, Number(this.options.oscillatorHeight) || 92);
+      const height = (this.plot && this.plot.oscUnit) || Math.max(64, Number(this.options.oscillatorHeight) || 92);
       const top = yTop + 4, bottom = yTop + height - 8;
       const values = indicators.rsi(this.data, { period: 14 }).values.slice(start, start + rows.length);
       this._panelFrame(ctx, 'RSI 14', yTop, width, height);
@@ -975,14 +1095,15 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       });
       ctx.strokeStyle = '#8B7CFF'; ctx.lineWidth = 1.7; ctx.stroke();
       ctx.fillStyle = this.options.muted; ctx.font = '9px ' + this.options.font;
-      ctx.textAlign = 'right'; ctx.fillText('70', this.plot.right + 30, yy(70) + 3);
-      ctx.fillText('30', this.plot.right + 30, yy(30) + 3);
+      ctx.textAlign = 'left';
+      ctx.fillText('70', this.plot.right + 4, yy(70) + 3);
+      ctx.fillText('30', this.plot.right + 4, yy(30) + 3);
       ctx.restore();
       return yTop + height;
     }
 
     _drawMACDPanel(ctx, rows, start, x, yTop, width) {
-      const height = Math.max(64, Number(this.options.oscillatorHeight) || 92);
+      const height = (this.plot && this.plot.oscUnit) || Math.max(64, Number(this.options.oscillatorHeight) || 92);
       const top = yTop + 15, bottom = yTop + height - 8;
       const full = indicators.macd(this.data, { fast: 12, slow: 26, signal: 9 });
       const result = {
@@ -1238,24 +1359,28 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
 
     _timeAxis(ctx, rows, start, x, w, h, bottom) {
       if (!rows.length) return;
+      const isCompact = w < 640;
       ctx.save();
-      ctx.font = '10px ' + this.options.font;
+      ctx.font = (isCompact ? '9px ' : '10px ') + this.options.font;
       ctx.fillStyle = this.options.muted;
       ctx.textAlign = 'center';
-      const slots = Math.max(2, Math.floor(this.plot.width / 105));
+      const minSpacing = isCompact ? 78 : 105;
+      const slots = Math.max(2, Math.floor(this.plot.width / minSpacing));
       for (let i = 0; i <= slots; i++) {
         const idx = Math.min(rows.length - 1, Math.floor(i * (rows.length - 1) / slots));
         const date = new Date(rows[idx].time * 1000);
         const label = rows.length > 1 && rows[idx].time - rows[0].time > 86400 * 2
           ? date.toLocaleDateString(this.options.locale, { month: 'short', day: 'numeric' })
           : date.toLocaleTimeString(this.options.locale, { hour: '2-digit', minute: '2-digit', hour12: false });
-        ctx.fillText(label, x(start + idx), h - 9);
+        const xx = Math.max(this.plot.left + 18, Math.min(this.plot.right - 18, x(start + idx)));
+        ctx.fillText(label, xx, h - Math.max(7, Math.floor(bottom * 0.32)));
       }
       ctx.restore();
     }
 
     _lastPrice(ctx, price, y, w, left, right) {
-      const yy = y(price);
+      const yy = Math.max(this.plot.top + 8, Math.min(this.plot.bottom - 8, y(price)));
+      const isCompact = w < 640;
       ctx.save();
       ctx.setLineDash([4, 4]);
       const last = this.data[this.data.length - 1];
@@ -1264,13 +1389,14 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       ctx.strokeStyle = priceColor; ctx.globalAlpha = .65;
       ctx.beginPath(); ctx.moveTo(left, yy); ctx.lineTo(w - right, yy); ctx.stroke();
       ctx.setLineDash([]); ctx.globalAlpha = 1;
-      const label = numberFormat(price, this.options);
-      ctx.font = '10px ' + this.options.font;
-      const boxW = Math.max(60, ctx.measureText(label).width + 14);
+      const label = numberFormat(price, this.options, isCompact && String(price).length > 8);
+      ctx.font = (isCompact ? '9px ' : '10px ') + this.options.font;
+      const boxW = Math.min(right - 4, Math.max(isCompact ? 48 : 60, ctx.measureText(label).width + 10));
+      const bx = w - right + 2;
       ctx.fillStyle = priceColor;
-      ctx.fillRect(w - right + 3, yy - 10, boxW, 20);
+      ctx.fillRect(bx, yy - 10, boxW, 20);
       ctx.fillStyle = '#04130E'; ctx.textAlign = 'center';
-      ctx.fillText(label, w - right + 3 + boxW / 2, yy + 3.5);
+      ctx.fillText(label, bx + boxW / 2, yy + 3.5);
       ctx.restore();
     }
 
@@ -1279,6 +1405,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       if (!c) return;
       const px = x(index);
       const py = this.pointer.y;
+      const isCompact = w < 640;
       ctx.save();
       ctx.strokeStyle = this.options.crosshair;
       ctx.setLineDash([3, 4]);
@@ -1288,16 +1415,18 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       }
       ctx.setLineDash([]);
       const date = new Date(c.time * 1000).toLocaleString(this.options.locale);
-      const label = `${date}  O ${numberFormat(c.open,this.options)}  H ${numberFormat(c.high,this.options)}  L ${numberFormat(c.low,this.options)}  C ${numberFormat(c.close,this.options)}`;
-      ctx.font = '10px ' + this.options.font;
-      const tw = Math.min(w - 20, ctx.measureText(label).width + 18);
+      const label = isCompact
+        ? `O ${numberFormat(c.open,this.options)} H ${numberFormat(c.high,this.options)} L ${numberFormat(c.low,this.options)} C ${numberFormat(c.close,this.options)}`
+        : `${date}  O ${numberFormat(c.open,this.options)}  H ${numberFormat(c.high,this.options)}  L ${numberFormat(c.low,this.options)}  C ${numberFormat(c.close,this.options)}`;
+      ctx.font = (isCompact ? '9px ' : '10px ') + this.options.font;
+      const tw = Math.min(w - 12, ctx.measureText(label).width + 14);
       const bx = Math.max(6, Math.min(w - tw - 6, px - tw / 2));
       ctx.fillStyle = this.options.up;
-      ctx.fillRect(bx, 5, tw, 22);
+      ctx.fillRect(bx, 4, tw, 20);
       ctx.strokeStyle = this.options.border;
-      ctx.strokeRect(bx, 5, tw, 22);
+      ctx.strokeRect(bx, 4, tw, 20);
       ctx.fillStyle = '#0b1210'; ctx.textAlign = 'center';
-      ctx.fillText(label, bx + tw / 2, 19);
+      ctx.fillText(label, bx + tw / 2, 17);
       ctx.restore();
     }
 
@@ -1344,8 +1473,10 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       if (normalized.length) {
         this._hideNoData();
         if (this.options.autoFit) {
+          const profile = getViewportProfile((this.stage && this.stage.clientWidth) || root.innerWidth);
+          const cap = profile === 'mobile' ? 50 : (profile === 'tablet' ? 80 : this.options.maxVisibleBars);
           this.visibleBars = Math.min(
-            this.options.maxVisibleBars,
+            cap,
             Math.max(this.options.minVisibleBars, normalized.length)
           );
         }
@@ -1497,6 +1628,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       this.destroyed = true;
       if (this.observer) this.observer.disconnect();
       if (this._onWindowResize) root.removeEventListener('resize', this._onWindowResize);
+      if (this._onOrientationChange) root.removeEventListener('orientationchange', this._onOrientationChange);
       if (this.frame) {
         const cancel = root.cancelAnimationFrame || root.clearTimeout;
         cancel(this.frame);
@@ -1612,7 +1744,6 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       const doc = this.target.ownerDocument;
       this._depthWrap = doc.createElement('section');
       this._depthWrap.className = 'bx-depth-v5';
-      this._depthWrap.style.cssText = 'padding:12px;border-top:1px solid rgba(150,170,205,.16);background:#0D1422;color:#A8B4C8';
       this._depthWrap.innerHTML = '<div style="display:flex;justify-content:space-between;font:700 11px sans-serif;margin-bottom:8px"><span>MARKET DEPTH</span><span data-bx-spread></span></div><canvas style="display:block;width:100%;height:' + cfg.height + 'px"></canvas>';
       this.target.appendChild(this._depthWrap);
     }
@@ -1635,7 +1766,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     const askSum = asks.reduce((a,r)=>a+r.amount,0);
     const max = Math.max(1e-12,bidSum,askSum);
     const mid = width/2, rowH = (height-24)/Math.max(1,cfg.levels);
-    ctx.font='10px ' + this.options.font;
+    ctx.font=(width < 520 ? '9px ' : '10px ') + this.options.font;
     bids.forEach((row,i)=>{
       const y=18+i*rowH, bar=row.amount/max*(width*.43);
       ctx.fillStyle='rgba(0,230,160,.22)'; ctx.fillRect(mid-bar,y,bar,Math.max(2,rowH-2));
@@ -1827,10 +1958,10 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     if (!node) throw new Error('Casino analytics target not found.');
     const cfg = Object.assign({
       background: '#080D18', text: '#A8B4C8', up: '#00E6A0',
-      down: '#FF5576', accent: '#8B7CFF', currency: 'USDT'
+      down: '#FF5576', accent: '#8B7CFF', currency: 'USDT', height: 270
     }, options || {});
     const canvas = node.ownerDocument.createElement('canvas');
-    canvas.style.cssText = 'display:block;width:100%;height:270px';
+    canvas.style.cssText = 'display:block;width:100%;height:' + cfg.height + 'px';
     node.innerHTML = ''; node.appendChild(canvas);
     const ctx = canvas.getContext('2d');
     let data = [];
@@ -1842,7 +1973,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     })).filter(row => row.wager >= 0 && row.payout >= 0);
     data = normalizeRounds(rounds);
     const draw = () => {
-      const width = Math.max(1, canvas.clientWidth), height = 270;
+      const width = Math.max(1, canvas.clientWidth), height = cfg.height;
       const dpr = Math.max(1, Math.min(3, root.devicePixelRatio || 1));
       canvas.width = Math.round(width * dpr); canvas.height = height * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1858,19 +1989,31 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
         ['NET', net.toFixed(2) + ' ' + cfg.currency],
         ['HOUSE EDGE', edge.toFixed(2) + '%']
       ];
-      const gap = 8, cardWidth = (width - gap * 6) / 5;
+      const isCompact = width < 640;
+      const cols = isCompact ? 2 : 5;
+      const rowsCount = Math.ceil(cards.length / cols);
+      const gap = 8;
+      const cardH = isCompact ? 46 : 56;
+      const cardWidth = (width - gap * (cols + 1)) / cols;
       cards.forEach((card, i) => {
-        const x = gap + i * (cardWidth + gap);
-        ctx.fillStyle = '#0D1422'; ctx.fillRect(x, 10, cardWidth, 56);
-        ctx.fillStyle = cfg.text; ctx.font = '9px sans-serif'; ctx.fillText(card[0], x + 7, 27);
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const x = gap + col * (cardWidth + gap);
+        const y = 8 + row * (cardH + gap);
+        ctx.fillStyle = '#0D1422'; ctx.fillRect(x, y, cardWidth, cardH);
+        ctx.fillStyle = cfg.text; ctx.font = '9px sans-serif'; ctx.fillText(card[0], x + 7, y + 15);
         ctx.fillStyle = i === 3 ? (net >= 0 ? cfg.up : cfg.down) : '#F4F7FC';
-        ctx.font = 'bold 11px sans-serif'; ctx.fillText(card[1].slice(0, 19), x + 7, 49);
+        ctx.font = (isCompact ? 'bold 10px sans-serif' : 'bold 11px sans-serif');
+        ctx.fillText(card[1].slice(0, 19), x + 7, y + cardH - 10);
       });
-      const visible = data.slice(-Math.max(1, Math.floor((width - 48) / 14)));
+      const top = 8 + rowsCount * (cardH + gap) + 12;
+      const base = Math.max(top + 36, height - 24);
+      const padX = isCompact ? 12 : 24;
+      const visible = data.slice(-Math.max(1, Math.floor((width - padX * 2) / (isCompact ? 11 : 14))));
       const maxValue = Math.max(1, ...visible.map(r => Math.max(r.wager, r.payout)));
-      const base = 226, top = 88, slot = (width - 48) / Math.max(1, visible.length);
+      const slot = (width - padX * 2) / Math.max(1, visible.length);
       visible.forEach((row, i) => {
-        const x = 24 + i * slot;
+        const x = padX + i * slot;
         const barWidth = Math.max(2, slot * .34);
         const wh = row.wager / maxValue * (base - top);
         const ph = row.payout / maxValue * (base - top);
@@ -1947,15 +2090,17 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     if (!node) throw new Error('Terminal target not found.');
     const cfg = Object.assign({ symbol:'BX/USDT', interval:'1m', height:480,
       showDepth:true, background:'#080D18' }, options || {});
+    installCss(node.ownerDocument);
     node.innerHTML = `
-      <section class="bx-terminal" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,28%);gap:10px;background:${cfg.background};padding:10px;border-radius:14px">
-        <div data-bx-terminal-chart style="min-width:0;grid-column:1;grid-row:1"></div>
-        <aside data-bx-terminal-side style="min-width:0;grid-column:2;grid-row:1"></aside>
-        <div data-bx-terminal-metrics style="grid-column:1/-1"></div>
+      <section class="bx-terminal" style="background:${cfg.background}">
+        <div data-bx-terminal-chart style="min-width:0"></div>
+        <aside data-bx-terminal-side style="min-width:0"></aside>
+        <div data-bx-terminal-metrics style="grid-column:1/-1;min-width:0"></div>
       </section>`;
     const chartNode=node.querySelector('[data-bx-terminal-chart]');
     const sideNode=node.querySelector('[data-bx-terminal-side]');
-    sideNode.innerHTML = '<div style="border:1px solid rgba(150,170,205,.16);border-radius:10px;padding:10px;background:#0D1422;color:#A8B4C8"><div style="display:flex;justify-content:space-between;font:700 11px sans-serif;margin-bottom:10px"><span>ORDER BOOK</span><span data-bx-terminal-spread>Spread —</span></div><canvas data-bx-terminal-book style="display:block;width:100%;height:' + Math.max(260,cfg.height-90) + 'px"></canvas></div>';
+    const bookH = Math.max(220, cfg.height - 90);
+    sideNode.innerHTML = '<div class="bx-terminal-side-box"><div style="display:flex;justify-content:space-between;font:700 11px sans-serif;margin-bottom:10px"><span>ORDER BOOK</span><span data-bx-terminal-spread>Spread —</span></div><canvas class="bx-terminal-book" style="--bx-book-h:' + bookH + 'px" data-bx-terminal-book></canvas></div>';
     const chart=new Engine(chartNode,{symbol:cfg.symbol,interval:cfg.interval,height:cfg.height});
     const bookCanvas=sideNode.querySelector('[data-bx-terminal-book]');
     const bookCtx=bookCanvas.getContext('2d');
@@ -1969,7 +2114,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       const max=Math.max(1e-12,...bids.concat(asks).map(x=>x.amount));
       const rowH=(h-8)/28;
       const render=(rows,color)=>{
-        bookCtx.font='10px sans-serif';bookCtx.textAlign='left';
+        bookCtx.font=(w < 420 ? '9px sans-serif' : '10px sans-serif');bookCtx.textAlign='left';
         rows.forEach((r,i)=>{
           const y=4+i*rowH,bar=(w-12)*r.amount/max;
           bookCtx.fillStyle=color;bookCtx.globalAlpha=.23;
@@ -2371,7 +2516,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
   }
 
   /* =========================================================
-     V8.1 BRIDGE — REAL MARKET ONLY
+     V8.2 BRIDGE — REAL MARKET ONLY
   ========================================================= */
 
   const _instances = new Map();
@@ -2404,8 +2549,10 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     const instance = new Engine(el, Object.assign({
       symbol, interval,
       theme: opts.theme || 'dark',
-      height: opts.height || 420,
-      minHeight: opts.minHeight || 280,
+      height: opts.height || 480,
+      tabletHeight: opts.tabletHeight || 390,
+      mobileHeight: opts.mobileHeight || 300,
+      minHeight: opts.minHeight || 220,
       showHeader: opts.showHeader !== false,
       showToolbar: opts.showToolbar !== false,
       autoFit: true,
@@ -2431,7 +2578,6 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     const instance = ensureInstance(el, opts);
     if (!instance) return false;
 
-    // ← Real only: pull candles from MARKET if already loaded
     try {
       if (root.MARKET && Array.isArray(root.MARKET.candles) && root.MARKET.candles.length) {
         bridgeSetData(root.MARKET.candles);
