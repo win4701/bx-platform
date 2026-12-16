@@ -1,4 +1,3 @@
-
 "use strict";
 
 /* BLOXIO RTL ENGINE */
@@ -6,7 +5,7 @@ window.BXRTL = (() => {
   const RTL_LANGS = ["AR"];
 
   function normalize(lang) {
-    return String(lang || "EN").toUpperCase();
+    return String(lang || "EN").trim().toUpperCase().replace(/[^A-Z]/g, "") || "EN";
   }
 
   function isRTL(lang) {
@@ -14,7 +13,14 @@ window.BXRTL = (() => {
   }
 
   function current() {
-    return BXLanguage?.getCurrent?.() || "EN";
+    if (window.BXLanguage?.getCurrent) {
+      return window.BXLanguage.getCurrent();
+    }
+    try {
+      return localStorage.getItem("bx_language") || "EN";
+    } catch {
+      return "EN";
+    }
   }
 
   function apply(lang = current()) {
@@ -25,6 +31,7 @@ window.BXRTL = (() => {
     document.documentElement.dir = rtl ? "rtl" : "ltr";
 
     if (document.body) {
+      document.body.dir = rtl ? "rtl" : "ltr";
       document.body.classList.toggle("rtl", rtl);
       document.body.classList.toggle("ltr", !rtl);
     }
@@ -63,6 +70,10 @@ window.BXRTL = (() => {
       apply(event.detail?.lang || current());
     });
 
+    window.addEventListener("bx:ui-locale-applied", event => {
+      apply(event.detail?.lang || current());
+    });
+
     apply();
     console.log("[BX] RTL ready");
   }
@@ -76,6 +87,10 @@ window.BXRTL = (() => {
   };
 })();
 
-document.addEventListener("DOMContentLoaded", () => {
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => {
+    BXRTL.init();
+  }, { once: true });
+} else {
   BXRTL.init();
-});
+}
