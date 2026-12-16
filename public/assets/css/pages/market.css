@@ -976,3 +976,16 @@ body[data-page="market"] .custom-select-option.selected {
     width: 100%;
   }
 }
+/* Override core header styling on Market card headers only */
+html body[data-page="market"] .bx-market-overview-head,
+html body[data-page="market"] .bx-market-topline,
+html body[data-page="market"] .bx-market-list-head,
+html body[data-page="market"] .market-stats-bar,
+html body[data-page="market"] .market-chart-toolbar,
+html body[data-page="market"] .trade-head,
+html body[data-page="market"] [data-page="market"] .card-header,
+html body[data-page="market"] .market-shell .card-header {
+  background-color: #153F34 !important;
+  background-image: linear-gradient(180deg, #18473B 0%, #12362C 100%) !important;
+  border-color: rgba(145, 214, 194, .24) !important;
+}
