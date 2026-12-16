@@ -1,12 +1,12 @@
 /* =========================================================
-   BLOXIO MARKET ENGINE V14.1
+   BLOXIO MARKET ENGINE V14.2 — Real Market Edition
    public/bx/market.js
 ========================================================= */
 
 "use strict";
 
 (() => {
-  if (window.MARKET?.__v14_1) return;
+  if (window.MARKET?.__v14_2) return;
 
   /* =======================================================
      1. ICON ADAPTER
@@ -27,7 +27,7 @@
   })();
 
   /* =======================================================
-     2. MARKET ASSETS (unchanged)
+     2. MARKET ASSETS
   ======================================================= */
 
   const PAIRS = (() => {
@@ -113,7 +113,7 @@
   ======================================================= */
 
   const CONFIG = Object.freeze({
-    version: "14.1",
+    version: "14.2",
     defaultPair: "BX_USDT",
     defaultPrice: 45,
     endpoints: {
@@ -131,7 +131,7 @@
     requestTimeout: 12000,
     historyLimit: 50,
     depthLimit: 12,
-    demoDepth: 12,
+    realDepth: 12,
     tickerTTL: 30000,
     tickerBatchSize: 12,
     candlesLimit: 300,
@@ -167,7 +167,7 @@
       .replace(/\//g,"_").replace(/[-\s]/g,"_");
 
   /* =======================================================
-     5. CUSTOM SELECT HELPER (NEW in V14.1)
+     5. CUSTOM SELECT HELPER
   ======================================================= */
 
   function setSelectValue(id, value, dispatch = false) {
@@ -175,7 +175,6 @@
     const input = $(id);
     if (!input) return false;
 
-    // Prefer BLOXIO_CUSTOM_SELECT API if available
     const api = window.BLOXIO_CUSTOM_SELECT;
     if (api?.setValue) {
       try {
@@ -186,7 +185,6 @@
       }
     }
 
-    // Fallback: direct set + trigger label sync
     input.value = value;
     const wrapper = input.closest(".custom-select");
     if (wrapper) {
@@ -223,6 +221,7 @@
   const MARKET = {
     __v14: true,
     __v14_1: true,
+    __v14_2: true,
     initialized: false,
     destroyed: false,
     loading: false,
@@ -238,7 +237,6 @@
     change: 0,
     spread: 0,
 
-    // ← NEW V14.1: buy/sell ratio (0-100)
     buyRatio: 50,
     sellRatio: 50,
 
@@ -250,7 +248,8 @@
     marketCategory: "crypto",
 
     orderBook: { asks: [], bids: [] },
-    orderBookDemo: false,
+    orderBookReal: false,
+    _realMid: 0,
     trades: [],
     candles: [],
 
@@ -334,7 +333,7 @@
       this.bindTradeViewTabs();
       this.bindVisibility();
       this.bindAuthEvents();
-      this.bindCustomSelectEvents();   // ← NEW V14.1
+      this.bindCustomSelectEvents();
     },
 
     bindAuthEvents() {
@@ -343,7 +342,6 @@
       });
     },
 
-    /* ← NEW V14.1: listen to custom-select.js custom events */
     bindCustomSelectEvents() {
       this.listen(document, "bloxio:select-change", (event) => {
         const detail = event.detail || {};
@@ -427,11 +425,11 @@
       this.volume = 0;
       this.change = 0;
       this.spread = 0;
-      this.buyRatio = 50;              // ← reset ratio
+      this.buyRatio = 50;
       this.sellRatio = 50;
       this.orderBook = { asks: [], bids: [] };
-      this.orderBookDemo = false;
-      this._demoMid = 0;
+      this.orderBookReal = false;
+      this._realMid = 0;
       this.trades = [];
       this.candles = [];
 
@@ -439,7 +437,7 @@
       this.renderOrderBook();
       this.renderHistory();
       this.renderBloxioPairs();
-      this.updateRatioBar();           // ← update ratio bar
+      this.updateRatioBar();
 
       try { localStorage.setItem("bloxio:selectedMarketPair", this.displayPair); } catch {}
 
@@ -478,7 +476,6 @@
         $("tradeContractLabel").textContent = this.marketMode === "futures" ? "Perpetual" : "Spot";
       }
 
-      // ← NEW V14.1: sync custom-select via API
       this.syncPairSelectUI();
 
       document.querySelectorAll("#marketPairAssets .market-asset").forEach(button => {
@@ -491,7 +488,6 @@
       this.updateStats();
     },
 
-    /* ← NEW V14.1: sync pair trigger text */
     syncPairSelectUI() {
       const input = $("tradePairSelect");
       if (!input) return;
@@ -808,6 +804,13 @@
       const status = success === 3 ? "online" : success > 0 ? "partial" : "offline";
       this.loading = false;
       this.updateConnectionStatus(status);
+      if (success === 0) {
+        this.lastError = "MARKET_FEED_OFFLINE";
+        this.dispatch("bloxio:market-error", {
+          pair: this.pair,
+          error: this.lastError
+        });
+      }
     },
 
     async loadPrice(generation = this.generation) {
@@ -824,7 +827,7 @@
       this.lastError = null;
 
       this.updateStats();
-      this.maybeRebuildDemoBook();
+      this.maybeRebuildRealBook();
       return price;
     },
 
@@ -844,7 +847,7 @@
           asks: this.normalizeBookRows(book.asks),
           bids: this.normalizeBookRows(book.bids)
         };
-        this.orderBookDemo = false;
+        this.orderBookReal = true;
         this.renderOrderBook();
         return this.orderBook;
       } catch (error) {
@@ -864,14 +867,14 @@
     },
 
     /* =====================================================
-       14. ORDER BOOK  — V14.1 with ratio bar
+       14. ORDER BOOK — REAL MARKET ONLY
     ===================================================== */
 
-    maybeRebuildDemoBook() {
-      if (!this.orderBookDemo) return;
-      const mid = number(this._demoMid);
+    maybeRebuildRealBook() {
+      if (!this.orderBookReal) return;
+      const mid = number(this._realMid);
       if (mid > 0 && Math.abs(this.price - mid) / mid > 0.005) {
-        this.orderBook = { asks: [], bids: [] };
+        this._realMid = this.price;
         this.renderOrderBook();
       }
     },
@@ -885,27 +888,13 @@
       let asks = this.normalizeBookRows(this.orderBook.asks).sort((a,b) => a.price - b.price);
       let bids = this.normalizeBookRows(this.orderBook.bids).sort((a,b) => b.price - a.price);
 
-      if (!asks.length && !bids.length) {
-        const mid = number(this.price || this.referencePrice || CONFIG.defaultPrice);
-        if (mid > 0) {
-          const step = Math.max(mid * 0.00035, 0.00000001);
-          asks = Array.from({ length: CONFIG.demoDepth }, (_, i) => ({
-            price: mid + step * (i + 1),
-            amount: Number((0.18 + ((i * 7) % 13) * 0.11).toFixed(6))
-          }));
-          bids = Array.from({ length: CONFIG.demoDepth }, (_, i) => ({
-            price: Math.max(mid - step * (i + 1), mid * 0.5),
-            amount: Number((0.22 + ((i * 5) % 11) * 0.13).toFixed(6))
-          }));
-          this.orderBookDemo = true;
-          this._demoMid = mid;
-        }
-      }
-
       asks = asks.slice(0, CONFIG.depthLimit);
       bids = bids.slice(0, CONFIG.depthLimit);
 
-      // ← NEW V14.1: compute ratio from book amounts
+      this.orderBookReal = asks.length > 0 || bids.length > 0;
+      const mid = number(this.price || this.referencePrice || CONFIG.defaultPrice);
+      if (mid > 0) this._realMid = mid;
+
       this.computeBookRatio(asks, bids);
 
       if (!asks.length && !bids.length) {
@@ -913,7 +902,7 @@
           <div class="orderbook-heading">
             <span>Price</span><span>Amount</span><span>Total</span>
           </div>
-          <div class="market-empty">Waiting for market data…</div>
+          <div class="market-empty">Waiting for real market orderbook…</div>
         `;
         this.updateRatioBar();
         return;
@@ -951,30 +940,30 @@
         </div>
         <div class="orderbook-asks">${renderRows(asks, "ask")}</div>
         <div class="orderbook-spread">
-          <span>${escapeHTML(this.displayPair)}${this.orderBookDemo ? " · DEMO DATA" : ""}</span>
+          <span>${escapeHTML(this.displayPair)} · REAL MARKET</span>
           <strong>${format(this.price || this.referencePrice, 8)}</strong>
         </div>
         <div class="orderbook-bids">${renderRows(bids, "bid")}</div>
       `;
 
       grid.classList.add("orderbook-enhanced");
-      grid.dataset.demo = String(this.orderBookDemo);
+      grid.dataset.real = String(this.orderBookReal);
+      grid.dataset.demo = "false";
 
       if ($("spread")) $("spread").textContent = this.spread.toFixed(4) + "%";
 
       this.updateIntel();
-      this.updateRatioBar();   // ← NEW V14.1
+      this.updateRatioBar();
 
       this.dispatch("bloxio:market-depth", {
         pair: this.pair, displayPair: this.displayPair,
         asks: asks.map(r => [r.price, r.amount]),
         bids: bids.map(r => [r.price, r.amount]),
-        spread: this.spread, demo: this.orderBookDemo,
+        spread: this.spread, real: this.orderBookReal, demo: false,
         buyRatio: this.buyRatio, sellRatio: this.sellRatio
       });
     },
 
-    /* ← NEW V14.1: compute buy/sell ratio from book amounts */
     computeBookRatio(asks, bids) {
       const askTotal = asks.reduce((sum, r) => sum + r.amount, 0);
       const bidTotal = bids.reduce((sum, r) => sum + r.amount, 0);
@@ -986,13 +975,11 @@
         return;
       }
 
-      // Buy = bids, Sell = asks
       const buy = Math.round((bidTotal / total) * 100);
       this.buyRatio = Math.max(0, Math.min(100, buy));
       this.sellRatio = 100 - this.buyRatio;
     },
 
-    /* ← NEW V14.1: update ratio bar DOM + dispatch */
     updateRatioBar() {
       const buyLabel = $("ratioBuy");
       const sellLabel = $("ratioSell");
@@ -1015,7 +1002,7 @@
     },
 
     /* =====================================================
-       15. STATS  — V14.1 dispatches change for trade badge
+       15. STATS
     ===================================================== */
 
     async loadStats(generation = this.generation) {
@@ -1157,11 +1144,15 @@
       const initialize = () => {
         if (this.destroyed || !window.BXChart || this.chartReady) return false;
         try {
+          const defaults = typeof window.BXChart.defaults === "function" ? window.BXChart.defaults() : {};
           window.BXChart.init({
             container: "marketChart",
             pair: this.pair,
             timeframe: this.timeframe,
             theme: "dark",
+            height: defaults.height || 480,
+            tabletHeight: defaults.tabletHeight || 390,
+            mobileHeight: defaults.mobileHeight || 300,
             onReady: () => {
               if (this.destroyed) return;
               this.chartReady = true;
@@ -1193,7 +1184,7 @@
           this.dispatch("bloxio:chart-fallback", {
             reason: "engine-unavailable"
           });
-          this.notify("Chart engine unavailable. Market data remains active.", "warning");
+          this.notify("Chart engine unavailable. Real market data remains active.", "warning");
         }
       }, 200);
     },
@@ -1244,7 +1235,7 @@
       if (!container) return;
       container.innerHTML = `
         <div class="chart-fallback">
-          Chart engine unavailable — live market data continues.
+          Chart engine unavailable — real market data continues.
         </div>
       `;
     },
@@ -1552,15 +1543,12 @@
        22. PAIR SELECT & SEARCH
     ===================================================== */
 
-    /* ← FIX V14.1: works with <input type="hidden"> + custom-select */
     bindPairSelect() {
       const input = $("tradePairSelect");
       if (!input) return;
 
-      // Sync initial visual state
       this.syncPairSelectUI();
 
-      // Listen to native change (works when custom-select dispatches it)
       this.listen(input, "change", () => {
         const value = input.value;
         if (value) this.connectPair(value);
@@ -1663,7 +1651,7 @@
               this.price = price;
               this.lastUpdate = Date.now();
               this.updateStats();
-              this.maybeRebuildDemoBook();
+              this.maybeRebuildRealBook();
               break;
             }
             case "market:depth": {
@@ -1672,8 +1660,8 @@
                 asks: this.normalizeBookRows(depth.asks),
                 bids: this.normalizeBookRows(depth.bids)
               };
-              this.orderBookDemo = false;
-              this.renderOrderBook();       // ← updates ratio bar
+              this.orderBookReal = this.orderBook.asks.length > 0 || this.orderBook.bids.length > 0;
+              this.renderOrderBook();
               break;
             }
             case "market:trade": {
@@ -1719,8 +1707,8 @@
         partial:"Partial Data", offline:"Market Offline"
       };
       const feeds = {
-        loading:"Waiting for market feed...", online:"Live market feed",
-        partial:"Partial market feed", offline:"Market feed offline"
+        loading:"Waiting for real market feed...", online:"Real market feed",
+        partial:"Partial real market feed", offline:"Real market feed offline"
       };
       if ($("marketConnectionStatus")) {
         $("marketConnectionStatus").textContent = labels[status] || status;
@@ -1824,7 +1812,7 @@
           asks: [...this.orderBook.asks],
           bids: [...this.orderBook.bids]
         },
-        orderBookDemo: this.orderBookDemo,
+        orderBookReal: this.orderBookReal,
         trades: [...this.trades],
         candles: [...this.candles],
         initialized: this.initialized,
