@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BLOXIO | Rewards</title>
   <meta name="theme-color" content="#061A17">
-  <meta name="description" content="Manage your BLOXIO rewards and reward history.">
+  <meta name="description" content="Manage your BLOXIO rewards, missions, and reward history.">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/images/branding/logo.svg">
 
@@ -144,8 +144,22 @@
             <h1>Rewards Center</h1>
             <p>Weekly &amp; cycle rewards across EUBX, STR, and XBC.</p>
           </div>
-          <span class="reward-live-status" id="rewardLiveStatus" role="status" aria-live="polite">Ready to claim eligible cycle rewards.</span>
+          <span class="reward-live-status" id="rewardLiveStatus" role="status" aria-live="polite">Weekly economic pool active · Complete missions or claim eligible cycle rewards.</span>
         </div>
+
+        <!-- Promotional Economic Banner -->
+        <aside class="reward-banner" aria-label="Weekly economic reward highlight">
+          <div class="reward-banner-copy">
+            <span class="reward-banner-badge">WEEKLY ECONOMIC ARENA</span>
+            <strong>30,000 Weekly Pool · Balanced Across EUBX, STR &amp; XBC</strong>
+            <p>Structured to reward steady multi-day engagement over short bursts, pairing stability (EUBX), cadence (STR), and competitive weight (XBC).</p>
+          </div>
+          <div class="reward-banner-coins" aria-label="Supported reward currencies">
+            <span data-reward-coin="EUBX"></span>
+            <span data-reward-coin="STR"></span>
+            <span data-reward-coin="XBC"></span>
+          </div>
+        </aside>
 
         <!-- Hero Section -->
         <section class="reward-hero">
@@ -171,54 +185,63 @@
             <strong id="rewardStreak">0</strong>
           </div>
           <div class="reward-stat">
-            <span>Total EUBX Earned</span>
+            <span class="reward-stat-coin-head" data-reward-coin="EUBX"></span>
             <strong id="rewardEUBX">0.00</strong>
           </div>
           <div class="reward-stat">
-            <span>Total STR Earned</span>
+            <span class="reward-stat-coin-head" data-reward-coin="STR"></span>
             <strong id="rewardSTR">0.00</strong>
           </div>
           <div class="reward-stat">
-            <span>Total XBC Earned</span>
+            <span class="reward-stat-coin-head" data-reward-coin="XBC"></span>
             <strong id="rewardXBC">0.00</strong>
           </div>
         </section>
 
+        <!-- Missions Section -->
+        <section class="reward-section" aria-labelledby="rewardMissionsTitle">
+          <div class="reward-section-head">
+            <h3 id="rewardMissionsTitle">Reward Missions</h3>
+            <span>Completed missions: <strong id="rewardMissions">0</strong></span>
+          </div>
+          <div class="reward-missions-grid" id="rewardMissionsList"></div>
+        </section>
+
         <!-- Eligibility (Collapsible) -->
         <details class="reward-eligibility">
-          <summary>Eligibility &amp; reward rules</summary>
+          <summary>Eligibility &amp; economic rules</summary>
           <ul>
             <li>Account must pass BLOXIO identity and security checks.</li>
             <li>Only eligible completed activities count toward streaks and missions.</li>
-            <li>Weekly participation must span at least four different days.</li>
+            <li>Weekly participation must span at least four different days to sustain full weekly eligibility.</li>
             <li>One eligible account may claim once per reward cycle.</li>
             <li>Automated, duplicate or abusive activity may be disqualified.</li>
             <li>Unusual activity may place a reward on hold for review.</li>
           </ul>
         </details>
 
-        <!-- Weekly Allocation -->
+        <!-- Weekly Allocation (Economic Segmentation) -->
         <section class="reward-section" aria-labelledby="weeklyRewardTitle">
           <div class="reward-section-head">
-            <h3 id="weeklyRewardTitle">Weekly reward pool</h3>
-            <span>Planned weekly allocation · 30,000 units · Completed missions: <strong id="rewardMissions">0</strong></span>
+            <h3 id="weeklyRewardTitle">Weekly reward pool · Economic segmentation</h3>
+            <span>Planned weekly allocation · 30,000 units</span>
           </div>
 
           <div class="reward-allocation">
             <article class="reward-asset">
-              <div class="reward-asset-label"><i>E</i> EUBX</div>
+              <div class="reward-asset-label" data-reward-coin="EUBX"><i>E</i> EUBX</div>
               <strong>10,000</strong>
-              <small>Stable &amp; guaranteed weekly rewards</small>
+              <small>Stability &amp; guaranteed baseline rewards</small>
             </article>
             <article class="reward-asset">
-              <div class="reward-asset-label"><i>S</i> STR</div>
+              <div class="reward-asset-label" data-reward-coin="STR"><i>S</i> STR</div>
               <strong>10,000</strong>
-              <small>Activity &amp; streak weekly pool</small>
+              <small>Streak &amp; daily participation rewards</small>
             </article>
             <article class="reward-asset">
-              <div class="reward-asset-label"><i>X</i> XBC</div>
+              <div class="reward-asset-label" data-reward-coin="XBC"><i>X</i> XBC</div>
               <strong>10,000</strong>
-              <small>Competitive &amp; top-tier weekly pool</small>
+              <small>Competitive &amp; high-tier weekly rewards</small>
             </article>
           </div>
         </section>
