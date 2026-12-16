@@ -1,5 +1,5 @@
 /* =========================================================
-   BLOXIO GAME ARENA — V3 (Refactored & Enhanced)
+   BLOXIO GAME ARENA — V3.1 (BC.Game Aligned)
    File: /bx/game.js
    ========================================================= */
 
@@ -149,9 +149,18 @@
      06. GAME RESOLUTION
      ======================================================================== */
 
+  function canonicalGameId(value) {
+    const id = String(value || "").trim().toLowerCase();
+    const aliases = { "hi-lo": "hilo", "coin-flip": "coinflip", "tower_rush": "tower-rush" };
+    return aliases[id] || id;
+  }
+
   function resolveGame() {
     const params = new URLSearchParams(window.location.search || "");
-    const requested = params.get("game") || params.get("id");
+    let requested = params.get("game") || params.get("id");
+    if (!requested) {
+      try { requested = sessionStorage.getItem("bloxio:selected-game"); } catch (_) {}
+    }
     if (!requested) return null;
     const id = canonicalGameId(requested);
     let registered = null;
@@ -171,12 +180,6 @@
     if (value && typeof value === "object") return value;
     if (typeof value !== "string") return value ?? null;
     try { return JSON.parse(value); } catch (_) { return value; }
-  }
-
-  function canonicalGameId(value) {
-    const id = String(value || "").trim().toLowerCase();
-    const aliases = { "hi-lo": "hilo", "coin-flip": "coinflip", "tower_rush": "tower-rush" };
-    return aliases[id] || id;
   }
 
   function chartResultFor(gameId, row) {
@@ -265,7 +268,7 @@
     const pad = { left: 42, right: 16, top: 18, bottom: 28 };
     const plotW = Math.max(1, width - pad.left - pad.right);
     const plotH = Math.max(1, height - pad.top - pad.bottom);
-    ctx.strokeStyle = "rgba(174,205,194,.14)";
+    ctx.strokeStyle = "rgba(0,230,160,.14)";
     ctx.lineWidth = 1;
     ctx.font = "10px system-ui, sans-serif";
     ctx.fillStyle = "#8DA79D";
@@ -292,17 +295,17 @@
     ctx.lineTo(xy[0].x, height - pad.bottom);
     ctx.closePath();
     const gradient = ctx.createLinearGradient(0, pad.top, 0, height - pad.bottom);
-    gradient.addColorStop(0, "rgba(0,229,195,.28)");
-    gradient.addColorStop(1, "rgba(0,229,195,0)");
+    gradient.addColorStop(0, "rgba(0,230,160,.28)");
+    gradient.addColorStop(1, "rgba(0,230,160,0)");
     ctx.fillStyle = gradient; ctx.fill();
 
     ctx.beginPath();
     xy.forEach((pt, i) => i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y));
-    ctx.strokeStyle = "#00E5C3"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = "#00E6A0"; ctx.lineWidth = 2; ctx.stroke();
 
     const latest = xy[xy.length - 1];
     ctx.beginPath(); ctx.arc(latest.x, latest.y, 4, 0, Math.PI * 2);
-    ctx.fillStyle = "#A3E635"; ctx.fill();
+    ctx.fillStyle = "#D4AF37"; ctx.fill();
 
     demoFrames++;
     if (timestamp - demoLastFrame >= 1000) {
@@ -459,17 +462,20 @@
 
     host.innerHTML = `
       <div class="bxg-layout">
-        <header class="bxg-game-head">
-          <a class="bxg-back-link" href="/pages/casino.html" aria-label="Back to Casino">← <span>Casino</span></a>
+        <header class="bxg-game-head bcg-arena-head">
+          <a class="bxg-back-link" href="/pages/casino.html" aria-label="Back to Casino">← <span>Casino Lobby</span></a>
           <div class="bxg-game-identity">
             <img src="${esc(gameArtwork(game))}" alt="${esc(game.name)}" class="bxg-game-art">
             <div class="bxg-game-heading">
-              <span class="bxg-eyebrow">${esc(game.provider || "BLOXIO CASINO")}</span>
+              <div class="bxg-badge-row">
+                <span class="bxg-eyebrow">${esc(game.provider || "BLOXIO ORIGINALS")}</span>
+                <span class="bxg-fair-pill">PROVABLY FAIR</span>
+              </div>
               <h1>${esc(game.name)}</h1>
-              <p>${esc(game.category || "Original")} · Provably fair session</p>
+              <p>${esc(game.category || "Original")} · Instant server-verified rounds</p>
             </div>
           </div>
-          <span class="bxg-status ${canBet ? "is-ready" : "is-pending"}">${canBet ? "SERVER METHOD DETECTED" : "SERVER ENGINE NOT CONNECTED"}</span>
+          <span class="bxg-status ${canBet ? "is-ready" : "is-pending"}">${canBet ? "SERVER HANDLER READY" : "ENGINE NOT ENABLED"}</span>
         </header>
 
         <section class="bxg-asset-strip" aria-label="Available game currencies">
@@ -481,17 +487,19 @@
                   onerror="this.hidden=true;this.nextElementSibling.hidden=false">
                 <b hidden>${esc(asset.code.slice(0, 2))}</b>
               </span>
-              <strong>${esc(asset.code)}</strong>
-              <small>${!asset.enabled ? "Catalog only" : (canBet ? "Casino" : "Engine pending")}</small>
+              <span class="bxg-asset-copy">
+                <strong>${esc(asset.code)}</strong>
+                <small>${!asset.enabled ? "Catalog only" : (canBet ? "Active" : "Pending")}</small>
+              </span>
             </button>`).join("")}
         </section>
 
         <div class="bxg-unified-card">
           <section class="bxg-chart-section" id="gamePlayArea">
             <div class="bxg-panel-heading">
-              <div><span class="bxg-eyebrow">GAME ARENA</span><h2>${esc(game.name)} chart</h2></div>
+              <div><span class="bxg-eyebrow">LIVE ARENA</span><h2>${esc(game.name)} chart</h2></div>
               <div class="bxg-chart-actions">
-                <span class="bxg-live-label"><i></i> SERVER HISTORY</span>
+                <span class="bxg-live-label">SERVER HISTORY</span>
                 <button type="button" class="bxg-demo-toggle" id="bxGameDemoToggle" aria-pressed="false">Run demo</button>
               </div>
             </div>
@@ -510,7 +518,10 @@
           </section>
 
           <section class="bxg-play-section">
-            <div class="bxg-panel-heading"><div><span class="bxg-eyebrow">PLAY PANEL</span><h2>Place your bet</h2></div></div>
+            <div class="bxg-panel-heading">
+              <div><span class="bxg-eyebrow">WAGER CONSOLE</span><h2>Place your bet</h2></div>
+              <span class="bxg-muted">MIN: <strong id="bxGameMinHint">${minBetFor(currency)} ${esc(currency)}</strong></span>
+            </div>
             ${canBet ? `
               <form id="bxGamePlayForm" class="bxg-form">
                 <label for="bxGameBet">Bet amount</label>
@@ -533,7 +544,7 @@
               <div class="bxg-disabled-panel">
                 <span class="bxg-disabled-icon">⌁</span>
                 <h3>Game engine is not connected</h3>
-                <p>This game is listed in the 18-game catalogue, but its server-side round lifecycle, chart feed and settlement handler are not connected on this installation. Betting remains disabled until the authoritative handler is available.</p>
+                <p>This game is listed in the casino catalogue, but its complete server-side round lifecycle, chart feed and settlement handler are not enabled.</p>
                 <span class="bxg-disabled-tag">BETTING DISABLED</span>
               </div>
             `}
@@ -614,6 +625,8 @@
       const selected = currencySelect.value;
       const minimum = minBetFor(selected);
       $("bxGameCurrencySuffix").textContent = selected;
+      const hint = $("bxGameMinHint");
+      if (hint) hint.textContent = `${minimum} ${selected}`;
       amountInput.min = String(minimum);
       amountInput.value = String(minimum);
     }
@@ -732,7 +745,7 @@
   }
 
   window.BLOXIO_GAME_ARENA = Object.freeze({
-    version: "3.0.0",
+    version: "3.1.0",
     games: FALLBACK_GAMES.map(game => game.id),
     currencies: GAME_ASSETS.map(asset => ({ code: asset.code, min: asset.min })),
     refresh: gameId => gameId ? loadVerifiedHistory(gameId) : null
