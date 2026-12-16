@@ -19,7 +19,7 @@ body[data-page="settings"] .enterprise-card {
   border: 1px solid var(--bx-color-border);
   border-radius: var(--radius-lg);
   background: var(--bx-color-surface-raised);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
 }
 
 /* ---------- Card Headers ---------- */
@@ -30,6 +30,12 @@ body[data-page="settings"] .card-head {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 20px;
+}
+
+body[data-page="settings"] .card-head-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 body[data-page="profile"] .profile-card-head h3,
@@ -55,14 +61,20 @@ body[data-page="settings"] .btn {
   font-size: .82rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+body[data-page="profile"] .btn:active,
+body[data-page="settings"] .btn:active {
+  transform: scale(0.98);
 }
 
 /* ---------- Focus States ---------- */
 body[data-page="profile"] a:focus-visible,
 body[data-page="profile"] button:focus-visible,
 body[data-page="settings"] a:focus-visible,
-body[data-page="settings"] button:focus-visible {
+body[data-page="settings"] button:focus-visible,
+body[data-page="settings"] summary:focus-visible {
   outline: 2px solid var(--bx-color-accent);
   outline-offset: 3px;
 }
@@ -466,6 +478,13 @@ body[data-page="settings"] .perf-row {
   border: 1px solid rgba(255, 255, 255, 0.065);
   border-radius: 13px;
   background: rgba(255, 255, 255, 0.018);
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+body[data-page="settings"] .setting-row:hover,
+body[data-page="settings"] .perf-row:hover {
+  border-color: rgba(184, 245, 106, 0.22);
+  background: rgba(255, 255, 255, 0.028);
 }
 
 body[data-page="settings"] .setting-row > div {
@@ -506,6 +525,12 @@ body[data-page="settings"] .toggle {
   transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
 }
 
+body[data-page="settings"] .toggle:disabled,
+body[data-page="settings"] .toggle[aria-disabled="true"] {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 body[data-page="settings"] .toggle.active {
   border-color: rgba(184, 245, 106, 0.42);
   background: rgba(184, 245, 106, 0.13);
@@ -525,7 +550,7 @@ body[data-page="settings"] .bxs-toggle-icon {
   background: currentColor;
 }
 
-body[data-page="settings"] .toggle:active {
+body[data-page="settings"] .toggle:not(:disabled):active {
   transform: scale(.97);
 }
 
@@ -545,13 +570,15 @@ body[data-page="settings"] .locale-grid button {
   color: var(--bx-color-text);
   font-size: .82rem;
   cursor: pointer;
-  transition: border-color 0.18s, background 0.18s;
+  transition: border-color 0.18s, background 0.18s, color 0.18s;
 }
 
 body[data-page="settings"] .locale-grid button:hover,
-body[data-page="settings"] .locale-grid button:focus-visible {
+body[data-page="settings"] .locale-grid button:focus-visible,
+body[data-page="settings"] .locale-grid button.active {
   border-color: var(--bx-color-accent);
-  background: rgba(184, 245, 106, 0.08);
+  background: rgba(184, 245, 106, 0.1);
+  color: var(--bx-color-accent);
 }
 
 /* ---------- Security Grid ---------- */
@@ -685,8 +712,7 @@ body[data-page="settings"] .settings-more-panel {
   position: absolute;
   z-index: 5;
   top: 38px;
-  right: 0;
-  display: none;
+  inset-inline-start: 0;
   min-width: 190px;
   padding: 12px;
   border: 1px solid var(--bx-color-border);
@@ -706,7 +732,7 @@ body[data-page="settings"] .bxs-copy-version {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-inline-start: 8px;
+  margin-top: 6px;
   padding: 5px 8px;
   border: 1px solid var(--bx-color-border);
   border-radius: 8px;
@@ -714,6 +740,11 @@ body[data-page="settings"] .bxs-copy-version {
   color: var(--bx-color-accent);
   font-size: .68rem;
   cursor: pointer;
+}
+
+body[data-page="settings"] .bxs-copy-version[data-copy-state="success"] {
+  border-color: var(--bx-color-accent);
+  background: rgba(184, 245, 106, 0.14);
 }
 
 body[data-page="settings"] .bxs-copy-version img {
@@ -854,4 +885,4 @@ body[data-page="settings"] .bxs-copy-version img {
     animation: none !important;
     transition: none !important;
   }
-   }
+}
