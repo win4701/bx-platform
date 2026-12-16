@@ -7,18 +7,18 @@
   <title>BLOXIO | Trade Terminal</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/images/branding/logo.svg">
-  
+
   <!-- Core Styles -->
   <link rel="stylesheet" href="/assets/css/core/variables.css">
   <link rel="stylesheet" href="/assets/css/core/base.css">
   <link rel="stylesheet" href="/assets/css/core/components.css">
   <link rel="stylesheet" href="/assets/css/core/responsive.css">
-  
+
   <!-- Page Specific Styles -->
   <link rel="stylesheet" href="/assets/css/pages/trade.css">
 </head>
-<body data-page="trade" data-theme="dark">
-  
+<body data-page="trade" data-feed-mode="real" data-theme="dark">
+
   <div id="app-shell">
     <!-- Header -->
     <header class="app-header enterprise-header">
@@ -27,7 +27,7 @@
           <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
           <img class="brand-text-img" src="/assets/images/branding/bloxio.svg" alt="BLOXIO">
         </a>
-        <div class="system-status" id="systemStatus">
+        <div class="system-status" id="systemStatus" data-feed-mode="real">
           <span class="status-dot" aria-hidden="true"></span>
           <div class="status-meta">
             <strong>SYSTEM ONLINE</strong>
@@ -35,6 +35,7 @@
           </div>
         </div>
       </div>
+
       <nav class="header-center" aria-label="Global controls">
         <div class="header-more-menu-wrap">
           <details class="header-more-menu" id="headerMoreMenu">
@@ -113,7 +114,7 @@
 
     <!-- Main Content -->
     <main id="app" class="app-container">
-      <section class="bx-trade-terminal" aria-label="Bloxio trading terminal">
+      <section class="bx-trade-terminal" aria-label="Bloxio trading terminal" data-feed-mode="real">
 
         <!-- 1. التبويبات الرئيسية -->
         <nav class="trade-main-tabs" aria-label="Trading products">
@@ -128,8 +129,7 @@
           <div class="trade-overview-top">
             <div class="trade-pair-select">
               <img id="tradeBaseIcon" src="/assets/images/coins/btc.png" alt="" aria-hidden="true">
-              
-              <!-- Custom Select for Pair -->
+
               <div class="custom-select" id="tradePairSelectWrapper">
                 <button class="custom-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
                   <span class="custom-select-value">BTC/USDT</span>
@@ -179,7 +179,7 @@
           </div>
 
           <div class="trade-announcement" id="tradeAnnouncement">
-            <span>Trade securely on the Bloxio digital asset markets</span>
+            <span>Trade securely on the Bloxio real digital asset markets</span>
           </div>
         </section>
 
@@ -194,7 +194,7 @@
         <section class="trade-data-panel" id="tradeRecentPanel">
           <div class="trade-table-head"><span>Price (USDT)</span><span>Quantity (BTC)</span><span>Time</span></div>
           <div id="tradeHistoryGrid" class="trade-history-list" aria-live="polite">
-            <p class="trade-empty">Waiting for market data…</p>
+            <p class="trade-empty">Waiting for real market data…</p>
           </div>
         </section>
 
@@ -209,7 +209,7 @@
               <button class="chart-time" type="button" data-tf="4h">4H</button>
               <button class="chart-time" type="button" data-tf="1d">1D</button>
             </div>
-            <span>Trading chart</span>
+            <span>Real trading chart</span>
           </div>
           <div id="marketChart"></div>
           <div id="marketTooltip" hidden></div>
@@ -220,20 +220,20 @@
           <div class="trade-info-card"><strong>Market information</strong><span id="marketConnectionStatus">Connecting…</span></div>
           <div class="trade-info-card"><strong>Funding rate</strong><span id="tradeFundingRate">—</span></div>
           <div class="trade-info-card"><strong>Open interest</strong><span id="tradeOpenInterest">—</span></div>
-          <div class="trade-info-card"><strong>Market status</strong><span id="marketStatus" role="status" aria-live="polite">Awaiting market service.</span></div>
+          <div class="trade-info-card"><strong>Market status</strong><span id="marketStatus" role="status" aria-live="polite">Awaiting real market service.</span></div>
         </section>
 
         <!-- 4. مساحة العمل -->
         <section class="trade-workspace">
-          
-          <!-- نموذج الطلب (Bitget Clone) -->
+
+          <!-- نموذج الطلب -->
           <section class="trade-order-panel" id="tradeBox">
             <div class="trade-panel-heading">
               <div><span class="trade-eyebrow">ORDER ENTRY</span><h2 id="tradeTitle">BTCUSDT Perpetual</h2></div>
               <span id="marketPair">BTC/USDT</span>
             </div>
 
-            <!-- Row 1: Margin / Leverage / S -->
+            <!-- Row 1: Margin / Leverage / Risk -->
             <div class="trade-mode-controls">
               <div class="trade-pill-control">
                 <span>Margin</span>
@@ -248,7 +248,7 @@
                   <input type="hidden" id="bxMarginMode" value="isolated">
                 </div>
               </div>
-              
+
               <div class="trade-pill-control">
                 <span>Leverage</span>
                 <div class="custom-select custom-select-sm" id="bxLeverageWrapper">
@@ -266,8 +266,8 @@
                   <input type="hidden" id="bxLeverage" value="1">
                 </div>
               </div>
-              
-              <span class="trade-pill-control" id="bxRiskMode" role="status" aria-live="polite">S</span>
+
+              <span class="trade-pill-control" id="bxRiskMode" role="status" aria-live="polite">Isolated</span>
             </div>
 
             <!-- Row 2: Open / Close tabs -->
@@ -276,7 +276,7 @@
               <button type="button" id="sellTab" role="tab" aria-selected="false" aria-pressed="false">Close</button>
             </div>
 
-            <!-- Row 3: Order type (full width) -->
+            <!-- Row 3: Order type -->
             <div class="trade-form-controls">
               <div class="trade-order-type">
                 <span>Order type</span>
@@ -291,7 +291,6 @@
                   <input type="hidden" id="bxOrderType" value="limit">
                 </div>
               </div>
-              <!-- Time in force مخفي للتبسيط كما في Bitget (يبقى في DOM للـ JS) -->
               <input type="hidden" id="bxTimeInForce" value="GTC">
             </div>
 
@@ -362,7 +361,7 @@
             <!-- سجل الأوامر -->
             <section class="trade-side-card trade-orderbook-card">
               <div class="trade-side-heading"><h2>Order book</h2><span>Price / Quantity</span></div>
-              <div id="orderBookGrid"><p class="trade-empty">Waiting for order book…</p></div>
+              <div id="orderBookGrid"><p class="trade-empty">Waiting for real order book…</p></div>
             </section>
 
             <!-- أزواج السوق -->
@@ -401,7 +400,7 @@
               <div class="trade-pair-list-heading"><span>Pair</span><span>Last price</span><span>24h</span></div>
               <div class="bx-market-pair-list" id="marketPairAssets" role="list"></div>
               <p class="bx-market-empty" id="bxMarketEmpty" hidden>No matching markets.</p>
-              <p class="trade-feed-note" id="bxMarketFeedLabel">Market data appears when the feed is connected.</p>
+              <p class="trade-feed-note" id="bxMarketFeedLabel" data-feed-mode="real">Real market data appears when the live feed is connected.</p>
               <div id="marketBaseAssets" hidden></div>
               <p id="marketCategoryDescription" hidden></p>
               <strong id="marketPairsTitle" hidden>Markets</strong>
@@ -410,7 +409,7 @@
 
             <!-- سجل الصفقات الجانبي -->
             <section class="trade-side-card">
-              <div class="trade-side-heading"><h2>Recent trades</h2><span class="trade-live-dot">Live feed</span></div>
+              <div class="trade-side-heading"><h2>Recent trades</h2><span class="trade-live-dot">Real feed</span></div>
               <div class="trade-table-head"><span>Price</span><span>Amount</span><span>Time</span></div>
               <div id="tradeHistorySide"></div>
             </section>
@@ -443,7 +442,7 @@
     </nav>
   </div>
 
-  <!-- ================= -->
+  <!-- Scripts -->
   <script src="/vendor/chart.bloxio.js"></script>
   <script src="/vendor/socket.io.min.js"></script>
   <script src="/core/language.js"></script>
