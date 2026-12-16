@@ -1,4 +1,4 @@
-/* BLOXIO — Mint (Binance Square Layout Match) */
+/* BLOXIO — Mint (Binance Square Layout Match with Preserved Palette) */
 
 body[data-page="mint"] #mint.mint-page {
   display: block;
@@ -103,8 +103,13 @@ body[data-page="mint"] #mint .mint-feed-panel {
 body[data-page="mint"] #mint .mint-feed-tabs {
   display: flex;
   gap: 24px;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 0 16px;
   border-bottom: 1px solid var(--bx-color-border);
+}
+body[data-page="mint"] #mint .mint-feed-tabs::-webkit-scrollbar {
+  display: none;
 }
 body[data-page="mint"] #mint .mint-feed-tab {
   padding: 14px 0;
@@ -114,6 +119,7 @@ body[data-page="mint"] #mint .mint-feed-tab {
   color: var(--bx-color-text-muted);
   font-size: 15px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 body[data-page="mint"] #mint .mint-feed-tab.active {
@@ -163,10 +169,31 @@ body[data-page="mint"] #mint .mint-composer-form textarea {
   font-size: 15px;
   line-height: 1.5;
 }
+body[data-page="mint"] #mint .mint-topic-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+body[data-page="mint"] #mint .mint-topic-chip {
+  padding: 4px 10px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: 999px;
+  background: var(--bx-color-surface);
+  color: var(--bx-color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+body[data-page="mint"] #mint .mint-topic-chip:hover {
+  border-color: var(--bx-color-accent);
+  color: var(--bx-color-accent);
+}
 body[data-page="mint"] #mint .mint-composer-tools {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 body[data-page="mint"] #mint .mint-composer-attachments {
   display: flex;
@@ -210,6 +237,7 @@ body[data-page="mint"] #mint .mint-btn-publish {
 body[data-page="mint"] #mint .mint-composer-bottomline {
   display: flex;
   justify-content: space-between;
+  gap: 12px;
   color: var(--bx-color-text-muted);
   font-size: 12px;
 }
@@ -302,6 +330,7 @@ body[data-page="mint"] #mint .mint-post-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 12px;
 }
 body[data-page="mint"] #mint .mint-post-identity {
   display: flex;
@@ -354,6 +383,20 @@ body[data-page="mint"] #mint .mint-post-photo img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+body[data-page="mint"] #mint .mint-post-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+body[data-page="mint"] #mint .mint-hashtag {
+  padding: 2px 8px;
+  border: 1px solid var(--bx-color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bx-color-accent);
+  font-size: 12px;
+  cursor: pointer;
 }
 body[data-page="mint"] #mint .mint-post-metrics {
   display: flex;
@@ -422,6 +465,12 @@ body[data-page="mint"] #mint .mint-discovery-links a {
   font-size: 13px;
   text-decoration: none;
 }
+body[data-page="mint"] #mint .mint-creator-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
 body[data-page="mint"] #mint .mint-reward-row {
   display: flex;
   justify-content: space-between;
@@ -445,4 +494,4 @@ body[data-page="mint"] #mint .mint-sr-only {
   overflow: hidden;
   clip: rect(0,0,0,0);
   border: 0;
-  }
+}
