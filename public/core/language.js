@@ -1,14 +1,13 @@
-
 "use strict";
 
 /* =========================================================
-   BLOXIO LANGUAGE ENGINE V3
+   BLOXIO LANGUAGE ENGINE V3.2
    ---------------------------------------------------------
    Supported:
-   EN AR FR ES DE RU TR ZH JA
+   EN AR FR ES DE RU TR ZH JA HI
 
    Features:
-   - Dynamic locale loading
+   - Dynamic locale loading (/locales/<code>.json)
    - Latest-request-wins language switching
    - Successful dictionary caching
    - Nested dictionary lookup
@@ -16,7 +15,7 @@
    - RTL / LTR management
    - Dynamic DOM translation
    - Language menu management
-   - BXTranslator V3.1 compatibility
+   - BXTranslator & BXAutoI18n compatibility
 ========================================================= */
 
 window.BXLanguage = (() => {
@@ -25,7 +24,7 @@ window.BXLanguage = (() => {
        CONFIGURATION
     ===================================================== */
 
-    const VERSION = "3.0.0";
+    const VERSION = "3.2.0";
 
     const STORAGE_KEY = "bx_language";
 
@@ -40,7 +39,8 @@ window.BXLanguage = (() => {
         "RU",
         "TR",
         "ZH",
-        "JA"
+        "JA",
+        "HI"
     ]);
 
     const RTL_LANGS = Object.freeze([
@@ -209,7 +209,6 @@ window.BXLanguage = (() => {
 
         const keys = String(path).split(".");
 
-        // Prevent prototype-related property access.
         if (
             keys.some(key =>
                 BLOCKED_PATH_KEYS.has(key)
@@ -386,7 +385,6 @@ window.BXLanguage = (() => {
 
             const value = get(key);
 
-            // Preserve fallback content when key is missing.
             if (value === key) {
                 continue;
             }
@@ -549,8 +547,6 @@ window.BXLanguage = (() => {
 
     /* =====================================================
        LOAD LOCALE
-       Latest request wins.
-       A stale response cannot overwrite a newer choice.
     ===================================================== */
 
     async function loadLocale(lang) {
@@ -573,7 +569,6 @@ window.BXLanguage = (() => {
 
             let data = dictionaryCache.get(lang);
 
-            // Load only if not cached.
             if (!data) {
 
                 const url =
@@ -606,16 +601,13 @@ window.BXLanguage = (() => {
                     );
                 }
 
-                // Cache only valid dictionaries.
                 dictionaryCache.set(lang, data);
             }
 
-            // Ignore outdated requests.
             if (id !== requestId) {
                 return false;
             }
 
-            // Commit language only after successful loading.
             dictionary = data;
 
             current = lang;
@@ -647,7 +639,6 @@ window.BXLanguage = (() => {
 
         } catch (error) {
 
-            // Do not report stale requests as active failures.
             if (id !== requestId) {
                 return false;
             }
@@ -791,10 +782,6 @@ window.BXLanguage = (() => {
 
         root.dataset.languageEventsBound = "true";
 
-        /* ---------------------------------------------
-           CLICK EVENTS
-        --------------------------------------------- */
-
         document.addEventListener(
             "click",
             async event => {
@@ -847,10 +834,6 @@ window.BXLanguage = (() => {
             }
         );
 
-        /* ---------------------------------------------
-           KEYBOARD EVENTS
-        --------------------------------------------- */
-
         document.addEventListener(
             "keydown",
             event => {
@@ -869,7 +852,6 @@ window.BXLanguage = (() => {
 
     async function init() {
 
-        // Prevent duplicate initialization.
         if (initPromise) {
             return initPromise;
         }
@@ -902,7 +884,6 @@ window.BXLanguage = (() => {
 
             let success = await loadLocale(preferred);
 
-            // Fallback to English if preferred language fails.
             if (
                 !success &&
                 preferred !== DEFAULT_LANG
@@ -936,7 +917,6 @@ window.BXLanguage = (() => {
 
         } finally {
 
-            // Allow explicit retry after a failed initialization.
             if (!loaded) {
                 initPromise = null;
             }
@@ -981,7 +961,6 @@ window.BXLanguage = (() => {
 
     /* =====================================================
        PUBLIC API
-       Existing API preserved.
     ===================================================== */
 
     return {
