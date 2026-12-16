@@ -22,10 +22,12 @@ html body[data-page="trade"] #app {
 }
 
 /* =========================================================
-   02. DESIGN TOKENS
+   02. DESIGN TOKENS — REAL MARKET EDITION
 ========================================================= */
 
 body[data-page="trade"] {
+  --tr-feed-mode: real;
+
   --tr-bg: #061A17;
   --tr-bg-deep: #04130F;
   --tr-panel: #0A211B;
@@ -53,6 +55,9 @@ body[data-page="trade"] {
   --tr-text-secondary: #A4B8AE;
   --tr-muted: #71877C;
 
+  --tr-ratio-buy: 50%;
+  --tr-ratio-sell: 50%;
+
   --tr-radius-sm: 8px;
   --tr-radius-md: 12px;
   --tr-radius-lg: 16px;
@@ -64,6 +69,11 @@ body[data-page="trade"] {
   --tr-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 
   font-family: var(--tr-font);
+}
+
+body[data-page="trade"],
+body[data-page="trade"][data-feed-mode="real"] {
+  --tr-feed-mode: real;
 }
 
 body[data-page="trade"] *,
@@ -100,6 +110,11 @@ body[data-page="trade"] .bx-trade-terminal {
   gap: 12px;
   width: 100%;
   min-width: 0;
+}
+
+body[data-page="trade"] .bx-trade-terminal[data-feed-state="offline"] .trade-live-dot::before {
+  background: var(--tr-red);
+  box-shadow: 0 0 8px var(--tr-red);
 }
 
 /* =========================================================
@@ -148,7 +163,7 @@ body[data-page="trade"] .trade-main-tabs button:disabled {
 }
 
 body[data-page="trade"] .trade-main-tabs .trade-more {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 18px;
   letter-spacing: 2px;
 }
@@ -166,7 +181,7 @@ body[data-page="trade"] .trade-market-overview {
   border: 1px solid var(--tr-border);
   border-radius: var(--tr-radius-lg);
   background: var(--tr-panel);
-  overflow: visible;   /* ← CRITICAL: allow dropdowns to escape */
+  overflow: visible;
   z-index: 10;
 }
 
@@ -431,6 +446,7 @@ body[data-page="trade"] .chart-time.active {
 }
 
 body[data-page="trade"] #marketChart {
+  position: relative;
   width: 100%;
   min-width: 0;
   min-height: 380px;
@@ -440,13 +456,29 @@ body[data-page="trade"] #marketChart {
   justify-content: center;
 }
 
+body[data-page="trade"] #marketChart.bx-chart {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  min-height: 0;
+}
+
+body[data-page="trade"] #marketChart.bx-chart > .bx-stage {
+  position: relative;
+  width: 100%;
+  height: 380px;
+  min-height: 260px;
+  overflow: hidden;
+}
+
 body[data-page="trade"] .chart-fallback {
   width: 100%;
   min-height: 380px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #71877C;
+  color: var(--tr-muted);
   font-size: 13px;
   text-align: center;
   padding: 20px;
@@ -455,6 +487,14 @@ body[data-page="trade"] .chart-fallback {
 body[data-page="trade"] #marketTooltip {
   position: absolute;
   z-index: 10;
+  padding: 8px 11px;
+  border: 1px solid var(--tr-border-strong);
+  border-radius: 8px;
+  background: var(--tr-panel-2);
+  color: var(--tr-text);
+  font: 11px var(--tr-mono);
+  box-shadow: var(--tr-shadow);
+  pointer-events: none;
 }
 
 /* Info panel */
@@ -506,7 +546,7 @@ body[data-page="trade"] .trade-table-head {
 
 body[data-page="trade"] .trade-table-head > span:nth-child(2),
 body[data-page="trade"] .trade-table-head > span:nth-child(3) {
-  text-align: right;
+  text-align: end;
 }
 
 body[data-page="trade"] .trade-history-list {
@@ -539,7 +579,7 @@ body[data-page="trade"] .trade-order-panel {
   border-radius: var(--tr-radius-lg);
   background: var(--tr-panel);
   box-shadow: var(--tr-shadow);
-  overflow: visible;   /* ← CRITICAL: allow dropdowns to escape */
+  overflow: visible;
   z-index: 20;
 }
 
@@ -572,7 +612,7 @@ body[data-page="trade"] .trade-panel-heading > span {
   white-space: nowrap;
 }
 
-/* ----- Row 1: Margin / Leverage / S pills (Bitget) ----- */
+/* ----- Row 1: Margin / Leverage / Risk pills ----- */
 body[data-page="trade"] .trade-mode-controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
@@ -611,7 +651,7 @@ body[data-page="trade"] .trade-pill-control .custom-select-trigger {
   background: transparent;
   font: 700 11px var(--tr-font);
   color: var(--tr-text);
-  text-align: right;
+  text-align: end;
   justify-content: flex-end;
 }
 
@@ -631,9 +671,10 @@ body[data-page="trade"] #bxRiskMode {
   border-radius: var(--tr-radius-sm);
   background: var(--tr-gold-soft);
   font: 750 10px var(--tr-mono);
+  white-space: nowrap;
 }
 
-/* ----- Row 2: Open / Close tabs (Bitget) ----- */
+/* ----- Row 2: Open / Close tabs ----- */
 body[data-page="trade"] .trade-side-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -669,7 +710,7 @@ body[data-page="trade"] #sellTab.sell-active {
   box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
 }
 
-/* ----- Row 3: Order type dropdown (full width, Bitget) ----- */
+/* ----- Row 3: Order type dropdown ----- */
 body[data-page="trade"] .trade-form-controls {
   display: grid;
   grid-template-columns: 1fr;
@@ -698,7 +739,7 @@ body[data-page="trade"] #bxTimeInForceWrapper .custom-select-trigger {
   font: 700 12px var(--tr-font);
 }
 
-/* ----- Row 4-5: Price + Quantity input cards (Bitget) ----- */
+/* ----- Row 4-5: Price + Quantity input cards ----- */
 body[data-page="trade"] .trade-input-label {
   display: flex;
   align-items: center;
@@ -778,7 +819,7 @@ body[data-page="trade"] .trade-input-unit {
   font: 700 10px var(--tr-mono);
 }
 
-/* ----- Row 6: Percentage slider with dots (Bitget) ----- */
+/* ----- Row 6: Percentage slider with dots ----- */
 body[data-page="trade"] .trade-slider-wrap {
   position: relative;
   display: flex;
@@ -839,7 +880,7 @@ body[data-page="trade"] #tradePercentOutput {
   font: 700 10px var(--tr-mono);
 }
 
-/* ----- Row 7: TP/SL toggle (Bitget) ----- */
+/* ----- Row 7: TP/SL toggle ----- */
 body[data-page="trade"] .trade-tpsl-row {
   display: flex;
   align-items: center;
@@ -855,7 +896,7 @@ body[data-page="trade"] .trade-tpsl-row input[type="checkbox"] {
   cursor: pointer;
 }
 
-/* ----- Row 8: Available + Max rows (Bitget) ----- */
+/* ----- Row 8: Available + Max + Required rows ----- */
 body[data-page="trade"] .trade-balance-row {
   display: flex;
   align-items: center;
@@ -869,14 +910,14 @@ body[data-page="trade"] .trade-balance-row {
 body[data-page="trade"] .trade-balance-row strong {
   color: var(--tr-text);
   font: 700 11px var(--tr-mono);
-  text-align: right;
+  text-align: end;
   overflow-wrap: anywhere;
 }
 
 body[data-page="trade"] #tradeRequiredMargin { color: var(--tr-gold); }
 body[data-page="trade"] #bxTradeAvailable { color: var(--tr-green); }
 
-/* ----- Row 9-10: Full-width Buy/Sell buttons (Bitget) ----- */
+/* ----- Row 9-10: Full-width Buy/Sell buttons ----- */
 body[data-page="trade"] .trade-submit-row {
   display: flex;
   flex-direction: column;
@@ -924,7 +965,7 @@ body[data-page="trade"] .trade-submit:disabled {
   opacity: .48;
 }
 
-/* ----- Row 11: Buy/Sell Ratio bar (Bitget B 60% / 40% S) ----- */
+/* ----- Row 11: Buy/Sell Ratio bar ----- */
 body[data-page="trade"] .trade-ratio-bar {
   display: flex;
   align-items: center;
@@ -946,12 +987,14 @@ body[data-page="trade"] .trade-ratio-track {
 }
 
 body[data-page="trade"] .trade-ratio-fill-buy {
+  width: var(--tr-ratio-buy, 50%);
   background: var(--tr-green);
   height: 100%;
   transition: width .3s;
 }
 
 body[data-page="trade"] .trade-ratio-fill-sell {
+  width: var(--tr-ratio-sell, 50%);
   background: var(--tr-red);
   height: 100%;
   transition: width .3s;
@@ -965,10 +1008,9 @@ body[data-page="trade"] .trade-disclaimer {
 }
 
 /* =========================================================
-   12. CUSTOM SELECT — CRITICAL FIXES
+   12. CUSTOM SELECT
 ========================================================= */
 
-/* 1. Ensure parent allows menu to escape */
 body[data-page="trade"] .custom-select {
   position: relative;
   width: 100%;
@@ -977,10 +1019,9 @@ body[data-page="trade"] .custom-select {
 }
 
 body[data-page="trade"] .custom-select.open {
-  z-index: 2000;   /* ← Elevate entire select when open */
+  z-index: 2000;
 }
 
-/* 2. Trigger button */
 body[data-page="trade"] .custom-select-trigger {
   display: flex;
   align-items: center;
@@ -994,7 +1035,7 @@ body[data-page="trade"] .custom-select-trigger {
   background: var(--tr-input);
   color: var(--tr-text);
   font: 700 11px var(--tr-font);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -1026,14 +1067,13 @@ body[data-page="trade"] .custom-select.open .custom-select-arrow {
   transform: rotate(180deg);
 }
 
-/* 3. Menu HIDDEN by default — CRITICAL FIX */
 body[data-page="trade"] .custom-select-menu {
-  display: none;                     /* ← CRITICAL: hidden by default */
+  display: none;
   position: absolute;
   z-index: 2100;
   top: calc(100% + 6px);
-  left: 0;
-  right: auto;
+  inset-inline-start: 0;
+  inset-inline-end: auto;
   min-width: 180px;
   max-width: min(280px, calc(100vw - 24px));
   max-height: 260px;
@@ -1045,7 +1085,6 @@ body[data-page="trade"] .custom-select-menu {
   box-shadow: 0 14px 35px rgba(0, 0, 0, .55);
 }
 
-/* 4. Menu VISIBLE only when parent is .open */
 body[data-page="trade"] .custom-select.open .custom-select-menu {
   display: block;
 }
@@ -1054,7 +1093,6 @@ body[data-page="trade"] .custom-select-menu[hidden] {
   display: none !important;
 }
 
-/* 5. Menu options */
 body[data-page="trade"] .custom-select-option {
   display: flex;
   align-items: center;
@@ -1067,7 +1105,7 @@ body[data-page="trade"] .custom-select-option {
   background: transparent;
   color: var(--tr-text-secondary);
   font-size: 12px;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition: background var(--tr-transition), color var(--tr-transition);
 }
@@ -1079,12 +1117,10 @@ body[data-page="trade"] .custom-select-option[aria-selected="true"] {
   color: var(--tr-green);
 }
 
-/* 6. Hidden input should not affect layout */
 body[data-page="trade"] .custom-select input[type="hidden"] {
   display: none;
 }
 
-/* 7. Small select variant (quote filter, margin, leverage) */
 body[data-page="trade"] .custom-select-sm .custom-select-trigger {
   min-height: 28px;
   padding: 4px 7px;
@@ -1097,7 +1133,6 @@ body[data-page="trade"] .custom-select-sm .custom-select-option {
   font-size: 11px;
 }
 
-/* 8. Pair selector specific */
 body[data-page="trade"] #tradePairSelectWrapper {
   max-width: 240px;
 }
@@ -1107,7 +1142,6 @@ body[data-page="trade"] #tradePairSelectWrapper .custom-select-menu {
   max-width: 280px;
 }
 
-/* 9. Quote filter in market pairs */
 body[data-page="trade"] .trade-quote-filter .custom-select {
   width: 85px;
 }
@@ -1125,7 +1159,7 @@ body[data-page="trade"] .trade-quote-filter .custom-select-trigger {
 body[data-page="trade"] .trade-side-card {
   position: relative;
   min-width: 0;
-  overflow: visible;   /* ← CRITICAL: dropdowns in pairs card can escape */
+  overflow: visible;
   border: 1px solid var(--tr-border);
   border-radius: var(--tr-radius-lg);
   background: var(--tr-panel);
@@ -1133,7 +1167,7 @@ body[data-page="trade"] .trade-side-card {
 }
 
 body[data-page="trade"] .trade-orderbook-card {
-  overflow: hidden;    /* ← safe: no dropdowns here */
+  overflow: hidden;
   padding-bottom: 6px;
 }
 
@@ -1179,7 +1213,7 @@ body[data-page="trade"] .orderbook-heading {
 
 body[data-page="trade"] .orderbook-heading > span:nth-child(2),
 body[data-page="trade"] .orderbook-heading > span:nth-child(3) {
-  text-align: right;
+  text-align: end;
 }
 
 body[data-page="trade"] .orderbook-asks,
@@ -1210,13 +1244,13 @@ body[data-page="trade"] .orderbook-row.bid .orderbook-price { color: var(--tr-gr
 
 body[data-page="trade"] .orderbook-amount,
 body[data-page="trade"] .orderbook-total {
-  text-align: right;
+  text-align: end;
   color: var(--tr-text-secondary);
 }
 
 body[data-page="trade"] .orderbook-depth {
   position: absolute;
-  top: 0; right: 0; bottom: 0;
+  top: 0; inset-inline-end: 0; bottom: 0;
   z-index: 0;
   pointer-events: none;
   opacity: .16;
@@ -1357,7 +1391,7 @@ body[data-page="trade"] .trade-pair-list-heading {
 }
 
 body[data-page="trade"] .trade-pair-list-heading span:not(:first-child) {
-  text-align: right;
+  text-align: end;
 }
 
 body[data-page="trade"] .bx-market-pair-list {
@@ -1600,7 +1634,7 @@ body[data-page="trade"] button:focus:not(:focus-visible) {
   body[data-page="trade"] .trade-price-block > span {
     grid-column: 2;
     grid-row: 1;
-    text-align: right;
+    text-align: end;
   }
 
   body[data-page="trade"] .trade-price-block small {
@@ -1660,7 +1694,6 @@ body[data-page="trade"] button:focus:not(:focus-visible) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   }
 
-  /* Mobile custom select: fixed centered modal */
   body[data-page="trade"] .custom-select.open {
     z-index: 9998;
   }
@@ -1781,4 +1814,4 @@ body[data-page="trade"] button:focus:not(:focus-visible) {
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
   }
- }
+}
