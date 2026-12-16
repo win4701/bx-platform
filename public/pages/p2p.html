@@ -159,7 +159,7 @@
 
   <!-- 2. Market View (P2P Account) -->
   <div class="p2p-market-view" data-p2p-view="market">
-    
+
     <!-- Buy/Sell & Filter -->
     <div class="p2p-trade-toolbar">
       <div class="p2p-side-switch" role="group" aria-label="Choose buy or sell">
@@ -174,10 +174,12 @@
 
     <!-- Query Bar (Crypto + Amount + Fiat) -->
     <div class="p2p-query-bar">
-      <!-- Crypto Selector (USDT Added) -->
       <div class="p2p-crypto-selector" aria-label="Select crypto asset">
         <button class="p2p-crypto-btn active" data-p2p-currency-code="BX" type="button" aria-pressed="true">
           <img class="p2p-token-icon" src="/assets/images/coins/bx.png" alt="" loading="lazy" width="24" height="24"><strong>BX</strong>
+        </button>
+        <button class="p2p-crypto-btn" data-p2p-currency-code="USDT" type="button" aria-pressed="false">
+          <img class="p2p-token-icon" src="/assets/images/coins/usdt.png" alt="" loading="lazy" width="24" height="24"><strong>USDT</strong>
         </button>
         <button class="p2p-crypto-btn" data-p2p-currency-code="USDC" type="button" aria-pressed="false">
           <img class="p2p-token-icon" src="/assets/images/coins/usdc.png" alt="" loading="lazy" width="24" height="24"><strong>USDC</strong>
@@ -196,16 +198,26 @@
         </button>
       </div>
 
-      <label class="p2p-amount-field">
-        <span class="p2p-sr-only">Amount in fiat currency</span>
-        <input id="p2pAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="Amount in fiat currency">
-      </label>
+      <div class="p2p-query-inputs">
+        <label class="p2p-amount-field">
+          <span class="p2p-sr-only">Amount in fiat currency</span>
+          <input id="p2pAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="Enter amount">
+          <span class="p2p-amount-suffix" id="p2pFiatSuffix">EUR</span>
+        </label>
 
-      <button class="p2p-select-control p2p-fiat-select" data-p2p-open-currency="fiat" type="button">
-        <img id="p2pFiatFlag" src="https://flagcdn.com/eu.svg" alt="EUR" width="20" height="15">
-        <strong id="p2pFiatLabel">EUR</strong>
-        <span class="p2p-chevron">▼</span>
-      </button>
+        <button class="p2p-select-control p2p-fiat-select" data-p2p-open-currency="fiat" type="button">
+          <img id="p2pFiatFlag" src="https://flagcdn.com/eu.svg" alt="EUR" width="20" height="15">
+          <strong id="p2pFiatLabel">EUR</strong>
+          <span class="p2p-chevron">▼</span>
+        </button>
+      </div>
+
+      <div class="p2p-amount-presets" aria-label="Quick fiat amounts">
+        <button class="p2p-preset-chip" type="button" data-p2p-preset-amount="100">100</button>
+        <button class="p2p-preset-chip" type="button" data-p2p-preset-amount="500">500</button>
+        <button class="p2p-preset-chip" type="button" data-p2p-preset-amount="1000">1,000</button>
+        <button class="p2p-preset-chip" type="button" data-p2p-preset-amount="5000">5,000</button>
+      </div>
     </div>
 
     <!-- Payment Chips -->
@@ -224,6 +236,13 @@
         <p>Compare merchant terms before starting a trade.</p>
       </div>
       <span class="p2p-sort-label">Sort: <strong>Best match</strong></span>
+    </div>
+
+    <div class="p2p-offers-head" aria-hidden="true">
+      <span>Advertisers</span>
+      <span>Price</span>
+      <span>Limit / Available</span>
+      <span>Payment</span>
     </div>
 
     <!-- Offers List (Empty State) -->
@@ -245,7 +264,7 @@
   <section class="p2p-express-view" data-p2p-view="express" hidden>
     <div class="p2p-express-heading">
       <h2>P2P Express</h2>
-      <p>Sell USDT with AED<br><small>Buy and sell USDT on Binance P2P through different payment methods</small></p>
+      <p>Buy BX with EUR<br><small>Instant P2P order matching requires a verified pricing &amp; escrow backend</small></p>
     </div>
 
     <div class="p2p-express-card">
@@ -386,25 +405,5 @@
 <script src="/bx/main.js"></script>
 <script src="/core/auto-i18n.js"></script>
 <script src="/bx/p2p.js" defer></script>
-
-<!-- سكربت صغير جداً لتشغيل حركة التبويب في Express فقط (لا يمس منطق p2p.js) -->
-<script>
-  document.addEventListener('DOMContentLoaded', () => {
-    const switchContainer = document.getElementById('p2pExpressSwitch');
-    const buttons = switchContainer?.querySelectorAll('button');
-    buttons?.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const side = btn.dataset.p2pExpressSide;
-        if (switchContainer) switchContainer.dataset.side = side;
-        buttons.forEach(b => {
-          b.classList.remove('active');
-          b.setAttribute('aria-pressed', 'false');
-        });
-        btn.classList.add('active');
-        btn.setAttribute('aria-pressed', 'true');
-      });
-    });
-  });
-</script>
 </body>
 </html>
