@@ -1,8 +1,8 @@
 /**
  * ============================================================================
  * BLOXIO — CHART.GAMES.JS
- * Unified Casino Game Universe & Chart Registry
- * Version: 2.1.0
+ * Unified Casino Game Universe & Chart Registry (BC.Game Aligned)
+ * Version: 2.2.0
  * ============================================================================
  */
 
@@ -12,14 +12,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Crash",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/crash.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "original",
         "chart": {
@@ -36,14 +29,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Dice",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/dice.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "original",
         "chart": {
@@ -60,14 +46,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Limbo",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/limbo.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "original",
         "chart": {
@@ -84,14 +63,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Mines",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/mines.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "original",
         "chart": {
@@ -108,14 +80,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "HiLo",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/hilo.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "original",
         "chart": {
@@ -132,14 +97,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Coin Flip",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/coinflip.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "original",
         "chart": {
@@ -156,14 +114,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Plinko",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/plinko.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "original",
         "chart": {
@@ -180,14 +131,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Wheel",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/wheel.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "original",
         "chart": {
@@ -204,14 +148,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Keno",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/keno.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "original",
         "chart": {
@@ -228,14 +165,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Blackjack",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/blackjack.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "card",
         "chart": {
@@ -252,14 +182,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Baccarat",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/baccarat.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "card",
         "chart": {
@@ -276,14 +199,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Roulette",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/roulette.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "roulette",
         "chart": {
@@ -300,14 +216,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Air Boss",
         "provider": "Bloxio Arcade",
         "image": "/assets/images/casino/airboss.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "arcade",
         "chart": {
@@ -324,14 +233,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Birds Party",
         "provider": "Bloxio Arcade",
         "image": "/assets/images/casino/birdsparty.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "arcade",
         "chart": {
@@ -348,14 +250,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Tower Rush",
         "provider": "Bloxio Arcade",
         "image": "/assets/images/casino/tower.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "arcade",
         "chart": {
@@ -372,14 +267,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Chicken Road",
         "provider": "Bloxio Arcade",
         "image": "/assets/images/casino/chicken.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "arcade",
         "chart": {
@@ -396,14 +284,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Banana Farm",
         "provider": "Bloxio Slots",
         "image": "/assets/images/casino/bananafarm.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "slot",
         "chart": {
@@ -420,14 +301,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Fruit Party",
         "provider": "Bloxio Slots",
         "image": "/assets/images/casino/fruitparty.webp",
-        "currency": [
-            "BX",
-            "XBC",
-            "STR",
-            "MEME",
-            "EUBX",
-            "XUSD"
-        ],
+        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
         "status": "active",
         "category": "slot",
         "chart": {
@@ -442,55 +316,20 @@ const BLOXIO_GAME_CATALOG = [
 ];
 
 const BLOXIO_GAME_HOME_ORDER = [
-    "crash",
-    "mines",
-    "plinko",
-    "tower-rush",
-    "chicken-road",
-    "dice",
-    "limbo",
-    "roulette",
-    "wheel",
-    "keno",
-    "hilo",
-    "blackjack",
-    "baccarat",
-    "coinflip",
-    "airboss",
-    "birds-party",
-    "bananafarm",
-    "fruitparty"
+    "crash", "mines", "plinko", "tower-rush", "chicken-road", "dice",
+    "limbo", "roulette", "wheel", "keno", "hilo", "blackjack",
+    "baccarat", "coinflip", "airboss", "birds-party", "bananafarm", "fruitparty"
 ];
 
 const BLOXIO_GAME_CATEGORIES = [
-    {
-        "id": "all",
-        "name": "All Games"
-    },
-    {
-        "id": "original",
-        "name": "Originals"
-    },
-    {
-        "id": "arcade",
-        "name": "Arcade"
-    },
-    {
-        "id": "slot",
-        "name": "Slots"
-    },
-    {
-        "id": "card",
-        "name": "Cards"
-    },
-    {
-        "id": "roulette",
-        "name": "Roulette"
-    }
+    { "id": "all", "name": "All Games" },
+    { "id": "original", "name": "Originals" },
+    { "id": "arcade", "name": "Arcade" },
+    { "id": "slot", "name": "Slots" },
+    { "id": "card", "name": "Cards" },
+    { "id": "roulette", "name": "Roulette" }
 ];
 
-// Platform currency registry. STR and MEME are enabled as selectable currency
-// codes; their stake limits must be configured before wager validation succeeds.
 const BLOXIO_GAME_CURRENCIES = ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"];
 
 const BLOXIO_CURRENCY_CONFIG = {
@@ -498,22 +337,16 @@ const BLOXIO_CURRENCY_CONFIG = {
     XBC:  { code: "XBC",  enabled: true, min: 10,   max: 500000 },
     STR:  { code: "STR",  enabled: true, min: null, max: null },
     MEME: { code: "MEME", enabled: true, min: null, max: null },
-    EUBX: { code: "EUBX", enabled: true, min: null, max: null },
+    EUBX: { code: "EUBX", enabled: true, min: 0.2,  max: 5000 },
     XUSD: { code: "XUSD", enabled: true, min: null, max: null }
 };
 
 const BLOXIO_GAME_LIMITS = {
-    BX: { min: 0.1, max: 1000 },
-    EUBX: { min: 0.2, max: 5000 },
-    XBC: { min: 10, max: 500000 }
+    BX:   { min: 0.1,  max: 1000 },
+    EUBX: { min: 0.2,  max: 5000 },
+    XBC:  { min: 10,   max: 500000 }
 };
 
-/**
- * Chart profile registry.
- * Each profile declares the visualization family and expected result field.
- * It is a data adapter contract, not a claim that all provider payloads use
- * these fields. Normalize provider responses before passing records here.
- */
 const BLOXIO_CHART_PROFILES = {
     "multiplier-series": {
         renderer: "line",
@@ -609,10 +442,6 @@ const BLOXIO_CHART_PROFILES = {
     }
 };
 
-/**
- * Build a normalized round record for chart ingestion.
- * This function validates the envelope, not the game rules or outcome fairness.
- */
 function createChartRecord({
     gameId,
     roundId,
@@ -688,10 +517,6 @@ function getBloxioCategory(categoryId) {
     return BLOXIO_GAME_CATEGORIES.find(category => category.id === categoryId) || null;
 }
 
-/**
- * Register another platform currency at runtime.
- * min/max are required so stake validation never guesses limits.
- */
 function registerBloxioCurrency({ code, min, max, enabled = true, name = code } = {}) {
     const normalizedCode = String(code || "").trim().toUpperCase();
     if (!/^[A-Z0-9_-]{2,16}$/.test(normalizedCode)) {
@@ -719,9 +544,6 @@ function registerBloxioCurrency({ code, min, max, enabled = true, name = code } 
     return BLOXIO_CURRENCY_CONFIG[normalizedCode];
 }
 
-/**
- * Configure or update stake limits for an existing currency such as STR/MEME.
- */
 function configureBloxioCurrencyLimits(code, min, max) {
     const normalizedCode = String(code || "").trim().toUpperCase();
     if (!BLOXIO_CURRENCY_CONFIG[normalizedCode]) {
@@ -739,10 +561,6 @@ function configureBloxioCurrencyLimits(code, min, max) {
     return BLOXIO_GAME_LIMITS[normalizedCode];
 }
 
-/**
- * Add a game without editing this file's internal arrays.
- * A chart profile type must already exist or be supplied in chartProfile.
- */
 function registerBloxioGame(game, { addToHome = true } = {}) {
     if (!game || !game.id || !game.name || !game.category || !game.provider || !game.chart?.type) {
         throw new Error("Game requires id, name, provider, category and chart.type");
@@ -806,10 +624,6 @@ function validateBloxioStake(currency, amount) {
     return { valid: true, currency, amount: value };
 }
 
-/**
- * Group already-normalized records by game.
- * Does not infer, predict, or alter game results.
- */
 function groupBloxioChartRecords(records = []) {
     const grouped = Object.fromEntries(BLOXIO_GAME_CATALOG.map(game => [game.id, []]));
     for (const record of records) {
@@ -822,25 +636,16 @@ function groupBloxioChartRecords(records = []) {
     return grouped;
 }
 
-
-/**
- * ============================================================================
- * BLOXIO CHART ENGINE — data store, analytics and native Canvas renderer
- * ============================================================================
- * Rendering is dependency-free and draws directly into an HTMLCanvasElement.
- * Feed it authoritative, normalized round records from your backend.
- * It does not generate outcomes, predict wins, calculate RTP or settle bets.
- */
-
 const BLOXIO_CHART_THEME = Object.freeze({
     background: "#051411",
     panel: "#0A261F",
-    grid: "rgba(140,163,157,0.18)",
+    grid: "rgba(140,163,157,0.16)",
     text: "#F4F7F5",
-    muted: "#8CA39D",
+    muted: "#91A69A",
     gold: "#D4AF37",
-    green: "#00E59A",
-    red: "#FF4D4D"
+    green: "#00E6A0",
+    lime: "#00E6A0",
+    red: "#F15B5B"
 });
 
 const BLOXIO_CHART_RANGES = Object.freeze([10, 50, 100, 500, 1000]);
@@ -880,7 +685,6 @@ function summarizeBloxioRecords(records = []) {
     };
 }
 
-
 function getBloxioOutcomeLabel(record) {
     const result = record?.result;
     if (result && typeof result === "object") {
@@ -892,7 +696,6 @@ function getBloxioOutcomeLabel(record) {
 function analyzeBloxioGame(gameId, records = []) {
     const game = getBloxioGame(gameId);
     if (!game) throw new Error(`Unknown BLOXIO game: ${gameId}`);
-    const result = records.map(record => record.result);
     const numeric = records.map(record => getBloxioNumericValue(record, [
         "result.multiplier", "result.value", "result.rank", "result.number", "result", "value"
     ])).filter(value => value !== null);
@@ -1123,7 +926,6 @@ class BloxioChartStore {
     _notify(record) {
         this.listeners.forEach(listener => {
             try { listener(record, this); } catch (error) {
-                // A consumer callback must not interrupt ingestion or other listeners.
                 if (typeof console !== "undefined" && console.error) {
                     console.error("[BloxioChartStore] subscriber error", error);
                 }
@@ -1274,21 +1076,16 @@ function exportBloxioChartCSV(records = []) {
     ].join("\r\n");
 }
 
-/**
- * Responsive chart presets for phones, tablets and desktop screens.
- * Width is measured from the chart container; users can override any value
- * through renderChart(..., { responsive:false, width, height, ... }).
- */
 function getBloxioResponsiveChartLayout(width, options = {}) {
     const safeWidth = Math.max(240, Number(width) || 640);
     const device = safeWidth < 520 ? "mobile" : safeWidth < 900 ? "tablet" : "desktop";
     const presets = {
         mobile: {
-            height: 238,
-            padding: { top: 32, right: 10, bottom: 34, left: 38 },
+            height: 260,
+            padding: { top: 32, right: 12, bottom: 34, left: 42 },
             titleFont: 11,
             labelFont: 9,
-            pointRadius: 2,
+            pointRadius: 2.5,
             barGap: 5,
             maxBars: 10,
             minPlotHeight: 90,
@@ -1299,11 +1096,11 @@ function getBloxioResponsiveChartLayout(width, options = {}) {
             horizontalScroll: false
         },
         tablet: {
-            height: 280,
-            padding: { top: 34, right: 14, bottom: 38, left: 44 },
+            height: 300,
+            padding: { top: 34, right: 16, bottom: 38, left: 46 },
             titleFont: 12,
             labelFont: 10,
-            pointRadius: 2.5,
+            pointRadius: 3,
             barGap: 7,
             maxBars: 18,
             minPlotHeight: 110,
@@ -1314,8 +1111,8 @@ function getBloxioResponsiveChartLayout(width, options = {}) {
             horizontalScroll: false
         },
         desktop: {
-            height: 320,
-            padding: { top: 36, right: 18, bottom: 42, left: 50 },
+            height: 360,
+            padding: { top: 36, right: 20, bottom: 42, left: 52 },
             titleFont: 13,
             labelFont: 10,
             pointRadius: 3,
@@ -1345,17 +1142,10 @@ function getBloxioResponsiveChartLayout(width, options = {}) {
         legendPosition: options.legendPosition || preset.legendPosition,
         tooltipMode: options.tooltipMode || preset.tooltipMode,
         horizontalScroll: options.horizontalScroll ?? preset.horizontalScroll,
-        safeAreaPadding: safeWidth < 520 ? 8 : 0,
-        device
+        safeAreaPadding: safeWidth < 520 ? 8 : 0
     };
 }
 
-
-/**
- * Native Canvas renderer with responsive sizing, glow, gradient fill,
- * crosshair, nearest-point tooltip, range controls and RAF scheduling.
- * No charting library or other external dependency is required.
- */
 const BLOXIO_SVG_RENDER_STATE = new WeakMap();
 
 function renderBloxioChart(target, dataset, options = {}) {
@@ -1389,15 +1179,13 @@ function renderBloxioChart(target, dataset, options = {}) {
 
     const svg = state.svg;
     const theme = {
-        background: "#071B18", panel: "#0B2520",
-        grid: "rgba(140,163,157,.15)", text: "#F4F8F6",
-        muted: "#8CA39D", green: "#08747B", lime: "#B8F56A",
-        gold: "#D4AF37", red: "#F06B72", ...(options.theme || {})
+        ...BLOXIO_CHART_THEME,
+        ...(options.theme || {})
     };
     const rect = host.getBoundingClientRect?.() || {};
     const width = Math.max(260, Number(options.width) || rect.width || 640);
-    const height = Math.max(190, Number(options.height) || rect.height || 300);
-    const pad = { top: 38, right: 64, bottom: 34, left: 52 };
+    const height = Math.max(220, Number(options.height) || rect.height || 340);
+    const pad = { top: 38, right: 24, bottom: 34, left: 52 };
     const plotW = Math.max(1, width - pad.left - pad.right);
     const plotH = Math.max(1, height - pad.top - pad.bottom);
     const points = Array.isArray(dataset?.points) ? dataset.points : [];
@@ -1413,8 +1201,8 @@ function renderBloxioChart(target, dataset, options = {}) {
         : [Number(p.y)]);
     let min = values.length ? Math.min(...values) : 0;
     let max = values.length ? Math.max(...values) : 1;
-    if (min === max) { const padValue = Math.abs(min || 1) * .05; min -= padValue; max += padValue; }
-    const verticalPad = (max - min) * .08;
+    if (min === max) { const padValue = Math.abs(min || 1) * 0.05; min -= padValue; max += padValue; }
+    const verticalPad = (max - min) * 0.08;
     min -= verticalPad; max += verticalPad;
     const xAt = i => pad.left + (numericPoints.length < 2 ? plotW / 2 : i * plotW / (numericPoints.length - 1));
     const yAt = value => pad.top + plotH - ((value - min) / (max - min || 1)) * plotH;
@@ -1434,19 +1222,19 @@ function renderBloxioChart(target, dataset, options = {}) {
     svg.setAttribute("height", String(height));
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", `${dataset?.title || dataset?.gameId || "BLOXIO"} chart`);
-    svg.style.cssText = "display:block;width:100%;height:100%;min-height:190px;overflow:hidden;touch-action:pan-y;font-family:Inter,system-ui,sans-serif";
+    svg.style.cssText = "display:block;width:100%;height:100%;min-height:220px;overflow:hidden;touch-action:pan-y;font-family:Inter,system-ui,sans-serif";
 
     const defs = el("defs");
     const gradient = el("linearGradient", { id: "bloxio-chart-area", x1: "0", y1: "0", x2: "0", y2: "1" });
-    gradient.append(el("stop", { offset: "0%", "stop-color": theme.lime, "stop-opacity": ".32" }));
+    gradient.append(el("stop", { offset: "0%", "stop-color": theme.green, "stop-opacity": "0.28" }));
     gradient.append(el("stop", { offset: "100%", "stop-color": theme.green, "stop-opacity": "0" }));
     const glow = el("filter", { id: "bloxio-chart-glow", x: "-40%", y: "-40%", width: "180%", height: "180%" });
-    glow.append(el("feGaussianBlur", { stdDeviation: "2.5", result: "blur" }));
+    glow.append(el("feGaussianBlur", { stdDeviation: "2.2", result: "blur" }));
     const merge = el("feMerge"); merge.append(el("feMergeNode", { in: "blur" }), el("feMergeNode", { in: "SourceGraphic" }));
     glow.append(merge);
     defs.append(gradient, glow);
-    svg.append(defs, el("rect", { x: 0, y: 0, width, height, rx: 14, fill: theme.background }));
-    svg.append(el("text", { x: 16, y: 23, fill: theme.text, "font-size": 12, "font-weight": 700 }, options.title || dataset?.title || "BLOXIO Market"));
+    svg.append(defs, el("rect", { x: 0, y: 0, width, height, rx: 12, fill: theme.background }));
+    svg.append(el("text", { x: 16, y: 23, fill: theme.text, "font-size": 12, "font-weight": 700 }, options.title || dataset?.title || "BLOXIO Arena"));
     svg.append(el("text", { x: width - 16, y: 23, fill: theme.muted, "font-size": 10, "text-anchor": "end" }, `${dataset?.records?.length || points.length || categories.length} records`));
 
     for (let i = 0; i <= 4; i++) {
@@ -1456,8 +1244,8 @@ function renderBloxioChart(target, dataset, options = {}) {
         svg.append(el("text", { x: pad.left - 9, y: y + 3, fill: theme.muted, "font-size": 9, "text-anchor": "end" }, value.toFixed(value >= 100 ? 0 : 2)));
     }
     svg.append(el("line", { x1: pad.left, x2: pad.left, y1: pad.top, y2: pad.top + plotH, stroke: theme.grid }));
-    svg.append(el("text", { x: width / 2, y: height - 7, fill: theme.muted, "font-size": 9, "text-anchor": "middle" }, "ROUND / TIME"));
-    svg.append(el("text", { x: width - 14, y: height - 15, fill: theme.muted, "font-size": 18, "font-weight": 800, "text-anchor": "end", opacity: ".07" }, "BLOXIO"));
+    svg.append(el("text", { x: width / 2, y: height - 7, fill: theme.muted, "font-size": 9, "text-anchor": "middle" }, "ROUND / SEQUENCE"));
+    svg.append(el("text", { x: width - 14, y: height - 15, fill: theme.gold, "font-size": 18, "font-weight": 800, "text-anchor": "end", opacity: "0.08" }, "BLOXIO"));
 
     const hitPoints = [];
     if (numericPoints.length) {
@@ -1469,14 +1257,14 @@ function renderBloxioChart(target, dataset, options = {}) {
         hitPoints.push(...coords);
 
         if (candleMode) {
-            const candleWidth = Math.max(3, Math.min(13, plotW / numericPoints.length * .58));
+            const candleWidth = Math.max(3, Math.min(13, plotW / numericPoints.length * 0.58));
             numericPoints.forEach((point, i) => {
                 const x = xAt(i);
                 const open = Number(point.open), close = Number(point.close);
                 const high = Number(point.high), low = Number(point.low);
                 if (![open, close, high, low].every(Number.isFinite)) return;
                 const rising = close >= open;
-                const color = rising ? theme.lime : theme.red;
+                const color = rising ? theme.green : theme.red;
                 svg.append(el("line", { x1: x, x2: x, y1: yAt(high), y2: yAt(low), stroke: color, "stroke-width": 1.3 }));
                 svg.append(el("rect", {
                     x: x - candleWidth / 2, y: Math.min(yAt(open), yAt(close)),
@@ -1488,20 +1276,20 @@ function renderBloxioChart(target, dataset, options = {}) {
             const lineD = coords.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ");
             const areaD = `${lineD} L${coords[coords.length - 1].x},${pad.top + plotH} L${coords[0].x},${pad.top + plotH} Z`;
             svg.append(el("path", { d: areaD, fill: "url(#bloxio-chart-area)" }));
-            svg.append(el("path", { d: lineD, fill: "none", stroke: theme.green, "stroke-width": 2.4, "stroke-linecap": "round", "stroke-linejoin": "round", filter: "url(#bloxio-chart-glow)" }));
-            coords.forEach(p => svg.append(el("circle", { cx: p.x, cy: p.y, r: 2.6, fill: theme.lime, stroke: theme.background, "stroke-width": 1.2 })));
+            svg.append(el("path", { d: lineD, fill: "none", stroke: theme.green, "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round", filter: "url(#bloxio-chart-glow)" }));
+            coords.forEach(p => svg.append(el("circle", { cx: p.x, cy: p.y, r: 2.6, fill: theme.gold, stroke: theme.background, "stroke-width": 1.2 })));
         }
 
         const period = Math.max(2, Number(options.movingAveragePeriod) || 9);
         if (options.movingAverage !== false && numericPoints.length >= period) {
             const ma = [];
             for (let i = period - 1; i < numericPoints.length; i++) {
-                const window = numericPoints.slice(i - period + 1, i + 1);
-                const average = window.reduce((sum, p) => sum + Number(candleMode ? p.close : p.y), 0) / period;
+                const windowSlice = numericPoints.slice(i - period + 1, i + 1);
+                const average = windowSlice.reduce((sum, p) => sum + Number(candleMode ? p.close : p.y), 0) / period;
                 ma.push({ x: xAt(i), y: yAt(average) });
             }
             const d = ma.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ");
-            svg.append(el("path", { d, fill: "none", stroke: theme.gold, "stroke-width": 1.5, "stroke-dasharray": "5 4", opacity: ".9" }));
+            svg.append(el("path", { d, fill: "none", stroke: theme.gold, "stroke-width": 1.5, "stroke-dasharray": "5 4", opacity: "0.9" }));
             svg.append(el("text", { x: width - 16, y: 39, fill: theme.gold, "font-size": 9, "text-anchor": "end" }, `MA(${period})`));
         }
     } else if (cells.length) {
@@ -1516,24 +1304,24 @@ function renderBloxioChart(target, dataset, options = {}) {
         });
     } else if (categories.length) {
         const visible = categories.slice(0, 24), maxCount = Math.max(1, ...visible.map(item => Number(item.count) || 0));
-        const slot = plotW / visible.length, bar = Math.max(3, slot * .62);
+        const slot = plotW / visible.length, bar = Math.max(3, slot * 0.62);
         visible.forEach((item, i) => {
             const h = (Number(item.count) || 0) / maxCount * (plotH - 8);
             const x = pad.left + i * slot + (slot - bar) / 2, y = pad.top + plotH - h;
-            svg.append(el("rect", { x, y, width: bar, height: h, rx: 3, fill: theme.green, opacity: ".9" }));
+            svg.append(el("rect", { x, y, width: bar, height: h, rx: 3, fill: theme.green, opacity: "0.9" }));
             svg.append(el("text", { x: x + bar / 2, y: height - 12, fill: theme.muted, "font-size": 9, "text-anchor": "middle" }, String(item.label).slice(0, 7)));
         });
     } else {
-        svg.append(el("text", { x: width / 2, y: height / 2, fill: theme.muted, "font-size": 12, "text-anchor": "middle" }, options.emptyText || "Waiting for market data..."));
-        svg.append(el("text", { x: width / 2, y: height / 2 + 20, fill: theme.muted, "font-size": 9, "text-anchor": "middle" }, "Verified round data will appear here"));
+        svg.append(el("text", { x: width / 2, y: height / 2, fill: theme.muted, "font-size": 12, "text-anchor": "middle" }, options.emptyText || "Waiting for server-confirmed round data"));
+        svg.append(el("text", { x: width / 2, y: height / 2 + 20, fill: theme.muted, "font-size": 9, "text-anchor": "middle" }, "Verified round results will appear here"));
     }
 
     const cross = el("g", { display: "none", "pointer-events": "none" });
     const crossLine = el("line", { y1: pad.top, y2: pad.top + plotH, stroke: theme.muted, "stroke-dasharray": "4 4" });
-    const crossDot = el("circle", { r: 5, fill: theme.lime, stroke: theme.background, "stroke-width": 2 });
+    const crossDot = el("circle", { r: 4.5, fill: theme.gold, stroke: theme.background, "stroke-width": 2 });
     const tip = el("g");
     tip.append(
-        el("rect", { width: 164, height: 57, rx: 7, fill: "#020B09", stroke: "rgba(184,245,106,.35)" }),
+        el("rect", { width: 164, height: 57, rx: 7, fill: "#051411", stroke: "rgba(0,230,160,0.35)" }),
         el("text", { x: 9, y: 17, fill: theme.text, "font-size": 11, "font-weight": 700, "data-tip-value": "1" }),
         el("text", { x: 9, y: 32, fill: theme.muted, "font-size": 9, "data-tip-time": "1" }),
         el("text", { x: 9, y: 46, fill: theme.muted, "font-size": 9, "data-tip-volume": "1" })
@@ -1592,40 +1380,6 @@ function renderBloxioChart(target, dataset, options = {}) {
     };
 }
 
-/**
- * WebSocket protocol expected by the Bloxio chart stream:
- * Client -> { type:"subscribe", games:["crash"], currencies:["BX"] }
- * Client -> { type:"auth", token:"..." }                 (optional)
- * Client -> { type:"ping", at:1710000000000 }            (optional heartbeat)
- * Server -> { type:"round", data:{gameId,roundId,timestamp,currency,result} }
- * Server -> { type:"rounds", data:[ ...round records... ] }
- * Server -> { type:"pong" }                              (optional heartbeat)
- * Server -> { type:"error", message:"..." }
- *
- * Send only server-verified round results. Browser WebSocket cannot set custom
- * HTTP headers; use a first-message auth frame or secure same-site cookies.
- */
-
-/**
- * Attach the server-side WebSocket endpoint to an existing Node HTTP server.
- *
- * The caller supplies `WebSocketServer` from the `ws` package, keeping this
- * browser-compatible module free from a hard dependency on Node-only packages.
- *
- * SECURITY:
- * - Authentication is required by default.
- * - Clients may subscribe and ping, but may NEVER publish round results.
- * - Only trusted server code calls publishRound().
- * - authorizeSubscription can enforce per-user game/currency permissions.
- *
- * Example:
- *   import { WebSocketServer } from "ws";
- *   import { attachBloxioChartWebSocket } from "./chart.games.js";
- *   const chartHub = attachBloxioChartWebSocket({
- *     server: httpServer, WebSocketServer,
- *     authenticate: async token => verifySessionToken(token),
- *   });
- */
 function attachBloxioChartWebSocket({
     server,
     WebSocketServer,
@@ -1672,7 +1426,7 @@ function attachBloxioChartWebSocket({
             socket.destroy();
             return;
         }
-        if (pathname !== path) return; // Allow other Express/WebSocket routes to handle this upgrade.
+        if (pathname !== path) return;
         wss.handleUpgrade(request, socket, head, ws => {
             wss.emit("connection", ws, request);
         });
@@ -1908,7 +1662,6 @@ function attachBloxioChartWebSocket({
     });
 }
 
-
 class BloxioChartStream {
     constructor({
         url,
@@ -2069,7 +1822,6 @@ class BloxioChartStream {
                 this._reportError(new Error(message.message || "Chart stream server error"));
                 break;
             default:
-                // Unknown message types are ignored for forward compatibility.
                 break;
         }
     }
@@ -2104,7 +1856,7 @@ class BloxioChartStream {
                 this.connectPromise = null;
             };
             socket.onmessage = event => this._handleMessage(event);
-            socket.onerror = event => {
+            socket.onerror = () => {
                 const error = new Error("Bloxio chart WebSocket connection error");
                 this._reportError(error);
                 if (!settled) { settled = true; reject(error); }
@@ -2155,7 +1907,6 @@ class BloxioChartStream {
 function createBloxioChartStream(options) {
     return new BloxioChartStream(options);
 }
-
 
 function createBloxioChartEngine(options = {}) {
     const store = new BloxioChartStore(options);
@@ -2262,11 +2013,6 @@ function createBloxioChartEngine(options = {}) {
     });
 }
 
-
-/**
- * Advanced, source-faithful analytics for verified round records.
- * No win/loss, RTP or payout is inferred unless the record explicitly contains it.
- */
 function analyzeBloxioChartMetrics(records = [], options = {}) {
     if (!Array.isArray(records)) throw new Error("analyzeBloxioChartMetrics expects an array");
     const sorted = [...records].sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
@@ -2372,61 +2118,6 @@ function createBloxioMobileChartOptions(width, options = {}) {
     };
 }
 
-const BloxioGames = Object.freeze({
-    version: "2.2.0",
-    catalog: BLOXIO_GAME_CATALOG,
-    homeOrder: BLOXIO_GAME_HOME_ORDER,
-    categories: BLOXIO_GAME_CATEGORIES,
-    currencies: BLOXIO_GAME_CURRENCIES,
-    currencyConfig: BLOXIO_CURRENCY_CONFIG,
-    limits: BLOXIO_GAME_LIMITS,
-    chartProfiles: BLOXIO_CHART_PROFILES,
-    getGame: getBloxioGame,
-    getGames: getBloxioGames,
-    getHomeGames: getBloxioHomeGames,
-    getCategory: getBloxioCategory,
-    getChartProfile: getBloxioChartProfile,
-    createChartRecord,
-    groupChartRecords: groupBloxioChartRecords,
-    validateStake: validateBloxioStake,
-    registerCurrency: registerBloxioCurrency,
-    configureCurrencyLimits: configureBloxioCurrencyLimits,
-    registerGame: registerBloxioGame,
-    registerCategory: registerBloxioCategory,
-    registerChartProfile: registerBloxioChartProfile,
-    ChartStore: BloxioChartStore,
-    createChartEngine: createBloxioChartEngine,
-    buildChartDataset: buildBloxioChartDataset,
-    renderChart: renderBloxioChart,
-    getResponsiveChartLayout: getBloxioResponsiveChartLayout,
-    createMobileChartOptions: createBloxioMobileChartOptions,
-    analyzeChartMetrics: analyzeBloxioChartMetrics,
-    createExpressChartRouter: createBloxioExpressChartRouter,
-    createPostgresChartAdapter: createBloxioPostgresChartAdapter,
-    summarizeRecords: summarizeBloxioRecords,
-    exportCSV: exportBloxioChartCSV,
-    analyzeGame: analyzeBloxioGame,
-    ChartStream: BloxioChartStream,
-    createChartStream: createBloxioChartStream,
-    attachChartWebSocket: attachBloxioChartWebSocket,
-    chartTheme: BLOXIO_CHART_THEME,
-    chartRanges: BLOXIO_CHART_RANGES
-});
-
-// Browser global + ES module exports.
-if (typeof window !== "undefined") window.BloxioGames = BloxioGames;
-
-/**
- * Express REST adapter for real, server-owned round history.
- *
- * The application supplies authenticate() and loadHistory() so this module
- * remains database-agnostic. There is deliberately no public write endpoint:
- * round results must be verified and inserted by trusted game-server code.
- *
- * Routes:
- *   GET /games/:gameId/rounds
- *   GET /games/:gameId/analytics
- */
 function createBloxioExpressChartRouter({
     express,
     authenticate,
@@ -2507,7 +2198,6 @@ function createBloxioExpressChartRouter({
                 return sendError(res, 502, "INVALID_DATA_SOURCE", "loadHistory must return an array or { items }");
             }
 
-            // Normalize and validate every database record against the catalog.
             const records = rawRecords.map(record => createChartRecord(record));
             if (mode === "analytics") {
                 const metrics = analyzeBloxioChartMetrics(records, {
@@ -2542,20 +2232,9 @@ function createBloxioExpressChartRouter({
     return router;
 }
 
-
-/**
- * PostgreSQL adapter for the existing casino_sessions table in schema.sql.
- *
- * Pass query from backend/database/index.js. The query is parameterized and
- * selects no password, seed, wallet, bet or payout fields.
- *
- * The schema has no dedicated currency column. Currency is read only from
- * casino_sessions.result->>'currency' when the game server stored it there.
- */
 function createBloxioPostgresChartAdapter({
     query,
-    scopeToUser = false,
-    logger = console
+    scopeToUser = false
 } = {}) {
     if (typeof query !== "function") {
         throw new Error("Pass the query function exported by backend/database");
@@ -2608,8 +2287,6 @@ function createBloxioPostgresChartAdapter({
         const safeLimit = Math.max(1, Math.min(5000, Number.parseInt(limit, 10) || 100));
         params.push(safeLimit + 1);
 
-        // Only chart-safe fields are selected. Seed material and financial
-        // bet/payout details are intentionally excluded from public chart data.
         const sql = `
             SELECT
                 id,
@@ -2661,22 +2338,6 @@ function createBloxioPostgresChartAdapter({
     };
 }
 
-
-
-/**
- * Full-screen controller for a game/player or chart container.
- *
- * Usage:
- *   const fullscreen = createBloxioFullscreenController({
- *     element: document.querySelector("#game-player"),
- *     button: document.querySelector("#game-fullscreen"),
- *     onChange: ({ active, mode }) => chartEngine.refresh("crash")
- *   });
- *
- * The browser Fullscreen API is used where supported. A fixed-position
- * fallback is provided for mobile browsers that do not expose requestFullscreen
- * on ordinary elements. No game, wallet, wager or payout logic is changed.
- */
 function createBloxioFullscreenController({
     element,
     button = null,
@@ -2768,9 +2429,7 @@ function createBloxioFullscreenController({
                     try { await win.screen.orientation.lock("landscape"); } catch (_) {}
                 }
                 return;
-            } catch (_) {
-                // Some mobile browsers reject element fullscreen; use fallback.
-            }
+            } catch (_) {}
         }
         applyFallback();
         if (lockLandscape && win?.screen?.orientation?.lock) {
@@ -2829,6 +2488,56 @@ function createBloxioFullscreenController({
     });
 }
 
+const BloxioGames = Object.freeze({
+    version: "2.2.0",
+    catalog: BLOXIO_GAME_CATALOG,
+    homeOrder: BLOXIO_GAME_HOME_ORDER,
+    categories: BLOXIO_GAME_CATEGORIES,
+    currencies: BLOXIO_GAME_CURRENCIES,
+    currencyConfig: BLOXIO_CURRENCY_CONFIG,
+    limits: BLOXIO_GAME_LIMITS,
+    chartProfiles: BLOXIO_CHART_PROFILES,
+    getGame: getBloxioGame,
+    getGames: getBloxioGames,
+    getHomeGames: getBloxioHomeGames,
+    getCategory: getBloxioCategory,
+    getChartProfile: getBloxioChartProfile,
+    createChartRecord,
+    groupChartRecords: groupBloxioChartRecords,
+    validateStake: validateBloxioStake,
+    registerCurrency: registerBloxioCurrency,
+    configureCurrencyLimits: configureBloxioCurrencyLimits,
+    registerGame: registerBloxioGame,
+    registerCategory: registerBloxioCategory,
+    registerChartProfile: registerBloxioChartProfile,
+    ChartStore: BloxioChartStore,
+    createChartEngine: createBloxioChartEngine,
+    buildChartDataset: buildBloxioChartDataset,
+    renderChart: renderBloxioChart,
+    getResponsiveChartLayout: getBloxioResponsiveChartLayout,
+    createMobileChartOptions: createBloxioMobileChartOptions,
+    analyzeChartMetrics: analyzeBloxioChartMetrics,
+    createExpressChartRouter: createBloxioExpressChartRouter,
+    createPostgresChartAdapter: createBloxioPostgresChartAdapter,
+    summarizeRecords: summarizeBloxioRecords,
+    exportCSV: exportBloxioChartCSV,
+    analyzeGame: analyzeBloxioGame,
+    ChartStream: BloxioChartStream,
+    createChartStream: createBloxioChartStream,
+    attachChartWebSocket: attachBloxioChartWebSocket,
+    createFullscreenController: createBloxioFullscreenController,
+    chartTheme: BLOXIO_CHART_THEME,
+    chartRanges: BLOXIO_CHART_RANGES
+});
+
+if (typeof window !== "undefined") {
+    window.BloxioGames = BloxioGames;
+    window.createBloxioChartEngine = createBloxioChartEngine;
+    window.BLOXIO_GAME_CATALOG = BLOXIO_GAME_CATALOG;
+    window.BLOXIO_CURRENCY_CONFIG = BLOXIO_CURRENCY_CONFIG;
+    window.BLOXIO_GAME_LIMITS = BLOXIO_GAME_LIMITS;
+}
+
 export {
     BLOXIO_GAME_CATALOG,
     BLOXIO_GAME_HOME_ORDER,
@@ -2848,9 +2557,9 @@ export {
     validateBloxioStake,
     registerBloxioCurrency,
     configureBloxioCurrencyLimits,
-    registerBloxioGame,
-    registerBloxioCategory,
-    registerBloxioChartProfile,
+    registerGame,
+    registerCategory,
+    registerChartProfile,
     BLOXIO_CHART_THEME,
     BLOXIO_CHART_RANGES,
     BloxioChartStore,
@@ -2858,17 +2567,17 @@ export {
     buildBloxioChartDataset,
     renderBloxioChart,
     getBloxioResponsiveChartLayout,
-    createBloxioMobileChartOptions,
+    createMobileChartOptions,
     analyzeBloxioChartMetrics,
-    createBloxioExpressChartRouter,
-    createBloxioPostgresChartAdapter,
-    summarizeBloxioRecords,
-    exportBloxioChartCSV,
-    analyzeBloxioGame,
-    BloxioChartStream,
-    createBloxioChartStream,
-    attachBloxioChartWebSocket,
-    createBloxioFullscreenController
+    createExpressChartRouter,
+    createPostgresChartAdapter,
+    summarizeRecords,
+    exportCSV,
+    analyzeGame,
+    ChartStream,
+    createChartStream,
+    attachChartWebSocket,
+    createFullscreenController
 };
 
 export default BloxioGames;
