@@ -1,613 +1,400 @@
 /*=========================================================
 FILE: public/bx/rewards.js
-BLOXIO REWARDS ENGINE V3
-BX + XBC
+BLOXIO REWARDS ENGINE V4
+EUBX + STR + XBC
 =========================================================*/
 
-window.BXRewards=(function(){
-
-const listeners=new Set();
-const history=[];
-
-const STORAGE_KEY="bx_rewards_v3";
-
-const state={
-
-dailyClaimed:false,
-weeklyClaimed:false,
-monthlyClaimed:false,
-
-streak:0,
-
-totalBX:0,
-totalXBC:0,
-
-missionsCompleted:0,
-
-updatedAt:0
-
-};
-
-const REWARDS={
-
-daily:{
-bx:5,
-xbc:10
-},
-
-weekly:{
-bx:50,
-xbc:100
-},
-
-monthly:{
-bx:250,
-xbc:500
-}
-
-};
-
-/*=========================================================
-HELPERS
-=========================================================*/
-function uuid(){
-
-return crypto.randomUUID
-?crypto.randomUUID()
-:Math.random().toString(36).slice(2);
-
-}
-
-function emit(){
-
-state.updatedAt=
-Date.now();
-
-listeners.forEach(callback=>{
-
-try{
-
-callback(
-getState()
-);
-
-}catch(error){
-
-console.error(
-"REWARDS_ENGINE",
-error
-);
-
-}
-
-});
-
-updateUI();
-
-save();
-
-}
-
-function reward(
-bx=0,
-xbc=0,
-type="Reward"
-){
-
-if(window.Wallet){
-
-if(bx){
-
-Wallet.credit?.(
-"BX",
-bx
-);
-
-state.totalBX+=bx;
-
-}
-
-if(xbc){
-
-Wallet.credit?.(
-"XBC",
-xbc
-);
-
-state.totalXBC+=xbc;
-
-}
-
-}
-
-history.unshift({
-
-id:uuid(),
-
-type,
-
-bx,
-
-xbc,
-
-time:Date.now()
-
-});
-
-emit();
-
-}
-
-/*=========================================================
-STORAGE
-=========================================================*/
-function save(){
-
-localStorage.setItem(
-STORAGE_KEY,
-JSON.stringify({
-
-dailyClaimed:
-state.dailyClaimed,
-
-weeklyClaimed:
-state.weeklyClaimed,
-
-monthlyClaimed:
-state.monthlyClaimed,
-
-streak:
-state.streak,
-
-totalBX:
-state.totalBX,
-
-totalXBC:
-state.totalXBC
-
-})
-
-);
-
-}
-
-function load(){
-
-const raw=
-localStorage.getItem(
-STORAGE_KEY
-);
-
-if(!raw)return;
-
-try{
-
-const data=
-JSON.parse(raw);
-
-Object.assign(
-state,
-data
-);
-
-}catch(error){}
-
-}
-
-/*=========================================================
-DAILY
-=========================================================*/
-function claimDaily(){
-
-if(
-state.dailyClaimed
-){
-return false;
-}
-
-state.dailyClaimed=true;
-
-state.streak++;
-
-reward(
-
-REWARDS.daily.bx,
-
-REWARDS.daily.xbc,
-
-"Daily"
-
-);
-
-return true;
-
-}
-
-/*=========================================================
-WEEKLY
-=========================================================*/
-function claimWeekly(){
-
-if(
-state.weeklyClaimed
-){
-return false;
-}
-
-state.weeklyClaimed=true;
-
-reward(
-
-REWARDS.weekly.bx,
-
-REWARDS.weekly.xbc,
-
-"Weekly"
-
-);
-
-return true;
-
-}
-
-/*=========================================================
-MONTHLY
-=========================================================*/
-function claimMonthly(){
-
-if(
-state.monthlyClaimed
-){
-return false;
-}
-
-state.monthlyClaimed=true;
-
-reward(
-
-REWARDS.monthly.bx,
-
-REWARDS.monthly.xbc,
-
-"Monthly"
-
-);
-
-return true;
-
-}
-
-/*=========================================================
-MISSIONS
-=========================================================*/
-function missionReward(
-name,
-bx,
-xbc
-){
-
-state.missionsCompleted++;
-
-reward(
-bx,
-xbc,
-name
-);
-
-}
-
-/*=========================================================
-EVENT REWARDS
-=========================================================*/
-function bindEvents(){
-
-window.addEventListener(
-"bx:mining-claim",
-()=>{
-
-missionReward(
-"Mining",
-1,
-2
-);
-
-}
-);
-
-window.addEventListener(
-"bx:casino-win",
-()=>{
-
-missionReward(
-"Casino",
-2,
-3
-);
-
-}
-);
-
-window.addEventListener(
-"bx:swap-complete",
-()=>{
-
-missionReward(
-"Swap",
-1,
-1
-);
-
-}
-);
-
-window.addEventListener(
-"bx:referral-success",
-()=>{
-
-missionReward(
-"Referral",
-25,
-50
-);
-
-}
-);
-
-window.addEventListener(
-"bx:vip-upgrade",
-()=>{
-
-missionReward(
-"VIP",
-20,
-40
-);
-
-}
-);
-
-}
-
-/*=========================================================
-RESETS
-=========================================================*/
-function startResetTimers(){
-
-setInterval(()=>{
-
-const now=
-new Date();
-
-if(
-now.getHours()===0&&
-now.getMinutes()===0
-){
-
-state.dailyClaimed=
-false;
-
-emit();
-
-}
-
-},60000);
-
-setInterval(()=>{
-
-const now=
-new Date();
-
-if(
-now.getDay()===1&&
-now.getHours()===0&&
-now.getMinutes()===0
-){
-
-state.weeklyClaimed=
-false;
-
-emit();
-
-}
-
-},60000);
-
-setInterval(()=>{
-
-const now=
-new Date();
-
-if(
-now.getDate()===1&&
-now.getHours()===0&&
-now.getMinutes()===0
-){
-
-state.monthlyClaimed=
-false;
-
-emit();
-
-}
-
-},60000);
-
-}
-
-/*=========================================================
-UI
-=========================================================*/
-function updateUI(){
-
-const streak=
-document.getElementById(
-"rewardStreak"
-);
-
-const totalBX=
-document.getElementById(
-"rewardBX"
-);
-
-const totalXBC=
-document.getElementById(
-"rewardXBC"
-);
-
-const missions=
-document.getElementById(
-"rewardMissions"
-);
-
-if(streak){
-
-streak.textContent=
-state.streak;
-
-}
-
-if(totalBX){
-
-totalBX.textContent=
-state.totalBX.toFixed(2);
-
-}
-
-if(totalXBC){
-
-totalXBC.textContent=
-state.totalXBC.toFixed(2);
-
-}
-
-if(missions){
-
-missions.textContent=
-state.missionsCompleted;
-
-}
-
-}
-
-/*=========================================================
-BUTTONS
-=========================================================*/
-function bindButtons(){
-
-document
-.getElementById(
-"rewardClaimDaily"
-)
-?.addEventListener(
-"click",
-claimDaily
-);
-
-document
-.getElementById(
-"rewardClaimWeekly"
-)
-?.addEventListener(
-"click",
-claimWeekly
-);
-
-document
-.getElementById(
-"rewardClaimMonthly"
-)
-?.addEventListener(
-"click",
-claimMonthly
-);
-
-}
-
-/*=========================================================
-SUBSCRIBE
-=========================================================*/
-function subscribe(callback){
-
-listeners.add(
-callback
-);
-
-callback(
-getState()
-);
-
-return()=>{
-
-listeners.delete(
-callback
-);
-
-};
-
-}
-
-/*=========================================================
-STATE
-=========================================================*/
-function getState(){
-
-return{
-
-...state,
-
-history:[...history]
-
-};
-
-}
-
-/*=========================================================
-INIT
-=========================================================*/
-function init(){
-
-load();
-
-bindButtons();
-
-bindEvents();
-
-startResetTimers();
-
-emit();
-
-console.log(
-"🎁 BLOXIO REWARDS READY"
-);
-
-}
-
-/*=========================================================
-EXPORTS
-=========================================================*/
-return{
-
-init,
-
-claimDaily,
-
-claimWeekly,
-
-claimMonthly,
-
-missionReward,
-
-subscribe,
-
-getState
-
-};
-
+window.BXRewards = (() => {
+  const listeners = new Set();
+  const history = [];
+
+  const STORAGE_KEY = "bx_rewards_v4";
+
+  const state = {
+    dailyClaimed: false,
+    weeklyClaimed: false,
+    monthlyClaimed: false,
+
+    streak: 0,
+    totalEUBX: 0,
+    totalSTR: 0,
+    totalXBC: 0,
+    missionsCompleted: 0,
+
+    statusMessage: "Ready to claim eligible cycle rewards.",
+    updatedAt: 0
+  };
+
+  const REWARDS = {
+    daily: {
+      eubx: 2,
+      str: 15,
+      xbc: 5
+    },
+    weekly: {
+      eubx: 15,
+      str: 120,
+      xbc: 50
+    },
+    monthly: {
+      eubx: 60,
+      str: 500,
+      xbc: 250
+    }
+  };
+
+  function uuid() {
+    return crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  function formatAmount(value) {
+    return Number(value || 0).toFixed(2);
+  }
+
+  function formatTime(timestamp) {
+    if (!timestamp) return "—";
+    const date = new Date(timestamp);
+    return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+  }
+
+  function formatBundle(eubx = 0, str = 0, xbc = 0) {
+    const parts = [];
+    if (eubx) parts.push(`+${formatAmount(eubx)} EUBX`);
+    if (str) parts.push(`+${formatAmount(str)} STR`);
+    if (xbc) parts.push(`+${formatAmount(xbc)} XBC`);
+    return parts.length ? parts.join(" · ") : "0.00";
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        dailyClaimed: state.dailyClaimed,
+        weeklyClaimed: state.weeklyClaimed,
+        monthlyClaimed: state.monthlyClaimed,
+        streak: state.streak,
+        totalEUBX: state.totalEUBX,
+        totalSTR: state.totalSTR,
+        totalXBC: state.totalXBC,
+        missionsCompleted: state.missionsCompleted,
+        history: history.slice(0, 50)
+      }));
+    } catch (_) { /* storage quota or privacy mode */ }
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== "object") return;
+
+      state.dailyClaimed = Boolean(data.dailyClaimed);
+      state.weeklyClaimed = Boolean(data.weeklyClaimed);
+      state.monthlyClaimed = Boolean(data.monthlyClaimed);
+      state.streak = Number(data.streak) || 0;
+      state.totalEUBX = Number(data.totalEUBX) || 0;
+      state.totalSTR = Number(data.totalSTR) || 0;
+      state.totalXBC = Number(data.totalXBC) || 0;
+      state.missionsCompleted = Number(data.missionsCompleted) || 0;
+
+      if (Array.isArray(data.history)) {
+        history.splice(0, history.length, ...data.history.slice(0, 50));
+      }
+    } catch (_) { /* ignore malformed state */ }
+  }
+
+  function emit() {
+    state.updatedAt = Date.now();
+    listeners.forEach(callback => {
+      try {
+        callback(getState());
+      } catch (error) {
+        console.error("REWARDS_ENGINE", error);
+      }
+    });
+    updateUI();
+    save();
+  }
+
+  function reward({ eubx = 0, str = 0, xbc = 0, type = "Reward", category = "Cycle" } = {}) {
+    if (window.Wallet) {
+      if (eubx) Wallet.credit?.("EUBX", eubx);
+      if (str) Wallet.credit?.("STR", str);
+      if (xbc) Wallet.credit?.("XBC", xbc);
+    }
+
+    state.totalEUBX += Number(eubx) || 0;
+    state.totalSTR += Number(str) || 0;
+    state.totalXBC += Number(xbc) || 0;
+
+    history.unshift({
+      id: uuid(),
+      reward: type,
+      type: category,
+      eubx: Number(eubx) || 0,
+      str: Number(str) || 0,
+      xbc: Number(xbc) || 0,
+      status: "Claimed",
+      time: Date.now()
+    });
+
+    if (history.length > 50) history.length = 50;
+    state.statusMessage = `${type} claimed: ${formatBundle(eubx, str, xbc)}.`;
+    emit();
+  }
+
+  function claimDaily() {
+    if (state.dailyClaimed) {
+      state.statusMessage = "Daily reward already claimed for today.";
+      updateUI();
+      return false;
+    }
+
+    state.dailyClaimed = true;
+    state.streak += 1;
+
+    reward({
+      eubx: REWARDS.daily.eubx,
+      str: REWARDS.daily.str,
+      xbc: REWARDS.daily.xbc,
+      type: "Daily Reward",
+      category: "Daily"
+    });
+    return true;
+  }
+
+  function claimWeekly() {
+    if (state.weeklyClaimed) {
+      state.statusMessage = "Weekly reward already claimed for this week.";
+      updateUI();
+      return false;
+    }
+
+    state.weeklyClaimed = true;
+
+    reward({
+      eubx: REWARDS.weekly.eubx,
+      str: REWARDS.weekly.str,
+      xbc: REWARDS.weekly.xbc,
+      type: "Weekly Pool Reward",
+      category: "Weekly"
+    });
+    return true;
+  }
+
+  function claimMonthly() {
+    if (state.monthlyClaimed) {
+      state.statusMessage = "Monthly reward already claimed for this month.";
+      updateUI();
+      return false;
+    }
+
+    state.monthlyClaimed = true;
+
+    reward({
+      eubx: REWARDS.monthly.eubx,
+      str: REWARDS.monthly.str,
+      xbc: REWARDS.monthly.xbc,
+      type: "Monthly Season Reward",
+      category: "Monthly"
+    });
+    return true;
+  }
+
+  function missionReward(name, { eubx = 0, str = 0, xbc = 0 } = {}) {
+    state.missionsCompleted += 1;
+    reward({
+      eubx,
+      str,
+      xbc,
+      type: `${name} Mission`,
+      category: "Mission"
+    });
+  }
+
+  function bindEvents() {
+    window.addEventListener("bx:mining-claim", () => {
+      missionReward("Mining", { eubx: 0.5, str: 10, xbc: 2 });
+    });
+
+    window.addEventListener("bx:casino-win", () => {
+      missionReward("Casino", { eubx: 1, str: 15, xbc: 3 });
+    });
+
+    window.addEventListener("bx:swap-complete", () => {
+      missionReward("Swap", { eubx: 0.5, str: 10, xbc: 1 });
+    });
+
+    window.addEventListener("bx:referral-success", () => {
+      missionReward("Referral", { eubx: 10, str: 80, xbc: 50 });
+    });
+
+    window.addEventListener("bx:vip-upgrade", () => {
+      missionReward("VIP", { eubx: 8, str: 60, xbc: 40 });
+    });
+  }
+
+  function startResetTimers() {
+    setInterval(() => {
+      const now = new Date();
+      let changed = false;
+
+      if (now.getHours() === 0 && now.getMinutes() === 0 && state.dailyClaimed) {
+        state.dailyClaimed = false;
+        changed = true;
+      }
+
+      if (now.getDay() === 1 && now.getHours() === 0 && now.getMinutes() === 0 && state.weeklyClaimed) {
+        state.weeklyClaimed = false;
+        changed = true;
+      }
+
+      if (now.getDate() === 1 && now.getHours() === 0 && now.getMinutes() === 0 && state.monthlyClaimed) {
+        state.monthlyClaimed = false;
+        changed = true;
+      }
+
+      if (changed) {
+        state.statusMessage = "New reward cycle unlocked.";
+        emit();
+      }
+    }, 60000);
+  }
+
+  function renderHistory() {
+    const tbody = document.getElementById("rewardHistoryBody");
+    const countNode = document.getElementById("rewardHistoryCount");
+
+    if (countNode) {
+      countNode.textContent = `${history.length} ${history.length === 1 ? "Record" : "Records"}`;
+    }
+
+    if (!tbody) return;
+    tbody.replaceChildren();
+
+    if (!history.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 5;
+
+      const empty = document.createElement("div");
+      empty.className = "reward-empty";
+
+      const icon = document.createElement("span");
+      icon.className = "reward-empty-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = "✧";
+
+      empty.append(icon, document.createTextNode("No reward records available."));
+      td.append(empty);
+      tr.append(td);
+      tbody.append(tr);
+      return;
+    }
+
+    history.forEach(entry => {
+      const tr = document.createElement("tr");
+
+      const tdReward = document.createElement("td");
+      tdReward.textContent = entry.reward || "Reward";
+
+      const tdType = document.createElement("td");
+      tdType.textContent = entry.type || "Cycle";
+
+      const tdDate = document.createElement("td");
+      tdDate.textContent = formatTime(entry.time);
+
+      const tdAmount = document.createElement("td");
+      tdAmount.textContent = formatBundle(entry.eubx, entry.str, entry.xbc);
+
+      const tdStatus = document.createElement("td");
+      const badge = document.createElement("span");
+      badge.className = "reward-status-badge";
+      badge.textContent = entry.status || "Claimed";
+      tdStatus.append(badge);
+
+      tr.append(tdReward, tdType, tdDate, tdAmount, tdStatus);
+      tbody.append(tr);
+    });
+  }
+
+  function updateUI() {
+    const streakNode = document.getElementById("rewardStreak");
+    const eubxNode = document.getElementById("rewardEUBX");
+    const strNode = document.getElementById("rewardSTR");
+    const xbcNode = document.getElementById("rewardXBC");
+    const missionsNode = document.getElementById("rewardMissions");
+    const statusNode = document.getElementById("rewardLiveStatus");
+
+    if (streakNode) streakNode.textContent = String(state.streak);
+    if (eubxNode) eubxNode.textContent = formatAmount(state.totalEUBX);
+    if (strNode) strNode.textContent = formatAmount(state.totalSTR);
+    if (xbcNode) xbcNode.textContent = formatAmount(state.totalXBC);
+    if (missionsNode) missionsNode.textContent = String(state.missionsCompleted);
+    if (statusNode) statusNode.textContent = state.statusMessage;
+
+    const dailyBtn = document.getElementById("rewardClaimDaily");
+    const weeklyBtn = document.getElementById("rewardClaimWeekly");
+    const monthlyBtn = document.getElementById("rewardClaimMonthly");
+
+    if (dailyBtn) {
+      dailyBtn.disabled = state.dailyClaimed;
+      dailyBtn.textContent = state.dailyClaimed ? "Daily Claimed" : "Claim Daily";
+    }
+    if (weeklyBtn) {
+      weeklyBtn.disabled = state.weeklyClaimed;
+      weeklyBtn.textContent = state.weeklyClaimed ? "Weekly Claimed" : "Claim Weekly";
+    }
+    if (monthlyBtn) {
+      monthlyBtn.disabled = state.monthlyClaimed;
+      monthlyBtn.textContent = state.monthlyClaimed ? "Monthly Claimed" : "Claim Monthly";
+    }
+
+    renderHistory();
+  }
+
+  function bindButtons() {
+    document.getElementById("rewardClaimDaily")?.addEventListener("click", claimDaily);
+    document.getElementById("rewardClaimWeekly")?.addEventListener("click", claimWeekly);
+    document.getElementById("rewardClaimMonthly")?.addEventListener("click", claimMonthly);
+  }
+
+  function subscribe(callback) {
+    listeners.add(callback);
+    callback(getState());
+    return () => listeners.delete(callback);
+  }
+
+  function getState() {
+    return {
+      ...state,
+      history: [...history]
+    };
+  }
+
+  function init() {
+    load();
+    bindButtons();
+    bindEvents();
+    startResetTimers();
+    emit();
+  }
+
+  return {
+    init,
+    claimDaily,
+    claimWeekly,
+    claimMonthly,
+    missionReward,
+    subscribe,
+    getState
+  };
 })();
 
-document.readyState==="loading"
-?document.addEventListener(
-"DOMContentLoaded",
-()=>BXRewards.init()
-)
-:BXRewards.init();
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => BXRewards.init(), { once: true });
+} else {
+  BXRewards.init();
+}
