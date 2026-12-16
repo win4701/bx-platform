@@ -1,5 +1,5 @@
 /*!
- * BLOXIO Account Management Controller — V3 (Refactored & Enhanced)
+ * BLOXIO Account Management Controller — V3.1 (Refactored & Enhanced)
  * File: /public/bx/account.js
  * Profile + Settings + Account Preferences
  * No invented API endpoints or security mutations.
@@ -9,7 +9,7 @@
 
   if (window.BX_ACCOUNT?.initialized) return;
 
-  const VERSION = "3.0.0";
+  const VERSION = "3.1.0";
   const STORAGE_KEY = "bloxio.account.preferences.v1";
   const EMPTY = "—";
 
@@ -40,6 +40,8 @@
     profileStatusBadge: ["accountStatus", "account_status", "status"],
     profileMembershipStatus: ["membershipStatus", "membership_status", "accountStatus", "account_status"],
     profileVerification: ["verificationStatus", "verification_status", "kycStatus", "kyc_status", "isVerified", "verified"],
+    profileKycStatus: ["kycStatus", "kyc_status", "verificationStatus", "verification_status", "isVerified", "verified"],
+    profileEmailVerifyState: ["emailVerified", "email_verified", "isEmailVerified"],
     profileReferralCode: ["referralCode", "referral_code", "inviteCode", "invite_code"],
     profileTwoFactor: ["twoFactorEnabled", "two_factor_enabled", "twoFA", "two_fa"],
     profileEmailVerification: ["emailVerified", "email_verified", "isEmailVerified"],
@@ -130,6 +132,16 @@
       return /^vip\s*/i.test(String(value)) ? String(value) : `VIP ${value}`;
     }
 
+    if (key === "profileKycStatus") {
+      if (typeof value === "boolean") return value ? "Verified" : "Not verified";
+      return String(value);
+    }
+
+    if (key === "profileEmailVerifyState") {
+      if (typeof value === "boolean") return value ? "Verified" : "Unconfirmed";
+      return String(value);
+    }
+
     if (["profileVerification", "profileEmailVerification", "profileTwoFactor"].includes(key) && typeof value === "boolean") {
       return value ? "Enabled" : "Not enabled";
     }
@@ -179,6 +191,14 @@
         value = "Account status: —";
       }
 
+      if (id === "profileKycStatus" && raw == null) {
+        value = "Not verified";
+      }
+
+      if (id === "profileEmailVerifyState" && raw == null) {
+        value = "Unconfirmed";
+      }
+
       setText(id, value);
     });
 
@@ -204,7 +224,7 @@
   }
 
   /* ========================================================================
-     05. PREFERENCES
+     05. PREFERENCES & GLOBAL SETTINGS
   ======================================================================== */
 
   function setToggle(button, enabled) {
@@ -218,7 +238,6 @@
       icon.setAttribute("data-state", enabled ? "on" : "off");
     }
 
-    // البحث عن النص داخل العنصر أو إنشاؤه إذا لم يكن موجوداً
     let textNode = Array.from(button.childNodes).find(
       node => node.nodeType === 3 && node.textContent.trim()
     );
@@ -298,6 +317,42 @@
     document.head?.appendChild(style);
   }
 
+  function syncGlobalLocaleButtons() {
+    const activeLang = (
+      window.BX_I18N?.lang ||
+      storage.read("lang") ||
+      document.getElementById("currentLocale")?.textContent ||
+      "EN"
+    ).toUpperCase();
+
+    document.querySelectorAll(".locale-grid button[data-lang], #localeMenu button[data-lang]").forEach(btn => {
+      const code = String(btn.getAttribute("data-lang") || "").toUpperCase();
+      btn.classList.toggle("active", code === activeLang);
+      btn.setAttribute("aria-pressed", String(code === activeLang));
+    });
+  }
+
+  function bindGlobalLocale() {
+    document.querySelectorAll(".locale-grid button[data-lang]").forEach(btn => {
+      if (btn.dataset.accountLocaleBound === "true") return;
+      btn.dataset.accountLocaleBound = "true";
+      btn.addEventListener("click", () => {
+        const lang = String(btn.getAttribute("data-lang") || "").toUpperCase();
+        if (!lang) return;
+        storage.write("lang", lang);
+        if (typeof window.setLanguage === "function") {
+          window.setLanguage(lang);
+        } else if (window.BX_I18N?.setLang) {
+          window.BX_I18N.setLang(lang);
+        } else {
+          setText("currentLocale", lang);
+        }
+        syncGlobalLocaleButtons();
+      });
+    });
+    syncGlobalLocaleButtons();
+  }
+
   function initPreferences() {
     installPreferenceStyles();
 
@@ -339,6 +394,8 @@
         }));
       });
     });
+
+    bindGlobalLocale();
   }
 
   /* ========================================================================
@@ -395,6 +452,9 @@
     if (!button || button.dataset.accountBound === "true") return;
     button.dataset.accountBound = "true";
 
+    const isStandalone = window.matchMedia?.("(display-mode: standalone)").matches || Boolean(window.navigator.standalone);
+    setText("pwaInstallState", isStandalone ? "Installed" : "Ready");
+
     window.addEventListener("beforeinstallprompt", event => {
       event.preventDefault();
       installPrompt = event;
@@ -404,7 +464,7 @@
 
     button.addEventListener("click", async () => {
       if (!installPrompt) {
-        setText("pwaInstallState", "Not available in this browser");
+        setText("pwaInstallState", isStandalone ? "Installed" : "Not available in this browser");
         return;
       }
 
@@ -427,23 +487,52 @@
     });
   }
 
-  function updateSystemStatus() {
-    // تحديث حالة النظام (يمكن تعديلها بناءً على حالة الخدمات الحقيقية)
-    setText("systemEnvironment", "Production");
-    setText("systemHealth", "Healthy");
+  async function updateStorageStats() {
+    const storageBoxes = document.querySelectorAll("#settings .storage-grid > div strong");
+    if (storageBoxes.length < 3) return;
 
-    // حالة PWA
+    let keysCount = 0;
+    try {
+      keysCount = window.localStorage.length;
+    } catch {
+      keysCount = 0;
+    }
+
+    let sizeLabel = `${keysCount} keys`;
+    if (window.navigator.storage?.estimate) {
+      try {
+        const est = await window.navigator.storage.estimate();
+        if (typeof est.usage === "number") {
+          const kb = (est.usage / 1024).toFixed(1);
+          sizeLabel = `${kb} KB`;
+        }
+      } catch {
+        // Keep keys count fallback
+      }
+    }
+
+    storageBoxes[0].textContent = sizeLabel;
+    storageBoxes[1].textContent = window.BLOXIO_ICONS ? "Ready" : "Default";
+    storageBoxes[2].textContent = navigator.onLine ? "Synced" : "Offline";
+  }
+
+  function updateSystemStatus() {
+    const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+    setText("systemEnvironment", isLocal ? "Local" : "Production");
+    setText("systemHealth", navigator.onLine ? "Healthy" : "Degraded");
+
     setText("pwaCacheState", navigator.onLine ? "Active" : "Offline");
-    setText("pwaSyncState", window.ServiceWorker ? "Enabled" : "Disabled");
+    setText("pwaSyncState", "serviceWorker" in navigator ? "Enabled" : "Disabled");
     setText("pwaPushState", "Notification" in window && Notification.permission === "granted" ? "Granted" : "Disabled");
 
-    // حالة الخدمات
     setText("apiStatus", window.API ? "Online" : "Offline");
     setText("wsStatus", window.WS ? "Online" : "Offline");
     setText("marketEngineStatus", window.MARKET ? "Ready" : "Idle");
     setText("walletEngineStatus", window.WALLET ? "Ready" : "Idle");
-    setText("miningEngineStatus", "Idle");
-    setText("casinoEngineStatus", "Idle");
+    setText("miningEngineStatus", window.MINING ? "Ready" : "Idle");
+    setText("casinoEngineStatus", window.CASINO ? "Ready" : "Idle");
+
+    updateStorageStats();
   }
 
   function bindClearCache() {
@@ -452,22 +541,30 @@
     button.dataset.accountBound = "true";
 
     button.addEventListener("click", () => {
-      // مسح التخزين المؤقت (localStorage) باستثناء التوكن
       const token = storage.read("token");
       const accessToken = storage.read("accessToken");
+      const prefs = storage.read(STORAGE_KEY);
+      const lang = storage.read("lang");
 
-      localStorage.clear();
+      try {
+        window.localStorage.clear();
+      } catch {
+        // Ignore storage errors
+      }
 
       if (token) storage.write("token", token);
       if (accessToken) storage.write("accessToken", accessToken);
+      if (prefs) storage.write(STORAGE_KEY, prefs);
+      if (lang) storage.write("lang", lang);
 
       setText("pwaCacheState", "Cleared");
+      updateStorageStats();
       window.dispatchEvent(new CustomEvent("bx:cache-cleared"));
     });
   }
 
   /* ========================================================================
-     07. AUTH UPDATES
+     07. AUTH & GLOBAL UPDATES
   ======================================================================== */
 
   function bindAuthUpdates() {
@@ -488,11 +585,24 @@
       if (!event.key || event.key === STORAGE_KEY) {
         initPreferences();
       }
+      if (!event.key || event.key === "lang") {
+        syncGlobalLocaleButtons();
+      }
     });
 
-    window.addEventListener("focus", renderProfile);
+    window.addEventListener("online", updateSystemStatus);
+    window.addEventListener("offline", updateSystemStatus);
+
+    window.addEventListener("focus", () => {
+      renderProfile();
+      updateSystemStatus();
+    });
+
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) renderProfile();
+      if (!document.hidden) {
+        renderProfile();
+        updateSystemStatus();
+      }
     });
   }
 
@@ -503,22 +613,15 @@
   function init() {
     if (window.BX_ACCOUNT?.initialized) return window.BX_ACCOUNT;
 
-    // تحديث الإصدار
     updateAppVersion();
-
-    // تهيئة التفضيلات
     initPreferences();
 
-    // ربط الأحداث
     bindCopyVersion();
     bindPwaInstall();
     bindClearCache();
     bindAuthUpdates();
 
-    // عرض الملف الشخصي
     renderProfile();
-
-    // تحديث حالة النظام
     updateSystemStatus();
 
     const api = {
