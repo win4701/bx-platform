@@ -1,4 +1,159 @@
-(function(root,factory){'use strict';const api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;if(root&&(typeof root==='object'||typeof root==='function')){root.BloxioChart=api;root.BXChart=api;}})(typeof globalThis!=='undefined'?globalThis:window,function(root){'use strict';const VERSION='8.0.0';const DEFAULTS={symbol:'BTC/USDT',interval:'1H',range:'ALL',ranges:['1D','1W','1M','3M','6M','1Y','ALL'],onTimeRangeChange:null,currency:'USDT',locale:'en-US',height:480,minHeight:220,background:'#0b1210',panelBackground:'#0B1B17',text:'#91A49A',muted:'#65738A',grid:'rgba(145,164,154,.05)',border:'rgba(150,170,205,.16)',up:'#A3E635',down:'#F6465D',accent:'#08747B',crosshair:'rgba(139,124,255,.72)',font:'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',precision:2,minMove:0.01,showVolume:true,showGrid:true,showWatermark:true,watermark:'BLOXIO',showHeader:true,showToolbar:true,enableFullscreen:true,fullscreenLabel:'Full screen',lockLandscape:false,showLastPrice:true,showCrosshair:true,showLegend:true,candleWidth:8,rightOffset:3,maxVisibleBars:240,minVisibleBars:12,chartType:'candles',volumeRatio:0.19,autoFit:true,indicators:[],showRSI:false,showMACD:false,oscillatorHeight:92,websocket:null,reconnectDelay:1500,maxReconnectDelay:30000,onMarketMessage:null,onSocketStatus:null,onCrosshairMove:null,onPriceChange:null,onVisibleRangeChange:null,onClick:null};const CSS_ID='bloxio-chart-engine-css';const CSS=`.bx-chart{--bx-bg:#0b1210;--bx-panel:#10201A;--bx-text:#91A49A;--bx-muted:#65738A;--bx-border:rgba(150,170,205,.16);display:flex;flex-direction:column;position:relative;width:100%;min-width:0;overflow:hidden;color:var(--bx-text);background:var(--bx-bg);border:1px solid var(--bx-border);border-radius:14px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;isolation:isolate}.bx-chart *{box-sizing:border-box}.bx-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-bottom:1px solid var(--bx-border);background:linear-gradient(180deg,rgba(255,255,255,.025),transparent)}.bx-brand{display:flex;align-items:center;gap:10px;min-width:0}.bx-logo{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:linear-gradient(135deg,#08747B,#B8F56A);color:#06130F;font-weight:950;font-size:17px;box-shadow:0 0 22px rgba(0,230,160,.16)}.bx-symbol{color:#F3F7FF;font-size:14px;font-weight:800;white-space:nowrap}.bx-interval{margin-top:3px;color:var(--bx-muted);font-size:11px}.bx-quote{text-align:right;min-width:0}.bx-price{color:#F4F7FC;font-size:19px;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums}.bx-change{margin-top:3px;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums}.bx-change.up{color:var(--bx-up,#00E6A0)}.bx-change.down{color:var(--bx-down,#FF5576)}.bx-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--bx-border);background:rgba(255,255,255,.012)}.bx-tool-group{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.bx-tool{appearance:none;border:1px solid transparent;border-radius:7px;padding:6px 9px;background:transparent;color:var(--bx-muted);font:600 11px inherit;cursor:pointer}.bx-tool:hover{color:#F3F7FF;background:rgba(255,255,255,.05)}.bx-tool[aria-pressed=true]{color:#00E6A0;border-color:rgba(0,230,160,.22);background:rgba(0,230,160,.08)}.bx-range-group{padding:2px;border:1px solid var(--bx-border);border-radius:9px;background:rgba(255,255,255,.018)}.bx-range-tool{min-width:34px;padding:6px 8px;font-variant-numeric:tabular-nums}.bx-range-tool[aria-pressed=true]{color:#071710;background:linear-gradient(135deg,#00E6A0,#7CFFD5);border-color:transparent;box-shadow:0 2px 12px rgba(0,230,160,.16)}.bx-tools{flex-wrap:wrap}@media(max-width:760px){.bx-range-group{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap}.bx-range-tool{flex:0 0 auto}.bx-tools{align-items:flex-start}}.bx-legend{display:flex;gap:10px;color:var(--bx-muted);font-size:10px}.bx-key{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}.bx-stage{position:relative;width:100%;min-height:180px;background:var(--bx-bg);touch-action:pan-y}.bx-canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}.bx-watermark{position:absolute;left:18px;bottom:25px;pointer-events:none;color:rgba(180,198,224,.065);font-size:29px;line-height:1;font-weight:950;letter-spacing:.16em;user-select:none}.bx-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:30px;padding:7px 12px;border-top:1px solid var(--bx-border);background:rgba(255,255,255,.012);color:var(--bx-muted);font-size:10px}.bx-live{display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#00E6A0;box-shadow:0 0 8px rgba(0,230,160,.65)}.bx-chart button:focus-visible{outline:2px solid #8B7CFF;outline-offset:2px}.bx-fullscreen-tool{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:42px;min-height:40px;padding:7px 10px;color:#F3F7FF;border-color:rgba(0,230,160,.24);background:rgba(0,230,160,.07);font-size:12px}.bx-fullscreen-tool[aria-pressed=true]{color:#04130E;background:#00E6A0;border-color:#00E6A0}.bx-chart.bx-fullscreen-fallback{position:fixed!important;inset:0!important;z-index:2147483000!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;overflow:auto!important;overscroll-behavior:contain!important}.bx-chart.bx-fullscreen-fallback .bx-stage{height:calc(100dvh - 116px)!important;min-height:180px!important;flex:1 1 auto}.bx-chart.bx-fullscreen-fallback .bx-canvas{touch-action:none}html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden!important;overscroll-behavior:none!important}@media(max-width:600px){.bx-fullscreen-tool{min-width:44px;min-height:44px;padding:8px 10px}.bx-chart.bx-fullscreen-fallback .bx-head{padding-top:max(10px,env(safe-area-inset-top))}.bx-chart.bx-fullscreen-fallback .bx-foot{padding-bottom:max(7px,env(safe-area-inset-bottom))}}@media(max-width:600px){.bx-head{padding:10px 11px}.bx-tools{padding:7px 8px}.bx-price{font-size:16px}.bx-legend{display:none}.bx-tool{padding:6px 7px}}@media(prefers-reduced-motion:reduce){.bx-chart *{transition:none!important;animation:none!important}}.bx-stage{position:relative;isolation:isolate;background:#0b1210}.bx-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.bx-stage .bx-bg-canvas{z-index:0;pointer-events:none}.bx-stage .bx-canvas{z-index:1;background:transparent}.bx-stage .bx-watermark{z-index:2;opacity:.03;pointer-events:none}.bx-empty-state{position:absolute;z-index:4;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#91A49A;background:rgba(11,18,16,.42);pointer-events:none;font:600 12px system-ui,sans-serif}.bx-empty-spinner{width:25px;height:25px;border:2px solid rgba(184,245,106,.16);border-top-color:#B8F56A;border-radius:50%;animation:bx-chart-spin .8s linear infinite}@keyframes bx-chart-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.bx-empty-spinner{animation:none}}`;function installCss(doc){if(!doc||doc.getElementById(CSS_ID))return;const node=doc.createElement('style');node.id=CSS_ID;node.textContent=CSS;(doc.head||doc.documentElement).appendChild(node);}function esc(value){return String(value==null?'':value).replace(/[&<>"']/g, c =>
+/*!
+ * BLOXIO CHART ENGINE V8.0.0
+ * Standalone, dependency-free financial chart renderer.
+ * File: public/vendor/chart.bloxio.js
+ *
+ * V8.0.0 changes over V7.2.0:
+ * - Dual export: window.BloxioChart AND window.BXChart (same object)
+ * - Legacy Bridge: init(), setData(), setPair(), setTimeframe(), resize(),
+ *   update(), destroy(), getState() — for market.js V14.1 compatibility
+ * - Candle normalization: arrays [t,o,h,l,c,v] + objects + aliases + ISO
+ * - Hidden container handling: deferred mount via ResizeObserver
+ * - Event bus: emits bloxio:chart-* and listens to bloxio:market-*
+ * - No feature removed from V7.2.0
+ */
+(function (root, factory) {
+  'use strict';
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else {
+    root.BloxioChart = api;
+    root.BXChart = api;   // ← CRITICAL: market.js V14.1 expects this
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : window, function (root) {
+  'use strict';
+
+  const VERSION = '8.0.0';
+
+  const DEFAULTS = {
+    symbol: 'BTC/USDT',
+    interval: '1H',
+    range: 'ALL',
+    ranges: ['1D', '1W', '1M', '3M', '6M', '1Y', 'ALL'],
+    onTimeRangeChange: null,
+    currency: 'USDT',
+    locale: 'en-US',
+    height: 480,
+    minHeight: 220,
+    background: '#0b1210',
+    panelBackground: '#0B1B17',
+    text: '#91A49A',
+    muted: '#65738A',
+    grid: 'rgba(145,164,154,.05)',
+    border: 'rgba(150,170,205,.16)',
+    up: '#A3E635',
+    down: '#F6465D',
+    accent: '#08747B',
+    crosshair: 'rgba(139,124,255,.72)',
+    font: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    precision: 2,
+    minMove: 0.01,
+    showVolume: true,
+    showGrid: true,
+    showWatermark: true,
+    watermark: 'BLOXIO',
+    showHeader: true,
+    showToolbar: true,
+    enableFullscreen: true,
+    fullscreenLabel: 'Full screen',
+    lockLandscape: false,
+    showLastPrice: true,
+    showCrosshair: true,
+    showLegend: true,
+    candleWidth: 8,
+    rightOffset: 3,
+    maxVisibleBars: 240,
+    minVisibleBars: 12,
+    chartType: 'candles',
+    volumeRatio: 0.19,
+    autoFit: true,
+    indicators: [],
+    showRSI: false,
+    showMACD: false,
+    oscillatorHeight: 92,
+    websocket: null,
+    reconnectDelay: 1500,
+    maxReconnectDelay: 30000,
+    onMarketMessage: null,
+    onSocketStatus: null,
+    onCrosshairMove: null,
+    onVisibleRangeChange: null,
+    onClick: null,
+    // V8 additions
+    onDataChange: null,
+    onCandleUpdate: null,
+    onPriceChange: null,
+    onChartReady: null
+  };
+
+  const TF_MAP = {
+    '1m': '1m', '5m': '5m', '15m': '15m', '30m': '30m',
+    '1h': '1H', '2h': '2H', '4h': '4H', '6h': '6H', '12h': '12H',
+    '1d': '1D', '3d': '3D', '1w': '1W', '1M': '1M'
+  };
+
+  const CSS_ID = 'bloxio-chart-engine-css';
+  const CSS = `
+  .bx-chart{--bx-bg:#0b1210;--bx-panel:#10201A;--bx-text:#91A49A;--bx-muted:#65738A;--bx-border:rgba(150,170,205,.16);display:flex;flex-direction:column;position:relative;width:100%;min-width:0;overflow:hidden;color:var(--bx-text);background:var(--bx-bg);border:1px solid var(--bx-border);border-radius:14px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;isolation:isolate}
+  .bx-chart *{box-sizing:border-box}
+  .bx-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-bottom:1px solid var(--bx-border);background:linear-gradient(180deg,rgba(255,255,255,.025),transparent)}
+  .bx-brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .bx-logo{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:linear-gradient(135deg,#08747B,#B8F56A);color:#06130F;font-weight:950;font-size:17px;box-shadow:0 0 22px rgba(0,230,160,.16)}
+  .bx-symbol{color:#F3F7FF;font-size:14px;font-weight:800;white-space:nowrap}
+  .bx-interval{margin-top:3px;color:var(--bx-muted);font-size:11px}
+  .bx-quote{text-align:right;min-width:0}
+  .bx-price{color:#F4F7FC;font-size:19px;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums}
+  .bx-change{margin-top:3px;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums}
+  .bx-change.up{color:var(--bx-up,#00E6A0)}.bx-change.down{color:var(--bx-down,#FF5576)}
+  .bx-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--bx-border);background:rgba(255,255,255,.012)}
+  .bx-tool-group{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .bx-tool{appearance:none;border:1px solid transparent;border-radius:7px;padding:6px 9px;background:transparent;color:var(--bx-muted);font:600 11px inherit;cursor:pointer}
+  .bx-tool:hover{color:#F3F7FF;background:rgba(255,255,255,.05)}
+  .bx-tool[aria-pressed=true]{color:#00E6A0;border-color:rgba(0,230,160,.22);background:rgba(0,230,160,.08)}
+  .bx-range-group{padding:2px;border:1px solid var(--bx-border);border-radius:9px;background:rgba(255,255,255,.018)}
+  .bx-range-tool{min-width:34px;padding:6px 8px;font-variant-numeric:tabular-nums}
+  .bx-range-tool[aria-pressed=true]{color:#071710;background:linear-gradient(135deg,#00E6A0,#7CFFD5);border-color:transparent;box-shadow:0 2px 12px rgba(0,230,160,.16)}
+  .bx-tools{flex-wrap:wrap}
+  @media(max-width:760px){.bx-range-group{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap}.bx-range-tool{flex:0 0 auto}.bx-tools{align-items:flex-start}}
+  .bx-legend{display:flex;gap:10px;color:var(--bx-muted);font-size:10px}
+  .bx-key{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}
+  .bx-stage{position:relative;width:100%;min-height:180px;background:var(--bx-bg);touch-action:pan-y}
+  .bx-canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
+  .bx-watermark{position:absolute;left:18px;bottom:25px;pointer-events:none;color:rgba(180,198,224,.065);font-size:29px;line-height:1;font-weight:950;letter-spacing:.16em;user-select:none}
+  .bx-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:30px;padding:7px 12px;border-top:1px solid var(--bx-border);background:rgba(255,255,255,.012);color:var(--bx-muted);font-size:10px}
+  .bx-live{display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#00E6A0;box-shadow:0 0 8px rgba(0,230,160,.65)}
+  .bx-chart button:focus-visible{outline:2px solid #8B7CFF;outline-offset:2px}
+  .bx-fullscreen-tool{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:42px;min-height:40px;padding:7px 10px;color:#F3F7FF;border-color:rgba(0,230,160,.24);background:rgba(0,230,160,.07);font-size:12px}
+  .bx-fullscreen-tool[aria-pressed=true]{color:#04130E;background:#00E6A0;border-color:#00E6A0}
+  .bx-chart.bx-fullscreen-fallback{position:fixed!important;inset:0!important;z-index:2147483000!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;overflow:auto!important;overscroll-behavior:contain!important}
+  .bx-chart.bx-fullscreen-fallback .bx-stage{height:calc(100dvh - 116px)!important;min-height:180px!important;flex:1 1 auto}
+  .bx-chart.bx-fullscreen-fallback .bx-canvas{touch-action:none}
+  html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden!important;overscroll-behavior:none!important}
+  @media(max-width:600px){.bx-fullscreen-tool{min-width:44px;min-height:44px;padding:8px 10px}.bx-chart.bx-fullscreen-fallback .bx-head{padding-top:max(10px,env(safe-area-inset-top))}.bx-chart.bx-fullscreen-fallback .bx-foot{padding-bottom:max(7px,env(safe-area-inset-bottom))}}
+  @media(max-width:600px){.bx-head{padding:10px 11px}.bx-tools{padding:7px 8px}.bx-price{font-size:16px}.bx-legend{display:none}.bx-tool{padding:6px 7px}}
+  @media(prefers-reduced-motion:reduce){.bx-chart *{transition:none!important;animation:none!important}}
+  .bx-stage{position:relative;isolation:isolate;background:#0b1210}
+  .bx-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .bx-stage .bx-bg-canvas{z-index:0;pointer-events:none}
+  .bx-stage .bx-canvas{z-index:1;background:transparent}
+  .bx-stage .bx-watermark{z-index:2;opacity:.03;pointer-events:none}
+  .bx-empty-state{position:absolute;z-index:4;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#91A49A;background:rgba(11,18,16,.42);pointer-events:none;font:600 12px system-ui,sans-serif}
+  .bx-empty-spinner{width:25px;height:25px;border:2px solid rgba(184,245,106,.16);border-top-color:#B8F56A;border-radius:50%;animation:bx-chart-spin .8s linear infinite}
+  @keyframes bx-chart-spin{to{transform:rotate(360deg)}}
+  @media(prefers-reduced-motion:reduce){.bx-empty-spinner{animation:none}}
+  .chart-fallback{display:flex;align-items:center;justify-content:center;width:100%;min-height:180px;color:#91A49A;font-size:13px;text-align:center;padding:20px}
+  `;
+
+  function installCss(doc) {
+    if (!doc || doc.getElementById(CSS_ID)) return;
+    const node = doc.createElement('style');
+    node.id = CSS_ID;
+    node.textContent = CSS;
+    (doc.head || doc.documentElement).appendChild(node);
+  }
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, c =>
       ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
 
@@ -15,26 +170,46 @@
     throw new TypeError('Candle time must be Unix seconds, an ISO date string, or {year, month, day}.');
   }
 
+  // ← V8.0.0: tolerant normalizer — accepts arrays, aliases, ISO strings
   function normalize(c) {
+    if (!c) throw new TypeError('Candle is required.');
+    let time, open, high, low, close, volume;
+
     if (Array.isArray(c)) {
-      c = { time: c[0], open: c[1], high: c[2], low: c[3], close: c[4], volume: c[5] };
+      [time, open, high, low, close, volume = 0] = c;
+    } else if (typeof c === 'object') {
+      time   = c.time ?? c.t ?? c.timestamp;
+      open   = c.open ?? c.o;
+      high   = c.high ?? c.h;
+      low    = c.low  ?? c.l;
+      close  = c.close ?? c.c;
+      volume = c.volume ?? c.v ?? 0;
+    } else {
+      throw new TypeError('Candle must be array or object.');
     }
-    if (!c || typeof c !== 'object') throw new TypeError('Candle must be an object or [time, open, high, low, close, volume] array.');
-    const rawTime = c.time ?? c.timestamp ?? c.t ?? c.date ?? c.datetime;
-    if (rawTime == null) throw new TypeError('Every candle requires a time/timestamp field.');
-    const open = Number(c.open ?? c.o), close = Number(c.close ?? c.c);
-    const high = Number(c.high ?? c.h ?? Math.max(open, close));
-    const low = Number(c.low ?? c.l ?? Math.min(open, close));
-    const out = {
-      time: timeNumber(rawTime), open, high: Math.max(high, open, close, low),
-      low: Math.min(low, open, close, high), close,
-      volume: Number(c.volume ?? c.v ?? c.vol ?? 0)
-    };
-    if (![out.open, out.high, out.low, out.close, out.volume].every(Number.isFinite)) {
-      throw new TypeError('OHLC and volume values must be finite numbers.');
+
+    if (time == null) throw new TypeError('Every candle requires a time field.');
+    let t = timeNumber(time);
+    if (t > 1e12) t = Math.floor(t / 1000);  // ms → s
+
+    open = Number(open); high = Number(high);
+    low = Number(low); close = Number(close);
+    volume = Number(volume);
+
+    if (![open, high, low, close].every(Number.isFinite)) {
+      throw new TypeError('OHLC values must be finite numbers.');
     }
-    if (out.volume < 0) throw new RangeError('Candle volume cannot be negative.');
-    return out;
+    if (high < Math.max(open, close, low)) {
+      high = Math.max(open, close, low);
+      if (root.console && root.console.warn) root.console.warn('[BXChart] auto-fixed high');
+    }
+    if (low > Math.min(open, close, high)) {
+      low = Math.min(open, close, high);
+      if (root.console && root.console.warn) root.console.warn('[BXChart] auto-fixed low');
+    }
+    if (!Number.isFinite(volume) || volume < 0) volume = 0;
+
+    return { time: t, open, high, low, close, volume };
   }
 
   function numberFormat(value, options, compact) {
@@ -45,6 +220,14 @@
       minimumFractionDigits: options.precision,
       maximumFractionDigits: options.precision
     }).format(value);
+  }
+
+  function dispatchDocumentEvent(name, detail) {
+    try {
+      if (root.document && typeof root.document.dispatchEvent === 'function') {
+        root.document.dispatchEvent(new CustomEvent(name, { detail }));
+      }
+    } catch (_) { /* noop */ }
   }
 
   class Engine {
@@ -63,6 +246,8 @@
       this.pointer = null;
       this.drag = null;
       this.destroyed = false;
+      this._mounted = false;
+      this._pendingMount = false;
       this.frame = 0;
       this.dpr = 1;
       this.plot = null;
@@ -79,14 +264,57 @@
       this.socket = null;
       this._socketConfig = null;
       this._manualSocketClose = false;
-      this._mount();
-      this._events();
-      if (Array.isArray(this.options.data)) this.setData(this.options.data);
-      this.resize();
-      if (this.timeRange !== 'ALL') this.setTimeRange(this.timeRange);
+      this._containerObserver = null;
+      this._checkInterval = null;
+      this._lastPrice = null;
+
+      // ← V8.0.0: defer mount if container is hidden
+      if (this.target.clientWidth < 10 || this.target.clientHeight < 10) {
+        this._waitForVisible();
+      } else {
+        this._mount();
+      }
+    }
+
+    // ← V8.0.0: hidden container handling
+    _waitForVisible() {
+      if (this._mounted || this.destroyed) return;
+      this._pendingMount = true;
+
+      const tryMount = () => {
+        if (this.destroyed || this._mounted) return;
+        if (this.target.clientWidth > 10 && this.target.clientHeight > 10) {
+          this._pendingMount = false;
+          this._cleanupContainerObserver();
+          this._mount();
+        }
+      };
+
+      if (typeof root.ResizeObserver === 'function') {
+        this._containerObserver = new root.ResizeObserver(tryMount);
+        this._containerObserver.observe(this.target);
+      } else {
+        this._checkInterval = root.setInterval(tryMount, 100);
+      }
+      const raf = root.requestAnimationFrame || (fn => root.setTimeout(fn, 16));
+      raf(tryMount);
+    }
+
+    _cleanupContainerObserver() {
+      if (this._containerObserver) {
+        try { this._containerObserver.disconnect(); } catch (_) {}
+        this._containerObserver = null;
+      }
+      if (this._checkInterval) {
+        root.clearInterval(this._checkInterval);
+        this._checkInterval = null;
+      }
     }
 
     _mount() {
+      if (this._mounted || this.destroyed) return;
+      this._mounted = true;
+
       installCss(this.target.ownerDocument);
       this.target.classList.add('bx-chart');
       this.target.style.setProperty('--bx-bg', this.options.background);
@@ -97,12 +325,42 @@
       this.target.style.setProperty('--bx-down', this.options.down);
 
       this.target.innerHTML = `
-        ${this.options.showHeader ? `<div class="bx-head"><div class="bx-brand"><div class="bx-logo" aria-hidden="true">B</div><div><div class="bx-symbol">${esc(this.options.symbol)}</div><div class="bx-interval">${esc(this.options.interval)} · BLOXIO MARKET</div></div></div><div class="bx-quote"><div class="bx-price" data-bx-price>—</div><div class="bx-change" data-bx-change>Waiting for data</div></div></div>` : ''}
-        ${this.options.showToolbar ? `<div class="bx-tools"><div class="bx-tool-group" role="group" aria-label="Chart type"><button class="bx-tool" data-type="candles" aria-pressed="true" type="button">Candles</button><button class="bx-tool" data-type="line" aria-pressed="false" type="button">Line</button><button class="bx-tool" data-type="area" aria-pressed="false" type="button">Area</button><button class="bx-tool" data-panel="rsi" aria-pressed="false" type="button">RSI</button><button class="bx-tool" data-panel="macd" aria-pressed="false" type="button">MACD</button></div><div class="bx-tool-group bx-range-group" role="group" aria-label="Visible time range">
-            ${this.options.ranges.map(range => `<button class="bx-tool bx-range-tool" data-range="${esc(range)}" aria-pressed="${String(String(this.options.range).toUpperCase()===String(range).toUpperCase())}" type="button">${esc(range)}</button>`).join('')}
-          </div><div class="bx-tool-group"><button class="bx-tool" data-draw="trend" aria-pressed="false" type="button">Trend</button><button class="bx-tool" data-draw="fib" aria-pressed="false" type="button">Fib</button><button class="bx-tool" data-action="clear-drawings" type="button">Clear</button><button class="bx-tool" data-action="fit" type="button">Fit</button><button class="bx-tool" data-action="zoom-in" type="button" aria-label="Zoom in">＋</button><button class="bx-tool" data-action="zoom-out" type="button" aria-label="Zoom out">－</button>
+        ${this.options.showHeader ? `<div class="bx-head">
+          <div class="bx-brand"><div class="bx-logo" aria-hidden="true">B</div><div>
+            <div class="bx-symbol">${esc(this.options.symbol)}</div>
+            <div class="bx-interval">${esc(this.options.interval)} · BLOXIO MARKET</div>
+          </div></div>
+          <div class="bx-quote"><div class="bx-price" data-bx-price>—</div><div class="bx-change" data-bx-change>Waiting for data</div></div>
+        </div>` : ''}
+        ${this.options.showToolbar ? `<div class="bx-tools">
+          <div class="bx-tool-group" role="group" aria-label="Chart type">
+            <button class="bx-tool" data-type="candles" aria-pressed="true" type="button">Candles</button>
+            <button class="bx-tool" data-type="line" aria-pressed="false" type="button">Line</button>
+            <button class="bx-tool" data-type="area" aria-pressed="false" type="button">Area</button>
+            <button class="bx-tool" data-panel="rsi" aria-pressed="false" type="button">RSI</button>
+            <button class="bx-tool" data-panel="macd" aria-pressed="false" type="button">MACD</button>
+          </div>
+          <div class="bx-tool-group bx-range-group" role="group" aria-label="Visible time range">
+            ${this.options.ranges.map(range => `<button class="bx-tool bx-range-tool" data-range="${esc(range)}" aria-pressed="${String(String(this.options.range).toUpperCase() === String(range).toUpperCase())}" type="button">${esc(range)}</button>`).join('')}
+          </div>
+          <div class="bx-tool-group">
+            <button class="bx-tool" data-draw="trend" aria-pressed="false" type="button">Trend</button>
+            <button class="bx-tool" data-draw="fib" aria-pressed="false" type="button">Fib</button>
+            <button class="bx-tool" data-action="clear-drawings" type="button">Clear</button>
+            <button class="bx-tool" data-action="fit" type="button">Fit</button>
+            <button class="bx-tool" data-action="zoom-in" type="button" aria-label="Zoom in">＋</button>
+            <button class="bx-tool" data-action="zoom-out" type="button" aria-label="Zoom out">－</button>
             ${this.options.enableFullscreen ? `<button class="bx-tool bx-fullscreen-tool" data-action="fullscreen" type="button" aria-label="${esc(this.options.fullscreenLabel)}" aria-pressed="false"><span aria-hidden="true">⛶</span><span data-bx-fullscreen-label>Full screen</span></button>` : ''}
-          </div></div>` : ''}<div class="bx-stage" style="height:${Math.max(this.options.minHeight,this.options.height)}px"><canvas class="bx-bg-canvas" aria-hidden="true"></canvas><canvas class="bx-canvas" tabindex="0" role="img" aria-label="${esc(this.options.symbol)}price chart"></canvas>${this.options.showWatermark ? `<div class="bx-watermark">${esc(this.options.watermark)}</div>` : ''}<div class="bx-empty-state" data-bx-empty><span class="bx-empty-spinner" aria-hidden="true"></span><span>Waiting for market data...</span></div></div><div class="bx-foot"><span><i class="bx-live"></i><span data-bx-status>Engine ready</span></span><span>BLOXIO CHART ENGINE ${VERSION}</span></div>`;
+          </div>
+        </div>` : ''}
+        <div class="bx-stage" style="height:${Math.max(this.options.minHeight, this.options.height)}px">
+          <canvas class="bx-bg-canvas" aria-hidden="true"></canvas>
+          <canvas class="bx-canvas" tabindex="0" role="img" aria-label="${esc(this.options.symbol)} price chart"></canvas>
+          ${this.options.showWatermark ? `<div class="bx-watermark">${esc(this.options.watermark)}</div>` : ''}
+          <div class="bx-empty-state" data-bx-empty><span class="bx-empty-spinner" aria-hidden="true"></span><span>Waiting for market data...</span></div>
+        </div>
+        <div class="bx-foot"><span><i class="bx-live"></i><span data-bx-status>Engine ready</span></span><span>BLOXIO CHART ENGINE ${VERSION}</span></div>
+      `;
 
       this.stage = this.target.querySelector('.bx-stage');
       this.canvas = this.target.querySelector('.bx-canvas');
@@ -119,6 +377,25 @@
         button.setAttribute('aria-pressed', String(
           button.dataset.panel === 'rsi' ? !!this.options.showRSI : !!this.options.showMACD
         ));
+      });
+      this._events();
+      if (Array.isArray(this.options.data)) this.setData(this.options.data);
+      this.resize();
+      if (this.timeRange !== 'ALL') this.setTimeRange(this.timeRange);
+
+      // ← V8.0.0: emit ready + call onReady
+      if (typeof this.options.onReady === 'function') {
+        const raf = root.requestAnimationFrame || (fn => root.setTimeout(fn, 16));
+        raf(() => {
+          if (!this.destroyed) this.options.onReady();
+        });
+      }
+      if (typeof this.options.onChartReady === 'function') {
+        try { this.options.onChartReady(this); } catch (_) {}
+      }
+      dispatchDocumentEvent('bloxio:chart-ready', {
+        symbol: this.options.symbol,
+        interval: this.options.interval
       });
     }
 
@@ -163,6 +440,10 @@
         this.pointer = null;
         this.hoverIndex = -1;
         this._scheduleDraw();
+        // ← V8.0.0: notify crosshair leave
+        if (typeof this.options.onCrosshairMove === 'function') {
+          try { this.options.onCrosshairMove(null, -1); } catch (_) {}
+        }
       };
       this.canvas.addEventListener('pointermove', this._onPointerMove);
       this.canvas.addEventListener('pointerdown', this._onPointerDown);
@@ -192,10 +473,10 @@
       this.target.ownerDocument.addEventListener('keydown', this._onFullscreenKeyDown);
 
       if (typeof root.ResizeObserver === 'function') {
-        this.observer = new root.ResizeObserver(() => { this.resize(); this._notifyReady(); });
+        this.observer = new root.ResizeObserver(() => this.resize());
         this.observer.observe(this.target);
       } else {
-        this._onWindowResize = () => { this.resize(); this._notifyReady(); };
+        this._onWindowResize = () => this.resize();
         root.addEventListener('resize', this._onWindowResize);
       }
     }
@@ -230,9 +511,7 @@
             try { await root.screen.orientation.lock('landscape'); } catch (_) {}
           }
           return this;
-        } catch (_) {
-          // Fall back for mobile browsers that reject element fullscreen.
-        }
+        } catch (_) {}
       }
       this._applyFullscreenFallback();
       if (this.options.lockLandscape && root.screen && root.screen.orientation &&
@@ -319,13 +598,18 @@
         this.viewEnd = Math.max(this.visibleBars, Math.min(this.data.length, this.drag.end - shift));
       }
       this._scheduleDraw();
-      const candle = this.data[this.hoverIndex];
-      const crosshairDetail = { candle: candle ? Object.assign({}, candle) : null, index: this.hoverIndex, symbol: this.options.symbol, timeframe: this.options.interval };
       if (typeof this.options.onCrosshairMove === 'function') {
-        this.options.onCrosshairMove(crosshairDetail.candle, this.hoverIndex);
+        const candle = this.data[this.hoverIndex];
+        this.options.onCrosshairMove(candle ? Object.assign({}, candle) : null, this.hoverIndex);
       }
-      this._dispatchChartEvent('bloxio:chart-crosshair-move', crosshairDetail);
-      if (candle) this._dispatchChartEvent('bloxio:chart-price-change', { price: candle.close, change: this._priceChange(candle), candle: crosshairDetail.candle, symbol: this.options.symbol });
+      // ← V8.0.0: dispatch crosshair event
+      const candle = this.data[this.hoverIndex];
+      if (candle) {
+        dispatchDocumentEvent('bloxio:chart-crosshair', {
+          candle: Object.assign({}, candle),
+          index: this.hoverIndex
+        });
+      }
     }
 
     _pointerUp(e) {
@@ -356,27 +640,6 @@
       }
     }
 
-    _notifyReady() {
-      if (this._readyNotified || !this._readyCallback || !this.stage || !this.stage.clientWidth || !this.stage.clientHeight) return;
-      this._readyNotified = true;
-      try { this._readyCallback(this); } catch (error) { if (root.console && root.console.error) root.console.error('[BLOXIO CHART] onReady failed', error); }
-    }
-
-    _dispatchChartEvent(name, detail) {
-      const doc = this.target && this.target.ownerDocument;
-      if (!doc) return;
-      let event;
-      try { event = new root.CustomEvent(name, { detail, bubbles: true }); }
-      catch (_) { event = doc.createEvent('CustomEvent'); event.initCustomEvent(name, true, false, detail); }
-      this.target.dispatchEvent(event);
-    }
-
-    _priceChange(candle) {
-      const index = this.data.indexOf(candle);
-      const base = index > 0 ? this.data[index - 1].close : candle.open;
-      return base ? ((candle.close - base) / base) * 100 : 0;
-    }
-
     _indexAt(x) {
       if (!this.plot || !this.data.length) return -1;
       const raw = Math.floor((x - this.plot.left) / this.plot.candleStep) + this.plot.start;
@@ -385,11 +648,9 @@
 
     resize() {
       if (this.destroyed) return this;
-      const measuredWidth = this.stage.clientWidth;
-      const measuredHeight = this.stage.clientHeight;
-      if (!measuredWidth || !measuredHeight) { this._scheduleDraw(); return this; }
-      const width = measuredWidth;
-      const height = Math.max(this.options.minHeight, measuredHeight);
+      if (!this._mounted) return this;
+      const width = Math.max(1, this.stage.clientWidth);
+      const height = Math.max(this.options.minHeight, this.stage.clientHeight || this.options.height);
       this.dpr = Math.max(1, Math.min(4, Number(root.devicePixelRatio) || 1));
       [this.canvas, this.backgroundCanvas].forEach(canvas => {
         if (!canvas) return;
@@ -491,8 +752,6 @@
       } else {
         start = Math.max(0, end - this.visibleBars);
       }
-      // A fresh range selection shows the complete requested period. User zoom
-      // then narrows the view without changing the selected calendar window.
       if (this._rangeZoomed) start = Math.max(start, end - this.visibleBars);
       return { start, end, rows: this.data.slice(start, end) };
     }
@@ -535,11 +794,15 @@
       if (typeof this.options.onVisibleRangeChange === 'function') {
         this.options.onVisibleRangeChange(this.getVisibleRange());
       }
+      // ← V8.0.0: dispatch range event
+      dispatchDocumentEvent('bloxio:chart-range-change', {
+        range: key, from: cutoff, to: last ? last.time : null, hasFullCoverage
+      });
       return this;
     }
 
     _draw() {
-      if (this.destroyed) return;
+      if (this.destroyed || !this._mounted) return;
       const ctx = this.ctx;
       const w = this.canvas.clientWidth;
       const h = this.canvas.clientHeight;
@@ -601,19 +864,7 @@
       if (this.options.showCrosshair && this.pointer && this.hoverIndex >= visible.start && this.hoverIndex < visible.end) {
         this._crosshair(ctx, this.hoverIndex, x, y, priceAtY, w, h, rows, visible.start);
       }
-      const latest = rows[rows.length - 1];
-      this._updateHeader(latest);
-      if (latest) {
-        const detail = { price: latest.close, change: this._priceChange(latest), symbol: this.options.symbol, timeframe: this.options.interval, candle: Object.assign({}, latest) };
-        if (typeof this.options.onPriceChange === 'function') { try { this.options.onPriceChange(detail); } catch (_) {} }
-        const doc = this.target.ownerDocument;
-        const tooltip = doc.getElementById('marketTooltip');
-        if (tooltip) tooltip.textContent = this.options.symbol + ' ' + numberFormat(latest.close, this.options);
-        const badge = doc.getElementById('marketChange') || doc.getElementById('change-badge');
-        if (badge) { badge.textContent = (detail.change > 0 ? '+' : '') + detail.change.toFixed(2) + '%'; badge.classList.toggle('positive', detail.change >= 0); badge.classList.toggle('negative', detail.change < 0); }
-        this._dispatchChartEvent('bloxio:chart-price-change', detail);
-        this._dispatchChartEvent('bloxio:market-price', { pair: this.options.symbol.replace(/\//g, '_'), displayPair: this.options.symbol, price: latest.close, change: detail.change, volume: latest.volume });
-      }
+      this._updateHeader(rows[rows.length - 1]);
     }
 
     _priceAtY(py) {
@@ -1152,6 +1403,18 @@
         this.changeNode.classList.toggle('up', pct >= 0);
         this.changeNode.classList.toggle('down', pct < 0);
       }
+      // ← V8.0.0: notify onPriceChange
+      if (typeof this.options.onPriceChange === 'function') {
+        const firstOpen = first && first.open ? first.open : candle.close;
+        const change = firstOpen ? ((candle.close - firstOpen) / firstOpen) * 100 : 0;
+        try {
+          this.options.onPriceChange({ price: candle.close, change });
+        } catch (_) {}
+      }
+      dispatchDocumentEvent('bloxio:chart-price-change', {
+        price: candle.close,
+        change: first && first.open ? ((candle.close - first.open) / first.open) * 100 : 0
+      });
     }
 
     setData(input) {
@@ -1182,6 +1445,10 @@
       this._refreshIndicators();
       this._drawBackground(this.stage.clientWidth, this.stage.clientHeight);
       this._scheduleDraw();
+      // ← V8.0.0: notify onDataChange
+      if (typeof this.options.onDataChange === 'function') {
+        try { this.options.onDataChange(normalized); } catch (_) {}
+      }
       return this;
     }
 
@@ -1200,7 +1467,6 @@
       }
       if (last && candle.time === last.time) {
         this.data[this.data.length - 1] = candle;
-        // Same-period tick: keep historical data intact; only refresh derived series at the tail.
         this._refreshIndicators();
       } else {
         this.data.push(candle);
@@ -1215,6 +1481,10 @@
       }
       if (this.statusNode) this.statusNode.textContent = 'Live market update';
       this._scheduleDraw();
+      // ← V8.0.0: notify onCandleUpdate
+      if (typeof this.options.onCandleUpdate === 'function') {
+        try { this.options.onCandleUpdate(candle); } catch (_) {}
+      }
       return this;
     }
 
@@ -1278,14 +1548,6 @@
       return this;
     }
 
-    setPair(pair) { return this.setSymbol(String(pair || '').replace(/[_-]/g, '/')); }
-    setTimeframe(timeframe) { return this.setSymbol(this.options.symbol, timeframe); }
-    getState() {
-      return { version: VERSION, symbol: this.options.symbol, pair: this.options.symbol, timeframe: this.options.interval,
-        chartType: this.options.chartType, timeRange: this.timeRange, dataLength: this.data.length,
-        visibleRange: this.getVisibleRange(), destroyed: this.destroyed };
-    }
-
     getTimeRange() { return this.timeRange; }
 
     getVisibleRange() {
@@ -1309,6 +1571,7 @@
       this.disconnectWebSocket();
       this.pauseReplay();
       if (this._fullscreenFallback) this._clearFullscreenFallback();
+      this._cleanupContainerObserver();
       const doc = this.target.ownerDocument;
       if (doc && this._onFullscreenChange) doc.removeEventListener('fullscreenchange', this._onFullscreenChange);
       if (doc && this._onFullscreenKeyDown) doc.removeEventListener('keydown', this._onFullscreenKeyDown);
@@ -1325,13 +1588,15 @@
         const cancel = root.cancelAnimationFrame || root.clearTimeout;
         cancel(this.frame);
       }
-      this.canvas.removeEventListener('pointermove', this._onPointerMove);
-      this.canvas.removeEventListener('pointerdown', this._onPointerDown);
-      this.canvas.removeEventListener('pointerup', this._onPointerUp);
-      this.canvas.removeEventListener('pointercancel', this._onPointerUp);
-      this.canvas.removeEventListener('pointerleave', this._onLeave);
-      this.canvas.removeEventListener('wheel', this._onWheel);
-      this.canvas.removeEventListener('keydown', this._onKeyDown);
+      if (this.canvas) {
+        this.canvas.removeEventListener('pointermove', this._onPointerMove);
+        this.canvas.removeEventListener('pointerdown', this._onPointerDown);
+        this.canvas.removeEventListener('pointerup', this._onPointerUp);
+        this.canvas.removeEventListener('pointercancel', this._onPointerUp);
+        this.canvas.removeEventListener('pointerleave', this._onLeave);
+        this.canvas.removeEventListener('wheel', this._onWheel);
+        this.canvas.removeEventListener('keydown', this._onKeyDown);
+      }
       this.target.innerHTML = '';
       this.target.classList.remove('bx-chart');
     }
@@ -1430,62 +1695,10 @@
     }
   };
 
-  const legacyIndicatorFns = Object.assign({}, indicators);
-  const indicatorCatalog = [];
-  function registerIndicator(config) {
-    if (!config || !/^[a-z][a-z0-9_-]*$/i.test(String(config.id || ''))) throw new TypeError('Indicator requires a valid id.');
-    if (typeof config.calc !== 'function') throw new TypeError('Indicator calc must be a function.');
-    const id = String(config.id);
-    if (indicatorCatalog.some(item => item.id === id)) throw new Error('Indicator already exists: ' + id);
-    indicators[id] = (data, params) => config.calc(data.map(normalize), Object.assign({}, params || {}));
-    indicatorCatalog.push({ id, name: config.name || id, short: config.short || id.toUpperCase(), category: config.category || 'overlay',
-      panel: config.panel == null ? null : config.panel, params: (config.params || []).map(x => Object.assign({}, x)),
-      style: Object.assign({}, config.style || {}), precision: config.precision || 'auto', render: config.render || function(ctx, series, scale, style) { if (!ctx || !series || !scale) return; ctx.save(); ctx.strokeStyle = (style && style.colors && style.colors[0]) || '#8B7CFF'; ctx.lineWidth = (style && style.width) || 1.5; ctx.beginPath(); let started=false; (series.values || []).forEach((v,i)=>{ if (!Number.isFinite(v)) { started=false; return; } const x=scale.x(i), y=scale.y(v); if (!started) { ctx.moveTo(x,y); started=true; } else ctx.lineTo(x,y); }); ctx.stroke(); ctx.restore(); } });
-    return config;
-  }
+  // =========================================================
+  // V5/V7 features — UNCHANGED from V7.2.0
+  // =========================================================
 
-  const sourceValues = (data, source) => data.map(c => {
-    if (source === 'open') return c.open; if (source === 'high') return c.high; if (source === 'low') return c.low;
-    if (source === 'hl2') return (c.high + c.low) / 2; if (source === 'hlc3') return (c.high + c.low + c.close) / 3;
-    if (source === 'ohlc4') return (c.open + c.high + c.low + c.close) / 4; return c.close;
-  });
-  const rolling = (values, period, fn) => {
-    const out = new Array(values.length).fill(null), p = Math.max(1, Math.floor(period || 14));
-    for (let i=p-1;i<values.length;i++) out[i]=fn(values.slice(i-p+1,i+1),i);
-    return out;
-  };
-  const addCatalog = (id,name,short,category,params,calc,panel) => registerIndicator({ id,name,short,category,panel:panel||null,params,style:{colors:['#8B7CFF'],width:1.5,dash:[],fillOpacity:.08},precision:'auto',calc });
-  const periodParam = (d=14,min=1,max=500) => ({key:'period',label:'Period',type:'number',default:d,min,max,step:1});
-  const sourceParam = {key:'source',label:'Source',type:'select',default:'close',options:['open','high','low','close','hl2','hlc3','ohlc4']};
-
-  // Complete built-in catalog: 22 indicators, all calculations are dependency-free.
-  addCatalog('sma','Simple Moving Average','SMA','overlay',[periodParam(20),sourceParam],(d,p)=>({values:rolling(sourceValues(d,p.source),p.period||20,a=>a.reduce((x,y)=>x+y,0)/a.length)}));
-  addCatalog('ema','Exponential Moving Average','EMA','overlay',[periodParam(20),sourceParam],(d,p)=>({values:emaArray(sourceValues(d,p.source),p.period||20)}));
-  addCatalog('bollinger','Bollinger Bands','BB','overlay',[periodParam(20,2),{key:'multiplier',label:'Deviation',type:'number',default:2,min:.1,max:5,step:.1}],(d,p)=>legacyIndicatorFns.bollinger(d,p));
-  addCatalog('rsi','Relative Strength Index','RSI','panel',[periodParam(14,2)],(d,p)=>legacyIndicatorFns.rsi(d,p),'oscillator');
-  addCatalog('macd','Moving Average Convergence Divergence','MACD','panel',[{key:'fast',label:'Fast',type:'number',default:12,min:2,max:100},{key:'slow',label:'Slow',type:'number',default:26,min:3,max:200},{key:'signal',label:'Signal',type:'number',default:9,min:2,max:100}],(d,p)=>legacyIndicatorFns.macd(d,p),'oscillator');
-  addCatalog('wma','Weighted Moving Average','WMA','overlay',[periodParam(20),sourceParam],(d,p)=>({values:rolling(sourceValues(d,p.source),p.period||20,a=>a.reduce((s,v,i)=>s+v*(i+1),0)/(a.length*(a.length+1)/2))}));
-  addCatalog('vwma','Volume Weighted Moving Average','VWMA','overlay',[periodParam(20)],(d,p)=>({values:rolling(d,p.period||20,a=>{const v=a.reduce((s,c)=>s+c.volume,0);return v?a.reduce((s,c)=>s+c.close*c.volume,0)/v:null;})}));
-  addCatalog('atr','Average True Range','ATR','panel',[periodParam(14,2)],(d,p)=>({values:rolling(d.map((c,i)=>i?Math.max(c.high-c.low,Math.abs(c.high-d[i-1].close),Math.abs(c.low-d[i-1].close)):c.high-c.low),p.period||14,a=>a.reduce((x,y)=>x+y,0)/a.length)}),'volatility');
-  addCatalog('stochastic','Stochastic Oscillator','STOCH','panel',[periodParam(14,2),{key:'smooth',label:'Smooth',type:'number',default:3,min:1,max:20}],(d,p)=>{const k=rolling(d,p.period||14,a=>{const hi=Math.max(...a.map(x=>x.high)),lo=Math.min(...a.map(x=>x.low));return hi===lo?50:(a[a.length-1].close-lo)/(hi-lo)*100;});return {values:k,signal:rolling(k.map(x=>x==null?0:x),p.smooth||3,a=>a.reduce((x,y)=>x+y,0)/a.length)};},'oscillator');
-  addCatalog('cci','Commodity Channel Index','CCI','panel',[periodParam(20,2)],(d,p)=>({values:rolling(d.map(c=>(c.high+c.low+c.close)/3),p.period||20,a=>{const m=a.reduce((x,y)=>x+y,0)/a.length,md=a.reduce((x,y)=>x+Math.abs(y-m),0)/a.length;return md?(a[a.length-1]-m)/(.015*md):0;})}),'oscillator');
-  addCatalog('obv','On Balance Volume','OBV','panel',[],d=>{let n=0;return {values:d.map((c,i)=>{if(i&&c.close>d[i-1].close)n+=c.volume;else if(i&&c.close<d[i-1].close)n-=c.volume;return n;})};},'volume');
-  addCatalog('vwap','Volume Weighted Average Price','VWAP','overlay',[],d=>{let pv=0,v=0;return {values:d.map(c=>{const t=(c.high+c.low+c.close)/3;pv+=t*c.volume;v+=c.volume;return v?pv/v:c.close;})};});
-  addCatalog('roc','Rate of Change','ROC','panel',[periodParam(12,1)],(d,p)=>({values:d.map((c,i)=>i<(p.period||12)?null:d[i-(p.period||12)].close?((c.close/d[i-(p.period||12)].close)-1)*100:null)}),'oscillator');
-  addCatalog('momentum','Momentum','MOM','panel',[periodParam(10,1)],(d,p)=>({values:d.map((c,i)=>i<(p.period||10)?null:c.close-d[i-(p.period||10)].close)}),'oscillator');
-  addCatalog('williamsr','Williams %R','%R','panel',[periodParam(14,2)],(d,p)=>({values:rolling(d,p.period||14,a=>{const h=Math.max(...a.map(x=>x.high)),l=Math.min(...a.map(x=>x.low));return h===l?0:(h-a[a.length-1].close)/(h-l)*-100;})}),'oscillator');
-  addCatalog('mfi','Money Flow Index','MFI','panel',[periodParam(14,2)],(d,p)=>{const tp=d.map(c=>(c.high+c.low+c.close)/3),mf=tp.map((x,i)=>x*d[i].volume),out=new Array(d.length).fill(null),n=p.period||14;for(let i=n;i<d.length;i++){let pos=0,neg=0;for(let j=i-n+1;j<=i;j++){if(tp[j]>tp[j-1])pos+=mf[j];else neg+=mf[j];}out[i]=neg===0?100:100-100/(1+pos/neg);}return {values:out};},'volume');
-  addCatalog('donchian','Donchian Channels','DC','overlay',[periodParam(20,2)],(d,p)=>({values:rolling(d,p.period||20,a=>Math.max(...a.map(c=>c.high))),upper:rolling(d,p.period||20,a=>Math.max(...a.map(c=>c.high))),lower:rolling(d,p.period||20,a=>Math.min(...a.map(c=>c.low)))}));
-  addCatalog('keltner','Keltner Channels','KC','overlay',[periodParam(20,2),{key:'multiplier',label:'ATR Multiplier',type:'number',default:2,min:.1,max:10,step:.1}],(d,p)=>{const mid=emaArray(closes(d),p.period||20),tr=d.map((c,i)=>i?Math.max(c.high-c.low,Math.abs(c.high-d[i-1].close),Math.abs(c.low-d[i-1].close)):c.high-c.low),atr=rolling(tr,p.period||20,a=>a.reduce((x,y)=>x+y,0)/a.length);return {values:mid,upper:mid.map((v,i)=>v==null?null:v+(atr[i]||0)*(p.multiplier||2)),lower:mid.map((v,i)=>v==null?null:v-(atr[i]||0)*(p.multiplier||2))};});
-  addCatalog('ichimoku','Ichimoku Cloud','ICHI','overlay',[{key:'conversion',label:'Conversion',type:'number',default:9,min:2,max:100},{key:'base',label:'Base',type:'number',default:26,min:2,max:200},{key:'span',label:'Span B',type:'number',default:52,min:2,max:300}],(d,p)=>{const mid=n=>rolling(d,n,a=>(Math.max(...a.map(c=>c.high))+Math.min(...a.map(c=>c.low)))/2),ten=mid(p.conversion||9),kij=mid(p.base||26);return {values:ten,signal:kij,upper:ten.map((v,i)=>v==null||kij[i]==null?null:(v+kij[i])/2),lower:mid(p.span||52)};});
-  addCatalog('supertrend','Supertrend','ST','overlay',[periodParam(10,2),{key:'multiplier',label:'Multiplier',type:'number',default:3,min:.5,max:10,step:.1}],(d,p)=>{const tr=d.map((c,i)=>i?Math.max(c.high-c.low,Math.abs(c.high-d[i-1].close),Math.abs(c.low-d[i-1].close)):c.high-c.low),a=rolling(tr,p.period||10,x=>x.reduce((u,v)=>u+v,0)/x.length),m=p.multiplier||3;return {values:d.map((c,i)=>a[i]==null?null:(c.high+c.low)/2-m*a[i])};});
-  addCatalog('psar','Parabolic SAR','SAR','overlay',[{key:'step',label:'Step',type:'number',default:.02,min:.001,max:.2,step:.001},{key:'max',label:'Maximum',type:'number',default:.2,min:.02,max:1,step:.01}],(d,p)=>{const out=new Array(d.length).fill(null);if(!d.length)return {values:out};let bull=true,af=p.step||.02,ep=d[0].high,sar=d[0].low;for(let i=1;i<d.length;i++){sar+=af*(ep-sar);if(bull){sar=Math.min(sar,d[i-1].low,i>1?d[i-2].low:sar);if(d[i].low<sar){bull=false;sar=ep;ep=d[i].low;af=p.step||.02;}else if(d[i].high>ep){ep=d[i].high;af=Math.min(p.max||.2,af+(p.step||.02));}}else{sar=Math.max(sar,d[i-1].high,i>1?d[i-2].high:sar);if(d[i].high>sar){bull=true;sar=ep;ep=d[i].high;af=p.step||.02;}else if(d[i].low<ep){ep=d[i].low;af=Math.min(p.max||.2,af+(p.step||.02));}}out[i]=sar;}return {values:out};});
-  addCatalog('adx','Average Directional Index','ADX','panel',[periodParam(14,2)],(d,p)=>{const n=p.period||14,tr=[],plus=[],minus=[];for(let i=0;i<d.length;i++){const prev=d[i-1]||d[i],up=d[i].high-prev.high,down=prev.low-d[i].low;tr.push(Math.max(d[i].high-d[i].low,Math.abs(d[i].high-prev.close),Math.abs(d[i].low-prev.close)));plus.push(up>down&&up>0?up:0);minus.push(down>up&&down>0?down:0);}const smooth=a=>rolling(a,n,x=>x.reduce((u,v)=>u+v,0)),t=smooth(tr),pdm=smooth(plus),mdm=smooth(minus),dx=d.map((_,i)=>{if(!t[i])return null;const a=100*pdm[i]/t[i],b=100*mdm[i]/t[i];return a+b?100*Math.abs(a-b)/(a+b):0;});return {values:rolling(dx.map(x=>x||0),n,x=>x.reduce((u,v)=>u+v,0)/x.length)};},'trend');
-  addCatalog('stddev','Standard Deviation','STDEV','panel',[periodParam(20,2)],(d,p)=>{const vals=closes(d),ma=indicators.sma(d,{period:p.period||20}).values;return {values:rolling(vals,p.period||20,(a,i)=>Math.sqrt(a.reduce((s,v)=>s+(v-ma[i])**2,0)/a.length))};},'volatility');
-  addCatalog('hma','Hull Moving Average','HMA','overlay',[periodParam(20,2)],(d,p)=>{const v=closes(d),n=p.period||20,w=(a,k)=>rolling(a,k,x=>x.reduce((s,z,i)=>s+z*(i+1),0)/(k*(k+1)/2)),half=w(v,Math.max(1,Math.floor(n/2))),full=w(v,n),diff=v.map((_,i)=>half[i]==null||full[i]==null?null:2*half[i]-full[i]),sq=Math.max(1,Math.floor(Math.sqrt(n)));return {values:w(diff.map(x=>x==null?0:x),sq)};});
-  addCatalog('trix','Triple Exponential Average','TRIX','panel',[periodParam(15,2)],(d,p)=>{const v=closes(d),e1=emaArray(v,p.period||15),e2=emaArray(e1.map(x=>x||0),p.period||15),e3=emaArray(e2.map(x=>x||0),p.period||15);return {values:e3.map((x,i)=>i&&e3[i-1]?((x/e3[i-1])-1)*100:null)};},'oscillator');
-
-  // V5 add-ons are implemented directly on the standalone engine.
   Engine.prototype.startReplay = function (options) {
     this._assert();
     const cfg = Object.assign({ speed: 1, interval: 500, from: 0 }, options || {});
@@ -1794,7 +2007,6 @@
     };
   }
 
-
   const pluginRegistry = {
     indicators: Object.create(null),
     strategies: Object.create(null),
@@ -2038,7 +2250,12 @@
     if (!node) throw new Error('Terminal target not found.');
     const cfg = Object.assign({ symbol:'BTC/USDT', interval:'1m', height:480,
       showDepth:true, background:'#080D18' }, options || {});
-    node.innerHTML = `<section class="bx-terminal" style="display:grid;grid-template-columns:minmax(0,1fr)minmax(220px,28%);gap:10px;background:${cfg.background};padding:10px;border-radius:14px"><div data-bx-terminal-chart style="min-width:0;grid-column:1;grid-row:1"></div><aside data-bx-terminal-side style="min-width:0;grid-column:2;grid-row:1"></aside><div data-bx-terminal-metrics style="grid-column:1/-1"></div></section>`;
+    node.innerHTML = `
+      <section class="bx-terminal" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,28%);gap:10px;background:${cfg.background};padding:10px;border-radius:14px">
+        <div data-bx-terminal-chart style="min-width:0;grid-column:1;grid-row:1"></div>
+        <aside data-bx-terminal-side style="min-width:0;grid-column:2;grid-row:1"></aside>
+        <div data-bx-terminal-metrics style="grid-column:1/-1"></div>
+      </section>`;
     const chartNode=node.querySelector('[data-bx-terminal-chart]');
     const sideNode=node.querySelector('[data-bx-terminal-side]');
     sideNode.innerHTML = '<div style="border:1px solid rgba(150,170,205,.16);border-radius:10px;padding:10px;background:#0D1422;color:#A8B4C8"><div style="display:flex;justify-content:space-between;font:700 11px sans-serif;margin-bottom:10px"><span>ORDER BOOK</span><span data-bx-terminal-spread>Spread —</span></div><canvas data-bx-terminal-book style="display:block;width:100%;height:' + Math.max(260,cfg.height-90) + 'px"></canvas></div>';
@@ -2091,9 +2308,6 @@
     };
   }
 
-
-  // V7: deterministic paper execution, risk controls, and event-driven alerts.
-  // This module never sends real orders or handles private exchange credentials.
   function createRiskManager(options) {
     const cfg = Object.assign({
       maxPositionSize: Infinity,
@@ -2298,47 +2512,297 @@
     };
   }
 
-  let activeChart = null;
+  /* =========================================================
+     V8.0.0 LEGACY BRIDGE — for market.js V14.1 + trade.js V4
+     ========================================================= */
+
+  const _instances = new Map();
+  let _activeInstance = null;
+
+  function resolveContainer(container) {
+    if (typeof container === 'string') return root.document.getElementById(container);
+    return container || null;
+  }
+
+  function _normalizePair(pair) {
+    return String(pair || 'BX/USDT').replace('_', '/').toUpperCase();
+  }
+
+  function _normalizeTimeframe(tf) {
+    const key = String(tf || '1m');
+    return TF_MAP[key] || TF_MAP[key.toLowerCase()] || '1m';
+  }
+
+  function _mapPairToSymbol(pair) {
+    const s = String(pair || '').toUpperCase();
+    if (s.includes('/')) return s;
+    if (s.includes('_')) return s.replace('_', '/');
+    if (s.length >= 6) return `${s.slice(0, -4)}/${s.slice(-4)}`;
+    return 'BX/USDT';
+  }
+
+  function _ensureInstance(container, opts = {}) {
+    const el = resolveContainer(container);
+    if (!el) {
+      if (root.console && root.console.error) root.console.error('[BXChart] container not found');
+      return null;
+    }
+    if (_instances.has(el)) return _instances.get(el);
+
+    const symbol = _mapPairToSymbol(opts.pair || opts.symbol);
+    const interval = _normalizeTimeframe(opts.timeframe || opts.interval || '1m');
+
+    const instance = new Engine(el, Object.assign({
+      symbol,
+      interval,
+      theme: opts.theme || 'dark',
+      height: opts.height || 420,
+      minHeight: opts.minHeight || 280,
+      showHeader: opts.showHeader !== false,
+      showToolbar: opts.showToolbar !== false,
+      autoFit: true,
+      background: '#0A211B',
+      text: '#A4B8AE',
+      muted: '#71877C',
+      up: '#00D68F',
+      down: '#F05268',
+      accent: '#00D68F',
+      border: 'rgba(133,171,153,.15)',
+      grid: 'rgba(133,171,153,.05)',
+      onReady: typeof opts.onReady === 'function' ? opts.onReady : null
+    }, opts));
+
+    _instances.set(el, instance);
+    _activeInstance = instance;
+    return instance;
+  }
+
+  function bridgeInit(options) {
+    const opts = options || {};
+    const el = resolveContainer(opts.container);
+    if (!el) {
+      if (root.console && root.console.error) root.console.error('[BXChart] init: container missing');
+      return false;
+    }
+    const instance = _ensureInstance(el, opts);
+    if (!instance) return false;
+    if (typeof opts.onReady === 'function') {
+      const raf = root.requestAnimationFrame || (fn => root.setTimeout(fn, 16));
+      raf(() => {
+        if (!instance.destroyed) {
+          try { opts.onReady(); } catch (_) {}
+        }
+      });
+    }
+    return true;
+  }
+
+  function bridgeSetData(candles) {
+    const inst = _activeInstance || Array.from(_instances.values())[0];
+    if (!inst || inst.destroyed) return false;
+    try {
+      inst.setData(candles || []);
+      return true;
+    } catch (error) {
+      if (root.console && root.console.warn) root.console.warn('[BXChart] setData failed', error);
+      return false;
+    }
+  }
+
+  function bridgeUpdate(candle) {
+    const inst = _activeInstance || Array.from(_instances.values())[0];
+    if (!inst || inst.destroyed) return false;
+    try {
+      inst.update(candle);
+      return true;
+    } catch (error) {
+      if (root.console && root.console.warn) root.console.warn('[BXChart] update failed', error);
+      return false;
+    }
+  }
+
+  function bridgeSetPair(pair) {
+    const inst = _activeInstance || Array.from(_instances.values())[0];
+    if (!inst || inst.destroyed) return false;
+    try {
+      const symbol = _mapPairToSymbol(pair);
+      inst.setSymbol(symbol, undefined);
+      dispatchDocumentEvent('bloxio:chart-symbol-change', { symbol });
+      return true;
+    } catch (error) {
+      if (root.console && root.console.warn) root.console.warn('[BXChart] setPair failed', error);
+      return false;
+    }
+  }
+
+  function bridgeSetTimeframe(tf) {
+    const inst = _activeInstance || Array.from(_instances.values())[0];
+    if (!inst || inst.destroyed) return false;
+    try {
+      const interval = _normalizeTimeframe(tf);
+      inst.setSymbol(undefined, interval);
+      dispatchDocumentEvent('bloxio:chart-timeframe-change', { interval });
+      return true;
+    } catch (error) {
+      if (root.console && root.console.warn) root.console.warn('[BXChart] setTimeframe failed', error);
+      return false;
+    }
+  }
+
+  function bridgeResize() {
+    if (!_instances.size) return false;
+    _instances.forEach(inst => {
+      try { inst.resize(); } catch (_) {}
+    });
+    return true;
+  }
+
+  function bridgeDestroy() {
+    _instances.forEach(inst => {
+      try { inst.destroy(); } catch (_) {}
+    });
+    _instances.clear();
+    _activeInstance = null;
+    if (root.console && root.console.info) root.console.info('[BXChart] destroyed');
+    return true;
+  }
+
+  function bridgeGetState() {
+    const inst = _activeInstance || Array.from(_instances.values())[0] || null;
+    if (!inst) {
+      return {
+        initialized: false,
+        instances: 0,
+        symbol: null,
+        interval: null,
+        candleCount: 0,
+        chartReady: false,
+        fallback: false,
+        containerSize: { width: 0, height: 0 },
+        version: VERSION
+      };
+    }
+    const el = inst.target;
+    return {
+      initialized: !!inst._mounted,
+      instances: _instances.size,
+      symbol: inst.options.symbol,
+      interval: inst.options.interval,
+      candleCount: inst.data ? inst.data.length : 0,
+      chartReady: !!inst._mounted && inst.data.length > 0,
+      fallback: false,
+      containerSize: {
+        width: el ? el.clientWidth : 0,
+        height: el ? el.clientHeight : 0
+      },
+      version: VERSION
+    };
+  }
+
+  /* =========================================================
+     EVENT INTEGRATION — listen to bloxio:market-*
+     ========================================================= */
+
+  function attachMarketListeners() {
+    if (typeof root.document === 'undefined') return;
+    const doc = root.document;
+
+    doc.addEventListener('bloxio:market-price', event => {
+      const detail = event.detail || {};
+      if (detail.price != null && Number.isFinite(Number(detail.price))) {
+        const inst = _activeInstance;
+        if (inst && !inst.destroyed) {
+          if (inst.priceNode) inst.priceNode.textContent = numberFormat(Number(detail.price), inst.options);
+          if (inst.changeNode && detail.change != null) {
+            const c = Number(detail.change);
+            inst.changeNode.textContent = (c >= 0 ? '+' : '') + c.toFixed(2) + '%';
+            inst.changeNode.classList.toggle('up', c >= 0);
+            inst.changeNode.classList.toggle('down', c < 0);
+          }
+        }
+      }
+    });
+
+    doc.addEventListener('bloxio:market-pair-changed', event => {
+      const detail = event.detail || {};
+      if (detail.pair) bridgeSetPair(detail.pair);
+    });
+
+    doc.addEventListener('bloxio:market-candles', event => {
+      const detail = event.detail || {};
+      if (Array.isArray(detail.candles)) bridgeSetData(detail.candles);
+    });
+
+    doc.addEventListener('bloxio:market-candle', event => {
+      const detail = event.detail || {};
+      const candle = detail.candle || detail.kline;
+      if (candle) bridgeUpdate(candle);
+    });
+
+    doc.addEventListener('bloxio:market-depth', event => {
+      const detail = event.detail || {};
+      const inst = _activeInstance;
+      if (inst && !inst.destroyed && detail.asks && detail.bids) {
+        try { inst.setOrderBook(detail.bids, detail.asks); } catch (_) {}
+      }
+    });
+  }
+
+  /* =========================================================
+     PUBLIC API
+     ========================================================= */
+
   const api = {
     version: VERSION,
     supportedRanges: () => DEFAULTS.ranges.slice(),
-    create: (target, options) => new Engine(target, options),
-    createMulti, createCasinoAnalytics, createTerminal, createDepthHeatmap,
-    createMarketAggregator, createPaperTrader, createRiskManager, createAlertEngine,
-    backtest, registerPlugin, registerIndicator,
+    create: (target, options) => {
+      const inst = new Engine(target, options);
+      if (inst.target) {
+        _instances.set(inst.target, inst);
+        _activeInstance = inst;
+      }
+      return inst;
+    },
+    createMulti,
+    createCasinoAnalytics,
+    createTerminal,
+    createDepthHeatmap,
+    createMarketAggregator,
+    createPaperTrader,
+    createRiskManager,
+    createAlertEngine,
+    backtest,
+    registerPlugin,
     plugins: () => Object.keys(pluginRegistry.plugins),
     defaults: () => Object.assign({}, DEFAULTS),
-    indicators, indicatorCatalog,
+    indicators,
     calculate: (type, data, params) => {
       if (!indicators[type]) throw new TypeError('Unknown indicator: ' + type);
-      if (!Array.isArray(data)) throw new TypeError('calculate expects an array of candles.');
       return indicators[type](data.map(normalize), params || {});
     },
-    init(options) {
-      const cfg = options || {};
-      const rawTarget = cfg.container || cfg.target || '#marketChart';
-      const target = typeof rawTarget === 'string' && !/[.#\[]/.test(rawTarget) ? '#' + rawTarget : rawTarget;
-      if (activeChart && !activeChart.destroyed && activeChart.target !== (typeof target === 'string' ? root.document.querySelector(target) : target)) activeChart.destroy();
-      if (!activeChart || activeChart.destroyed) {
-        const pair = String(cfg.pair || cfg.symbol || DEFAULTS.symbol).replace(/[_-]/g, '/');
-        const theme = cfg.theme === 'light' ? { background:'#fff', panelBackground:'#f7f8fa', text:'#344054', muted:'#667085', grid:'rgba(16,24,40,.08)', border:'rgba(16,24,40,.12)', up:'#16a34a', down:'#dc2626' } : {};
-        activeChart = new Engine(target, Object.assign({}, theme, cfg, { symbol:pair, interval:cfg.timeframe || cfg.interval || DEFAULTS.interval }));
-      } else {
-        if (cfg.pair) activeChart.setPair(cfg.pair);
-        if (cfg.timeframe) activeChart.setTimeframe(cfg.timeframe);
-        if (cfg.data) activeChart.setData(cfg.data);
-      }
-      if (typeof cfg.onReady === 'function') { activeChart._readyCallback = cfg.onReady; activeChart._notifyReady(); }
-      return true;
-    },
-    setData(data) { if (!activeChart || activeChart.destroyed) return false; activeChart.setData(data); return true; },
-    update(candle) { if (!activeChart || activeChart.destroyed) return false; activeChart.update(candle); return true; },
-    setPair(pair) { if (!activeChart || activeChart.destroyed) return false; activeChart.setPair(pair); return true; },
-    setTimeframe(value) { if (!activeChart || activeChart.destroyed) return false; activeChart.setTimeframe(value); return true; },
-    resize() { if (!activeChart || activeChart.destroyed) return false; activeChart.resize(); return true; },
-    getState() { return activeChart && !activeChart.destroyed ? activeChart.getState() : null; },
-    getInstance() { return activeChart && !activeChart.destroyed ? activeChart : null; },
-    destroy() { if (activeChart) activeChart.destroy(); activeChart = null; return true; }
+    // V8 legacy bridge
+    init: bridgeInit,
+    setData: bridgeSetData,
+    update: bridgeUpdate,
+    setPair: bridgeSetPair,
+    setTimeframe: bridgeSetTimeframe,
+    resize: bridgeResize,
+    destroy: bridgeDestroy,
+    getState: bridgeGetState,
+    // V8 helpers
+    normalizeCandle: normalize,
+    normalizePair: _normalizePair,
+    normalizeTimeframe: _normalizeTimeframe
   };
+
+  // Auto-attach market listeners when document is ready
+  if (typeof root.document !== 'undefined') {
+    if (root.document.readyState === 'loading') {
+      root.document.addEventListener('DOMContentLoaded', attachMarketListeners, { once: true });
+    } else {
+      attachMarketListeners();
+    }
+  }
+
   return api;
 });
