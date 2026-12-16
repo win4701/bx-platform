@@ -1,34 +1,31 @@
 /* ==========================================================================
-   BLOXIO MOMENTS — Social Experience
+   BLOXIO MOMENTS — Binance Square Experience
    Page module for /pages/mint.html
    - Photo + text publishing (maximum 10 images; video is rejected)
-   - Feed tabs, post editing/deletion, likes, comments/replies, coins, sharing
-   - Follow controls, creator/pioneer dashboard, notifications and challenges
+   - Square feed tabs, topic chips, interactive hashtags, search, likes,
+     comments/replies, coins, sharing, follow controls, creator & pioneer hubs
    - All user content is inserted as text (no unsafe HTML interpolation)
-   - API routes are centralized below and can be aligned with the backend contract
    ========================================================================== */
 (() => {
   "use strict";
 
-/* BLOXIO unified SVG icon adapter — safe when the icon library is not loaded. */
-const BLOXIO_ICON = (() => {
-  const get = (kind, code, options) => {
-    const api = window.BLOXIO_ICONS;
-    if (!api) return "";
-    const fn = api[kind];
-    if (typeof fn !== "function") return "";
-    try { return fn.call(api, code, options); } catch (_) { return ""; }
-  };
-  return Object.freeze({
-    token: (code, fallback = "", options = { extension: "png" }) => get("token", code, options) || fallback,
-    game: (code, fallback = "") => get("game", code) || fallback,
-    casino: (code, fallback = "") => get("casino", code) || fallback,
-    commodity: (code, fallback = "") => get("commodity", code) || fallback,
-    flag: (code, fallback = "", options = { width: 40 }) => get("flag", code, options) || fallback,
-    action: (code, fallback = "") => get("action", code) || fallback
-  });
-})();
-
+  const BLOXIO_ICON = (() => {
+    const get = (kind, code, options) => {
+      const api = window.BLOXIO_ICONS;
+      if (!api) return "";
+      const fn = api[kind];
+      if (typeof fn !== "function") return "";
+      try { return fn.call(api, code, options); } catch (_) { return ""; }
+    };
+    return Object.freeze({
+      token: (code, fallback = "", options = { extension: "png" }) => get("token", code, options) || fallback,
+      game: (code, fallback = "") => get("game", code) || fallback,
+      casino: (code, fallback = "") => get("casino", code) || fallback,
+      commodity: (code, fallback = "") => get("commodity", code) || fallback,
+      flag: (code, fallback = "", options = { width: 40 }) => get("flag", code, options) || fallback,
+      action: (code, fallback = "") => get("action", code) || fallback
+    });
+  })();
 
   if (window.BLOXIO_MOMENTS) return;
 
@@ -99,7 +96,6 @@ const BLOXIO_ICON = (() => {
     }
     if (type === "error") console.warn("[BLOXIO MOMENTS]", message);
   };
-  const escapeText = value => String(value ?? "");
   const safeDate = value => {
     if (!value) return "";
     const date = new Date(value);
@@ -123,22 +119,10 @@ const BLOXIO_ICON = (() => {
       throw new Error(`API.${method} is unavailable; connect the Moments API service.`);
     }
     const config = { auth: options.auth !== false, cache: false };
-    let result;
-    if (method === "get" || method === "delete") {
-      result = await api[method](path, config);
-    } else {
-      result = await api[method](path, body, config);
-    }
+    const result = (method === "get" || method === "delete")
+      ? await api[method](path, config)
+      : await api[method](path, body, config);
     return normalizePayload(result);
-  }
-
-  async function tryRequest(method, path, body, fallback = null) {
-    try { return await request(method, path, body); }
-    catch (error) {
-      state.lastError = error;
-      if (fallback !== null) return fallback;
-      throw error;
-    }
   }
 
   function arrayFrom(payload, keys = ["items", "posts", "comments", "data"]) {
@@ -240,12 +224,37 @@ const BLOXIO_ICON = (() => {
     if (form) form.reset();
     state.selectedFiles = [];
     state.editingPostId = null;
-    setText(ids.publish, "Publish moment");
+    setText(ids.publish, "Post");
     renderPreviews();
     updateComposerCount();
   }
 
-  function renderFeedState(message, title = "Your community feed is getting ready") {
+  function toggleTopicChip(topic) {
+    const textarea = el(ids.text);
+    if (!textarea || !topic) return;
+    const current = textarea.value;
+    const hasTopic = new RegExp(`(^|\\s)${topic.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=\\s|$)`, "i").test(current);
+    if (hasTopic) {
+      textarea.value = current.replace(new RegExp(`\\s*${topic.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "gi"), "").trim();
+    } else if ((current + (current ? " " : "") + topic).length <= CONFIG.maxTextLength) {
+      textarea.value = current ? `${current.trimEnd()} ${topic}` : topic;
+    }
+    updateComposerCount();
+    textarea.focus();
+  }
+
+  function applyHashtagSearch(tag) {
+    const cleanTag = String(tag || "").replace(/^#/, "").trim();
+    if (!cleanTag) return;
+    const searchInput = el(ids.search);
+    if (searchInput) {
+      searchInput.value = `#${cleanTag}`;
+      searchInput.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    loadFeed();
+  }
+
+  function renderFeedState(message, title = "Your Square feed is getting ready") {
     const box = el(ids.feedState);
     if (!box) return;
     box.hidden = false;
@@ -262,7 +271,6 @@ const BLOXIO_ICON = (() => {
 
   function renderPostText(container, content) {
     const paragraph = make("p", "mint-post-caption");
-    // Preserve readable line breaks while keeping content as text nodes.
     String(content || "").split(/\n/).forEach((line, index) => {
       if (index) paragraph.append(document.createElement("br"));
       paragraph.append(document.createTextNode(line));
@@ -325,7 +333,12 @@ const BLOXIO_ICON = (() => {
     const tags = Array.isArray(post.hashtags) ? post.hashtags : extractTags(post.text || post.caption || "");
     if (tags.length) {
       const tagRow = make("div", "mint-post-tags");
-      tags.forEach(tag => tagRow.append(make("span", "mint-hashtag", `#${String(tag).replace(/^#/, "")}`)));
+      tags.forEach(tag => {
+        const clean = String(tag).replace(/^#/, "");
+        const chip = makeButton(`#${clean}`, "filter-tag", postId, "mint-hashtag");
+        chip.dataset.tag = clean;
+        tagRow.append(chip);
+      });
       article.append(tagRow);
     }
 
@@ -396,7 +409,7 @@ const BLOXIO_ICON = (() => {
     box.replaceChildren();
     state.posts.forEach(post => box.append(renderPost(post)));
     if (state.posts.length) hideFeedState();
-    else renderFeedState("No verified community posts are available in this feed yet.", "No moments to show");
+    else renderFeedState("No verified Square posts are available in this feed yet.", "No moments to show");
   }
 
   function activateFeedTab(feed) {
@@ -411,7 +424,7 @@ const BLOXIO_ICON = (() => {
   }
 
   async function loadFeed() {
-    renderFeedState("Loading community moments…");
+    renderFeedState("Loading Square feed…");
     const box = el(ids.feed);
     if (box) box.setAttribute("aria-busy", "true");
     try {
@@ -421,7 +434,7 @@ const BLOXIO_ICON = (() => {
       const payload = await request("get", `${CONFIG.endpoints.feed}${query}${searchQuery}`);
       state.posts = arrayFrom(payload, ["posts", "items", "results"]);
       renderFeed();
-      setText("mintFeedStatus", `${state.posts.length} moments`);
+      setText("mintFeedStatus", search ? `${state.posts.length} results for "${search}"` : `${state.posts.length} posts`);
     } catch (error) {
       state.posts = [];
       renderFeed();
@@ -457,11 +470,11 @@ const BLOXIO_ICON = (() => {
       const path = editing ? CONFIG.endpoints.post(editing) : CONFIG.endpoints.posts;
       const result = await api[method](path, body, { auth: true, cache: false });
       normalizePayload(result);
-      notify(editing ? "Moment updated." : "Moment published.", "success");
+      notify(editing ? "Post updated." : "Post published.", "success");
       resetComposer();
       await loadFeed();
     } catch (error) {
-      notify(error.message || "Could not publish this moment.", "error");
+      notify(error.message || "Could not publish this post.", "error");
     } finally {
       if (button) button.disabled = false;
     }
@@ -473,7 +486,6 @@ const BLOXIO_ICON = (() => {
     state.editingPostId = postId;
     const text = el(ids.text);
     if (text) text.value = post.text || post.caption || "";
-    // Existing remote photos are not downloaded and re-uploaded by the editor.
     state.selectedFiles = [];
     renderPreviews();
     updateComposerCount();
@@ -484,7 +496,7 @@ const BLOXIO_ICON = (() => {
   }
 
   async function deletePost(postId) {
-    if (!window.confirm("Delete this moment? This action cannot be undone.")) return;
+    if (!window.confirm("Delete this post? This action cannot be undone.")) return;
     const key = `delete:${postId}`;
     if (state.busy.has(key)) return;
     setBusy(key, true);
@@ -492,8 +504,8 @@ const BLOXIO_ICON = (() => {
       await request("delete", CONFIG.endpoints.post(postId));
       state.posts = state.posts.filter(post => String(getId(post)) !== String(postId));
       renderFeed();
-      notify("Moment deleted.", "success");
-    } catch (error) { notify(error.message || "Could not delete this moment.", "error"); }
+      notify("Post deleted.", "success");
+    } catch (error) { notify(error.message || "Could not delete this post.", "error"); }
     finally { setBusy(key, false); }
   }
 
@@ -558,16 +570,15 @@ const BLOXIO_ICON = (() => {
   async function sharePost(postId) {
     const url = new URL(`/pages/mint.html?post=${encodeURIComponent(postId)}`, window.location.origin).href;
     const post = state.posts.find(item => String(getId(item)) === String(postId));
-    const shareData = { title: "BLOXIO MOMENTS", text: post?.text || "Discover this moment on BLOXIO", url };
+    const shareData = { title: "BLOXIO SQUARE", text: post?.text || "Discover this post on BLOXIO Square", url };
     try {
       if (navigator.share) await navigator.share(shareData);
       else if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
-        notify("Moment link copied.", "success");
+        notify("Post link copied.", "success");
       } else {
-        window.prompt("Copy this moment link:", url);
+        window.prompt("Copy this post link:", url);
       }
-      // Optional server-side share event; failure must not invalidate native sharing.
       try { await request("post", `${CONFIG.endpoints.post(postId)}/share`, {}); } catch { /* analytics endpoint optional */ }
     } catch (error) {
       if (error?.name !== "AbortError") notify(error.message || "Sharing is unavailable.", "error");
@@ -649,7 +660,7 @@ const BLOXIO_ICON = (() => {
         }
         target.append(row);
       });
-    } catch { /* creator panel can remain empty until API exists */ }
+    } catch { /* creator panel remains empty until API exists */ }
   }
 
   async function loadNotifications() {
@@ -676,6 +687,7 @@ const BLOXIO_ICON = (() => {
       renderPreviews();
       return;
     }
+    if (action === "filter-tag") return applyHashtagSearch(button.dataset.tag);
     if (action === "edit-post") return editPost(postId);
     if (action === "delete-post") return deletePost(postId);
     if (action === "like") return toggleLike(postId);
@@ -719,10 +731,15 @@ const BLOXIO_ICON = (() => {
       renderPreviews();
     });
 
+    $$("[data-mint-topic]").forEach(chip => {
+      chip.addEventListener("click", () => toggleTopicChip(chip.dataset.mintTopic));
+    });
+
     $$(".mint-feed-tab").forEach(tab => tab.addEventListener("click", () => activateFeedTab(tab.dataset.feed)));
     el(ids.feed)?.addEventListener("click", handleActionClick);
     el(ids.feed)?.addEventListener("submit", handleCommentSubmit);
     el(ids.preview)?.addEventListener("click", handleActionClick);
+    el("mintCreatorList")?.addEventListener("click", handleActionClick);
 
     let searchTimer;
     el(ids.search)?.addEventListener("input", () => {
