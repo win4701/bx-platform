@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="/assets/css/pages/market.css">
 </head>
 
-<body data-motion="on" data-page="market" data-sound="on" data-theme="dark" data-ui="enterprise">
+<body data-motion="on" data-page="market" data-feed-mode="real" data-sound="on" data-theme="dark" data-ui="enterprise">
   <div class="bg-layer" aria-hidden="true"></div>
   <div class="grid-overlay" aria-hidden="true"></div>
   <div class="ambient-glow" aria-hidden="true"></div>
@@ -38,7 +38,7 @@
           <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
           <img class="brand-text-img" src="/assets/images/branding/bloxio.svg" alt="BLOXIO">
         </a>
-        <div class="system-status" id="systemStatus">
+        <div class="system-status" id="systemStatus" data-feed-mode="real">
           <span class="status-dot" aria-hidden="true"></span>
           <div class="status-meta">
             <strong>SYSTEM ONLINE</strong>
@@ -46,6 +46,7 @@
           </div>
         </div>
       </div>
+
       <nav class="header-center" aria-label="Global controls">
         <div class="header-more-menu-wrap">
           <details class="header-more-menu" id="headerMoreMenu">
@@ -162,9 +163,9 @@
               <h2>Global Markets</h2>
             </div>
             <div class="market-header-right">
-              <div class="market-live-indicator">
+              <div class="market-live-indicator" data-feed-mode="real">
                 <span class="market-live-dot" aria-hidden="true"></span>
-                <span>LIVE</span>
+                <span>REAL LIVE</span>
               </div>
             </div>
           </div>
@@ -175,12 +176,12 @@
               <div>
                 <span class="bx-market-eyebrow">BLOXIO EXCHANGE</span>
                 <h3>Global Market Overview</h3>
-                <p>Market watchlist · Spot markets</p>
+                <p>Real market watchlist · Spot markets</p>
               </div>
 
-              <span class="bx-market-feed-state" id="bxMarketOverviewFeedLabel">
+              <span class="bx-market-feed-state" id="bxMarketOverviewFeedLabel" data-feed-mode="real">
                 <i aria-hidden="true"></i>
-                <span class="bx-feed-label-text">Waiting for market feed</span>
+                <span class="bx-feed-label-text">Waiting for real market feed</span>
               </span>
             </div>
 
@@ -239,7 +240,6 @@
 
               <div class="bx-market-quote">
                 <span>Quote currency</span>
-                <!-- Custom Select for Quote Filter -->
                 <div class="custom-select custom-select-sm" id="bxMarketQuoteWrapper">
                   <button class="custom-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
                     <span class="custom-select-value">All</span>
@@ -270,15 +270,15 @@
                  id="marketPairAssets" role="list"
                  aria-label="Available trading pairs"
                  aria-busy="true">
-              <p class="bx-market-empty">Loading markets…</p>
+              <p class="bx-market-empty">Loading real markets…</p>
             </div>
 
             <div class="bx-market-empty" id="bxMarketEmpty" hidden>
               No markets match this filter.
             </div>
 
-            <p class="bx-market-footnote" id="bxMarketFeedLabel" role="status">
-              Prices appear when the market feed is available. Futures is a display preview until a dedicated futures API is connected.
+            <p class="bx-market-footnote" id="bxMarketFeedLabel" role="status" data-feed-mode="real">
+              Real market prices and order book data appear when the live feed is connected.
             </p>
 
             <div class="bx-market-list-meta">
@@ -300,17 +300,17 @@
           <!-- 5. Chart -->
           <div class="market-chart-shell">
             <div class="market-chart-toolbar" role="group" aria-label="Chart timeframe">
-              <button class="chart-time active" type="button" data-tf="1m">1M</button>
-              <button class="chart-time" type="button" data-tf="5m">5M</button>
-              <button class="chart-time" type="button" data-tf="15m">15M</button>
+              <button class="chart-time active" type="button" data-tf="1m">1m</button>
+              <button class="chart-time" type="button" data-tf="5m">5m</button>
+              <button class="chart-time" type="button" data-tf="15m">15m</button>
               <button class="chart-time" type="button" data-tf="1h">1H</button>
               <button class="chart-time" type="button" data-tf="4h">4H</button>
               <button class="chart-time" type="button" data-tf="1d">1D</button>
               <button class="chart-time" type="button" data-tf="1w">1W</button>
-              <button class="chart-time" type="button" data-tf="1mo">1MA</button>
+              <button class="chart-time" type="button" data-tf="1M">1M</button>
             </div>
 
-            <div id="marketChart" role="img" aria-label="Price chart"></div>
+            <div id="marketChart" role="img" aria-label="Real price chart"></div>
             <div id="marketTooltip" role="tooltip" hidden></div>
           </div>
 
@@ -338,7 +338,6 @@
                 <div class="bx-trade-options">
                   <div class="trade-order-type">
                     <span>Order type</span>
-                    <!-- Custom Select for Order Type -->
                     <div class="custom-select" id="bxOrderTypeWrapper">
                       <button class="custom-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
                         <span class="custom-select-value">Limit</span>
@@ -353,7 +352,6 @@
 
                   <div class="trade-order-type">
                     <span>Time in force</span>
-                    <!-- Custom Select for Time in Force -->
                     <div class="custom-select" id="bxTimeInForceWrapper">
                       <button class="custom-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
                         <span class="custom-select-value">GTC</span>
@@ -407,7 +405,7 @@
                           aria-describedby="marketStatus">PLACE BUY ORDER</button>
 
                   <p class="bx-trade-note">
-                    Spot trading · Orders require account authentication and server validation.
+                    Real market trading · Orders require account authentication and server validation.
                   </p>
 
                   <p id="marketStatus" role="status" aria-live="polite"></p>
@@ -421,7 +419,7 @@
                   <h3>Order Book</h3>
                 </div>
                 <div id="orderBookGrid" aria-busy="true">
-                  <p class="market-empty">Loading order book…</p>
+                  <p class="market-empty">Loading real order book…</p>
                 </div>
               </section>
             </div>
@@ -433,7 +431,7 @@
               <h3>Trade History</h3>
             </div>
             <div id="tradeHistoryGrid" aria-busy="true">
-              <p class="trade-empty">Loading trades…</p>
+              <p class="trade-empty">Loading real trades…</p>
             </div>
           </section>
 
@@ -456,12 +454,13 @@
 
     <!-- Mobile Nav -->
     <nav class="mobile-nav" aria-label="Primary navigation">
-    <a class="nav-btn" href="/index.html" data-view="wallet"><img class="sidebar-glyph" src="/assets/icons/home.svg" alt=""><span>Wallet</span></a>
-    <a class="nav-btn" href="/pages/market.html" data-view="market"><img class="sidebar-glyph" src="/assets/icons/market.svg" alt=""><span>Market</span></a>
-    <a class="nav-btn" href="/pages/casino.html" data-view="casino"><img class="sidebar-glyph" src="/assets/icons/casino.svg" alt=""><span>Casino</span></a>
-    <a class="nav-btn" href="/pages/mining.html" data-view="mining"><img class="sidebar-glyph" src="/assets/icons/mining.svg" alt=""><span>Mining</span></a>
-    <a class="nav-btn" href="/pages/mint.html" data-view="mint"><img class="sidebar-glyph" src="/assets/icons/mint.svg" alt=""><span>Mint</span></a>
+      <a class="nav-btn" href="/index.html" data-view="wallet"><img class="sidebar-glyph" src="/assets/icons/home.svg" alt=""><span>Wallet</span></a>
+      <a class="nav-btn" href="/pages/market.html" data-view="market"><img class="sidebar-glyph" src="/assets/icons/market.svg" alt=""><span>Market</span></a>
+      <a class="nav-btn" href="/pages/casino.html" data-view="casino"><img class="sidebar-glyph" src="/assets/icons/casino.svg" alt=""><span>Casino</span></a>
+      <a class="nav-btn" href="/pages/mining.html" data-view="mining"><img class="sidebar-glyph" src="/assets/icons/mining.svg" alt=""><span>Mining</span></a>
+      <a class="nav-btn" href="/pages/mint.html" data-view="mint"><img class="sidebar-glyph" src="/assets/icons/mint.svg" alt=""><span>Mint</span></a>
     </nav>
+
     <!-- Footer -->
     <footer class="legal-footer">
       <div class="footer-socials">
@@ -471,7 +470,6 @@
       </div>
       <p>© 2026 BLOXIO</p>
     </footer>
-
   </div>
 
   <!-- Audio Elements -->
@@ -480,20 +478,20 @@
   <audio id="snd-notification" src="/assets/sounds/notification.mp3" preload="auto" hidden></audio>
 
   <!-- Scripts -->
-<script src="/vendor/chart.bloxio.js"></script>
-<script src="/vendor/socket.io.min.js"></script>
-<script src="/core/language.js"></script>
-<script src="/core/translator.js"></script>
-<script src="/core/rtl.js"></script>
-<script src="/bx/auth.js"></script>
-<script src="/bx/core.js"></script>
-<script src="/bx/state.js"></script>
-<script src="/bx/services/api.js"></script>
-<script src="/bx/services/ws.js"></script>
-<script src="/bx/pages.js"></script>
-<script src="/bx/main.js"></script>
-<script src="/core/auto-i18n.js"></script>
-<script src="/bx/market/market.js"></script>
-<script src="/bx/market/custom-select.js"></script> <!-- إذا كنت تستخدم custom-select -->
+  <script src="/vendor/chart.bloxio.js"></script>
+  <script src="/vendor/socket.io.min.js"></script>
+  <script src="/core/language.js"></script>
+  <script src="/core/translator.js"></script>
+  <script src="/core/rtl.js"></script>
+  <script src="/bx/auth.js"></script>
+  <script src="/bx/core.js"></script>
+  <script src="/bx/state.js"></script>
+  <script src="/bx/services/api.js"></script>
+  <script src="/bx/services/ws.js"></script>
+  <script src="/bx/pages.js"></script>
+  <script src="/bx/main.js"></script>
+  <script src="/core/auto-i18n.js"></script>
+  <script src="/bx/market/market.js"></script>
+  <script src="/bx/market/custom-select.js"></script>
 </body>
 </html>
