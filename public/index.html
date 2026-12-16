@@ -154,17 +154,23 @@
     <main class="app-container" id="app">
       <section class="view active" id="wallet">
 
+        <div class="wallet-status hidden" id="walletStatus" role="status"></div>
+
         <!-- 1. Overview -->
         <section class="wallet-overview wallet-overview-compact">
           <div class="wallet-balance-card">
             <div class="wallet-balance-topline">
-              <span class="wallet-caption">TOTAL WALLET VALUE</span>
-              <span class="wallet-currency-label">EUR</span>
+              <span class="wallet-caption">ESTIMATED TOTAL BALANCE</span>
+              <div class="wallet-balance-controls">
+                <button class="wallet-mini-btn" id="walletPrivacyToggle" type="button" aria-pressed="false">Hide</button>
+                <button class="wallet-mini-btn" id="walletSyncBtn" type="button">Sync</button>
+                <span class="wallet-currency-label">EUR</span>
+              </div>
             </div>
             <h1><span id="walletTotal">—</span></h1>
             <div class="wallet-balance-foot">
               <span id="walletPnL">€0.00</span>
-              <span class="wallet-balance-period">Portfolio</span>
+              <span class="wallet-balance-period">Today PnL · Active: <strong id="walletActiveAssets">—</strong> · Sync: <span id="walletLastSync">--</span></span>
             </div>
           </div>
         </section>
@@ -231,7 +237,7 @@
               <div class="bxs-swap-input-row">
                 <button class="bxs-swap-token-btn" id="bxsFromTrigger" type="button">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
-                  <strong id="bxsFromSymbol">BTC</strong>
+                  <strong id="bxsFromSymbol">BX</strong>
                   <img id="bxsFromIcon" src="/assets/images/coins/bx.png" alt="">
                 </button>
                 <input id="bxsSwapAmount" type="number" inputmode="decimal" placeholder="0" autocomplete="off">
@@ -260,7 +266,7 @@
               <div class="bxs-swap-input-row">
                 <button class="bxs-swap-token-btn" id="bxsToTrigger" type="button">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
-                  <strong id="bxsToSymbol">BNB</strong>
+                  <strong id="bxsToSymbol">XBC</strong>
                   <img id="bxsToIcon" src="/assets/images/coins/xbc.png" alt="">
                 </button>
                 <input id="bxsSwapReceive" type="text" value="0" readonly>
@@ -306,7 +312,7 @@
         <!-- 4. Operation Panels: RESERVE / SEND / TRANSFER -->
         <div class="wallet-panels wallet-operation-layer">
 
-          <!-- RESERVE (replaces depositPanel) -->
+          <!-- RESERVE -->
           <section class="wallet-panel wallet-operation-panel wallet-hidden"
                    id="reservePanel" role="dialog" aria-modal="true" aria-hidden="true">
             <div class="wallet-panel-head">
@@ -346,7 +352,7 @@
             <div class="wallet-status hidden" id="reserveStatus" role="status"></div>
           </section>
 
-          <!-- SEND (replaces withdrawPanel) -->
+          <!-- SEND -->
           <section class="wallet-panel wallet-operation-panel wallet-hidden"
                    id="sendPanel" role="dialog" aria-modal="true" aria-hidden="true">
             <div class="wallet-panel-head">
@@ -428,8 +434,11 @@
         <!-- 5. Assets List -->
         <section class="wallet-assets">
           <div class="wallet-assets-head">
-            <h3>Assets</h3>
-            <input class="wallet-input" id="walletAssetSearch" placeholder="Search BTC, ETH, USDT ...">
+            <div class="wallet-assets-title-row">
+              <h3>Assets</h3>
+              <span class="wallet-assets-count-pill">Showing <strong id="walletAssetCount">0</strong></span>
+            </div>
+            <input class="wallet-input" id="walletAssetSearch" placeholder="Search BX, XBC, STR, EUBX, BTC ...">
           </div>
           <div class="wallet-filters">
             <button class="wallet-filter active" id="walletTabMain" type="button">Main</button>
