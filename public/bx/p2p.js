@@ -1,4 +1,4 @@
-/* BLOXIO P2P — safe UI interactions; live offers/quotes require a verified backend. */
+/* BLOXIO P2P — Binance-aligned P2P interactions; live offers/quotes require a verified backend. */
 (() => {
   'use strict';
 
@@ -9,12 +9,14 @@
 
     const $ = (selector) => root.querySelector(selector);
     const $$ = (selector) => [...root.querySelectorAll(selector)];
+
     const state = {
       side: 'buy',
       expressSide: 'buy',
       section: 'market',
       asset: 'BX',
       fiat: 'EUR',
+      amount: '',
       currencyTarget: 'fiat',
       payment: 'all',
       filters: { payment: 'all', min: '', max: '', merchant: '' }
@@ -22,6 +24,7 @@
 
     const currencies = [
       { type: 'crypto', code: 'BX', mark: 'B', name: 'Bloxio', icon: '/assets/images/coins/bx.png' },
+      { type: 'crypto', code: 'USDT', mark: '₮', name: 'Tether', icon: '/assets/images/coins/usdt.png' },
       { type: 'crypto', code: 'USDC', mark: '$', name: 'USD Coin', icon: '/assets/images/coins/usdc.png' },
       { type: 'crypto', code: 'EUBX', mark: '€', name: 'Euro Bloxio', icon: '/assets/images/coins/eubx.png' },
       { type: 'crypto', code: 'BTC', mark: '₿', name: 'Bitcoin', icon: '/assets/images/coins/btc.png' },
@@ -84,7 +87,66 @@
 
     const updateOffersTitle = () => {
       const title = $('#p2pOffersTitle');
-      if (title) title.textContent = `${state.side === 'buy' ? 'Buy' : 'Sell'} ${state.asset} with ${state.fiat}`;
+      if (title) {
+        const action = state.side === 'buy' ? 'Buy' : 'Sell';
+        const amountText = state.amount ? ` (${state.amount} ${state.fiat})` : '';
+        title.textContent = `${action} ${state.asset} with ${state.fiat}${amountText}`;
+      }
+    };
+
+    const syncExpressView = () => {
+      const switchContainer = $('#p2pExpressSwitch');
+      if (switchContainer) switchContainer.dataset.side = state.expressSide;
+
+      const pay = $('#p2pPayLabel');
+      const receive = $('#p2pReceiveLabel');
+      const payCurrency = $('#p2pPayCurrency');
+      const receiveCurrency = $('#p2pReceiveCurrency');
+      const payAmount = $('#p2pPayAmount');
+      const receiveAmount = $('#p2pReceiveAmount');
+      const expressHeading = $('.p2p-express-heading p');
+
+      if (pay) pay.textContent = state.expressSide === 'buy' ? 'You pay' : 'You sell';
+      if (receive) receive.textContent = state.expressSide === 'buy' ? 'You receive' : 'You get';
+      if (payCurrency) payCurrency.textContent = state.expressSide === 'buy' ? state.fiat : state.asset;
+      if (receiveCurrency) receiveCurrency.textContent = state.expressSide === 'buy' ? state.asset : state.fiat;
+      if (payAmount) {
+        payAmount.placeholder = state.expressSide === 'buy'
+          ? `Enter ${state.fiat} amount`
+          : `Enter ${state.asset} amount`;
+      }
+      if (receiveAmount) receiveAmount.value = 'Rate unavailable';
+      if (expressHeading) {
+        expressHeading.innerHTML = `${state.expressSide === 'buy' ? 'Buy' : 'Sell'} ${state.asset} with ${state.fiat}<br><small>Instant P2P order matching requires a verified pricing &amp; escrow backend</small>`;
+      }
+
+      const estimated = $('#p2pEstimatedPrice');
+      const fee = $('#p2pExpressFee');
+      if (estimated) estimated.textContent = 'Unavailable';
+      if (fee) fee.textContent = 'Unavailable';
+    };
+
+    const updateFilterBadge = () => {
+      const trigger = $('#p2pFilterOpen');
+      if (!trigger) return;
+      const activeCount = [
+        state.filters.payment && state.filters.payment !== 'all' ? 1 : 0,
+        state.filters.min ? 1 : 0,
+        state.filters.max ? 1 : 0,
+        state.filters.merchant ? 1 : 0
+      ].reduce((sum, item) => sum + item, 0);
+
+      let badge = trigger.querySelector('.p2p-filter-count');
+      if (activeCount > 0) {
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'p2p-filter-count';
+          trigger.append(badge);
+        }
+        badge.textContent = String(activeCount);
+      } else if (badge) {
+        badge.remove();
+      }
     };
 
     const setSheet = (sheet, backdrop, open) => {
@@ -92,7 +154,7 @@
       sheet.hidden = !open;
       backdrop.hidden = !open;
       document.body.classList.toggle('p2p-sheet-open',
-        !currencySheet.hidden || !filterSheet.hidden);
+        Boolean(currencySheet && !currencySheet.hidden) || Boolean(filterSheet && !filterSheet.hidden));
       if (open) {
         const focusable = sheet.querySelector('input, button, select');
         if (focusable) focusable.focus();
@@ -117,15 +179,17 @@
       if (currency.type === 'fiat') {
         state.fiat = currency.code;
         const label = $('#p2pFiatLabel');
-        if (label) label.textContent = currency.code;
+        const fiatSuffix = $('#p2pFiatSuffix');
         const expressFiat = $('#p2pExpressFiat');
+        if (label) label.textContent = currency.code;
+        if (fiatSuffix) fiatSuffix.textContent = currency.code;
         if (expressFiat) expressFiat.textContent = currency.code;
         updateFiatFlag(currency);
       } else {
         state.asset = currency.code;
         const assetLabel = $('#p2pAssetLabel');
-        if (assetLabel) assetLabel.textContent = currency.code;
         const expressAsset = $('#p2pExpressAsset');
+        if (assetLabel) assetLabel.textContent = currency.code;
         if (expressAsset) expressAsset.textContent = currency.code;
         const expressAssetIcon = $('#p2pExpressAssetIcon');
         if (expressAssetIcon && currency.icon) {
@@ -133,22 +197,15 @@
           expressAssetIcon.alt = '';
         }
       }
+
       $$('.p2p-crypto-btn').forEach((button) => {
         const active = button.dataset.p2pCurrencyCode === state.asset;
         button.classList.toggle('active', active);
         button.setAttribute('aria-pressed', String(active));
       });
+
       updateOffersTitle();
-      const payCurrency = $('#p2pPayCurrency');
-      const receiveCurrency = $('#p2pReceiveCurrency');
-      if (payCurrency) payCurrency.textContent = state.expressSide === 'buy' ? state.fiat : state.asset;
-      if (receiveCurrency) receiveCurrency.textContent = state.expressSide === 'buy' ? state.asset : state.fiat;
-      const receiveAmount = $('#p2pReceiveAmount');
-      if (receiveAmount) receiveAmount.value = 'Rate unavailable';
-      const estimated = $('#p2pEstimatedPrice');
-      const fee = $('#p2pExpressFee');
-      if (estimated) estimated.textContent = 'Unavailable';
-      if (fee) fee.textContent = 'Unavailable';
+      syncExpressView();
       renderCurrencies(currencySearch ? currencySearch.value : '');
     };
 
@@ -181,29 +238,27 @@
             : `https://flagcdn.com/${currency.countryCode}.svg`;
           flag.onerror = () => { flag.onerror = null; flag.replaceWith(document.createTextNode(currency.mark)); };
           button.append(flag);
-        } else {
-          if (currency.icon) {
-            const icon = document.createElement('img');
-            icon.className = 'p2p-token-icon';
-            icon.alt = '';
-            icon.loading = 'lazy';
-            icon.width = 28;
-            icon.height = 28;
-            icon.src = currency.icon;
-            icon.onerror = () => {
-              icon.onerror = null;
-              const mark = document.createElement('span');
-              mark.className = 'p2p-coin-mark p2p-coin-usdt';
-              mark.textContent = currency.mark;
-              icon.replaceWith(mark);
-            };
-            button.append(icon);
-          } else {
+        } else if (currency.icon) {
+          const icon = document.createElement('img');
+          icon.className = 'p2p-token-icon';
+          icon.alt = '';
+          icon.loading = 'lazy';
+          icon.width = 28;
+          icon.height = 28;
+          icon.src = currency.icon;
+          icon.onerror = () => {
+            icon.onerror = null;
             const mark = document.createElement('span');
             mark.className = 'p2p-coin-mark p2p-coin-usdt';
             mark.textContent = currency.mark;
-            button.append(mark);
-          }
+            icon.replaceWith(mark);
+          };
+          button.append(icon);
+        } else {
+          const mark = document.createElement('span');
+          mark.className = 'p2p-coin-mark p2p-coin-usdt';
+          mark.textContent = currency.mark;
+          button.append(mark);
         }
 
         const code = document.createElement('strong');
@@ -276,11 +331,22 @@
         const currency = currencies.find((c) => c.type === 'crypto' && c.code === button.dataset.p2pCurrencyCode);
         if (!currency) return;
         selectCurrency(currency);
-        $$('.p2p-crypto-btn').forEach((item) => {
-          const active = item === button;
-          item.classList.toggle('active', active);
-          item.setAttribute('aria-pressed', String(active));
-        });
+      });
+    });
+
+    // Fiat amount input & quick amount chips.
+    const amountInput = $('#p2pAmount');
+    amountInput?.addEventListener('input', () => {
+      state.amount = amountInput.value.trim();
+      updateOffersTitle();
+    });
+
+    $$('[data-p2p-preset-amount]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const preset = button.dataset.p2pPresetAmount || '';
+        state.amount = preset;
+        if (amountInput) amountInput.value = preset;
+        updateOffersTitle();
       });
     });
 
@@ -325,6 +391,7 @@
       const select = $('#p2pFilterPayment');
       if (select) select.value = state.payment;
       state.filters.payment = state.payment;
+      updateFilterBadge();
     }));
 
     // Amount and merchant filters are stored locally; they do not create offers.
@@ -341,9 +408,12 @@
         button.classList.toggle('active', active);
         button.setAttribute('aria-pressed', String(active));
       });
+      updateFilterBadge();
       setSheet(filterSheet, filterBackdrop, false);
       const note = $('#p2pConnectionNote');
-      if (note) note.textContent = 'Filters saved locally · Live merchant offers are not connected';
+      if (note) {
+        note.innerHTML = '<span class="p2p-status-dot"></span>Filters saved locally · Live merchant offers are not connected';
+      }
     };
 
     $('#p2pFilterOpen')?.addEventListener('click', () => setSheet(filterSheet, filterBackdrop, true));
@@ -360,6 +430,7 @@
         button.classList.toggle('active', active);
         button.setAttribute('aria-pressed', String(active));
       });
+      updateFilterBadge();
     });
 
     // Close buttons, backdrops and Escape.
@@ -386,21 +457,9 @@
         item.classList.toggle('active', active);
         item.setAttribute('aria-pressed', String(active));
       });
-      const pay = $('#p2pPayLabel');
-      const receive = $('#p2pReceiveLabel');
-      if (pay) pay.textContent = state.expressSide === 'buy' ? 'You pay' : 'You sell';
-      if (receive) receive.textContent = state.expressSide === 'buy' ? 'You receive' : 'You get';
-      const payCurrency = $('#p2pPayCurrency');
-      const receiveCurrency = $('#p2pReceiveCurrency');
-      if (payCurrency) payCurrency.textContent = state.expressSide === 'buy' ? state.fiat : state.asset;
-      if (receiveCurrency) receiveCurrency.textContent = state.expressSide === 'buy' ? state.asset : state.fiat;
-      const payAmount = $('#p2pPayAmount');
-      const receiveAmount = $('#p2pReceiveAmount');
-      if (payAmount) payAmount.placeholder = state.expressSide === 'buy' ? 'Enter EUR amount' : `Enter ${state.asset} amount`;
-      if (receiveAmount) receiveAmount.value = 'Rate unavailable';
+      syncExpressView();
     }));
 
-    // Explicitly prevent accidental form-like submission; there is no live quote endpoint.
     const expressSubmit = $('.p2p-express-submit');
     if (expressSubmit) {
       expressSubmit.disabled = true;
@@ -408,23 +467,29 @@
       expressSubmit.title = 'Connect a verified P2P pricing service to enable quotes';
     }
 
-    // Initial labels and empty state.
     const initialFiat = currencies.find((c) => c.code === state.fiat);
     if (initialFiat) updateFiatFlag(initialFiat);
     const fiatLabel = $('#p2pFiatLabel');
+    const fiatSuffix = $('#p2pFiatSuffix');
     const expressFiat = $('#p2pExpressFiat');
     const expressAsset = $('#p2pExpressAsset');
     if (fiatLabel) fiatLabel.textContent = state.fiat;
+    if (fiatSuffix) fiatSuffix.textContent = state.fiat;
     if (expressFiat) expressFiat.textContent = state.fiat;
     if (expressAsset) expressAsset.textContent = state.asset;
+
     const initialAsset = currencies.find((c) => c.type === 'crypto' && c.code === state.asset);
     const initialAssetIcon = $('#p2pExpressAssetIcon');
     if (initialAssetIcon && initialAsset?.icon) initialAssetIcon.src = initialAsset.icon;
-    updateOffersTitle();
 
-    // Keep the connection status honest: no fabricated merchants, prices or orders.
+    updateOffersTitle();
+    syncExpressView();
+    updateFilterBadge();
+
     const note = $('#p2pConnectionNote');
-    if (note) note.textContent = 'P2P service not connected · No live prices or merchants are being displayed';
+    if (note) {
+      note.innerHTML = '<span class="p2p-status-dot"></span>P2P service not connected · No live prices or merchants are being displayed';
+    }
   };
 
   if (document.readyState === 'loading') {
