@@ -1,8 +1,7 @@
-
 "use strict";
 
 /* =========================================================
-   BLOXIO TRANSLATOR V3.1
+   BLOXIO TRANSLATOR V3.2
    ---------------------------------------------------------
    Core:
    - BXLanguage compatibility
@@ -11,7 +10,7 @@
    - Runtime text bindings
    - Locale-aware formatters
    - Safe observer lifecycle
-   Supported: EN AR FR ES DE RU TR ZH JA
+   Supported: EN AR FR ES DE RU TR ZH JA HI
 ========================================================= */
 
 window.BXTranslator = (() => {
@@ -20,10 +19,10 @@ window.BXTranslator = (() => {
        CONFIGURATION
     ===================================================== */
 
-    const VERSION = "3.1.0";
+    const VERSION = "3.2.0";
 
     const SUPPORTED_LOCALES = [
-        "EN", "AR", "FR", "ES", "DE", "RU", "TR", "ZH", "JA"
+        "EN", "AR", "FR", "ES", "DE", "RU", "TR", "ZH", "JA", "HI"
     ];
 
     const TRANSLATION_ATTRIBUTES = [
@@ -50,7 +49,6 @@ window.BXTranslator = (() => {
     let pendingNodes = new Set();
     let scheduled = false;
 
-    // Elements registered through bindText().
     const textBindings = new Map();
 
     /* =====================================================
@@ -213,7 +211,6 @@ window.BXTranslator = (() => {
 
         nodes.forEach(node => {
 
-            // Ignore elements removed before the queue was flushed.
             if (!node.isConnected) {
                 return;
             }
@@ -296,9 +293,6 @@ window.BXTranslator = (() => {
 
     /* =====================================================
        DYNAMIC TEXT BINDING
-       -----------------------------------------------------
-       bindText(element, key, fallback)
-       Automatically updates when language changes.
     ===================================================== */
 
     function applyTextBinding(element, binding) {
@@ -393,7 +387,6 @@ window.BXTranslator = (() => {
         const current = locale();
 
         try {
-            // Validate locale support.
             new Intl.NumberFormat(current);
 
             return current;
@@ -402,14 +395,6 @@ window.BXTranslator = (() => {
             return "en";
         }
     }
-
-    /* =====================================================
-       CURRENCY FORMATTER
-       BXTranslator.currency(1250, "USD")
-       BXTranslator.currency(1250, "EUR", {
-           maximumFractionDigits: 4
-       })
-    ===================================================== */
 
     function currency(amount, code = "USD", options = {}) {
 
@@ -440,10 +425,6 @@ window.BXTranslator = (() => {
         }
     }
 
-    /* =====================================================
-       NUMBER FORMATTER
-    ===================================================== */
-
     function number(value, options = {}) {
 
         const parsed = validNumber(value);
@@ -462,11 +443,6 @@ window.BXTranslator = (() => {
             return String(value);
         }
     }
-
-    /* =====================================================
-       PERCENT FORMATTER
-       Input: 0.125 -> 12.50%
-    ===================================================== */
 
     function percent(value, options = {}) {
 
@@ -492,10 +468,6 @@ window.BXTranslator = (() => {
         }
     }
 
-    /* =====================================================
-       DATE FORMATTER
-    ===================================================== */
-
     function date(value, options = {}) {
 
         const parsed = value instanceof Date
@@ -520,11 +492,6 @@ window.BXTranslator = (() => {
             return String(value);
         }
     }
-
-    /* =====================================================
-       RELATIVE TIME FORMATTER
-       Example: -2 days, 3 hours
-    ===================================================== */
 
     function relativeTime(value, unit = "day", options = {}) {
 
@@ -557,10 +524,8 @@ window.BXTranslator = (() => {
 
     function handleLanguageChange() {
 
-        // Translate all static DOM language markers.
         translate(document);
 
-        // Refresh JavaScript-bound text.
         refreshBindings();
 
     }
@@ -592,13 +557,10 @@ window.BXTranslator = (() => {
 
         initialized = true;
 
-        // Initial page translation.
         translate(document);
 
-        // Observe dynamic content.
         observe();
 
-        // Register language event once.
         languageChangeHandler = handleLanguageChange;
 
         window.addEventListener(
