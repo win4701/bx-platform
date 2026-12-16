@@ -1,7 +1,7 @@
 /*!
- * BLOXIO Account Management Controller — V3.1 (Refactored & Enhanced)
+ * BLOXIO Account Management Controller — V3.2 (Refactored & Enhanced)
  * File: /public/bx/account.js
- * Profile + Settings + Account Preferences
+ * Profile + Settings + Account Preferences + Security Center Events
  * No invented API endpoints or security mutations.
  */
 (function (window, document) {
@@ -9,7 +9,7 @@
 
   if (window.BX_ACCOUNT?.initialized) return;
 
-  const VERSION = "3.1.0";
+  const VERSION = "3.2.0";
   const STORAGE_KEY = "bloxio.account.preferences.v1";
   const EMPTY = "—";
 
@@ -160,8 +160,88 @@
   }
 
   /* ========================================================================
-     04. PROFILE RENDERING
+     04. PROFILE & SECURITY CENTER RENDERING
   ======================================================================== */
+
+  function renderSecurityCenter() {
+    const user = getUser();
+    const authenticated = isAuthenticated();
+
+    const twoFactorRaw = firstValue(user, ["twoFactorEnabled", "two_factor_enabled", "twoFA", "two_fa"]);
+    const deviceTrustRaw = firstValue(user, ["deviceTrust", "device_trust", "trustedDevice", "trusted_device"]);
+    const sessionsRaw = firstValue(user, ["activeSessions", "active_sessions", "sessionsCount", "sessions_count", "sessions"]);
+
+    const twoFactorText = twoFactorRaw == null
+      ? (authenticated ? "Not enabled" : EMPTY)
+      : (typeof twoFactorRaw === "boolean" ? (twoFactorRaw ? "Enabled" : "Not enabled") : String(twoFactorRaw));
+
+    const deviceTrustText = deviceTrustRaw == null
+      ? (authenticated ? "Standard" : EMPTY)
+      : (typeof deviceTrustRaw === "boolean" ? (deviceTrustRaw ? "Trusted" : "Standard") : String(deviceTrustRaw));
+
+    const sessionsText = sessionsRaw == null
+      ? (authenticated ? "Current session" : EMPTY)
+      : (Array.isArray(sessionsRaw) ? `${sessionsRaw.length} active` : String(sessionsRaw));
+
+    setText("security2faValue", twoFactorText);
+    setText("securityDeviceTrustValue", deviceTrustText);
+    setText("securitySessionsValue", sessionsText);
+
+    const twoFactorBtn = document.getElementById("security2faBtn");
+    if (twoFactorBtn) {
+      twoFactorBtn.textContent = twoFactorRaw === true ? "Manage" : "Enable";
+    }
+  }
+
+  function setSecurityFeedback(message, state = "info") {
+    const el = document.getElementById("securityCenterStatus");
+    if (!el) return;
+    el.textContent = String(message || "");
+    el.dataset.state = state;
+    el.hidden = !message;
+  }
+
+  function bindSecurityCenter() {
+    const buttons = document.querySelectorAll("#settings [data-security-action]");
+    buttons.forEach(btn => {
+      if (btn.dataset.securityBound === "true") return;
+      btn.dataset.securityBound = "true";
+
+      btn.addEventListener("click", () => {
+        const action = btn.getAttribute("data-security-action");
+        const authenticated = isAuthenticated();
+
+        if (!authenticated) {
+          setSecurityFeedback("Sign in to manage account security settings.", "warning");
+          if (typeof window.AUTH?.openAuth === "function") {
+            window.AUTH.openAuth("login");
+          }
+        }
+
+        const detail = {
+          action,
+          authenticated,
+          user: getUser(),
+          timestamp: Date.now()
+        };
+
+        window.dispatchEvent(new CustomEvent("bx:security:action", { detail }));
+
+        if (!authenticated) return;
+
+        if (action === "2fa") {
+          setText("security2faValue", "Pending verification");
+          setSecurityFeedback("Two-factor authentication workflow dispatched.", "info");
+        } else if (action === "device-trust") {
+          setText("securityDeviceTrustValue", "Current browser active");
+          setSecurityFeedback("Device trust inspection dispatched.", "info");
+        } else if (action === "sessions") {
+          setText("securitySessionsValue", "Current session active");
+          setSecurityFeedback("Active session details dispatched.", "info");
+        }
+      });
+    });
+  }
 
   function renderProfile() {
     const user = getUser();
@@ -220,6 +300,7 @@
       }
     }
 
+    renderSecurityCenter();
     return Boolean(user);
   }
 
@@ -312,6 +393,16 @@
       html.bloxio-compact .setting-row,
       html.bloxio-compact .perf-row {
         padding: 10px !important;
+      }
+
+      .security-status-note {
+        margin-top: 12px;
+        padding: 10px 12px;
+        border: 1px solid rgba(184, 245, 106, 0.22);
+        border-radius: 10px;
+        background: rgba(184, 245, 106, 0.05);
+        color: var(--bx-color-text-muted);
+        font-size: .76rem;
       }
     `;
     document.head?.appendChild(style);
@@ -507,7 +598,7 @@
           sizeLabel = `${kb} KB`;
         }
       } catch {
-        // Keep keys count fallback
+        // Fallback to key count
       }
     }
 
@@ -620,6 +711,7 @@
     bindPwaInstall();
     bindClearCache();
     bindAuthUpdates();
+    bindSecurityCenter();
 
     renderProfile();
     updateSystemStatus();
@@ -628,6 +720,7 @@
       initialized: true,
       version: VERSION,
       renderProfile,
+      renderSecurityCenter,
       getUser,
       getPreferences: readPreferences,
       updateSystemStatus,
