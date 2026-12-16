@@ -133,14 +133,14 @@
 
 <main class="app-container" id="app">
   <section class="view active mint-page" id="mint" aria-labelledby="mintTitle">
-    
+
     <!-- Header (Binance Square Style) -->
     <header class="mint-square-header">
       <div class="mint-square-brand">
         <div class="mint-brand-symbol" aria-hidden="true">✦</div>
         <div class="mint-brand-copy">
-          <strong>BLOXIO</strong>
-          <span>MINT</span>
+          <strong id="mintTitle">BLOXIO</strong>
+          <span>SQUARE</span>
         </div>
       </div>
       <div class="mint-header-actions">
@@ -152,13 +152,15 @@
 
     <div class="mint-feed-shell">
       <div class="mint-feed-column">
-        
+
         <!-- Main Feed Panel -->
         <section class="mint-feed-panel" aria-labelledby="mintTitle">
-          
-          <!-- Tabs -->
+
+          <!-- Square Feed Tabs -->
           <div class="mint-feed-tabs" role="tablist" aria-label="Choose feed">
             <button class="mint-feed-tab active" data-feed="for-you" role="tab" type="button" aria-selected="true">Recommended</button>
+            <button class="mint-feed-tab" data-feed="following" role="tab" type="button" aria-selected="false">Following</button>
+            <button class="mint-feed-tab" data-feed="trending" role="tab" type="button" aria-selected="false">Trending</button>
             <button class="mint-feed-tab" data-feed="latest" role="tab" type="button" aria-selected="false">News</button>
           </div>
 
@@ -169,19 +171,26 @@
             <div class="mint-composer-avatar" id="mintComposerAvatar" aria-hidden="true">BX</div>
             <form class="mint-composer-form" id="mintPostForm">
               <label class="mint-sr-only" for="mintPostText">Write a post</label>
-              <textarea id="mintPostText" name="text" maxlength="2000" placeholder="Share your thoughts with the community..." rows="2"></textarea>
+              <textarea id="mintPostText" name="text" maxlength="2000" placeholder="Share your market insights, signals, or community thoughts..." rows="2"></textarea>
+
+              <div class="mint-topic-chips" aria-label="Quick topic tags">
+                <button class="mint-topic-chip" type="button" data-mint-topic="#Market">#Market</button>
+                <button class="mint-topic-chip" type="button" data-mint-topic="#Alpha">#Alpha</button>
+                <button class="mint-topic-chip" type="button" data-mint-topic="#News">#News</button>
+                <button class="mint-topic-chip" type="button" data-mint-topic="#BLOXIO">#BLOXIO</button>
+              </div>
 
               <div class="mint-composer-tools">
                 <div class="mint-composer-attachments">
                   <label class="mint-attach-button" for="mintPhotoInput">
                     <span aria-hidden="true">▧</span> Photo
                   </label>
-                  <span class="mint-photo-only">Photos only</span>
+                  <span class="mint-photo-only">Photos only (up to 10)</span>
                   <input id="mintPhotoInput" type="file" accept="image/*" multiple hidden>
                 </div>
                 <div class="mint-composer-publish">
                   <span id="mintTextCount">0 / 2000</span>
-                  <button class="mint-btn-publish" id="mintPublishButton" type="submit">Publish moment</button>
+                  <button class="mint-btn-publish" id="mintPublishButton" type="submit">Post</button>
                 </div>
               </div>
 
@@ -200,33 +209,34 @@
             <h3>Feed unavailable</h3>
             <p>The Moments feed service is not connected or is unavailable. No sample posts are shown.</p>
           </div>
-          
+
           <!-- Post List -->
           <div class="mint-post-list" id="mintPostList"></div>
         </section>
       </div>
 
-      <!-- Right Sidebar (Discovery) -->
+      <!-- Right Sidebar (Square Discovery) -->
       <aside class="mint-side-column" aria-label="Community discovery">
         <section class="mint-panel mint-discovery-panel">
           <div class="mint-panel-heading">
             <div>
-              <span class="mint-eyebrow">DISCOVER</span>
-              <h2>Find your community</h2>
+              <span class="mint-eyebrow">SQUARE DISCOVERY</span>
+              <h2>Search &amp; topics</h2>
             </div>
           </div>
           <label class="mint-sr-only" for="mintSearch">Search creators and hashtags</label>
           <input id="mintSearch" type="search" placeholder="Search creators or #hashtags">
           <div class="mint-discovery-links">
-            <a href="#mintTrending" data-mint-discovery="trending">↗ Trending moments</a>
+            <a href="#mintTrending" data-mint-discovery="trending">↗ Trending topics</a>
             <a href="#mintCreators" data-mint-discovery="creators">✦ Discover creators</a>
           </div>
+          <div class="mint-creator-list" id="mintCreatorList" aria-label="Suggested creators"></div>
         </section>
 
         <section class="mint-panel" id="mintPioneer">
           <div class="mint-panel-heading">
             <div>
-              <span class="mint-eyebrow">EARLY COMMUNITY</span>
+              <span class="mint-eyebrow">CREATOR HUB</span>
               <h2>Pioneer rewards</h2>
             </div>
             <span class="mint-reward-mark">✦</span>
