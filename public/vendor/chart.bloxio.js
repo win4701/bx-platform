@@ -1,16 +1,18 @@
 /*!
- * BLOXIO CHART ENGINE V8.0.0
- * Standalone, dependency-free financial chart renderer.
- * File: public/vendor/chart.bloxio.js
+ * BLOXIO CHART ENGINE V8.1.0 — Real Market Edition
+ * Standalone, zero-dependency, real-data-only financial chart.
+ * public/vendor/chart.bloxio.js
  *
- * V8.0.0 changes over V7.2.0:
- * - Dual export: window.BloxioChart AND window.BXChart (same object)
- * - Legacy Bridge: init(), setData(), setPair(), setTimeframe(), resize(),
- *   update(), destroy(), getState() — for market.js V14.1 compatibility
- * - Candle normalization: arrays [t,o,h,l,c,v] + objects + aliases + ISO
- * - Hidden container handling: deferred mount via ResizeObserver
- * - Event bus: emits bloxio:chart-* and listens to bloxio:market-*
- * - No feature removed from V7.2.0
+ * - Dual export: window.BloxioChart === window.BXChart
+ * - Legacy Bridge: init/setData/setPair/setTimeframe/resize/update/destroy/getState
+ * - No DEMO data anywhere — real candles only
+ * - Strict but tolerant candle normalization
+ * - Defers mount when container hidden (ResizeObserver)
+ * - Event bus: bloxio:chart-* out, bloxio:market-* in
+ * - Preserves every V7.2.0 feature (createMulti, createTerminal,
+ *   createDepthHeatmap, createCasinoAnalytics, createMarketAggregator,
+ *   createPaperTrader, createRiskManager, createAlertEngine, backtest,
+ *   registerPlugin, indicators, calculate, replay, orderbook, drawings)
  */
 (function (root, factory) {
   'use strict';
@@ -18,16 +20,16 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else {
     root.BloxioChart = api;
-    root.BXChart = api;   // ← CRITICAL: market.js V14.1 expects this
+    root.BXChart = api;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : window, function (root) {
   'use strict';
 
-  const VERSION = '8.0.0';
+  const VERSION = '8.1.0';
 
   const DEFAULTS = {
-    symbol: 'BTC/USDT',
-    interval: '1H',
+    symbol: 'BX/USDT',
+    interval: '1m',
     range: 'ALL',
     ranges: ['1D', '1W', '1M', '3M', '6M', '1Y', 'ALL'],
     onTimeRangeChange: null,
@@ -79,11 +81,11 @@
     onCrosshairMove: null,
     onVisibleRangeChange: null,
     onClick: null,
-    // V8 additions
     onDataChange: null,
     onCandleUpdate: null,
     onPriceChange: null,
-    onChartReady: null
+    onChartReady: null,
+    onReady: null
   };
 
   const TF_MAP = {
@@ -94,55 +96,49 @@
 
   const CSS_ID = 'bloxio-chart-engine-css';
   const CSS = `
-  .bx-chart{--bx-bg:#0b1210;--bx-panel:#10201A;--bx-text:#91A49A;--bx-muted:#65738A;--bx-border:rgba(150,170,205,.16);display:flex;flex-direction:column;position:relative;width:100%;min-width:0;overflow:hidden;color:var(--bx-text);background:var(--bx-bg);border:1px solid var(--bx-border);border-radius:14px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;isolation:isolate}
-  .bx-chart *{box-sizing:border-box}
-  .bx-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-bottom:1px solid var(--bx-border);background:linear-gradient(180deg,rgba(255,255,255,.025),transparent)}
-  .bx-brand{display:flex;align-items:center;gap:10px;min-width:0}
-  .bx-logo{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:linear-gradient(135deg,#08747B,#B8F56A);color:#06130F;font-weight:950;font-size:17px;box-shadow:0 0 22px rgba(0,230,160,.16)}
-  .bx-symbol{color:#F3F7FF;font-size:14px;font-weight:800;white-space:nowrap}
-  .bx-interval{margin-top:3px;color:var(--bx-muted);font-size:11px}
-  .bx-quote{text-align:right;min-width:0}
-  .bx-price{color:#F4F7FC;font-size:19px;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums}
-  .bx-change{margin-top:3px;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums}
-  .bx-change.up{color:var(--bx-up,#00E6A0)}.bx-change.down{color:var(--bx-down,#FF5576)}
-  .bx-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--bx-border);background:rgba(255,255,255,.012)}
-  .bx-tool-group{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-  .bx-tool{appearance:none;border:1px solid transparent;border-radius:7px;padding:6px 9px;background:transparent;color:var(--bx-muted);font:600 11px inherit;cursor:pointer}
-  .bx-tool:hover{color:#F3F7FF;background:rgba(255,255,255,.05)}
-  .bx-tool[aria-pressed=true]{color:#00E6A0;border-color:rgba(0,230,160,.22);background:rgba(0,230,160,.08)}
-  .bx-range-group{padding:2px;border:1px solid var(--bx-border);border-radius:9px;background:rgba(255,255,255,.018)}
-  .bx-range-tool{min-width:34px;padding:6px 8px;font-variant-numeric:tabular-nums}
-  .bx-range-tool[aria-pressed=true]{color:#071710;background:linear-gradient(135deg,#00E6A0,#7CFFD5);border-color:transparent;box-shadow:0 2px 12px rgba(0,230,160,.16)}
-  .bx-tools{flex-wrap:wrap}
-  @media(max-width:760px){.bx-range-group{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap}.bx-range-tool{flex:0 0 auto}.bx-tools{align-items:flex-start}}
-  .bx-legend{display:flex;gap:10px;color:var(--bx-muted);font-size:10px}
-  .bx-key{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}
-  .bx-stage{position:relative;width:100%;min-height:180px;background:var(--bx-bg);touch-action:pan-y}
-  .bx-canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
-  .bx-watermark{position:absolute;left:18px;bottom:25px;pointer-events:none;color:rgba(180,198,224,.065);font-size:29px;line-height:1;font-weight:950;letter-spacing:.16em;user-select:none}
-  .bx-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:30px;padding:7px 12px;border-top:1px solid var(--bx-border);background:rgba(255,255,255,.012);color:var(--bx-muted);font-size:10px}
-  .bx-live{display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#00E6A0;box-shadow:0 0 8px rgba(0,230,160,.65)}
-  .bx-chart button:focus-visible{outline:2px solid #8B7CFF;outline-offset:2px}
-  .bx-fullscreen-tool{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:42px;min-height:40px;padding:7px 10px;color:#F3F7FF;border-color:rgba(0,230,160,.24);background:rgba(0,230,160,.07);font-size:12px}
-  .bx-fullscreen-tool[aria-pressed=true]{color:#04130E;background:#00E6A0;border-color:#00E6A0}
-  .bx-chart.bx-fullscreen-fallback{position:fixed!important;inset:0!important;z-index:2147483000!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;overflow:auto!important;overscroll-behavior:contain!important}
-  .bx-chart.bx-fullscreen-fallback .bx-stage{height:calc(100dvh - 116px)!important;min-height:180px!important;flex:1 1 auto}
-  .bx-chart.bx-fullscreen-fallback .bx-canvas{touch-action:none}
-  html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden!important;overscroll-behavior:none!important}
-  @media(max-width:600px){.bx-fullscreen-tool{min-width:44px;min-height:44px;padding:8px 10px}.bx-chart.bx-fullscreen-fallback .bx-head{padding-top:max(10px,env(safe-area-inset-top))}.bx-chart.bx-fullscreen-fallback .bx-foot{padding-bottom:max(7px,env(safe-area-inset-bottom))}}
-  @media(max-width:600px){.bx-head{padding:10px 11px}.bx-tools{padding:7px 8px}.bx-price{font-size:16px}.bx-legend{display:none}.bx-tool{padding:6px 7px}}
-  @media(prefers-reduced-motion:reduce){.bx-chart *{transition:none!important;animation:none!important}}
-  .bx-stage{position:relative;isolation:isolate;background:#0b1210}
-  .bx-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-  .bx-stage .bx-bg-canvas{z-index:0;pointer-events:none}
-  .bx-stage .bx-canvas{z-index:1;background:transparent}
-  .bx-stage .bx-watermark{z-index:2;opacity:.03;pointer-events:none}
-  .bx-empty-state{position:absolute;z-index:4;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#91A49A;background:rgba(11,18,16,.42);pointer-events:none;font:600 12px system-ui,sans-serif}
-  .bx-empty-spinner{width:25px;height:25px;border:2px solid rgba(184,245,106,.16);border-top-color:#B8F56A;border-radius:50%;animation:bx-chart-spin .8s linear infinite}
-  @keyframes bx-chart-spin{to{transform:rotate(360deg)}}
-  @media(prefers-reduced-motion:reduce){.bx-empty-spinner{animation:none}}
-  .chart-fallback{display:flex;align-items:center;justify-content:center;width:100%;min-height:180px;color:#91A49A;font-size:13px;text-align:center;padding:20px}
-  `;
+.bx-chart{--bx-bg:#0b1210;--bx-panel:#10201A;--bx-text:#91A49A;--bx-muted:#65738A;--bx-border:rgba(150,170,205,.16);display:flex;flex-direction:column;position:relative;width:100%;min-width:0;overflow:hidden;color:var(--bx-text);background:var(--bx-bg);border:1px solid var(--bx-border);border-radius:14px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;isolation:isolate}
+.bx-chart *{box-sizing:border-box}
+.bx-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-bottom:1px solid var(--bx-border);background:linear-gradient(180deg,rgba(255,255,255,.025),transparent)}
+.bx-brand{display:flex;align-items:center;gap:10px;min-width:0}
+.bx-logo{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:linear-gradient(135deg,#08747B,#B8F56A);color:#06130F;font-weight:950;font-size:17px;box-shadow:0 0 22px rgba(0,230,160,.16)}
+.bx-symbol{color:#F3F7FF;font-size:14px;font-weight:800;white-space:nowrap}
+.bx-interval{margin-top:3px;color:var(--bx-muted);font-size:11px}
+.bx-quote{text-align:right;min-width:0}
+.bx-price{color:#F4F7FC;font-size:19px;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums}
+.bx-change{margin-top:3px;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums}
+.bx-change.up{color:var(--bx-up,#00E6A0)}.bx-change.down{color:var(--bx-down,#FF5576)}
+.bx-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--bx-border);background:rgba(255,255,255,.012);flex-wrap:wrap}
+.bx-tool-group{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.bx-tool{appearance:none;border:1px solid transparent;border-radius:7px;padding:6px 9px;background:transparent;color:var(--bx-muted);font:600 11px inherit;cursor:pointer}
+.bx-tool:hover{color:#F3F7FF;background:rgba(255,255,255,.05)}
+.bx-tool[aria-pressed=true]{color:#00E6A0;border-color:rgba(0,230,160,.22);background:rgba(0,230,160,.08)}
+.bx-range-group{padding:2px;border:1px solid var(--bx-border);border-radius:9px;background:rgba(255,255,255,.018)}
+.bx-range-tool{min-width:34px;padding:6px 8px;font-variant-numeric:tabular-nums}
+.bx-range-tool[aria-pressed=true]{color:#071710;background:linear-gradient(135deg,#00E6A0,#7CFFD5);border-color:transparent;box-shadow:0 2px 12px rgba(0,230,160,.16)}
+@media(max-width:760px){.bx-range-group{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap}.bx-range-tool{flex:0 0 auto}.bx-tools{align-items:flex-start}}
+.bx-stage{position:relative;width:100%;min-height:180px;background:var(--bx-bg);touch-action:pan-y;isolation:isolate}
+.bx-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bx-stage .bx-bg-canvas{z-index:0;pointer-events:none}
+.bx-stage .bx-canvas{z-index:1;background:transparent;outline:none;touch-action:none}
+.bx-stage .bx-watermark{z-index:2;opacity:.03;pointer-events:none;position:absolute;left:18px;bottom:25px;font-size:29px;line-height:1;font-weight:950;letter-spacing:.16em;user-select:none}
+.bx-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:30px;padding:7px 12px;border-top:1px solid var(--bx-border);background:rgba(255,255,255,.012);color:var(--bx-muted);font-size:10px}
+.bx-live{display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#00E6A0;box-shadow:0 0 8px rgba(0,230,160,.65)}
+.bx-chart button:focus-visible{outline:2px solid #8B7CFF;outline-offset:2px}
+.bx-fullscreen-tool{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:42px;min-height:40px;padding:7px 10px;color:#F3F7FF;border-color:rgba(0,230,160,.24);background:rgba(0,230,160,.07);font-size:12px}
+.bx-fullscreen-tool[aria-pressed=true]{color:#04130E;background:#00E6A0;border-color:#00E6A0}
+.bx-chart.bx-fullscreen-fallback{position:fixed!important;inset:0!important;z-index:2147483000!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;overflow:auto!important;overscroll-behavior:contain!important}
+.bx-chart.bx-fullscreen-fallback .bx-stage{height:calc(100dvh - 116px)!important;min-height:180px!important;flex:1 1 auto}
+html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden!important;overscroll-behavior:none!important}
+.bx-empty-state{position:absolute;z-index:4;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#91A49A;background:rgba(11,18,16,.42);pointer-events:none;font:600 12px system-ui,sans-serif}
+.bx-empty-spinner{width:25px;height:25px;border:2px solid rgba(184,245,106,.16);border-top-color:#B8F56A;border-radius:50%;animation:bx-chart-spin .8s linear infinite}
+@keyframes bx-chart-spin{to{transform:rotate(360deg)}}
+.bx-chart.bx-no-data .bx-empty-state{pointer-events:auto;background:rgba(11,18,16,.78)}
+.bx-empty-state .bx-empty-text{text-align:center;line-height:1.5}
+.bx-empty-state .bx-empty-retry{margin-top:6px;padding:7px 14px;border:1px solid rgba(0,230,160,.28);border-radius:8px;background:rgba(0,230,160,.08);color:#00E6A0;font:700 11px inherit;cursor:pointer}
+.chart-fallback{display:flex;align-items:center;justify-content:center;width:100%;min-height:180px;color:#91A49A;font-size:13px;text-align:center;padding:20px}
+@media(max-width:600px){.bx-head{padding:10px 11px}.bx-tools{padding:7px 8px}.bx-price{font-size:16px}.bx-tool{padding:6px 7px}}
+@media(prefers-reduced-motion:reduce){.bx-chart *{transition:none!important;animation:none!important}}
+`;
 
   function installCss(doc) {
     if (!doc || doc.getElementById(CSS_ID)) return;
@@ -160,6 +156,8 @@
   function timeNumber(t) {
     if (typeof t === 'number') return t;
     if (typeof t === 'string') {
+      const n = Number(t);
+      if (Number.isFinite(n)) return n;
       const parsed = Date.parse(t);
       if (!Number.isFinite(parsed)) throw new TypeError('Invalid candle time: ' + t);
       return Math.floor(parsed / 1000);
@@ -167,30 +165,30 @@
     if (t && Number.isFinite(t.year) && Number.isFinite(t.month) && Number.isFinite(t.day)) {
       return Math.floor(Date.UTC(t.year, t.month - 1, t.day) / 1000);
     }
-    throw new TypeError('Candle time must be Unix seconds, an ISO date string, or {year, month, day}.');
+    throw new TypeError('Candle time must be Unix seconds, ISO string, or {y,m,d}.');
   }
 
-  // ← V8.0.0: tolerant normalizer — accepts arrays, aliases, ISO strings
   function normalize(c) {
     if (!c) throw new TypeError('Candle is required.');
     let time, open, high, low, close, volume;
 
     if (Array.isArray(c)) {
-      [time, open, high, low, close, volume = 0] = c;
+      time = c[0]; open = c[1]; high = c[2]; low = c[3]; close = c[4];
+      volume = c[5] != null ? c[5] : 0;
     } else if (typeof c === 'object') {
-      time   = c.time ?? c.t ?? c.timestamp;
-      open   = c.open ?? c.o;
-      high   = c.high ?? c.h;
-      low    = c.low  ?? c.l;
-      close  = c.close ?? c.c;
-      volume = c.volume ?? c.v ?? 0;
+      time   = c.time ?? c.t ?? c.timestamp ?? c[0];
+      open   = c.open ?? c.o ?? c[1];
+      high   = c.high ?? c.h ?? c[2];
+      low    = c.low  ?? c.l ?? c[3];
+      close  = c.close ?? c.c ?? c[4];
+      volume = c.volume ?? c.v ?? c[5] ?? 0;
     } else {
       throw new TypeError('Candle must be array or object.');
     }
 
     if (time == null) throw new TypeError('Every candle requires a time field.');
     let t = timeNumber(time);
-    if (t > 1e12) t = Math.floor(t / 1000);  // ms → s
+    if (t > 1e12) t = Math.floor(t / 1000);
 
     open = Number(open); high = Number(high);
     low = Number(low); close = Number(close);
@@ -199,14 +197,8 @@
     if (![open, high, low, close].every(Number.isFinite)) {
       throw new TypeError('OHLC values must be finite numbers.');
     }
-    if (high < Math.max(open, close, low)) {
-      high = Math.max(open, close, low);
-      if (root.console && root.console.warn) root.console.warn('[BXChart] auto-fixed high');
-    }
-    if (low > Math.min(open, close, high)) {
-      low = Math.min(open, close, high);
-      if (root.console && root.console.warn) root.console.warn('[BXChart] auto-fixed low');
-    }
+    if (high < Math.max(open, close, low)) high = Math.max(open, close, low);
+    if (low > Math.min(open, close, high)) low = Math.min(open, close, high);
     if (!Number.isFinite(volume) || volume < 0) volume = 0;
 
     return { time: t, open, high, low, close, volume };
@@ -222,13 +214,17 @@
     }).format(value);
   }
 
-  function dispatchDocumentEvent(name, detail) {
+  function dispatchDoc(name, detail) {
     try {
       if (root.document && typeof root.document.dispatchEvent === 'function') {
         root.document.dispatchEvent(new CustomEvent(name, { detail }));
       }
-    } catch (_) { /* noop */ }
+    } catch (_) {}
   }
+
+  /* =========================================================
+     Engine Class
+  ========================================================= */
 
   class Engine {
     constructor(target, config) {
@@ -247,28 +243,29 @@
       this.drag = null;
       this.destroyed = false;
       this._mounted = false;
-      this._pendingMount = false;
       this.frame = 0;
       this.dpr = 1;
       this.plot = null;
+
       this._indicatorDefinitions = [];
       this._indicatorCache = [];
       this._indicatorSequence = 0;
       this._drawings = [];
       this._drawingTool = null;
       this._drawingStart = null;
-      this._panelCache = {};
+
       this._fullscreenFallback = false;
       this._fullscreenPrevious = null;
       this._fullscreenButton = null;
+
       this.socket = null;
       this._socketConfig = null;
       this._manualSocketClose = false;
+
       this._containerObserver = null;
       this._checkInterval = null;
-      this._lastPrice = null;
+      this._noData = true;
 
-      // ← V8.0.0: defer mount if container is hidden
       if (this.target.clientWidth < 10 || this.target.clientHeight < 10) {
         this._waitForVisible();
       } else {
@@ -276,20 +273,15 @@
       }
     }
 
-    // ← V8.0.0: hidden container handling
     _waitForVisible() {
       if (this._mounted || this.destroyed) return;
-      this._pendingMount = true;
-
       const tryMount = () => {
         if (this.destroyed || this._mounted) return;
         if (this.target.clientWidth > 10 && this.target.clientHeight > 10) {
-          this._pendingMount = false;
           this._cleanupContainerObserver();
           this._mount();
         }
       };
-
       if (typeof root.ResizeObserver === 'function') {
         this._containerObserver = new root.ResizeObserver(tryMount);
         this._containerObserver.observe(this.target);
@@ -330,7 +322,7 @@
             <div class="bx-symbol">${esc(this.options.symbol)}</div>
             <div class="bx-interval">${esc(this.options.interval)} · BLOXIO MARKET</div>
           </div></div>
-          <div class="bx-quote"><div class="bx-price" data-bx-price>—</div><div class="bx-change" data-bx-change>Waiting for data</div></div>
+          <div class="bx-quote"><div class="bx-price" data-bx-price>—</div><div class="bx-change" data-bx-change>Awaiting market data</div></div>
         </div>` : ''}
         ${this.options.showToolbar ? `<div class="bx-tools">
           <div class="bx-tool-group" role="group" aria-label="Chart type">
@@ -357,7 +349,10 @@
           <canvas class="bx-bg-canvas" aria-hidden="true"></canvas>
           <canvas class="bx-canvas" tabindex="0" role="img" aria-label="${esc(this.options.symbol)} price chart"></canvas>
           ${this.options.showWatermark ? `<div class="bx-watermark">${esc(this.options.watermark)}</div>` : ''}
-          <div class="bx-empty-state" data-bx-empty><span class="bx-empty-spinner" aria-hidden="true"></span><span>Waiting for market data...</span></div>
+          <div class="bx-empty-state" data-bx-empty>
+            <span class="bx-empty-spinner" aria-hidden="true"></span>
+            <span class="bx-empty-text" data-bx-empty-text>Waiting for market data…</span>
+          </div>
         </div>
         <div class="bx-foot"><span><i class="bx-live"></i><span data-bx-status>Engine ready</span></span><span>BLOXIO CHART ENGINE ${VERSION}</span></div>
       `;
@@ -367,36 +362,54 @@
       this.backgroundCanvas = this.target.querySelector('.bx-bg-canvas');
       this.backgroundCtx = this.backgroundCanvas ? this.backgroundCanvas.getContext('2d', { alpha: false }) : null;
       this.emptyNode = this.target.querySelector('[data-bx-empty]');
+      this.emptyTextNode = this.target.querySelector('[data-bx-empty-text]');
       this.ctx = this.canvas.getContext('2d', { alpha: false });
-      if (!this.ctx) throw new Error('BloxioChart: Canvas 2D is not available in this browser.');
+      if (!this.ctx) throw new Error('BloxioChart: Canvas 2D is not available.');
       this.priceNode = this.target.querySelector('[data-bx-price]');
       this.changeNode = this.target.querySelector('[data-bx-change]');
       this.statusNode = this.target.querySelector('[data-bx-status]');
+
       this._buttons();
-      this.target.querySelectorAll('[data-panel]').forEach(button => {
-        button.setAttribute('aria-pressed', String(
-          button.dataset.panel === 'rsi' ? !!this.options.showRSI : !!this.options.showMACD
-        ));
-      });
       this._events();
-      if (Array.isArray(this.options.data)) this.setData(this.options.data);
+      if (Array.isArray(this.options.data) && this.options.data.length) {
+        this.setData(this.options.data);
+      } else {
+        this._showNoData('Waiting for market data…');
+      }
       this.resize();
       if (this.timeRange !== 'ALL') this.setTimeRange(this.timeRange);
 
-      // ← V8.0.0: emit ready + call onReady
       if (typeof this.options.onReady === 'function') {
         const raf = root.requestAnimationFrame || (fn => root.setTimeout(fn, 16));
-        raf(() => {
-          if (!this.destroyed) this.options.onReady();
-        });
+        raf(() => { if (!this.destroyed) this.options.onReady(); });
       }
       if (typeof this.options.onChartReady === 'function') {
         try { this.options.onChartReady(this); } catch (_) {}
       }
-      dispatchDocumentEvent('bloxio:chart-ready', {
+      dispatchDoc('bloxio:chart-ready', {
         symbol: this.options.symbol,
         interval: this.options.interval
       });
+    }
+
+    _showNoData(message) {
+      this._noData = true;
+      if (!this.emptyNode) return;
+      this.emptyNode.hidden = false;
+      this.target.classList.add('bx-no-data');
+      if (this.emptyTextNode) {
+        this.emptyTextNode.innerHTML = `${esc(message)}<br><button class="bx-empty-retry" type="button" data-bx-retry>Retry</button>`;
+        const btn = this.emptyTextNode.querySelector('[data-bx-retry]');
+        if (btn) btn.addEventListener('click', () => {
+          dispatchDoc('bloxio:chart-retry', { symbol: this.options.symbol });
+        });
+      }
+    }
+
+    _hideNoData() {
+      this._noData = false;
+      if (this.emptyNode) this.emptyNode.hidden = true;
+      this.target.classList.remove('bx-no-data');
     }
 
     _buttons() {
@@ -440,7 +453,6 @@
         this.pointer = null;
         this.hoverIndex = -1;
         this._scheduleDraw();
-        // ← V8.0.0: notify crosshair leave
         if (typeof this.options.onCrosshairMove === 'function') {
           try { this.options.onCrosshairMove(null, -1); } catch (_) {}
         }
@@ -451,6 +463,7 @@
       this.canvas.addEventListener('pointercancel', this._onPointerUp);
       this.canvas.addEventListener('pointerleave', this._onLeave);
       this.canvas.addEventListener('wheel', this._onWheel, { passive: false });
+
       this._onKeyDown = e => {
         if (e.key === '+' || e.key === '=') { e.preventDefault(); this.zoom(0.8); }
         if (e.key === '-') { e.preventDefault(); this.zoom(1.25); }
@@ -506,18 +519,10 @@
           await this.target.requestFullscreen({ navigationUI: 'hide' });
           this._updateFullscreenButton();
           this.resize();
-          if (this.options.lockLandscape && root.screen && root.screen.orientation &&
-              typeof root.screen.orientation.lock === 'function') {
-            try { await root.screen.orientation.lock('landscape'); } catch (_) {}
-          }
           return this;
         } catch (_) {}
       }
       this._applyFullscreenFallback();
-      if (this.options.lockLandscape && root.screen && root.screen.orientation &&
-          typeof root.screen.orientation.lock === 'function') {
-        try { await root.screen.orientation.lock('landscape'); } catch (_) {}
-      }
       return this;
     }
 
@@ -602,13 +607,9 @@
         const candle = this.data[this.hoverIndex];
         this.options.onCrosshairMove(candle ? Object.assign({}, candle) : null, this.hoverIndex);
       }
-      // ← V8.0.0: dispatch crosshair event
       const candle = this.data[this.hoverIndex];
       if (candle) {
-        dispatchDocumentEvent('bloxio:chart-crosshair', {
-          candle: Object.assign({}, candle),
-          index: this.hoverIndex
-        });
+        dispatchDoc('bloxio:chart-crosshair', { candle: Object.assign({}, candle), index: this.hoverIndex });
       }
     }
 
@@ -647,18 +648,16 @@
     }
 
     resize() {
-      if (this.destroyed) return this;
-      if (!this._mounted) return this;
+      if (this.destroyed || !this._mounted) return this;
       const width = Math.max(1, this.stage.clientWidth);
       const height = Math.max(this.options.minHeight, this.stage.clientHeight || this.options.height);
       this.dpr = Math.max(1, Math.min(4, Number(root.devicePixelRatio) || 1));
       [this.canvas, this.backgroundCanvas].forEach(canvas => {
         if (!canvas) return;
-        const pixelWidth = Math.round(width * this.dpr);
-        const pixelHeight = Math.round(height * this.dpr);
-        if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-          canvas.width = pixelWidth;
-          canvas.height = pixelHeight;
+        const pw = Math.round(width * this.dpr);
+        const ph = Math.round(height * this.dpr);
+        if (canvas.width !== pw || canvas.height !== ph) {
+          canvas.width = pw; canvas.height = ph;
         }
         canvas.style.width = width + 'px';
         canvas.style.height = height + 'px';
@@ -692,7 +691,6 @@
       let span = max - min;
       if (!Number.isFinite(span) || span <= 0) span = Math.max(Math.abs(max) * .002, this.options.minMove || .01);
       min -= span * .09; max += span * .09;
-      const y = value => top + (max - value) / (max - min) * priceHeight;
       this.plot = { left, right: width-right, top, bottom: priceBottom, start: visible.start,
         end: visible.end, candleStep: plotWidth / Math.max(1,this.visibleBars), priceHeight,
         volumeTop: priceBottom+10, width: plotWidth, priceMinMax:{min,max} };
@@ -779,23 +777,17 @@
       if (typeof this.options.onTimeRangeChange === 'function') {
         try {
           this.options.onTimeRangeChange({
-            range: key,
-            from: cutoff,
-            to: last ? last.time : null,
-            availableFrom: first ? first.time : null,
-            availableTo: last ? last.time : null,
+            range: key, from: cutoff, to: last ? last.time : null,
+            availableFrom: first ? first.time : null, availableTo: last ? last.time : null,
             hasFullCoverage
           });
-        } catch (error) {
-          if (root.console && root.console.error) root.console.error('[BLOXIO] onTimeRangeChange failed', error);
-        }
+        } catch (error) { root.console && root.console.error('[BLOXIO] onTimeRangeChange failed', error); }
       }
       this._scheduleDraw();
       if (typeof this.options.onVisibleRangeChange === 'function') {
         this.options.onVisibleRangeChange(this.getVisibleRange());
       }
-      // ← V8.0.0: dispatch range event
-      dispatchDocumentEvent('bloxio:chart-range-change', {
+      dispatchDoc('bloxio:chart-range-change', {
         range: key, from: cutoff, to: last ? last.time : null, hasFullCoverage
       });
       return this;
@@ -824,16 +816,15 @@
         priceMinMax: null };
 
       if (!rows.length) {
-        if (this.emptyNode) this.emptyNode.hidden = false;
+        this._showNoData('No market data available');
         this._drawEmpty(ctx, w, h);
         return;
       }
-      if (this.emptyNode) this.emptyNode.hidden = true;
+      this._hideNoData();
 
       let min = Infinity, max = -Infinity, maxVolume = 0;
       rows.forEach(c => {
-        min = Math.min(min, c.low);
-        max = Math.max(max, c.high);
+        min = Math.min(min, c.low); max = Math.max(max, c.high);
         maxVolume = Math.max(maxVolume, c.volume);
       });
       let range = max - min;
@@ -852,12 +843,8 @@
       this._drawPendingDrawing(ctx, x, y, visible.start, visible.end);
 
       let panelY = priceBottom + volumeHeight;
-      if (this.options.showRSI) {
-        panelY = this._drawRSIPanel(ctx, rows, visible.start, x, panelY, plotWidth, h);
-      }
-      if (this.options.showMACD) {
-        panelY = this._drawMACDPanel(ctx, rows, visible.start, x, panelY, plotWidth, h);
-      }
+      if (this.options.showRSI) panelY = this._drawRSIPanel(ctx, rows, visible.start, x, panelY, plotWidth, h);
+      if (this.options.showMACD) panelY = this._drawMACDPanel(ctx, rows, visible.start, x, panelY, plotWidth, h);
       if (this.options.showVolume) this._volume(ctx, rows, visible.start, x, candleStep, maxVolume, priceBottom + volumeHeight);
       this._timeAxis(ctx, rows, visible.start, x, w, h, bottom);
       if (this.options.showLastPrice) this._lastPrice(ctx, rows[rows.length - 1].close, y, w, left, right);
@@ -916,9 +903,7 @@
         const ax = x(d.a.index), bx = x(d.b.index);
         const ay = y(d.a.price), by = y(d.b.price);
         if (d.type === 'trend') {
-          ctx.strokeStyle = '#F5C451';
-          ctx.lineWidth = 1.7;
-          ctx.setLineDash([]);
+          ctx.strokeStyle = '#F5C451'; ctx.lineWidth = 1.7; ctx.setLineDash([]);
           ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
           this._drawAnchor(ctx, ax, ay); this._drawAnchor(ctx, bx, by);
         } else if (d.type === 'fib') {
@@ -931,12 +916,10 @@
           levels.forEach(([ratio, label]) => {
             const py = y(d.b.price - diff * ratio);
             ctx.strokeStyle = ratio === 0.5 ? 'rgba(0,230,160,.8)' : 'rgba(139,124,255,.58)';
-            ctx.lineWidth = 1;
-            ctx.setLineDash([4, 4]);
+            ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
             ctx.beginPath(); ctx.moveTo(Math.min(ax,bx), py); ctx.lineTo(Math.max(ax,bx), py); ctx.stroke();
             ctx.setLineDash([]);
-            ctx.fillStyle = '#C9D2E2';
-            ctx.textAlign = 'left';
+            ctx.fillStyle = '#C9D2E2'; ctx.textAlign = 'left';
             ctx.fillText(label, Math.min(ax,bx) + 4, py - 3);
           });
         }
@@ -953,29 +936,20 @@
       ctx.save();
       ctx.strokeStyle = this._drawingTool === 'fib' ? this.options.accent : '#F5C451';
       ctx.setLineDash([5, 4]);
-      ctx.beginPath();
-      ctx.moveTo(x(a.index), y(a.price));
-      ctx.lineTo(x(b.index), y(b.price));
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x(a.index), y(a.price)); ctx.lineTo(x(b.index), y(b.price)); ctx.stroke();
       ctx.restore();
     }
 
     _drawAnchor(ctx, x, y) {
-      ctx.beginPath();
-      ctx.fillStyle = '#F5C451';
-      ctx.arc(x, y, 3, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.fillStyle = '#F5C451'; ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
     }
 
     _panelFrame(ctx, title, yTop, width, height) {
       ctx.save();
-      ctx.fillStyle = 'rgba(255,255,255,.018)';
-      ctx.fillRect(this.plot.left, yTop, width, height);
+      ctx.fillStyle = 'rgba(255,255,255,.018)'; ctx.fillRect(this.plot.left, yTop, width, height);
       ctx.strokeStyle = this.options.grid;
       ctx.beginPath(); ctx.moveTo(this.plot.left, yTop); ctx.lineTo(this.plot.right, yTop); ctx.stroke();
-      ctx.fillStyle = this.options.muted;
-      ctx.font = '10px ' + this.options.font;
-      ctx.textAlign = 'left';
+      ctx.fillStyle = this.options.muted; ctx.font = '10px ' + this.options.font; ctx.textAlign = 'left';
       ctx.fillText(title, this.plot.left + 4, yTop + 12);
       ctx.restore();
     }
@@ -983,7 +957,7 @@
     _drawRSIPanel(ctx, rows, start, x, yTop, width) {
       const height = Math.max(64, Number(this.options.oscillatorHeight) || 92);
       const top = yTop + 4, bottom = yTop + height - 8;
-      const values = BloxioChart.indicators.rsi(this.data, { period: 14 }).values.slice(start, start + rows.length);
+      const values = indicators.rsi(this.data, { period: 14 }).values.slice(start, start + rows.length);
       this._panelFrame(ctx, 'RSI 14', yTop, width, height);
       const yy = v => bottom - (v / 100) * (bottom - top);
       ctx.save();
@@ -993,8 +967,7 @@
         ctx.beginPath(); ctx.moveTo(this.plot.left, yy(level)); ctx.lineTo(this.plot.right, yy(level)); ctx.stroke();
       });
       ctx.setLineDash([]);
-      ctx.beginPath();
-      let begun = false;
+      ctx.beginPath(); let begun = false;
       values.forEach((v, i) => {
         if (v == null) { begun = false; return; }
         if (!begun) { ctx.moveTo(x(start + i), yy(v)); begun = true; }
@@ -1011,7 +984,7 @@
     _drawMACDPanel(ctx, rows, start, x, yTop, width) {
       const height = Math.max(64, Number(this.options.oscillatorHeight) || 92);
       const top = yTop + 15, bottom = yTop + height - 8;
-      const full = BloxioChart.indicators.macd(this.data, { fast: 12, slow: 26, signal: 9 });
+      const full = indicators.macd(this.data, { fast: 12, slow: 26, signal: 9 });
       const result = {
         values: full.values.slice(start, start + rows.length),
         signal: full.signal.slice(start, start + rows.length),
@@ -1033,14 +1006,14 @@
         const yy = zeroY - v * scale;
         ctx.fillRect(x(start + i) - barW / 2, Math.min(yy, zeroY), barW, Math.max(1, Math.abs(yy - zeroY)));
       });
-      const drawLine = (values, color, lineWidth) => {
+      const drawLine = (values, color, lw) => {
         ctx.beginPath(); let begun = false;
         values.forEach((v, i) => {
           if (v == null) { begun = false; return; }
           const xx = x(start + i), yy = zeroY - v * scale;
           if (!begun) { ctx.moveTo(xx, yy); begun = true; } else ctx.lineTo(xx, yy);
         });
-        ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.stroke();
+        ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.stroke();
       };
       drawLine(result.values, '#8B7CFF', 1.5);
       drawLine(result.signal, '#F5C451', 1.3);
@@ -1049,31 +1022,7 @@
     }
 
     _drawEmpty(ctx, w, h) {
-      ctx.save();
-      ctx.fillStyle = this.options.muted;
-      ctx.font = '12px ' + this.options.font;
-      ctx.textAlign = 'center';
-      ctx.fillText('Waiting for market data', w / 2, h / 2);
-      ctx.restore();
-    }
-
-    _grid(ctx, w, left, right, top, bottom, min, max, y) {
-      ctx.save();
-      ctx.font = '10px ' + this.options.font;
-      ctx.lineWidth = 1;
-      const count = 5;
-      for (let i = 0; i <= count; i++) {
-        const yy = top + (bottom - top) * i / count;
-        const value = max - (max - min) * i / count;
-        if (this.options.showGrid) {
-          ctx.strokeStyle = this.options.grid;
-          ctx.beginPath(); ctx.moveTo(left, Math.round(yy) + .5); ctx.lineTo(w - right, Math.round(yy) + .5); ctx.stroke();
-        }
-        ctx.fillStyle = this.options.muted;
-        ctx.textAlign = 'left';
-        ctx.fillText(numberFormat(value, this.options), w - right + 9, yy + 3);
-      }
-      ctx.restore();
+      ctx.save(); ctx.fillStyle = 'rgba(11,18,16,.55)'; ctx.fillRect(0, 0, w, h); ctx.restore();
     }
 
     _candles(ctx, rows, start, x, y, step) {
@@ -1084,17 +1033,13 @@
         const bullish = c.close >= c.open;
         const color = bullish ? this.options.up : this.options.down;
         const openY = y(c.open), closeY = y(c.close);
-        ctx.strokeStyle = color;
-        ctx.fillStyle = color;
+        ctx.strokeStyle = color; ctx.fillStyle = color;
         ctx.lineWidth = Math.max(1, Math.min(1.5, step * .12));
         ctx.beginPath(); ctx.moveTo(xx, y(c.high)); ctx.lineTo(xx, y(c.low)); ctx.stroke();
         const bodyTop = Math.min(openY, closeY);
         const bodyHeight = Math.max(1, Math.abs(closeY - openY));
-        if (bodyHeight < 2) {
-          ctx.fillRect(xx - bodyWidth / 2, bodyTop, bodyWidth, 1.5);
-        } else {
-          ctx.fillRect(xx - bodyWidth / 2, bodyTop, bodyWidth, bodyHeight);
-        }
+        if (bodyHeight < 2) ctx.fillRect(xx - bodyWidth / 2, bodyTop, bodyWidth, 1.5);
+        else ctx.fillRect(xx - bodyWidth / 2, bodyTop, bodyWidth, bodyHeight);
       });
       ctx.restore();
     }
@@ -1122,9 +1067,7 @@
         });
       }
       ctx.strokeStyle = area ? this.options.accent : this.options.up;
-      ctx.lineWidth = 2;
-      ctx.lineJoin = 'round';
-      ctx.stroke();
+      ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
       ctx.restore();
     }
 
@@ -1134,32 +1077,22 @@
       ctx.save();
       list.forEach(indicator => {
         if (!indicator.visible || !indicator.values) return;
-        ctx.beginPath();
-        let begun = false;
         const drawPath = values => {
-          ctx.beginPath();
-          let begun = false;
+          ctx.beginPath(); let begun = false;
           values.forEach((value, i) => {
             if (value == null || !Number.isFinite(value)) { begun = false; return; }
             const px = x(start + i), py = y(value);
-            if (!begun) { ctx.moveTo(px, py); begun = true; }
-            else ctx.lineTo(px, py);
+            if (!begun) { ctx.moveTo(px, py); begun = true; } else ctx.lineTo(px, py);
           });
           ctx.stroke();
         };
         ctx.strokeStyle = indicator.color;
         ctx.lineWidth = indicator.width || 1.6;
         ctx.setLineDash(indicator.dash || []);
-        const visibleValues = indicator.values.slice(start, start + this.plot.end - this.plot.start);
-        drawPath(visibleValues);
-        if (indicator.upper) {
-          ctx.strokeStyle = indicator.bandColor || indicator.color;
-          drawPath(indicator.upper.slice(start, start + this.plot.end - this.plot.start));
-        }
-        if (indicator.lower) {
-          ctx.strokeStyle = indicator.bandColor || indicator.color;
-          drawPath(indicator.lower.slice(start, start + this.plot.end - this.plot.start));
-        }
+        const end = start + this.plot.end - this.plot.start;
+        drawPath(indicator.values.slice(start, end));
+        if (indicator.upper) { ctx.strokeStyle = indicator.bandColor || indicator.color; drawPath(indicator.upper.slice(start, end)); }
+        if (indicator.lower) { ctx.strokeStyle = indicator.bandColor || indicator.color; drawPath(indicator.lower.slice(start, end)); }
       });
       ctx.setLineDash([]);
       ctx.restore();
@@ -1167,17 +1100,13 @@
 
     _refreshIndicators() {
       this._indicatorCache = (this._indicatorDefinitions || []).map(def => {
-        const result = BloxioChart.indicators[def.type](this.data, def.params || {});
+        const result = indicators[def.type] ? indicators[def.type](this.data, def.params || {}) : { values: [] };
         return {
-          id: def.id,
-          type: def.type,
-          color: def.color || '#8B7CFF',
-          width: def.width || 1.6,
-          dash: def.dash || [],
-          visible: def.visible !== false,
+          id: def.id, type: def.type,
+          color: def.color || '#8B7CFF', width: def.width || 1.6,
+          dash: def.dash || [], visible: def.visible !== false,
           values: result.values || result,
-          upper: result.upper || null,
-          lower: result.lower || null,
+          upper: result.upper || null, lower: result.lower || null,
           bandColor: def.bandColor || 'rgba(139,124,255,.55)'
         };
       });
@@ -1185,12 +1114,12 @@
 
     addIndicator(type, params, style) {
       this._assert();
-      if (!BloxioChart.indicators[type]) throw new TypeError('Unknown indicator: ' + type);
+      if (!indicators[type]) throw new TypeError('Unknown indicator: ' + type);
       if (type === 'rsi' || type === 'macd') {
-        throw new Error('RSI and MACD are oscillator indicators. Use BloxioChart.calculate() until the dedicated oscillator panels are enabled.');
+        throw new Error('RSI/MACD are oscillator indicators — use panels.');
       }
       this._indicatorDefinitions = this._indicatorDefinitions || [];
-      const id = 'bx-ind-' + (++this._indicatorSequence || (this._indicatorSequence = 1));
+      const id = 'bx-ind-' + (++this._indicatorSequence);
       this._indicatorDefinitions.push(Object.assign({ id, type, params: params || {} }, style || {}));
       this._refreshIndicators();
       this._scheduleDraw();
@@ -1215,41 +1144,30 @@
 
     connectWebSocket(url, options) {
       this._assert();
-      if (typeof root.WebSocket !== 'function') throw new Error('WebSocket is not supported by this browser.');
+      if (typeof root.WebSocket !== 'function') throw new Error('WebSocket not supported.');
       this.disconnectWebSocket();
       const cfg = Object.assign({
-        reconnect: true,
-        reconnectDelay: this.options.reconnectDelay,
+        reconnect: true, reconnectDelay: this.options.reconnectDelay,
         maxReconnectDelay: this.options.maxReconnectDelay,
         mapMessage: message => message,
-        onOpen: null,
-        onClose: null,
-        onError: null
+        onOpen: null, onClose: null, onError: null
       }, options || {});
       this._socketConfig = { url, cfg };
-      this._reconnectAttempt = 0;
-      this._manualSocketClose = false;
+      this._reconnectAttempt = 0; this._manualSocketClose = false;
       this._openSocket();
       return this;
     }
 
     _socketStatus(status, detail) {
       if (this.statusNode) this.statusNode.textContent = status;
-      if (typeof this.options.onSocketStatus === 'function') {
-        this.options.onSocketStatus(status, detail || null);
-      }
+      if (typeof this.options.onSocketStatus === 'function') this.options.onSocketStatus(status, detail || null);
     }
 
     _openSocket() {
       if (!this._socketConfig || this.destroyed) return;
       const { url, cfg } = this._socketConfig;
       let socket;
-      try {
-        socket = new root.WebSocket(url);
-      } catch (error) {
-        this._scheduleReconnect(error);
-        return;
-      }
+      try { socket = new root.WebSocket(url); } catch (error) { this._scheduleReconnect(error); return; }
       this.socket = socket;
       this._socketStatus('Connecting to market…');
       socket.onopen = event => {
@@ -1266,13 +1184,9 @@
             items.forEach(item => {
               if (item && item.time != null && item.open != null) this.update(item);
             });
-            if (typeof this.options.onMarketMessage === 'function') {
-              this.options.onMarketMessage(raw, mapped);
-            }
+            if (typeof this.options.onMarketMessage === 'function') this.options.onMarketMessage(raw, mapped);
           }
-        } catch (error) {
-          this._socketStatus('Market message rejected', error);
-        }
+        } catch (error) { this._socketStatus('Market message rejected', error); }
       };
       socket.onerror = event => {
         this._socketStatus('Market connection error', event);
@@ -1287,8 +1201,7 @@
     _scheduleReconnect(reason) {
       if (!this._socketConfig || this._manualSocketClose || !this._socketConfig.cfg.reconnect) return;
       const cfg = this._socketConfig.cfg;
-      const delay = Math.min(cfg.maxReconnectDelay,
-        cfg.reconnectDelay * Math.pow(2, this._reconnectAttempt || 0));
+      const delay = Math.min(cfg.maxReconnectDelay, cfg.reconnectDelay * Math.pow(2, this._reconnectAttempt || 0));
       this._reconnectAttempt = (this._reconnectAttempt || 0) + 1;
       this._socketStatus('Reconnecting in ' + Math.ceil(delay / 1000) + 's', reason);
       if (this._reconnectTimer) root.clearTimeout(this._reconnectTimer);
@@ -1300,8 +1213,7 @@
       if (this._reconnectTimer) root.clearTimeout(this._reconnectTimer);
       this._reconnectTimer = null;
       if (this.socket) {
-        const old = this.socket;
-        this.socket = null;
+        const old = this.socket; this.socket = null;
         old.onopen = old.onmessage = old.onerror = old.onclose = null;
         if (old.readyState === 0 || old.readyState === 1) old.close();
       }
@@ -1349,18 +1261,15 @@
       const last = this.data[this.data.length - 1];
       const previous = this.data.length > 1 ? this.data[this.data.length - 2] : last;
       const priceColor = last && previous && last.close < previous.close ? this.options.down : this.options.up;
-      ctx.strokeStyle = priceColor;
-      ctx.globalAlpha = .65;
+      ctx.strokeStyle = priceColor; ctx.globalAlpha = .65;
       ctx.beginPath(); ctx.moveTo(left, yy); ctx.lineTo(w - right, yy); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.globalAlpha = 1;
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
       const label = numberFormat(price, this.options);
       ctx.font = '10px ' + this.options.font;
       const boxW = Math.max(60, ctx.measureText(label).width + 14);
       ctx.fillStyle = priceColor;
       ctx.fillRect(w - right + 3, yy - 10, boxW, 20);
-      ctx.fillStyle = '#04130E';
-      ctx.textAlign = 'center';
+      ctx.fillStyle = '#04130E'; ctx.textAlign = 'center';
       ctx.fillText(label, w - right + 3 + boxW / 2, yy + 3.5);
       ctx.restore();
     }
@@ -1387,8 +1296,7 @@
       ctx.fillRect(bx, 5, tw, 22);
       ctx.strokeStyle = this.options.border;
       ctx.strokeRect(bx, 5, tw, 22);
-      ctx.fillStyle = '#0b1210';
-      ctx.textAlign = 'center';
+      ctx.fillStyle = '#0b1210'; ctx.textAlign = 'center';
       ctx.fillText(label, bx + tw / 2, 19);
       ctx.restore();
     }
@@ -1403,15 +1311,12 @@
         this.changeNode.classList.toggle('up', pct >= 0);
         this.changeNode.classList.toggle('down', pct < 0);
       }
-      // ← V8.0.0: notify onPriceChange
       if (typeof this.options.onPriceChange === 'function') {
         const firstOpen = first && first.open ? first.open : candle.close;
         const change = firstOpen ? ((candle.close - firstOpen) / firstOpen) * 100 : 0;
-        try {
-          this.options.onPriceChange({ price: candle.close, change });
-        } catch (_) {}
+        try { this.options.onPriceChange({ price: candle.close, change }); } catch (_) {}
       }
-      dispatchDocumentEvent('bloxio:chart-price-change', {
+      dispatchDoc('bloxio:chart-price-change', {
         price: candle.close,
         change: first && first.open ? ((candle.close - first.open) / first.open) * 100 : 0
       });
@@ -1419,33 +1324,47 @@
 
     setData(input) {
       this._assert();
-      if (!Array.isArray(input)) throw new TypeError('setData expects an array.');
+      if (!Array.isArray(input)) {
+        this._showNoData('Invalid market data format');
+        return this;
+      }
       const byTime = new Map();
       let rejected = 0;
       input.forEach(raw => {
         try {
           const candle = normalize(raw);
-          if (byTime.has(candle.time)) rejected++;
           byTime.set(candle.time, candle);
         } catch (_) { rejected++; }
       });
-      const normalized = Array.from(byTime.values()).sort((a,b) => a.time-b.time);
+      const normalized = Array.from(byTime.values()).sort((a,b) => a.time - b.time);
+
       this.data = normalized;
       this.viewEnd = normalized.length;
-      if (this.options.autoFit) this.visibleBars = Math.min(this.options.maxVisibleBars, Math.max(this.options.minVisibleBars, normalized.length));
+
+      if (normalized.length) {
+        this._hideNoData();
+        if (this.options.autoFit) {
+          this.visibleBars = Math.min(
+            this.options.maxVisibleBars,
+            Math.max(this.options.minVisibleBars, normalized.length)
+          );
+        }
+      } else {
+        this._showNoData('No candles returned by server');
+      }
+
       if (this.statusNode) {
         this.statusNode.textContent = normalized.length
-          ? normalized.length.toLocaleString() + ' candles · ' + this.timeRange + ' range' + (rejected ? ' · ' + rejected + ' invalid/duplicate skipped' : '')
+          ? `${normalized.length.toLocaleString()} candles · ${this.timeRange}${rejected ? ' · ' + rejected + ' rejected' : ''}`
           : 'Waiting for market data';
       }
-      if (this.emptyNode) this.emptyNode.hidden = normalized.length > 0;
       this.target.querySelectorAll('[data-range]').forEach(button => {
         button.setAttribute('aria-pressed', String(button.dataset.range.toUpperCase() === this.timeRange));
       });
       this._refreshIndicators();
       this._drawBackground(this.stage.clientWidth, this.stage.clientHeight);
       this._scheduleDraw();
-      // ← V8.0.0: notify onDataChange
+
       if (typeof this.options.onDataChange === 'function') {
         try { this.options.onDataChange(normalized); } catch (_) {}
       }
@@ -1456,13 +1375,10 @@
       this._assert();
       let candle;
       try { candle = normalize(input); }
-      catch (error) {
-        if (root.console && root.console.warn) root.console.warn('[BLOXIO] Ignored invalid live candle.', error);
-        return this;
-      }
+      catch (error) { root.console && root.console.warn('[BLOXIO] invalid live candle', error); return this; }
       const last = this.data[this.data.length - 1];
       if (last && candle.time < last.time) {
-        if (root.console && root.console.warn) root.console.warn('[BLOXIO] Ignored out-of-order live candle; use setData() for corrections.');
+        root.console && root.console.warn('[BLOXIO] out-of-order candle ignored');
         return this;
       }
       if (last && candle.time === last.time) {
@@ -1479,9 +1395,9 @@
         this._refreshIndicators();
         this._drawBackground(this.stage.clientWidth, this.stage.clientHeight);
       }
+      this._hideNoData();
       if (this.statusNode) this.statusNode.textContent = 'Live market update';
       this._scheduleDraw();
-      // ← V8.0.0: notify onCandleUpdate
       if (typeof this.options.onCandleUpdate === 'function') {
         try { this.options.onCandleUpdate(candle); } catch (_) {}
       }
@@ -1535,12 +1451,10 @@
     zoom(factor, anchorIndex) {
       this._assert();
       const old = this.visibleBars;
-      const next = Math.max(this.options.minVisibleBars,
-        Math.min(this.options.maxVisibleBars, Math.round(old * factor)));
+      const next = Math.max(this.options.minVisibleBars, Math.min(this.options.maxVisibleBars, Math.round(old * factor)));
       if (anchorIndex != null && old > 0) {
         const ratio = (anchorIndex - (this.viewEnd - old)) / old;
-        this.viewEnd = Math.min(this.data.length, Math.max(next,
-          Math.round(anchorIndex + (1 - ratio) * next)));
+        this.viewEnd = Math.min(this.data.length, Math.max(next, Math.round(anchorIndex + (1 - ratio) * next)));
       }
       this.visibleBars = next;
       this._rangeZoomed = true;
@@ -1555,15 +1469,14 @@
       return {
         from: v.rows.length ? v.rows[0].time : null,
         to: v.rows.length ? v.rows[v.rows.length - 1].time : null,
-        fromIndex: v.start,
-        toIndex: v.end - 1
+        fromIndex: v.start, toIndex: v.end - 1
       };
     }
 
     getData() { return this.data.map(c => Object.assign({}, c)); }
 
     _assert() {
-      if (this.destroyed) throw new Error('BloxioChart instance has been destroyed.');
+      if (this.destroyed) throw new Error('BloxioChart instance destroyed.');
     }
 
     destroy() {
@@ -1602,102 +1515,9 @@
     }
   }
 
-  function closes(data) {
-    return data.map(c => Number(c.close));
-  }
-
-  function emaArray(values, period) {
-    const p = Math.max(1, Math.floor(period || 14));
-    const out = new Array(values.length).fill(null);
-    if (values.length < p) return out;
-    let seed = 0;
-    for (let i = 0; i < p; i++) seed += values[i];
-    let previous = seed / p;
-    out[p - 1] = previous;
-    const alpha = 2 / (p + 1);
-    for (let i = p; i < values.length; i++) {
-      previous = values[i] * alpha + previous * (1 - alpha);
-      out[i] = previous;
-    }
-    return out;
-  }
-
-  const indicators = {
-    sma(data, params) {
-      const values = closes(data), period = Math.max(1, Math.floor(params.period || 20));
-      const out = new Array(values.length).fill(null);
-      let sum = 0;
-      for (let i = 0; i < values.length; i++) {
-        sum += values[i];
-        if (i >= period) sum -= values[i - period];
-        if (i >= period - 1) out[i] = sum / period;
-      }
-      return { values: out };
-    },
-    ema(data, params) {
-      return { values: emaArray(closes(data), params.period || 20) };
-    },
-    bollinger(data, params) {
-      const values = closes(data), period = Math.max(2, Math.floor(params.period || 20));
-      const multiplier = Number(params.multiplier || 2);
-      const middle = indicators.sma(data, { period }).values;
-      const upper = new Array(values.length).fill(null);
-      const lower = new Array(values.length).fill(null);
-      for (let i = period - 1; i < values.length; i++) {
-        let variance = 0;
-        for (let j = i - period + 1; j <= i; j++) variance += Math.pow(values[j] - middle[i], 2);
-        const deviation = Math.sqrt(variance / period);
-        upper[i] = middle[i] + multiplier * deviation;
-        lower[i] = middle[i] - multiplier * deviation;
-      }
-      return { values: middle, upper, lower };
-    },
-    rsi(data, params) {
-      const values = closes(data), period = Math.max(2, Math.floor(params.period || 14));
-      const out = new Array(values.length).fill(null);
-      if (values.length <= period) return { values: out };
-      let gains = 0, losses = 0;
-      for (let i = 1; i <= period; i++) {
-        const delta = values[i] - values[i - 1];
-        gains += Math.max(0, delta);
-        losses += Math.max(0, -delta);
-      }
-      let avgGain = gains / period, avgLoss = losses / period;
-      out[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
-      for (let i = period + 1; i < values.length; i++) {
-        const delta = values[i] - values[i - 1];
-        avgGain = (avgGain * (period - 1) + Math.max(0, delta)) / period;
-        avgLoss = (avgLoss * (period - 1) + Math.max(0, -delta)) / period;
-        out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
-      }
-      return { values: out };
-    },
-    macd(data, params) {
-      const values = closes(data);
-      const fast = Math.max(2, Math.floor(params.fast || 12));
-      const slow = Math.max(fast + 1, Math.floor(params.slow || 26));
-      const signal = Math.max(2, Math.floor(params.signal || 9));
-      const fastEma = emaArray(values, fast);
-      const slowEma = emaArray(values, slow);
-      const line = values.map((_, i) =>
-        fastEma[i] == null || slowEma[i] == null ? null : fastEma[i] - slowEma[i]);
-      const firstValid = line.findIndex(v => v != null);
-      const compact = firstValid < 0 ? [] : line.slice(firstValid);
-      const signalCompact = emaArray(compact, signal);
-      const signalLine = new Array(values.length).fill(null);
-      const histogram = new Array(values.length).fill(null);
-      signalCompact.forEach((v, i) => {
-        const index = firstValid + i;
-        signalLine[index] = v;
-        if (v != null && line[index] != null) histogram[index] = line[index] - v;
-      });
-      return { values: line, signal: signalLine, histogram };
-    }
-  };
-
-  // =========================================================
-  // V5/V7 features — UNCHANGED from V7.2.0
-  // =========================================================
+  /* =========================================================
+     Replay / OrderBook / Drawings V5 methods — REAL only
+  ========================================================= */
 
   Engine.prototype.startReplay = function (options) {
     this._assert();
@@ -1718,9 +1538,8 @@
         return;
       }
       this._replayIndex++;
-      const end = this._replayIndex;
       this._applyReplayFrame();
-      this.statusNode.textContent = 'Replay ' + end + ' / ' + this._replayHistory.length;
+      this.statusNode.textContent = 'Replay ' + this._replayIndex + ' / ' + this._replayHistory.length;
     }, this._replayInterval / this._replaySpeed);
     return this;
   };
@@ -1728,8 +1547,7 @@
   Engine.prototype._applyReplayFrame = function () {
     this.data = this._replayHistory.slice(0, this._replayIndex);
     this.viewEnd = this.data.length;
-    this.visibleBars = Math.min(this.options.maxVisibleBars,
-      Math.max(this.options.minVisibleBars, this.data.length));
+    this.visibleBars = Math.min(this.options.maxVisibleBars, Math.max(this.options.minVisibleBars, this.data.length));
     this.lastCandle = this.data[this.data.length - 1] || null;
     if (typeof this._refreshIndicators === 'function') this._refreshIndicators();
     this._scheduleDraw();
@@ -1744,31 +1562,25 @@
 
   Engine.prototype.setReplaySpeed = function (speed) {
     const wasRunning = !!this._replayTimer;
-    const history = this._replayHistory;
-    const index = this._replayIndex;
+    const history = this._replayHistory; const index = this._replayIndex;
     const interval = this._replayInterval;
     this._replaySpeed = Math.max(.25, Math.min(32, Number(speed) || 1));
     if (wasRunning && history) {
       this.pauseReplay();
-      this._replayHistory = history;
-      this._replayIndex = index;
+      this._replayHistory = history; this._replayIndex = index;
       this._replayInterval = interval;
       this._replayTimer = root.setInterval(() => {
         if (this._replayIndex >= this._replayHistory.length) {
-          this.pauseReplay();
-          this.statusNode.textContent = 'Replay complete';
-          return;
+          this.pauseReplay(); this.statusNode.textContent = 'Replay complete'; return;
         }
-        this._replayIndex++;
-        this._applyReplayFrame();
+        this._replayIndex++; this._applyReplayFrame();
       }, this._replayInterval / this._replaySpeed);
     }
     return this;
   };
 
   Engine.prototype.stepReplay = function (step) {
-    this._assert();
-    this.pauseReplay();
+    this._assert(); this.pauseReplay();
     if (!this._replayHistory) this._replayHistory = this.getData();
     if (!this._replayHistory.length) return this;
     this._replayIndex = Math.max(1, Math.min(this._replayHistory.length,
@@ -1809,8 +1621,7 @@
     const width = Math.max(1, canvas.clientWidth);
     const height = cfg.height;
     const dpr = Math.max(1, Math.min(3, root.devicePixelRatio || 1));
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
+    canvas.width = width * dpr; canvas.height = height * dpr;
     ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.clearRect(0,0,width,height);
     const bids = this._orderBook.bids.slice(0,cfg.levels);
@@ -1827,16 +1638,14 @@
     ctx.font='10px ' + this.options.font;
     bids.forEach((row,i)=>{
       const y=18+i*rowH, bar=row.amount/max*(width*.43);
-      ctx.fillStyle='rgba(0,230,160,.22)';
-      ctx.fillRect(mid-bar,y,bar,Math.max(2,rowH-2));
-      ctx.fillStyle=this.options.text;ctx.textAlign='right';
+      ctx.fillStyle='rgba(0,230,160,.22)'; ctx.fillRect(mid-bar,y,bar,Math.max(2,rowH-2));
+      ctx.fillStyle=this.options.text; ctx.textAlign='right';
       ctx.fillText(numberFormat(row.price,this.options)+' · '+numberFormat(row.amount,this.options),mid-bar-5,y+rowH*.65);
     });
     asks.forEach((row,i)=>{
       const y=18+i*rowH, bar=row.amount/max*(width*.43);
-      ctx.fillStyle='rgba(255,85,118,.22)';
-      ctx.fillRect(mid,y,bar,Math.max(2,rowH-2));
-      ctx.fillStyle=this.options.text;ctx.textAlign='left';
+      ctx.fillStyle='rgba(255,85,118,.22)'; ctx.fillRect(mid,y,bar,Math.max(2,rowH-2));
+      ctx.fillStyle=this.options.text; ctx.textAlign='left';
       ctx.fillText(numberFormat(row.price,this.options)+' · '+numberFormat(row.amount,this.options),mid+bar+5,y+rowH*.65);
     });
   };
@@ -1854,7 +1663,7 @@
     this._drawingPending = null;
     const resize = () => {
       const w=this.stage.clientWidth,h=this.stage.clientHeight,dpr=Math.max(1,Math.min(3,root.devicePixelRatio||1));
-      canvas.width=w*dpr;canvas.height=h*dpr;
+      canvas.width=w*dpr; canvas.height=h*dpr;
       this._drawingContext.setTransform(dpr,0,0,dpr,0,0);
       this._paintDrawings();
     };
@@ -1893,12 +1702,107 @@
   };
 
   Engine.prototype.clearDrawingObjects = function () {
-    this._drawingItems=[];
-    this._drawingPending=null;
-    this._drawingPreview=null;
+    this._drawingItems=[]; this._drawingPending=null; this._drawingPreview=null;
     this._paintDrawings();
     return this;
   };
+
+  /* =========================================================
+     Indicators (real computation only — no synthetic fallback)
+  ========================================================= */
+
+  function closes(data) { return data.map(c => Number(c.close)); }
+
+  function emaArray(values, period) {
+    const p = Math.max(1, Math.floor(period || 14));
+    const out = new Array(values.length).fill(null);
+    if (values.length < p) return out;
+    let seed = 0;
+    for (let i = 0; i < p; i++) seed += values[i];
+    let previous = seed / p;
+    out[p - 1] = previous;
+    const alpha = 2 / (p + 1);
+    for (let i = p; i < values.length; i++) {
+      previous = values[i] * alpha + previous * (1 - alpha);
+      out[i] = previous;
+    }
+    return out;
+  }
+
+  const indicators = {
+    sma(data, params) {
+      const values = closes(data), period = Math.max(1, Math.floor(params.period || 20));
+      const out = new Array(values.length).fill(null);
+      let sum = 0;
+      for (let i = 0; i < values.length; i++) {
+        sum += values[i];
+        if (i >= period) sum -= values[i - period];
+        if (i >= period - 1) out[i] = sum / period;
+      }
+      return { values: out };
+    },
+    ema(data, params) { return { values: emaArray(closes(data), params.period || 20) }; },
+    bollinger(data, params) {
+      const values = closes(data), period = Math.max(2, Math.floor(params.period || 20));
+      const multiplier = Number(params.multiplier || 2);
+      const middle = indicators.sma(data, { period }).values;
+      const upper = new Array(values.length).fill(null);
+      const lower = new Array(values.length).fill(null);
+      for (let i = period - 1; i < values.length; i++) {
+        let variance = 0;
+        for (let j = i - period + 1; j <= i; j++) variance += Math.pow(values[j] - middle[i], 2);
+        const deviation = Math.sqrt(variance / period);
+        upper[i] = middle[i] + multiplier * deviation;
+        lower[i] = middle[i] - multiplier * deviation;
+      }
+      return { values: middle, upper, lower };
+    },
+    rsi(data, params) {
+      const values = closes(data), period = Math.max(2, Math.floor(params.period || 14));
+      const out = new Array(values.length).fill(null);
+      if (values.length <= period) return { values: out };
+      let gains = 0, losses = 0;
+      for (let i = 1; i <= period; i++) {
+        const delta = values[i] - values[i - 1];
+        gains += Math.max(0, delta); losses += Math.max(0, -delta);
+      }
+      let avgGain = gains / period, avgLoss = losses / period;
+      out[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+      for (let i = period + 1; i < values.length; i++) {
+        const delta = values[i] - values[i - 1];
+        avgGain = (avgGain * (period - 1) + Math.max(0, delta)) / period;
+        avgLoss = (avgLoss * (period - 1) + Math.max(0, -delta)) / period;
+        out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+      }
+      return { values: out };
+    },
+    macd(data, params) {
+      const values = closes(data);
+      const fast = Math.max(2, Math.floor(params.fast || 12));
+      const slow = Math.max(fast + 1, Math.floor(params.slow || 26));
+      const signal = Math.max(2, Math.floor(params.signal || 9));
+      const fastEma = emaArray(values, fast);
+      const slowEma = emaArray(values, slow);
+      const line = values.map((_, i) => fastEma[i] == null || slowEma[i] == null ? null : fastEma[i] - slowEma[i]);
+      const firstValid = line.findIndex(v => v != null);
+      const compact = firstValid < 0 ? [] : line.slice(firstValid);
+      const signalCompact = emaArray(compact, signal);
+      const signalLine = new Array(values.length).fill(null);
+      const histogram = new Array(values.length).fill(null);
+      signalCompact.forEach((v, i) => {
+        const index = firstValid + i;
+        signalLine[index] = v;
+        if (v != null && line[index] != null) histogram[index] = line[index] - v;
+      });
+      return { values: line, signal: signalLine, histogram };
+    }
+  };
+
+  /* =========================================================
+     createMulti / createCasinoAnalytics / createDepthHeatmap /
+     createTerminal / createRiskManager / createPaperTrader /
+     createAlertEngine / backtest / registerPlugin — preserved
+  ========================================================= */
 
   function createMulti(targets, options) {
     const nodes = typeof targets === 'string'
@@ -1909,12 +1813,12 @@
       new Engine(node, Object.assign({}, options || {}, options && options.charts && options.charts[index] || {})));
     return {
       charts: instances,
-      get: index => instances[index] || null,
+      get: i => instances[i] || null,
       setData(datasets) {
-        instances.forEach((chart, index) => chart.setData(datasets[index] || []));
+        instances.forEach((chart, i) => chart.setData(datasets[i] || []));
         return this;
       },
-      destroy() { instances.forEach(chart => chart.destroy()); }
+      destroy() { instances.forEach(c => c.destroy()); }
     };
   }
 
@@ -1927,8 +1831,7 @@
     }, options || {});
     const canvas = node.ownerDocument.createElement('canvas');
     canvas.style.cssText = 'display:block;width:100%;height:270px';
-    node.innerHTML = '';
-    node.appendChild(canvas);
+    node.innerHTML = ''; node.appendChild(canvas);
     const ctx = canvas.getContext('2d');
     let data = [];
     const normalizeRounds = rows => (Array.isArray(rows) ? rows : []).map(row => ({
@@ -1939,16 +1842,13 @@
     })).filter(row => row.wager >= 0 && row.payout >= 0);
     data = normalizeRounds(rounds);
     const draw = () => {
-      const width = Math.max(1, canvas.clientWidth);
-      const height = 270;
+      const width = Math.max(1, canvas.clientWidth), height = 270;
       const dpr = Math.max(1, Math.min(3, root.devicePixelRatio || 1));
-      canvas.width = Math.round(width * dpr);
-      canvas.height = height * dpr;
+      canvas.width = Math.round(width * dpr); canvas.height = height * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = cfg.background;
-      ctx.fillRect(0, 0, width, height);
-      const wager = data.reduce((sum, row) => sum + row.wager, 0);
-      const payout = data.reduce((sum, row) => sum + row.payout, 0);
+      ctx.fillStyle = cfg.background; ctx.fillRect(0, 0, width, height);
+      const wager = data.reduce((s, r) => s + r.wager, 0);
+      const payout = data.reduce((s, r) => s + r.payout, 0);
       const net = wager - payout;
       const edge = wager ? net / wager * 100 : 0;
       const cards = [
@@ -1959,39 +1859,24 @@
         ['HOUSE EDGE', edge.toFixed(2) + '%']
       ];
       const gap = 8, cardWidth = (width - gap * 6) / 5;
-      cards.forEach((card, index) => {
-        const x = gap + index * (cardWidth + gap);
-        ctx.fillStyle = '#0D1422';
-        ctx.fillRect(x, 10, cardWidth, 56);
-        ctx.fillStyle = cfg.text;
-        ctx.font = '9px sans-serif';
-        ctx.fillText(card[0], x + 7, 27);
-        ctx.fillStyle = index === 3 ? (net >= 0 ? cfg.up : cfg.down) : '#F4F7FC';
-        ctx.font = 'bold 11px sans-serif';
-        ctx.fillText(card[1].slice(0, 19), x + 7, 49);
+      cards.forEach((card, i) => {
+        const x = gap + i * (cardWidth + gap);
+        ctx.fillStyle = '#0D1422'; ctx.fillRect(x, 10, cardWidth, 56);
+        ctx.fillStyle = cfg.text; ctx.font = '9px sans-serif'; ctx.fillText(card[0], x + 7, 27);
+        ctx.fillStyle = i === 3 ? (net >= 0 ? cfg.up : cfg.down) : '#F4F7FC';
+        ctx.font = 'bold 11px sans-serif'; ctx.fillText(card[1].slice(0, 19), x + 7, 49);
       });
       const visible = data.slice(-Math.max(1, Math.floor((width - 48) / 14)));
-      const maxValue = Math.max(1, ...visible.map(row => Math.max(row.wager, row.payout)));
+      const maxValue = Math.max(1, ...visible.map(r => Math.max(r.wager, r.payout)));
       const base = 226, top = 88, slot = (width - 48) / Math.max(1, visible.length);
-      visible.forEach((row, index) => {
-        const x = 24 + index * slot;
+      visible.forEach((row, i) => {
+        const x = 24 + i * slot;
         const barWidth = Math.max(2, slot * .34);
-        const wagerHeight = row.wager / maxValue * (base - top);
-        const payoutHeight = row.payout / maxValue * (base - top);
-        ctx.fillStyle = cfg.accent;
-        ctx.fillRect(x, base - wagerHeight, barWidth, wagerHeight);
-        ctx.fillStyle = cfg.up;
-        ctx.fillRect(x + barWidth + 2, base - payoutHeight, barWidth, payoutHeight);
+        const wh = row.wager / maxValue * (base - top);
+        const ph = row.payout / maxValue * (base - top);
+        ctx.fillStyle = cfg.accent; ctx.fillRect(x, base - wh, barWidth, wh);
+        ctx.fillStyle = cfg.up; ctx.fillRect(x + barWidth + 2, base - ph, barWidth, ph);
       });
-      ctx.fillStyle = cfg.text;
-      ctx.font = '10px sans-serif';
-      ctx.fillText('Wager', 18, 252);
-      ctx.fillStyle = cfg.accent;
-      ctx.fillRect(58, 244, 8, 8);
-      ctx.fillStyle = cfg.text;
-      ctx.fillText('Payout', 76, 252);
-      ctx.fillStyle = cfg.up;
-      ctx.fillRect(118, 244, 8, 8);
     };
     draw();
     const observer = typeof root.ResizeObserver === 'function' ? new root.ResizeObserver(draw) : null;
@@ -1999,196 +1884,11 @@
     return {
       update(rows) { data = normalizeRounds(rows); draw(); return this; },
       getSummary() {
-        const wager = data.reduce((sum, row) => sum + row.wager, 0);
-        const payout = data.reduce((sum, row) => sum + row.payout, 0);
+        const wager = data.reduce((s, r) => s + r.wager, 0);
+        const payout = data.reduce((s, r) => s + r.payout, 0);
         return { rounds: data.length, wager, payout, net: wager - payout, houseEdge: wager ? (wager - payout) / wager : 0 };
       },
       destroy() { if (observer) observer.disconnect(); node.innerHTML = ''; }
-    };
-  }
-
-  const pluginRegistry = {
-    indicators: Object.create(null),
-    strategies: Object.create(null),
-    plugins: Object.create(null)
-  };
-
-  function registerPlugin(plugin) {
-    if (!plugin || typeof plugin.name !== 'string' || !plugin.name.trim()) {
-      throw new TypeError('A plugin requires a non-empty name.');
-    }
-    const name = plugin.name.trim();
-    if (pluginRegistry.plugins[name]) throw new Error('Plugin already registered: ' + name);
-    const addedIndicators = [], addedStrategies = [];
-    Object.keys(plugin.indicators || {}).forEach(key => {
-      if (typeof plugin.indicators[key] !== 'function') throw new TypeError('Indicator plugin must be a function: ' + key);
-      if (indicators[key] || pluginRegistry.indicators[key]) throw new Error('Indicator already exists: ' + key);
-      pluginRegistry.indicators[key] = plugin.indicators[key];
-      indicators[key] = plugin.indicators[key];
-      addedIndicators.push(key);
-    });
-    Object.keys(plugin.strategies || {}).forEach(key => {
-      if (typeof plugin.strategies[key] !== 'function') throw new TypeError('Strategy plugin must be a function: ' + key);
-      if (pluginRegistry.strategies[key]) throw new Error('Strategy already exists: ' + key);
-      pluginRegistry.strategies[key] = plugin.strategies[key];
-      addedStrategies.push(key);
-    });
-    pluginRegistry.plugins[name] = { indicators: addedIndicators, strategies: addedStrategies };
-    return {
-      name,
-      unregister() {
-        addedIndicators.forEach(key => { delete indicators[key]; delete pluginRegistry.indicators[key]; });
-        addedStrategies.forEach(key => { delete pluginRegistry.strategies[key]; });
-        delete pluginRegistry.plugins[name];
-      }
-    };
-  }
-
-  function backtest(data, strategy, options) {
-    if (!Array.isArray(data) || data.length < 2) throw new Error('Backtest requires at least two candles.');
-    const candles = data.map(normalize).sort((a,b)=>a.time-b.time);
-    if (typeof strategy === 'string') {
-      if (!pluginRegistry.strategies[strategy]) throw new Error('Unknown registered strategy: ' + strategy);
-      strategy = pluginRegistry.strategies[strategy];
-    }
-    if (typeof strategy !== 'function') throw new TypeError('Backtest strategy must be a function or registered strategy name.');
-    const cfg = Object.assign({
-      initialCapital: 10000,
-      feeRate: 0.001,
-      slippage: 0,
-      positionSize: 1,
-      allowShort: false
-    }, options || {});
-    if (!(cfg.initialCapital > 0) || cfg.feeRate < 0 || cfg.slippage < 0 ||
-        !(cfg.positionSize > 0 && cfg.positionSize <= 1)) {
-      throw new RangeError('Invalid backtest capital, fee, slippage, or positionSize.');
-    }
-
-    let cash = cfg.initialCapital, quantity = 0, entryPrice = 0, entryFee = 0;
-    const trades = [], equityCurve = [];
-    let peak = cfg.initialCapital, maxDrawdown = 0;
-    const history = [];
-    const execute = (action, candle, index, size) => {
-      const rawPrice = candle.close;
-      if (action === 'buy' && quantity === 0) {
-        const price = rawPrice * (1 + cfg.slippage);
-        const budget = cash * Math.min(cfg.positionSize, size || cfg.positionSize);
-        const qty = budget / (price * (1 + cfg.feeRate));
-        if (!(qty > 0)) return;
-        const notional = qty * price, fee = notional * cfg.feeRate;
-        cash -= notional + fee;
-        quantity = qty;
-        entryPrice = price;
-        entryFee = fee;
-        trades.push({ side: 'buy', time: candle.time, price, quantity: qty, fee, index });
-      } else if (action === 'sell' && quantity > 0) {
-        const price = rawPrice * (1 - cfg.slippage);
-        const notional = quantity * price, fee = notional * cfg.feeRate;
-        cash += notional - fee;
-        const pnl = (price - entryPrice) * quantity - fee - entryFee;
-        trades.push({ side: 'sell', time: candle.time, price, quantity, fee, pnl, index });
-        quantity = 0; entryPrice = 0; entryFee = 0;
-      }
-    };
-
-    candles.forEach((candle, index) => {
-      const snapshot = Object.assign({}, candle);
-      const signal = strategy({
-        index, candle: snapshot, history: history.slice(),
-        position: { quantity, entryPrice },
-        cash, equity: cash + quantity * candle.close
-      });
-      const action = typeof signal === 'string' ? signal : signal && signal.action;
-      if (action === 'buy' || action === 'sell') {
-        execute(action, candle, index, signal && signal.size);
-      }
-      history.push(snapshot);
-      const equity = cash + quantity * candle.close;
-      peak = Math.max(peak, equity);
-      const drawdown = peak > 0 ? (peak - equity) / peak : 0;
-      maxDrawdown = Math.max(maxDrawdown, drawdown);
-      equityCurve.push({ time: candle.time, equity, cash, positionValue: quantity * candle.close });
-    });
-
-    const last = candles[candles.length - 1];
-    if (quantity > 0) execute('sell', last, candles.length - 1);
-    const finalEquity = cash;
-    const closed = trades.filter(t => t.side === 'sell');
-    const wins = closed.filter(t => t.pnl > 0);
-    const losses = closed.filter(t => t.pnl < 0);
-    const grossProfit = wins.reduce((sum,t)=>sum+t.pnl,0);
-    const grossLoss = Math.abs(losses.reduce((sum,t)=>sum+t.pnl,0));
-    const returns = [];
-    for (let i=1;i<equityCurve.length;i++) {
-      const prev=equityCurve[i-1].equity;
-      if(prev>0) returns.push((equityCurve[i].equity-prev)/prev);
-    }
-    const mean = returns.length ? returns.reduce((a,b)=>a+b,0)/returns.length : 0;
-    const variance = returns.length ? returns.reduce((a,b)=>a+(b-mean)**2,0)/returns.length : 0;
-    const std = Math.sqrt(variance);
-    return {
-      initialCapital: cfg.initialCapital,
-      finalEquity,
-      netProfit: finalEquity - cfg.initialCapital,
-      returnPct: (finalEquity / cfg.initialCapital - 1) * 100,
-      maxDrawdownPct: maxDrawdown * 100,
-      totalTrades: closed.length,
-      winRatePct: closed.length ? wins.length / closed.length * 100 : 0,
-      profitFactor: grossLoss ? grossProfit / grossLoss : (grossProfit ? Infinity : 0),
-      sharpeLike: std ? mean / std * Math.sqrt(returns.length) : 0,
-      trades,
-      equityCurve
-    };
-  }
-
-  function createMarketAggregator(options) {
-    const cfg = Object.assign({ interval: 60, onCandle: null, maxCandles: 50000 }, options || {});
-    const candles = [];
-    let socket = null;
-    let closed = false;
-    function ingest(trade) {
-      if (closed) throw new Error('Market aggregator is closed.');
-      const timeMs = trade.timestamp != null ? Number(trade.timestamp) :
-        trade.time != null ? Number(trade.time) * 1000 : Date.now();
-      const price = Number(trade.price), volume = Number(trade.volume != null ? trade.volume : trade.quantity);
-      if (!Number.isFinite(timeMs) || !Number.isFinite(price) || price <= 0 ||
-          !Number.isFinite(volume) || volume < 0) throw new TypeError('Trade requires valid timestamp, positive price, and non-negative volume.');
-      const bucket = Math.floor(timeMs / (cfg.interval * 1000)) * cfg.interval;
-      let candle = candles[candles.length - 1];
-      if (!candle || candle.time !== bucket) {
-        candle = { time: bucket, open: price, high: price, low: price, close: price, volume: 0 };
-        candles.push(candle);
-        if (candles.length > cfg.maxCandles) candles.shift();
-      } else {
-        candle.high = Math.max(candle.high, price);
-        candle.low = Math.min(candle.low, price);
-        candle.close = price;
-      }
-      candle.volume += volume;
-      const result = Object.assign({}, candle);
-      if (typeof cfg.onCandle === 'function') cfg.onCandle(result, candles.length - 1);
-      return result;
-    }
-    return {
-      ingest,
-      getCandles: () => candles.map(c=>Object.assign({},c)),
-      connect(url, mapTrade) {
-        if (typeof root.WebSocket !== 'function') throw new Error('WebSocket is not supported.');
-        if (socket) socket.close();
-        socket = new root.WebSocket(url);
-        socket.onmessage = event => {
-          try {
-            const raw = JSON.parse(event.data);
-            const mapped = typeof mapTrade === 'function' ? mapTrade(raw) : raw;
-            if (mapped) (Array.isArray(mapped) ? mapped : [mapped]).forEach(ingest);
-          } catch (error) {
-            if (typeof cfg.onError === 'function') cfg.onError(error);
-          }
-        };
-        return this;
-      },
-      disconnect() { if (socket) socket.close(); socket = null; },
-      destroy() { closed = true; this.disconnect(); candles.length = 0; }
     };
   }
 
@@ -2209,8 +1909,8 @@
     });
     const draw = () => {
       const w=Math.max(1,canvas.clientWidth),h=cfg.height,dpr=Math.max(1,Math.min(3,root.devicePixelRatio||1));
-      canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
-      ctx.fillStyle=cfg.background;ctx.fillRect(0,0,w,h);
+      canvas.width=w*dpr; canvas.height=h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+      ctx.fillStyle=cfg.background; ctx.fillRect(0,0,w,h);
       const rows=data.slice(-cfg.maxRows);
       if(!rows.length)return;
       const levels=rows.flatMap(r=>r.bids.concat(r.asks)).filter(x=>Number.isFinite(x.price)&&Number.isFinite(x.size)&&x.size>=0);
@@ -2228,11 +1928,8 @@
             ctx.fillRect(x,Math.max(0,y-cellH/2),Math.max(1,cellW+0.5),Math.max(2,cellH));
           });
         };
-        paint(snap.bids,cfg.bidColor);paint(snap.asks,cfg.askColor);
+        paint(snap.bids,cfg.bidColor); paint(snap.asks,cfg.askColor);
       });
-      ctx.fillStyle='#A8B4C8';ctx.font='10px sans-serif';
-      ctx.fillText(numberFormat(max,{locale:'en-US',precision:2}),5,12);
-      ctx.fillText(numberFormat(min,{locale:'en-US',precision:2}),5,h-5);
     };
     const observer=typeof root.ResizeObserver==='function'?new root.ResizeObserver(draw):null;
     if(observer)observer.observe(node);
@@ -2248,7 +1945,7 @@
   function createTerminal(target, options) {
     const node = typeof target === 'string' ? root.document.querySelector(target) : target;
     if (!node) throw new Error('Terminal target not found.');
-    const cfg = Object.assign({ symbol:'BTC/USDT', interval:'1m', height:480,
+    const cfg = Object.assign({ symbol:'BX/USDT', interval:'1m', height:480,
       showDepth:true, background:'#080D18' }, options || {});
     node.innerHTML = `
       <section class="bx-terminal" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,28%);gap:10px;background:${cfg.background};padding:10px;border-radius:14px">
@@ -2271,7 +1968,7 @@
       const bids=book.bids.slice(0,14),asks=book.asks.slice(0,14);
       const max=Math.max(1e-12,...bids.concat(asks).map(x=>x.amount));
       const rowH=(h-8)/28;
-      const render=(rows,offset,color,label)=>{
+      const render=(rows,color)=>{
         bookCtx.font='10px sans-serif';bookCtx.textAlign='left';
         rows.forEach((r,i)=>{
           const y=4+i*rowH,bar=(w-12)*r.amount/max;
@@ -2281,8 +1978,7 @@
           bookCtx.fillText(numberFormat(r.price,chart.options)+'  ·  '+numberFormat(r.amount,chart.options),8,y+rowH*.72);
         });
       };
-      render(asks,0,'#FF5576','ASK');
-      render(bids,0,'#00E6A0','BID');
+      render(asks,'#FF5576'); render(bids,'#00E6A0');
       const bestBid=bids[0]&&bids[0].price;
       const bestAsk=asks[0]&&asks[0].price;
       const spread=bestBid&&bestAsk?bestAsk-bestBid:null;
@@ -2310,15 +2006,10 @@
 
   function createRiskManager(options) {
     const cfg = Object.assign({
-      maxPositionSize: Infinity,
-      maxExposure: Infinity,
-      maxDailyLoss: Infinity,
-      maxOrderSize: Infinity,
-      allowShort: false
+      maxPositionSize: Infinity, maxExposure: Infinity, maxDailyLoss: Infinity,
+      maxOrderSize: Infinity, allowShort: false
     }, options || {});
-    let dayKey = null;
-    let dayStartEquity = null;
-
+    let dayKey = null, dayStartEquity = null;
     function validate(order, account) {
       const side = String(order.side || '').toLowerCase();
       const qty = Number(order.quantity);
@@ -2327,12 +2018,12 @@
       const exposure = Math.abs(Number(account.positionQty || 0) * Number(account.markPrice || price));
       const reasons = [];
       if (!['buy', 'sell'].includes(side)) reasons.push('side must be buy or sell');
-      if (!Number.isFinite(qty) || qty <= 0) reasons.push('quantity must be a positive number');
+      if (!Number.isFinite(qty) || qty <= 0) reasons.push('quantity must be positive');
       if (!Number.isFinite(price) || price <= 0) reasons.push('price must be positive');
       if (qty > cfg.maxOrderSize) reasons.push('order exceeds maxOrderSize');
       if (Math.abs(qty) > cfg.maxPositionSize) reasons.push('order exceeds maxPositionSize');
       if (side === 'sell' && !cfg.allowShort && Number(account.positionQty || 0) <= 0) {
-        reasons.push('short selling is disabled and there is no long position to sell');
+        reasons.push('short selling disabled and no long position');
       }
       const addedExposure = qty * price;
       if (exposure + addedExposure > cfg.maxExposure) reasons.push('order would exceed maxExposure');
@@ -2352,8 +2043,7 @@
   function createPaperTrader(options) {
     const cfg = Object.assign({
       initialBalance: 10000, feeRate: 0.001, slippage: 0,
-      currency: 'USDT', symbol: 'BTC/USDT', allowShort: false,
-      risk: {}
+      currency: 'USDT', symbol: 'BX/USDT', allowShort: false, risk: {}
     }, options || {});
     let cash = Number(cfg.initialBalance);
     if (!Number.isFinite(cash) || cash <= 0) throw new TypeError('initialBalance must be positive.');
@@ -2388,19 +2078,19 @@
       const type = String(order.type || 'market').toLowerCase();
       const quantity = Number(order.quantity);
       const limitPrice = order.price == null ? null : Number(order.price);
-      if (!['market', 'limit'].includes(type)) throw new TypeError('order type must be market or limit.');
-      if (type === 'limit' && (!Number.isFinite(limitPrice) || limitPrice <= 0)) throw new TypeError('limit order requires a positive price.');
+      if (!['market', 'limit'].includes(type)) throw new TypeError('type must be market or limit.');
+      if (type === 'limit' && (!Number.isFinite(limitPrice) || limitPrice <= 0)) throw new TypeError('limit requires price.');
       const record = { id: 'paper-' + (++sequence), side, type, quantity, price: limitPrice,
         status: 'open', createdAt: Date.now(), symbol: cfg.symbol };
       if (!['buy', 'sell'].includes(side) || !Number.isFinite(quantity) || quantity <= 0) {
-        record.status = 'rejected'; record.reason = 'Invalid side or quantity'; orders.push(record);
-        emit('orderRejected', { order: Object.assign({}, record) }); return Object.assign({}, record);
+        record.status = 'rejected'; record.reason = 'Invalid side or quantity';
+        orders.push(record); emit('orderRejected', { order: Object.assign({}, record) });
+        return Object.assign({}, record);
       }
-      orders.push(record);
-      emit('orderCreated', { order: Object.assign({}, record) });
+      orders.push(record); emit('orderCreated', { order: Object.assign({}, record) });
       if (type === 'market') {
         if (markPrice == null) {
-          record.status = 'rejected'; record.reason = 'Set a mark price before placing a market order.';
+          record.status = 'rejected'; record.reason = 'Set mark price first.';
           emit('orderRejected', { order: Object.assign({}, record) });
         } else execute(record, markPrice);
       } else if (markPrice != null) matchLimits();
@@ -2414,11 +2104,13 @@
       const check = risk.validate({ side: order.side, quantity: order.quantity, price: fillPrice }, account);
       if (!check.allowed) {
         order.status = 'rejected'; order.reason = check.reasons.join('; ');
-        emit('orderRejected', { order: Object.assign({}, order), reasons: check.reasons }); return false;
+        emit('orderRejected', { order: Object.assign({}, order), reasons: check.reasons });
+        return false;
       }
       if (order.side === 'sell' && !cfg.allowShort && order.quantity > positionQty) {
         order.status = 'rejected'; order.reason = 'Insufficient long position';
-        emit('orderRejected', { order: Object.assign({}, order) }); return false;
+        emit('orderRejected', { order: Object.assign({}, order) });
+        return false;
       }
       const signed = order.side === 'buy' ? order.quantity : -order.quantity;
       const fee = Math.abs(order.quantity * fillPrice) * Number(cfg.feeRate);
@@ -2431,11 +2123,9 @@
         if (nextQty === 0) avgEntry = 0;
         else if (Math.sign(nextQty) !== Math.sign(oldQty)) avgEntry = fillPrice;
       }
-      cash -= signed * fillPrice;
-      cash -= fee;
-      positionQty = nextQty;
-      order.status = 'filled'; order.filledAt = Date.now(); order.averageFillPrice = fillPrice;
-      order.fee = fee;
+      cash -= signed * fillPrice; cash -= fee; positionQty = nextQty;
+      order.status = 'filled'; order.filledAt = Date.now();
+      order.averageFillPrice = fillPrice; order.fee = fee;
       const fill = { orderId: order.id, side: order.side, quantity: order.quantity,
         price: fillPrice, fee, timestamp: Date.now(), realizedPnL };
       fills.push(fill);
@@ -2453,7 +2143,8 @@
     function cancelOrder(id) {
       const order = orders.find(x => x.id === id);
       if (!order || order.status !== 'open') return false;
-      order.status = 'cancelled'; emit('orderCancelled', { order: Object.assign({}, order) }); return true;
+      order.status = 'cancelled'; emit('orderCancelled', { order: Object.assign({}, order) });
+      return true;
     }
     function closePosition() {
       if (!positionQty || markPrice == null) return null;
@@ -2473,11 +2164,11 @@
     const cfg = Object.assign({ cooldownMs: 0, onAlert: null }, options || {});
     const rules = new Map();
     function add(rule) {
-      if (!rule || !rule.id) throw new TypeError('Alert rule requires an id.');
+      if (!rule || !rule.id) throw new TypeError('Alert requires id.');
       const type = rule.type || 'price';
-      if (!['price', 'volume', 'changePct'].includes(type)) throw new TypeError('Unsupported alert type.');
+      if (!['price', 'volume', 'changePct'].includes(type)) throw new TypeError('Unsupported type.');
       const direction = rule.direction || 'above';
-      if (!['above', 'below'].includes(direction)) throw new TypeError('direction must be above or below.');
+      if (!['above', 'below'].includes(direction)) throw new TypeError('direction must be above/below.');
       rules.set(String(rule.id), Object.assign({ enabled: true, triggered: false, lastTriggered: 0 }, rule));
       return this;
     }
@@ -2512,9 +2203,176 @@
     };
   }
 
+  function createMarketAggregator(options) {
+    const cfg = Object.assign({ interval: 60, onCandle: null, maxCandles: 50000 }, options || {});
+    const candles = []; let socket = null; let closed = false;
+    function ingest(trade) {
+      if (closed) throw new Error('Aggregator closed.');
+      const timeMs = trade.timestamp != null ? Number(trade.timestamp) :
+        trade.time != null ? Number(trade.time) * 1000 : Date.now();
+      const price = Number(trade.price);
+      const volume = Number(trade.volume != null ? trade.volume : trade.quantity);
+      if (!Number.isFinite(timeMs) || !Number.isFinite(price) || price <= 0 ||
+          !Number.isFinite(volume) || volume < 0) throw new TypeError('Invalid trade.');
+      const bucket = Math.floor(timeMs / (cfg.interval * 1000)) * cfg.interval;
+      let candle = candles[candles.length - 1];
+      if (!candle || candle.time !== bucket) {
+        candle = { time: bucket, open: price, high: price, low: price, close: price, volume: 0 };
+        candles.push(candle);
+        if (candles.length > cfg.maxCandles) candles.shift();
+      } else {
+        candle.high = Math.max(candle.high, price);
+        candle.low = Math.min(candle.low, price);
+        candle.close = price;
+      }
+      candle.volume += volume;
+      const result = Object.assign({}, candle);
+      if (typeof cfg.onCandle === 'function') cfg.onCandle(result, candles.length - 1);
+      return result;
+    }
+    return {
+      ingest,
+      getCandles: () => candles.map(c=>Object.assign({},c)),
+      connect(url, mapTrade) {
+        if (typeof root.WebSocket !== 'function') throw new Error('WebSocket not supported.');
+        if (socket) socket.close();
+        socket = new root.WebSocket(url);
+        socket.onmessage = event => {
+          try {
+            const raw = JSON.parse(event.data);
+            const mapped = typeof mapTrade === 'function' ? mapTrade(raw) : raw;
+            if (mapped) (Array.isArray(mapped) ? mapped : [mapped]).forEach(ingest);
+          } catch (error) { if (typeof cfg.onError === 'function') cfg.onError(error); }
+        };
+        return this;
+      },
+      disconnect() { if (socket) socket.close(); socket = null; },
+      destroy() { closed = true; this.disconnect(); candles.length = 0; }
+    };
+  }
+
+  const pluginRegistry = {
+    indicators: Object.create(null),
+    strategies: Object.create(null),
+    plugins: Object.create(null)
+  };
+
+  function registerPlugin(plugin) {
+    if (!plugin || typeof plugin.name !== 'string' || !plugin.name.trim()) {
+      throw new TypeError('Plugin requires non-empty name.');
+    }
+    const name = plugin.name.trim();
+    if (pluginRegistry.plugins[name]) throw new Error('Plugin already registered: ' + name);
+    const addedIndicators = [], addedStrategies = [];
+    Object.keys(plugin.indicators || {}).forEach(key => {
+      if (typeof plugin.indicators[key] !== 'function') throw new TypeError('Indicator must be a function: ' + key);
+      if (indicators[key] || pluginRegistry.indicators[key]) throw new Error('Indicator exists: ' + key);
+      pluginRegistry.indicators[key] = plugin.indicators[key];
+      indicators[key] = plugin.indicators[key];
+      addedIndicators.push(key);
+    });
+    Object.keys(plugin.strategies || {}).forEach(key => {
+      if (typeof plugin.strategies[key] !== 'function') throw new TypeError('Strategy must be a function: ' + key);
+      if (pluginRegistry.strategies[key]) throw new Error('Strategy exists: ' + key);
+      pluginRegistry.strategies[key] = plugin.strategies[key];
+      addedStrategies.push(key);
+    });
+    pluginRegistry.plugins[name] = { indicators: addedIndicators, strategies: addedStrategies };
+    return {
+      name,
+      unregister() {
+        addedIndicators.forEach(key => { delete indicators[key]; delete pluginRegistry.indicators[key]; });
+        addedStrategies.forEach(key => { delete pluginRegistry.strategies[key]; });
+        delete pluginRegistry.plugins[name];
+      }
+    };
+  }
+
+  function backtest(data, strategy, options) {
+    if (!Array.isArray(data) || data.length < 2) throw new Error('Backtest requires at least two candles.');
+    const candles = data.map(normalize).sort((a,b)=>a.time-b.time);
+    if (typeof strategy === 'string') {
+      if (!pluginRegistry.strategies[strategy]) throw new Error('Unknown strategy: ' + strategy);
+      strategy = pluginRegistry.strategies[strategy];
+    }
+    if (typeof strategy !== 'function') throw new TypeError('Strategy must be a function.');
+    const cfg = Object.assign({
+      initialCapital: 10000, feeRate: 0.001, slippage: 0, positionSize: 1, allowShort: false
+    }, options || {});
+    if (!(cfg.initialCapital > 0) || cfg.feeRate < 0 || cfg.slippage < 0 ||
+        !(cfg.positionSize > 0 && cfg.positionSize <= 1)) {
+      throw new RangeError('Invalid backtest params.');
+    }
+    let cash = cfg.initialCapital, quantity = 0, entryPrice = 0, entryFee = 0;
+    const trades = [], equityCurve = [];
+    let peak = cfg.initialCapital, maxDrawdown = 0;
+    const history = [];
+    const execute = (action, candle, index, size) => {
+      const rawPrice = candle.close;
+      if (action === 'buy' && quantity === 0) {
+        const price = rawPrice * (1 + cfg.slippage);
+        const budget = cash * Math.min(cfg.positionSize, size || cfg.positionSize);
+        const qty = budget / (price * (1 + cfg.feeRate));
+        if (!(qty > 0)) return;
+        const notional = qty * price, fee = notional * cfg.feeRate;
+        cash -= notional + fee; quantity = qty; entryPrice = price; entryFee = fee;
+        trades.push({ side: 'buy', time: candle.time, price, quantity: qty, fee, index });
+      } else if (action === 'sell' && quantity > 0) {
+        const price = rawPrice * (1 - cfg.slippage);
+        const notional = quantity * price, fee = notional * cfg.feeRate;
+        cash += notional - fee;
+        const pnl = (price - entryPrice) * quantity - fee - entryFee;
+        trades.push({ side: 'sell', time: candle.time, price, quantity, fee, pnl, index });
+        quantity = 0; entryPrice = 0; entryFee = 0;
+      }
+    };
+    candles.forEach((candle, index) => {
+      const snapshot = Object.assign({}, candle);
+      const signal = strategy({
+        index, candle: snapshot, history: history.slice(),
+        position: { quantity, entryPrice }, cash, equity: cash + quantity * candle.close
+      });
+      const action = typeof signal === 'string' ? signal : signal && signal.action;
+      if (action === 'buy' || action === 'sell') execute(action, candle, index, signal && signal.size);
+      history.push(snapshot);
+      const equity = cash + quantity * candle.close;
+      peak = Math.max(peak, equity);
+      const drawdown = peak > 0 ? (peak - equity) / peak : 0;
+      maxDrawdown = Math.max(maxDrawdown, drawdown);
+      equityCurve.push({ time: candle.time, equity, cash, positionValue: quantity * candle.close });
+    });
+    const last = candles[candles.length - 1];
+    if (quantity > 0) execute('sell', last, candles.length - 1);
+    const finalEquity = cash;
+    const closed = trades.filter(t => t.side === 'sell');
+    const wins = closed.filter(t => t.pnl > 0);
+    const losses = closed.filter(t => t.pnl < 0);
+    const grossProfit = wins.reduce((s,t)=>s+t.pnl,0);
+    const grossLoss = Math.abs(losses.reduce((s,t)=>s+t.pnl,0));
+    const returns = [];
+    for (let i=1;i<equityCurve.length;i++) {
+      const prev=equityCurve[i-1].equity;
+      if(prev>0) returns.push((equityCurve[i].equity-prev)/prev);
+    }
+    const mean = returns.length ? returns.reduce((a,b)=>a+b,0)/returns.length : 0;
+    const variance = returns.length ? returns.reduce((a,b)=>a+(b-mean)**2,0)/returns.length : 0;
+    const std = Math.sqrt(variance);
+    return {
+      initialCapital: cfg.initialCapital, finalEquity,
+      netProfit: finalEquity - cfg.initialCapital,
+      returnPct: (finalEquity / cfg.initialCapital - 1) * 100,
+      maxDrawdownPct: maxDrawdown * 100,
+      totalTrades: closed.length,
+      winRatePct: closed.length ? wins.length / closed.length * 100 : 0,
+      profitFactor: grossLoss ? grossProfit / grossLoss : (grossProfit ? Infinity : 0),
+      sharpeLike: std ? mean / std * Math.sqrt(returns.length) : 0,
+      trades, equityCurve
+    };
+  }
+
   /* =========================================================
-     V8.0.0 LEGACY BRIDGE — for market.js V14.1 + trade.js V4
-     ========================================================= */
+     V8.1 BRIDGE — REAL MARKET ONLY
+  ========================================================= */
 
   const _instances = new Map();
   let _activeInstance = null;
@@ -2524,16 +2382,7 @@
     return container || null;
   }
 
-  function _normalizePair(pair) {
-    return String(pair || 'BX/USDT').replace('_', '/').toUpperCase();
-  }
-
-  function _normalizeTimeframe(tf) {
-    const key = String(tf || '1m');
-    return TF_MAP[key] || TF_MAP[key.toLowerCase()] || '1m';
-  }
-
-  function _mapPairToSymbol(pair) {
+  function mapPairToSymbol(pair) {
     const s = String(pair || '').toUpperCase();
     if (s.includes('/')) return s;
     if (s.includes('_')) return s.replace('_', '/');
@@ -2541,20 +2390,19 @@
     return 'BX/USDT';
   }
 
-  function _ensureInstance(container, opts = {}) {
+  function normalizeTimeframe(tf) {
+    const key = String(tf || '1m');
+    return TF_MAP[key] || TF_MAP[key.toLowerCase()] || '1m';
+  }
+
+  function ensureInstance(container, opts = {}) {
     const el = resolveContainer(container);
-    if (!el) {
-      if (root.console && root.console.error) root.console.error('[BXChart] container not found');
-      return null;
-    }
+    if (!el) { root.console && root.console.error('[BXChart] container not found'); return null; }
     if (_instances.has(el)) return _instances.get(el);
-
-    const symbol = _mapPairToSymbol(opts.pair || opts.symbol);
-    const interval = _normalizeTimeframe(opts.timeframe || opts.interval || '1m');
-
+    const symbol = mapPairToSymbol(opts.pair || opts.symbol);
+    const interval = normalizeTimeframe(opts.timeframe || opts.interval || '1m');
     const instance = new Engine(el, Object.assign({
-      symbol,
-      interval,
+      symbol, interval,
       theme: opts.theme || 'dark',
       height: opts.height || 420,
       minHeight: opts.minHeight || 280,
@@ -2571,7 +2419,6 @@
       grid: 'rgba(133,171,153,.05)',
       onReady: typeof opts.onReady === 'function' ? opts.onReady : null
     }, opts));
-
     _instances.set(el, instance);
     _activeInstance = instance;
     return instance;
@@ -2580,19 +2427,20 @@
   function bridgeInit(options) {
     const opts = options || {};
     const el = resolveContainer(opts.container);
-    if (!el) {
-      if (root.console && root.console.error) root.console.error('[BXChart] init: container missing');
-      return false;
-    }
-    const instance = _ensureInstance(el, opts);
+    if (!el) { root.console && root.console.error('[BXChart] init: container missing'); return false; }
+    const instance = ensureInstance(el, opts);
     if (!instance) return false;
+
+    // ← Real only: pull candles from MARKET if already loaded
+    try {
+      if (root.MARKET && Array.isArray(root.MARKET.candles) && root.MARKET.candles.length) {
+        bridgeSetData(root.MARKET.candles);
+      }
+    } catch (e) { root.console && root.console.warn('[BXChart] init: pull MARKET.candles failed', e); }
+
     if (typeof opts.onReady === 'function') {
       const raf = root.requestAnimationFrame || (fn => root.setTimeout(fn, 16));
-      raf(() => {
-        if (!instance.destroyed) {
-          try { opts.onReady(); } catch (_) {}
-        }
-      });
+      raf(() => { if (!instance.destroyed) { try { opts.onReady(); } catch (_) {} } });
     }
     return true;
   }
@@ -2600,11 +2448,29 @@
   function bridgeSetData(candles) {
     const inst = _activeInstance || Array.from(_instances.values())[0];
     if (!inst || inst.destroyed) return false;
+    if (!Array.isArray(candles)) {
+      root.console && root.console.warn('[BXChart] setData: candles not an array');
+      return false;
+    }
+    const cleaned = [];
+    let rejected = 0;
+    candles.forEach((raw, i) => {
+      try { cleaned.push(normalize(raw)); }
+      catch (e) {
+        rejected++;
+        if (rejected <= 3 && root.console) root.console.warn('[BXChart] setData reject #' + i, raw, e.message);
+      }
+    });
+    root.console && root.console.info('[BXChart] setData:', {
+      received: candles.length, accepted: cleaned.length, rejected
+    });
     try {
-      inst.setData(candles || []);
-      return true;
+      inst.setData(cleaned);
+      if (typeof inst._scheduleDraw === 'function') inst._scheduleDraw();
+      if (typeof inst.resize === 'function') inst.resize();
+      return cleaned.length > 0;
     } catch (error) {
-      if (root.console && root.console.warn) root.console.warn('[BXChart] setData failed', error);
+      root.console && root.console.warn('[BXChart] setData failed', error);
       return false;
     }
   }
@@ -2612,76 +2478,53 @@
   function bridgeUpdate(candle) {
     const inst = _activeInstance || Array.from(_instances.values())[0];
     if (!inst || inst.destroyed) return false;
-    try {
-      inst.update(candle);
-      return true;
-    } catch (error) {
-      if (root.console && root.console.warn) root.console.warn('[BXChart] update failed', error);
-      return false;
-    }
+    try { inst.update(candle); return true; }
+    catch (error) { root.console && root.console.warn('[BXChart] update failed', error); return false; }
   }
 
   function bridgeSetPair(pair) {
     const inst = _activeInstance || Array.from(_instances.values())[0];
     if (!inst || inst.destroyed) return false;
     try {
-      const symbol = _mapPairToSymbol(pair);
+      const symbol = mapPairToSymbol(pair);
       inst.setSymbol(symbol, undefined);
-      dispatchDocumentEvent('bloxio:chart-symbol-change', { symbol });
+      dispatchDoc('bloxio:chart-symbol-change', { symbol });
       return true;
-    } catch (error) {
-      if (root.console && root.console.warn) root.console.warn('[BXChart] setPair failed', error);
-      return false;
-    }
+    } catch (error) { root.console && root.console.warn('[BXChart] setPair failed', error); return false; }
   }
 
   function bridgeSetTimeframe(tf) {
     const inst = _activeInstance || Array.from(_instances.values())[0];
     if (!inst || inst.destroyed) return false;
     try {
-      const interval = _normalizeTimeframe(tf);
+      const interval = normalizeTimeframe(tf);
       inst.setSymbol(undefined, interval);
-      dispatchDocumentEvent('bloxio:chart-timeframe-change', { interval });
+      dispatchDoc('bloxio:chart-timeframe-change', { interval });
       return true;
-    } catch (error) {
-      if (root.console && root.console.warn) root.console.warn('[BXChart] setTimeframe failed', error);
-      return false;
-    }
+    } catch (error) { root.console && root.console.warn('[BXChart] setTimeframe failed', error); return false; }
   }
 
   function bridgeResize() {
     if (!_instances.size) return false;
-    _instances.forEach(inst => {
-      try { inst.resize(); } catch (_) {}
-    });
+    _instances.forEach(inst => { try { inst.resize(); } catch (_) {} });
     return true;
   }
 
   function bridgeDestroy() {
-    _instances.forEach(inst => {
-      try { inst.destroy(); } catch (_) {}
-    });
+    _instances.forEach(inst => { try { inst.destroy(); } catch (_) {} });
     _instances.clear();
     _activeInstance = null;
-    if (root.console && root.console.info) root.console.info('[BXChart] destroyed');
+    root.console && root.console.info('[BXChart] destroyed');
     return true;
   }
 
   function bridgeGetState() {
     const inst = _activeInstance || Array.from(_instances.values())[0] || null;
-    if (!inst) {
-      return {
-        initialized: false,
-        instances: 0,
-        symbol: null,
-        interval: null,
-        candleCount: 0,
-        chartReady: false,
-        fallback: false,
-        containerSize: { width: 0, height: 0 },
-        version: VERSION
-      };
-    }
+    if (!inst) return {
+      initialized: false, instances: 0, symbol: null, interval: null,
+      candleCount: 0, chartReady: false, fallback: false,
+      containerSize: { width: 0, height: 0 }, version: VERSION
+    };
     const el = inst.target;
     return {
       initialized: !!inst._mounted,
@@ -2691,17 +2534,10 @@
       candleCount: inst.data ? inst.data.length : 0,
       chartReady: !!inst._mounted && inst.data.length > 0,
       fallback: false,
-      containerSize: {
-        width: el ? el.clientWidth : 0,
-        height: el ? el.clientHeight : 0
-      },
+      containerSize: { width: el ? el.clientWidth : 0, height: el ? el.clientHeight : 0 },
       version: VERSION
     };
   }
-
-  /* =========================================================
-     EVENT INTEGRATION — listen to bloxio:market-*
-     ========================================================= */
 
   function attachMarketListeners() {
     if (typeof root.document === 'undefined') return;
@@ -2730,6 +2566,7 @@
 
     doc.addEventListener('bloxio:market-candles', event => {
       const detail = event.detail || {};
+      root.console && root.console.info('[BXChart] market-candles:', detail.candles?.length, detail.pair, detail.timeframe);
       if (Array.isArray(detail.candles)) bridgeSetData(detail.candles);
     });
 
@@ -2746,21 +2583,26 @@
         try { inst.setOrderBook(detail.bids, detail.asks); } catch (_) {}
       }
     });
+
+    doc.addEventListener('bloxio:market-error', event => {
+      const inst = _activeInstance;
+      if (inst && !inst.destroyed) {
+        inst._showNoData('Market data unavailable — Retry');
+        if (inst.statusNode) inst.statusNode.textContent = 'Market error';
+      }
+    });
   }
 
   /* =========================================================
      PUBLIC API
-     ========================================================= */
+  ========================================================= */
 
   const api = {
     version: VERSION,
     supportedRanges: () => DEFAULTS.ranges.slice(),
     create: (target, options) => {
       const inst = new Engine(target, options);
-      if (inst.target) {
-        _instances.set(inst.target, inst);
-        _activeInstance = inst;
-      }
+      if (inst.target) { _instances.set(inst.target, inst); _activeInstance = inst; }
       return inst;
     },
     createMulti,
@@ -2780,7 +2622,6 @@
       if (!indicators[type]) throw new TypeError('Unknown indicator: ' + type);
       return indicators[type](data.map(normalize), params || {});
     },
-    // V8 legacy bridge
     init: bridgeInit,
     setData: bridgeSetData,
     update: bridgeUpdate,
@@ -2789,13 +2630,11 @@
     resize: bridgeResize,
     destroy: bridgeDestroy,
     getState: bridgeGetState,
-    // V8 helpers
     normalizeCandle: normalize,
-    normalizePair: _normalizePair,
-    normalizeTimeframe: _normalizeTimeframe
+    normalizePair: mapPairToSymbol,
+    normalizeTimeframe
   };
 
-  // Auto-attach market listeners when document is ready
   if (typeof root.document !== 'undefined') {
     if (root.document.readyState === 'loading') {
       root.document.addEventListener('DOMContentLoaded', attachMarketListeners, { once: true });
