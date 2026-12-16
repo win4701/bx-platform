@@ -1,7 +1,6 @@
-
 /* =========================================================
    BLOXIO — MARKET TERMINAL
-   Version: 2.0.0
+   Version: 2.1.0 (Real Market Edition)
    Layout reference: Bitget Trading Terminal
    Brand: BLOXIO Dark / Neon Green
    Stack: Vanilla CSS
@@ -32,6 +31,7 @@ body[data-page="market"] {
   --m-success: var(--bx-color-success, #20c997);
   --m-danger: var(--bx-color-danger, #ef6464);
 
+  --m-feed-mode: real;
   --m-chart-bg: var(--m-bg);
   --m-card-radius: 12px;
   --m-control-radius: 8px;
@@ -42,6 +42,11 @@ body[data-page="market"] {
   background: var(--m-bg);
   color-scheme: dark;
   min-width: 0;
+}
+
+body[data-page="market"],
+body[data-page="market"][data-feed-mode="real"] {
+  --m-feed-mode: real;
 }
 
 body[data-page="market"] *,
@@ -212,6 +217,13 @@ body[data-page="market"] .market-live-indicator {
   letter-spacing: .05em;
 }
 
+body[data-page="market"] .market-live-indicator[data-feed-state="offline"],
+body[data-page="market"] .market-live-indicator.is-offline {
+  border-color: color-mix(in srgb, var(--m-danger) 35%, transparent);
+  background: color-mix(in srgb, var(--m-danger) 10%, transparent);
+  color: var(--m-danger);
+}
+
 body[data-page="market"] .status-dot,
 body[data-page="market"] .market-live-dot {
   display: inline-block;
@@ -221,6 +233,12 @@ body[data-page="market"] .market-live-dot {
   border-radius: 50%;
   background: var(--m-success);
   box-shadow: 0 0 9px color-mix(in srgb, var(--m-success) 60%, transparent);
+}
+
+body[data-page="market"] .market-live-indicator[data-feed-state="offline"] .market-live-dot,
+body[data-page="market"] .market-live-indicator.is-offline .market-live-dot {
+  background: var(--m-danger);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--m-danger) 60%, transparent);
 }
 
 body[data-page="market"] .market-live-dot {
@@ -289,11 +307,13 @@ body[data-page="market"] .bx-market-feed-state i {
   background: var(--m-muted);
 }
 
-body[data-page="market"] .bx-market-feed-state[data-state="online"] i {
+body[data-page="market"] .bx-market-feed-state[data-state="online"] i,
+body[data-page="market"] .bx-market-feed-state[data-feed-state="online"] i {
   background: var(--m-success);
 }
 
-body[data-page="market"] .bx-market-feed-state[data-state="offline"] i {
+body[data-page="market"] .bx-market-feed-state[data-state="offline"] i,
+body[data-page="market"] .bx-market-feed-state[data-feed-state="offline"] i {
   background: var(--m-danger);
 }
 
@@ -1598,6 +1618,15 @@ body[data-page="market"] .market-category-tab:disabled {
   body[data-page="market"] .market-intel-section {
     padding: 14px;
   }
+
+  body[data-page="market"] #marketPairAssets .market-asset,
+  body[data-page="market"] #marketPairAssets .bx-market-asset {
+    grid-template-columns: minmax(0, 1.4fr) minmax(65px, 1fr) minmax(65px, 1fr);
+  }
+
+  body[data-page="market"] #marketPairAssets .bx-market-volume-cell {
+    display: none;
+  }
 }
 
 /* =========================================================
@@ -1783,6 +1812,20 @@ body[data-page="market"] .market-category-tab:disabled {
     padding-inline: 9px;
     font-size: 11px;
   }
+
+  body[data-page="market"] #marketPairAssets .market-asset,
+  body[data-page="market"] #marketPairAssets .bx-market-asset {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  body[data-page="market"] #marketPairAssets .bx-market-change-cell,
+  body[data-page="market"] .bx-market-list-head span:nth-child(n + 3) {
+    display: none;
+  }
+
+  body[data-page="market"] .bx-market-list-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
 }
 
 /* =========================================================
@@ -1849,31 +1892,3 @@ body[data-page="market"] .market-category-tab:disabled {
     animation: none;
   }
 }
-
-/* Mobile asset table columns */
-@media (max-width: 768px) {
-  body[data-page="market"] #marketPairAssets .market-asset,
-  body[data-page="market"] #marketPairAssets .bx-market-asset {
-    grid-template-columns: minmax(0, 1.4fr) minmax(65px, 1fr) minmax(65px, 1fr);
-  }
-
-  body[data-page="market"] #marketPairAssets .bx-market-volume-cell {
-    display: none;
-  }
-}
-
-@media (max-width: 480px) {
-  body[data-page="market"] #marketPairAssets .market-asset,
-  body[data-page="market"] #marketPairAssets .bx-market-asset {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  body[data-page="market"] #marketPairAssets .bx-market-change-cell,
-  body[data-page="market"] .bx-market-list-head span:nth-child(n + 3) {
-    display: none;
-  }
-
-  body[data-page="market"] .bx-market-list-head {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-   }
