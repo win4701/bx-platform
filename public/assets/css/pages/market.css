@@ -1,13 +1,12 @@
-
 /* =========================================================
    BLOXIO — BITGET-STYLE MARKETS TERMINAL
-   Version: 3.0.0
+   Version: 3.1.0
    Scope: Market page only (body[data-page="market"])
    ========================================================= */
 
 /* 01. DESIGN TOKENS */
 html body[data-page="market"] {
-  background: #061A17 !important;
+  background: #03464F !important;
   color: #E8F1EC !important;
   color-scheme: dark !important;
 }
@@ -19,30 +18,30 @@ html body[data-page="market"] #app {
 }
 
 body[data-page="market"] {
-  --m-bg: #061A17;
-  --m-bg-deep: #04120E;
-  --m-surface: #0A211B;
-  --m-surface-header: #103229;
-  --m-panel: #0E2B23;
-  --m-panel-hover: #13382D;
-  --m-border: rgba(133, 171, 153, .14);
-  --m-border-strong: rgba(133, 171, 153, .28);
+  --m-bg: #03464F;
+  --m-bg-deep: #03464F;
+  --m-surface: #03464F;
+  --m-surface-header: #03464F;
+  --m-panel: #03464F;
+  --m-panel-hover: #03464F;
+  --m-border: rgba(168, 224, 232, .22);
+  --m-border-strong: rgba(168, 224, 232, .36);
 
   --m-text: #E8F1EC;
-  --m-text-secondary: #A4B8AE;
-  --m-muted: #71877C;
+  --m-text-secondary: #C6DFE3;
+  --m-muted: #9AC3C9;
 
   --m-accent: #00D68F;
   --m-accent-hover: #00BC7D;
-  --m-accent-soft: rgba(0, 214, 143, .12);
-  --m-accent-border: rgba(0, 214, 143, .30);
+  --m-accent-soft: rgba(0, 214, 143, .14);
+  --m-accent-border: rgba(0, 214, 143, .35);
 
   --m-gold: #D4AF37;
-  --m-gold-soft: rgba(212, 175, 55, .12);
+  --m-gold-soft: rgba(212, 175, 55, .14);
 
   --m-buy: #00D68F;
   --m-sell: #F05268;
-  --m-sell-soft: rgba(240, 82, 104, .12);
+  --m-sell-soft: rgba(240, 82, 104, .14);
 
   --m-radius-sm: 6px;
   --m-radius-md: 10px;
@@ -93,7 +92,7 @@ body[data-page="market"] .bx-market-overview {
   padding: 14px 16px;
   border: 1px solid var(--m-border);
   border-radius: var(--m-radius-lg);
-  background: var(--m-surface);
+  background: #03464F;
 }
 
 body[data-page="market"] .bx-market-overview-head {
@@ -106,7 +105,7 @@ body[data-page="market"] .bx-market-overview-head {
   padding: 12px 16px;
   border-bottom: 1px solid var(--m-border-strong);
   border-radius: var(--m-radius-lg) var(--m-radius-lg) 0 0;
-  background: var(--m-surface-header);
+  background: #03464F;
 }
 
 body[data-page="market"] .bx-market-eyebrow {
@@ -156,7 +155,7 @@ body[data-page="market"] .bx-market-feed-state {
   padding: 5px 10px;
   border: 1px solid var(--m-border);
   border-radius: 999px;
-  background: var(--m-bg-deep);
+  background: #03464F;
   color: var(--m-muted);
   font: 700 10px var(--m-font);
 }
@@ -193,14 +192,14 @@ body[data-page="market"] .bx-index-card {
   padding: 11px 12px;
   border: 1px solid var(--m-border);
   border-radius: var(--m-radius-md);
-  background: var(--m-bg-deep);
+  background: #03464F;
   cursor: pointer;
   transition: border-color .16s ease, background .16s ease;
 }
 
 body[data-page="market"] .bx-index-card:hover {
   border-color: var(--m-accent-border);
-  background: var(--m-panel);
+  background: #03464F;
 }
 
 body[data-page="market"] .bx-index-top {
@@ -258,7 +257,7 @@ body[data-page="market"] .market-assets-selector.bx-market-directory {
   padding: 14px 16px;
   border: 1px solid var(--m-border);
   border-radius: var(--m-radius-lg);
-  background: var(--m-surface);
+  background: #03464F;
   overflow: visible;
 }
 
@@ -272,7 +271,7 @@ body[data-page="market"] .bx-market-topline {
   padding: 12px 16px;
   border-bottom: 1px solid var(--m-border-strong);
   border-radius: var(--m-radius-lg) var(--m-radius-lg) 0 0;
-  background: var(--m-surface-header);
+  background: #03464F;
 }
 
 /* Spot / Futures Tabs (Bitget Underline Style) */
@@ -322,7 +321,7 @@ body[data-page="market"] .bx-market-search-wrap {
   padding: 0 10px;
   border: 1px solid var(--m-border);
   border-radius: var(--m-radius-sm);
-  background: var(--m-bg-deep);
+  background: #03464F;
   color: var(--m-muted);
 }
 
@@ -367,7 +366,7 @@ body[data-page="market"] .bx-market-product-tabs button {
   padding: 4px 10px;
   border: 1px solid transparent;
   border-radius: 5px;
-  background: var(--m-bg-deep);
+  background: #03464F;
   color: var(--m-muted);
   font: 700 11px var(--m-font);
   white-space: nowrap;
@@ -404,7 +403,7 @@ body[data-page="market"] .bx-market-quote .custom-select {
 body[data-page="market"] .bx-market-count-badge {
   padding: 4px 8px;
   border-radius: 5px;
-  background: var(--m-bg-deep);
+  background: #03464F;
   color: var(--m-text-secondary);
   font: 700 10px var(--m-mono);
 }
@@ -417,7 +416,7 @@ body[data-page="market"] .bx-market-list-head {
   gap: 8px;
   padding: 8px 10px;
   border-block: 1px solid var(--m-border-strong);
-  background: var(--m-surface-header);
+  background: #03464F;
   color: var(--m-text-secondary);
   font: 700 10px var(--m-font);
 }
@@ -459,14 +458,14 @@ body[data-page="market"] #marketPairAssets .market-asset {
   padding: 8px 10px;
   border: 0;
   border-bottom: 1px solid var(--m-border);
-  background: transparent;
+  background: #03464F;
   color: var(--m-text);
   text-align: start;
   transition: background .14s ease;
 }
 
 body[data-page="market"] #marketPairAssets .market-asset:hover {
-  background: var(--m-panel-hover);
+  background: #03464F;
 }
 
 body[data-page="market"] #marketPairAssets .market-asset.active {
@@ -541,7 +540,7 @@ body[data-page="market"] .bx-market-change-cell strong {
   min-width: 66px;
   padding: 4px 7px;
   border-radius: 5px;
-  background: rgba(133, 171, 153, .12);
+  background: rgba(168, 224, 232, .14);
   color: var(--m-muted);
   font-size: 11px;
 }
@@ -572,7 +571,7 @@ body[data-page="market"] .bx-row-trade-link {
   padding: 4px 10px;
   border: 1px solid var(--m-accent-border);
   border-radius: 5px;
-  background: transparent;
+  background: #03464F;
   color: var(--m-accent);
   font: 750 11px var(--m-font);
   text-decoration: none;
@@ -605,7 +604,7 @@ body[data-page="market"] .market-stats-bar {
   padding: 12px 16px;
   border: 1px solid var(--m-border-strong);
   border-radius: var(--m-radius-lg);
-  background: linear-gradient(180deg, var(--m-surface-header) 0%, var(--m-surface) 100%);
+  background: #03464F;
 }
 
 body[data-page="market"] .market-stat-pair {
@@ -680,7 +679,7 @@ body[data-page="market"] .market-chart-shell,
 body[data-page="market"] .market-card {
   border: 1px solid var(--m-border);
   border-radius: var(--m-radius-lg);
-  background: var(--m-surface);
+  background: #03464F;
   padding: 12px;
 }
 
@@ -692,7 +691,7 @@ body[data-page="market"] .market-chart-toolbar {
   padding: 8px 12px;
   border-bottom: 1px solid var(--m-border-strong);
   border-radius: var(--m-radius-lg) var(--m-radius-lg) 0 0;
-  background: var(--m-surface-header);
+  background: #03464F;
   overflow-x: auto;
 }
 
@@ -727,7 +726,7 @@ body[data-page="market"] .trade-head {
   padding: 10px 12px;
   border-bottom: 1px solid var(--m-border-strong);
   border-radius: var(--m-radius-lg) var(--m-radius-lg) 0 0;
-  background: var(--m-surface-header);
+  background: #03464F;
 }
 
 body[data-page="market"] .trade-head h3 {
@@ -779,7 +778,7 @@ body[data-page="market"] .orderbook-depth {
   position: absolute;
   inset-block: 0;
   inset-inline-end: 0;
-  opacity: .15;
+  opacity: .16;
   pointer-events: none;
 }
 
@@ -791,7 +790,7 @@ body[data-page="market"] .orderbook-spread {
   justify-content: space-between;
   padding: 6px;
   margin-block: 3px;
-  background: var(--m-bg-deep);
+  background: #03464F;
   border-block: 1px solid var(--m-border);
   font-size: 10px;
 }
@@ -821,7 +820,7 @@ body[data-page="market"] .trade-ratio-track {
   height: 4px;
   border-radius: 2px;
   overflow: hidden;
-  background: var(--m-bg-deep);
+  background: #03464F;
 }
 
 body[data-page="market"] .trade-ratio-fill-buy { background: var(--m-buy); }
@@ -863,7 +862,7 @@ body[data-page="market"] .market-intel-item {
   padding: 12px;
   border: 1px solid var(--m-border);
   border-radius: var(--m-radius-md);
-  background: var(--m-bg-deep);
+  background: #03464F;
 }
 
 body[data-page="market"] .market-intel-item span {
@@ -891,7 +890,7 @@ body[data-page="market"] .custom-select-trigger {
   padding: 3px 8px;
   border: 1px solid var(--m-border);
   border-radius: 5px;
-  background: var(--m-bg-deep);
+  background: #03464F;
   color: var(--m-text);
   font: 700 11px var(--m-font);
 }
@@ -906,7 +905,7 @@ body[data-page="market"] .custom-select-menu {
   padding: 4px;
   border: 1px solid var(--m-border-strong);
   border-radius: var(--m-radius-md);
-  background: #092019;
+  background: #03464F;
   box-shadow: 0 12px 28px rgba(0, 0, 0, .5);
 }
 
@@ -976,16 +975,24 @@ body[data-page="market"] .custom-select-option.selected {
     width: 100%;
   }
 }
-/* Override core header styling on Market card headers only */
+
+/* Force #03464F across Market cards and headers */
+html body[data-page="market"] .bx-market-overview,
 html body[data-page="market"] .bx-market-overview-head,
+html body[data-page="market"] .bx-index-card,
+html body[data-page="market"] .market-assets-selector.bx-market-directory,
 html body[data-page="market"] .bx-market-topline,
 html body[data-page="market"] .bx-market-list-head,
+html body[data-page="market"] #marketPairAssets .market-asset,
 html body[data-page="market"] .market-stats-bar,
+html body[data-page="market"] .market-chart-shell,
 html body[data-page="market"] .market-chart-toolbar,
+html body[data-page="market"] .market-card,
 html body[data-page="market"] .trade-head,
+html body[data-page="market"] .market-intel-item,
 html body[data-page="market"] [data-page="market"] .card-header,
 html body[data-page="market"] .market-shell .card-header {
-  background-color: #153F34 !important;
-  background-image: linear-gradient(180deg, #18473B 0%, #12362C 100%) !important;
-  border-color: rgba(145, 214, 194, .24) !important;
+  background-color: #03464F !important;
+  background-image: none !important;
+  border-color: rgba(168, 224, 232, .24) !important;
 }
