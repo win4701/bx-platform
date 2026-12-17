@@ -1,5 +1,5 @@
 /* =========================================================
-   BLOXIO AIRDROP ENGINE — V2 (Refactored & Enhanced)
+   BLOXIO AIRDROP ENGINE — V3 (Social SVG Icons & Missions)
    File: /bx/airdrop.js
    ========================================================= */
 
@@ -10,37 +10,37 @@
    ======================================================================== */
 
 const $ = (id) => document.getElementById(id);
-const STORAGE_KEY = "bloxio_airdrop_tasks_v1";
+const STORAGE_KEY = "bloxio_airdrop_social_v3";
 
 const DEFAULT_SOCIAL_TASKS = [
   {
-    id: "tg_group",
+    id: "join_telegram",
     name: "Telegram Group",
-    iconKey: "tg",
+    iconClass: "icon-tg",
     reward: 25,
     url: "https://t.me/yourgroup",
     done: false
   },
   {
-    id: "wa_channel",
+    id: "join_whatsapp",
     name: "WhatsApp Channel",
-    iconKey: "wa",
+    iconClass: "icon-wa",
     reward: 25,
     url: "https://whatsapp.com/channel/yourchannel",
     done: false
   },
   {
-    id: "fb_page",
+    id: "like_facebook",
     name: "Facebook Page",
-    iconKey: "fb",
+    iconClass: "icon-fb",
     reward: 25,
     url: "https://facebook.com/yourpage",
     done: false
   },
   {
-    id: "x_page",
+    id: "follow_x",
     name: "X Twitter",
-    iconKey: "x",
+    iconClass: "icon-x",
     reward: 25,
     url: "https://x.com/yourhandle",
     done: false
@@ -58,6 +58,14 @@ function showToast(message, type = "info") {
   console.log(`[Airdrop] ${message}`);
 }
 
+function playSound(id) {
+  const el = $(id);
+  if (el && typeof el.play === "function") {
+    el.currentTime = 0;
+    el.play().catch(() => {});
+  }
+}
+
 async function safeFetch(url, options = {}) {
   try {
     const response = await fetch(url, {
@@ -68,18 +76,14 @@ async function safeFetch(url, options = {}) {
       ...options,
       body: options.body ? JSON.stringify(options.body) : undefined
     });
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.message || `HTTP ${response.status}`);
-    }
+    if (!response.ok) return null;
     return await response.json();
-  } catch (error) {
-    console.warn("[Airdrop] Fetch failed:", error);
+  } catch {
     return null;
   }
 }
 
-function loadLocalTasksState() {
+function loadLocalState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : null;
@@ -88,7 +92,7 @@ function loadLocalTasksState() {
   }
 }
 
-function saveLocalTasksState() {
+function saveLocalState() {
   try {
     localStorage.setItem(
       STORAGE_KEY,
@@ -122,11 +126,10 @@ async function loadAirdrop() {
   if (AIRDROP.loading) return;
   AIRDROP.loading = true;
 
-  // تهيئة المهام فوراً من التخزين المحلي لضمان ظهور Task Center دائماً
-  const local = loadLocalTasksState();
-  if (local) {
-    const doneSet = new Set(local.doneIds || []);
-    AIRDROP.claimed = !!local.claimed;
+  const saved = loadLocalState();
+  if (saved) {
+    const doneSet = new Set(saved.doneIds || []);
+    AIRDROP.claimed = !!saved.claimed;
     AIRDROP.tasks = DEFAULT_SOCIAL_TASKS.map((t) => ({
       ...t,
       done: doneSet.has(t.id)
@@ -135,47 +138,30 @@ async function loadAirdrop() {
       ? 0
       : AIRDROP.tasks.filter((t) => t.done).reduce((sum, t) => sum + Number(t.reward || 0), 0);
   }
+
   renderAirdrop();
 
   try {
     const res = await safeFetch("/airdrop/status");
-    if (!res) {
-      console.warn("[Airdrop] No data received from server; using active local tasks.");
-      return;
+    if (res) {
+      AIRDROP.referrals = Number(res.referrals ?? AIRDROP.referrals);
+      AIRDROP.refReward = Number(res.referralReward ?? AIRDROP.refReward);
+      AIRDROP.refCode = res.refCode || AIRDROP.refCode;
+      if (typeof res.claimed === "boolean") AIRDROP.claimed = res.claimed;
+      if (Array.isArray(res.tasks) && res.tasks.length > 0) {
+        AIRDROP.tasks = res.tasks.map((t, i) => {
+          const base = DEFAULT_SOCIAL_TASKS[i % DEFAULT_SOCIAL_TASKS.length];
+          return {
+            ...base,
+            ...t,
+            iconClass: t.iconClass || base.iconClass
+          };
+        });
+      }
+      if (typeof res.reward === "number") AIRDROP.reward = res.reward;
+      saveLocalState();
+      renderAirdrop();
     }
-
-    AIRDROP.referrals = Number(res.referrals || 0);
-    AIRDROP.refReward = Number(res.referralReward || 0);
-    AIRDROP.refCode = res.refCode || null;
-
-    if (Array.isArray(res.tasks) && res.tasks.length > 0) {
-      AIRDROP.tasks = res.tasks.map((t, idx) => {
-        const base = DEFAULT_SOCIAL_TASKS[idx % DEFAULT_SOCIAL_TASKS.length];
-        return {
-          ...base,
-          ...t,
-          iconKey: t.iconKey || base.iconKey
-        };
-      });
-    }
-
-    if (typeof res.claimed === "boolean") {
-      AIRDROP.claimed = res.claimed;
-    }
-
-    if (typeof res.reward === "number") {
-      AIRDROP.reward = res.reward;
-    } else {
-      AIRDROP.reward = AIRDROP.claimed
-        ? 0
-        : AIRDROP.tasks.filter((t) => t.done).reduce((sum, t) => sum + Number(t.reward || 0), 0);
-    }
-
-    saveLocalTasksState();
-    renderAirdrop();
-  } catch (error) {
-    console.error("[Airdrop] Load failed:", error);
-    showToast("Failed to load airdrop data.", "error");
   } finally {
     AIRDROP.loading = false;
   }
@@ -190,13 +176,11 @@ function renderAirdrop() {
   const doneCount = AIRDROP.tasks.filter((t) => t.done).length;
   const percent = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
 
-  // Reward display
   const rewardEl = $("airdropReward");
   if (rewardEl) {
     rewardEl.innerText = `+${AIRDROP.reward.toFixed(2)} BX`;
   }
 
-  // Task counter
   const counterEl = $("taskCounter");
   if (counterEl) {
     counterEl.innerText = `${doneCount}/${totalCount}`;
@@ -204,7 +188,7 @@ function renderAirdrop() {
 
   const progressTextEl = $("taskProgressText");
   if (progressTextEl) {
-    progressTextEl.innerText = `${doneCount} / ${totalCount}`;
+    progressTextEl.innerText = `${doneCount} / ${totalCount} Completed`;
   }
 
   const progressFillEl = $("taskProgressFill");
@@ -212,23 +196,23 @@ function renderAirdrop() {
     progressFillEl.style.width = `${percent}%`;
   }
 
-  // Stats display
   const statsEl = $("airdrop-ref-stats");
   if (statsEl) {
-    statsEl.innerText = `👥 ${AIRDROP.referrals} · 💰 ${AIRDROP.refReward} BX / ref`;
+    statsEl.innerText = AIRDROP.claimed
+      ? "Claimed"
+      : doneCount === totalCount && totalCount > 0
+      ? "Ready to Claim"
+      : `${doneCount}/${totalCount} Active`;
   }
 
-  // Referral link
   const link = generateReferralLink();
   const linkEl = $("ref-link-airdrop");
   if (linkEl) {
     linkEl.value = link || "Login required";
   }
 
-  // Tasks
   renderTasks();
 
-  // Claim button
   const btn = $("claimAirdropBtn");
   if (!btn) return;
 
@@ -245,7 +229,7 @@ function renderAirdrop() {
 }
 
 /* ========================================================================
-   05. TASKS
+   05. TASKS (SOCIAL MEDIA BUTTONS WITH /assets/icons SVG)
    ======================================================================== */
 
 function renderTasks() {
@@ -256,26 +240,26 @@ function renderTasks() {
 
   AIRDROP.tasks.forEach((task) => {
     const row = document.createElement("div");
-    const iconKey = escapeHTML(task.iconKey || "tg");
+    const iconClass = escapeHTML(task.iconClass || "icon-tg");
     row.className = `task${task.done ? " is-done" : ""}`;
 
     row.innerHTML = `
       <div class="task-left">
-        <span class="task-icon-box" aria-hidden="true">
-          <span class="task-svg-mask ${iconKey}"></span>
+        <span class="task-icon-badge" aria-hidden="true">
+          <span class="task-icon-mask ${iconClass}"></span>
         </span>
         <div class="task-meta">
           <span>${escapeHTML(task.name)}</span>
           <small>+${escapeHTML(task.reward)} BX</small>
         </div>
       </div>
-      <button type="button" ${task.done ? "disabled" : ""}>
+      <button type="button" class="task-btn" ${task.done ? "disabled" : ""}>
         ${task.done ? "Done" : "Start"}
       </button>
     `;
 
     if (!task.done) {
-      row.querySelector("button").onclick = () => completeTask(task);
+      row.querySelector("button").addEventListener("click", () => completeTask(task));
     }
 
     box.appendChild(row);
@@ -284,6 +268,8 @@ function renderTasks() {
 
 async function completeTask(task) {
   if (task.done) return;
+
+  playSound("snd-click");
 
   if (task.url) {
     window.open(task.url, "_blank", "noopener,noreferrer");
@@ -299,8 +285,9 @@ async function completeTask(task) {
     .filter((t) => t.done)
     .reduce((sum, t) => sum + Number(t.reward || 0), 0);
 
-  saveLocalTasksState();
+  saveLocalState();
   renderAirdrop();
+  playSound("snd-success");
   showToast(`Task completed: +${task.reward} BX`, "success");
 }
 
@@ -311,26 +298,26 @@ async function completeTask(task) {
 async function claimAirdrop() {
   if (AIRDROP.claimed || AIRDROP.reward <= 0) return;
 
+  playSound("snd-click");
   const rewardValue = AIRDROP.reward;
   const res = await safeFetch("/airdrop/claim", { method: "POST" });
-  const claimedAmount = res && res.success ? Number(res.reward || rewardValue) : rewardValue;
+  const finalReward = res && res.success ? Number(res.reward || rewardValue) : rewardValue;
 
   AIRDROP.claimed = true;
+  AIRDROP.reward = 0;
 
-  // Sync wallet if available
   if (window.WALLET && typeof window.WALLET === "object") {
     if (typeof window.WALLET.BX === "number") {
-      window.WALLET.BX += claimedAmount;
+      window.WALLET.BX += finalReward;
     }
     if (typeof window.WALLET.render === "function") {
       window.WALLET.render();
     }
   }
 
-  showToast(`+${claimedAmount} BX claimed!`, "success");
-
-  AIRDROP.reward = 0;
-  saveLocalTasksState();
+  saveLocalState();
+  playSound("snd-success");
+  showToast(`+${finalReward.toFixed(2)} BX claimed!`, "success");
   renderAirdrop();
 }
 
