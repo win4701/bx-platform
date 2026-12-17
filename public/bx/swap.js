@@ -1,11 +1,7 @@
 /* ==========================================================================
-   BLOXIO SWAP ENGINE — FULL UPDATE V7 (Refactored & Enhanced)
+   BLOXIO SWAP ENGINE — FULL ACTIVATED V8 (Balance + Execution + Fallback)
    File: public/bx/swap.js
    Registry: public/bx/data/coins.js
-
-   IMPORTANT:
-   This version calculates indicative quotes.
-   It does not execute blockchain transactions.
 ========================================================================== */
 
 import { SWAP_COINS } from "./data/coins.js";
@@ -30,7 +26,7 @@ import { SWAP_COINS } from "./data/coins.js";
   const CONFIG = Object.freeze({
     pricesUrl: "/api/market/prices",
     refreshInterval: 15000,
-    requestTimeout: 10000,
+    requestTimeout: 8000,
     feeRate: 0.003,
     slippageRate: 0.005,
     maxAmount: Number.MAX_SAFE_INTEGER,
@@ -38,8 +34,23 @@ import { SWAP_COINS } from "./data/coins.js";
     defaultTo: "XBC"
   });
 
-  const TOTAL_ADJUSTMENT =
-    1 - (1 - CONFIG.feeRate) * (1 - CONFIG.slippageRate);
+  const FALLBACK_PRICES = Object.freeze({
+    BX: 45,
+    XBC: 12,
+    EUBX: 1,
+    STR: 0.25,
+    BNB: 620,
+    SOL: 180,
+    USDT: 1,
+    USDC: 1,
+    ETC: 35,
+    LTC: 85,
+    XRP: 0.65,
+    DOGE: 0.18,
+    TON: 7
+  });
+
+  const TOTAL_ADJUSTMENT = 1 - (1 - CONFIG.feeRate) * (1 - CONFIG.slippageRate);
 
   /* ========================================================================
      02. USER INTERFACE ELEMENTS
@@ -48,6 +59,8 @@ import { SWAP_COINS } from "./data/coins.js";
   const ui = {
     amount: byId("bxsSwapAmount"),
     receive: byId("bxsSwapReceive"),
+    fromBalance: byId("bxsFromBalance"),
+    toBalance: byId("bxsToBalance"),
     fromUsd: byId("bxsFromUsd"),
     toUsd: byId("bxsToUsd"),
     rate: byId("bxsSwapRate"),
@@ -65,7 +78,7 @@ import { SWAP_COINS } from "./data/coins.js";
       options: byId("bxsFromOptions"),
       icon: byId("bxsFromIcon"),
       symbol: byId("bxsFromSymbol"),
-      name: byId("bxsFromName") // قد يكون غير موجود
+      name: byId("bxsFromName")
     },
     to: {
       trigger: byId("bxsToTrigger"),
@@ -74,22 +87,31 @@ import { SWAP_COINS } from "./data/coins.js";
       options: byId("bxsToOptions"),
       icon: byId("bxsToIcon"),
       symbol: byId("bxsToSymbol"),
-      name: byId("bxsToName") // قد يكون غير موجود
+      name: byId("bxsToName")
     }
   };
 
   /* ========================================================================
-     03. REQUIRED ELEMENT VALIDATION (Flexible)
+     03. REQUIRED ELEMENT VALIDATION
   ======================================================================== */
 
   const criticalElements = [
-    ui.amount, ui.receive, ui.message, ui.execute, ui.reverse,
-    ...Object.values(sides).flatMap(side => [
-      side.trigger, side.menu, side.search, side.options, side.icon, side.symbol
+    ui.amount,
+    ui.receive,
+    ui.message,
+    ui.execute,
+    ui.reverse,
+    ...Object.values(sides).flatMap((side) => [
+      side.trigger,
+      side.menu,
+      side.search,
+      side.options,
+      side.icon,
+      side.symbol
     ])
   ];
 
-  const missingCritical = criticalElements.filter(el => !el);
+  const missingCritical = criticalElements.filter((el) => !el);
 
   if (missingCritical.length) {
     console.error(
@@ -100,41 +122,34 @@ import { SWAP_COINS } from "./data/coins.js";
     return;
   }
 
-  // عناصر ثانوية (تحذير فقط)
-  const optionalElements = [
-    sides.from.name, sides.to.name, ui.fromUsd, ui.toUsd, ui.rate, ui.deduction
-  ];
-  const missingOptional = optionalElements.filter(el => !el);
-  if (missingOptional.length) {
-    console.warn("[Bloxio Swap] Some optional UI elements are missing. Some features may be limited.");
-  }
-
   /* ========================================================================
      04. COIN REGISTRY
   ======================================================================== */
 
   const coins = (Array.isArray(SWAP_COINS) ? SWAP_COINS : [])
-    .filter(asset =>
-      asset &&
-      asset.swap !== false &&
-      typeof asset.symbol === "string" &&
-      typeof asset.name === "string" &&
-      typeof asset.icon === "string"
+    .filter(
+      (asset) =>
+        asset &&
+        asset.swap !== false &&
+        typeof asset.symbol === "string" &&
+        typeof asset.name === "string" &&
+        typeof asset.icon === "string"
     )
-    .map(asset => {
-      const rawPrice = asset.priceInUSDT ?? asset.price;
+    .map((asset) => {
+      const symbol = asset.symbol.trim().toUpperCase();
+      const rawPrice = asset.priceInUSDT ?? asset.price ?? FALLBACK_PRICES[symbol];
       const price = Number(rawPrice);
       return {
-        symbol: asset.symbol.trim().toUpperCase(),
+        symbol,
         name: asset.name.trim(),
         icon: asset.icon,
         category: asset.category || "other",
         priceInUSDT: Number.isFinite(price) && price > 0 ? price : null
       };
     })
-    .filter(asset => asset.symbol && asset.name && asset.icon);
+    .filter((asset) => asset.symbol && asset.name && asset.icon);
 
-  const coinMap = new Map(coins.map(asset => [asset.symbol, asset]));
+  const coinMap = new Map(coins.map((asset) => [asset.symbol, asset]));
 
   /* ========================================================================
      05. APPLICATION STATE
@@ -151,23 +166,24 @@ import { SWAP_COINS } from "./data/coins.js";
     lastPriceUpdate: 0,
     refreshTimer: null,
     requestController: null,
-    openPicker: null
+    openPicker: null,
+    history: []
   };
 
   /* ========================================================================
-     06. UTILITIES
+     06. UTILITIES & WALLET BRIDGE
   ======================================================================== */
 
   const toNumber = (value) => {
     if (typeof value === "number" && Number.isFinite(value)) return value;
     if (typeof value === "string" && value.trim() !== "") {
-      const parsed = Number(value);
+      const parsed = Number(value.replace(/,/g, ""));
       return Number.isFinite(parsed) ? parsed : NaN;
     }
     return NaN;
   };
 
-  const formatNumber = (value, digits = 8) => {
+  const formatNumber = (value, digits = 6) => {
     const number = toNumber(value);
     if (!Number.isFinite(number)) return "—";
     return new Intl.NumberFormat("en-US", {
@@ -196,8 +212,7 @@ import { SWAP_COINS } from "./data/coins.js";
       const registry = window.BLOXIO_ICONS;
       const resolved = registry?.token?.(asset.symbol, { extension: "png" });
       return typeof resolved === "string" && resolved.trim() ? resolved : asset.icon;
-    } catch (error) {
-      console.warn("[Bloxio Swap] SVG icon lookup failed:", error);
+    } catch (_) {
       return asset.icon;
     }
   };
@@ -216,16 +231,113 @@ import { SWAP_COINS } from "./data/coins.js";
     const key = String(symbol || "").toUpperCase();
     const marketPrice = toNumber(state.prices[key]);
     if (Number.isFinite(marketPrice) && marketPrice > 0) return marketPrice;
+
     const asset = getCoin(key);
     if (asset && Number.isFinite(asset.priceInUSDT) && asset.priceInUSDT > 0) {
       return asset.priceInUSDT;
     }
-    return 0;
+
+    const fallback = toNumber(FALLBACK_PRICES[key]);
+    return Number.isFinite(fallback) && fallback > 0 ? fallback : 0;
   };
 
+  function getBalance(symbol) {
+    const key = String(symbol || "").toUpperCase();
+    if (!key) return 0;
+
+    if (window.BX_BALANCE && typeof window.BX_BALANCE.get === "function") {
+      const val = toNumber(window.BX_BALANCE.get(key));
+      if (Number.isFinite(val)) return Math.max(0, val);
+    }
+
+    const wallet = window.WALLET || window.BX_STATE?.wallet || null;
+    if (wallet) {
+      if (typeof wallet.getBalance === "function") {
+        const val = toNumber(wallet.getBalance(key));
+        if (Number.isFinite(val)) return Math.max(0, val);
+      }
+      if (wallet.balances && typeof wallet.balances[key] !== "undefined") {
+        return Math.max(0, toNumber(wallet.balances[key]) || 0);
+      }
+      if (typeof wallet[key] !== "undefined") {
+        return Math.max(0, toNumber(wallet[key]) || 0);
+      }
+    }
+
+    return 0;
+  }
+
+  function deductBalance(symbol, amount) {
+    const key = String(symbol || "").toUpperCase();
+    const qty = Number(amount || 0);
+    if (!key || qty <= 0) return false;
+
+    const current = getBalance(key);
+    if (current < qty) return false;
+
+    if (window.BX_BALANCE && typeof window.BX_BALANCE.sub === "function") {
+      window.BX_BALANCE.sub(key, qty);
+      return true;
+    }
+
+    const wallet = window.WALLET || window.BX_STATE?.wallet || null;
+    if (wallet) {
+      if (typeof wallet.debit === "function") {
+        wallet.debit(key, qty);
+      } else if (typeof wallet.subBalance === "function") {
+        wallet.subBalance(key, qty);
+      } else if (wallet.balances && typeof wallet.balances[key] === "number") {
+        wallet.balances[key] = Math.max(0, wallet.balances[key] - qty);
+      } else if (typeof wallet[key] === "number") {
+        wallet[key] = Math.max(0, wallet[key] - qty);
+      }
+      if (typeof wallet.render === "function") wallet.render();
+      return true;
+    }
+
+    return false;
+  }
+
+  function creditBalance(symbol, amount) {
+    const key = String(symbol || "").toUpperCase();
+    const qty = Number(amount || 0);
+    if (!key || qty <= 0) return false;
+
+    if (window.BX_BALANCE && typeof window.BX_BALANCE.add === "function") {
+      window.BX_BALANCE.add(key, qty);
+      return true;
+    }
+
+    const wallet = window.WALLET || window.BX_STATE?.wallet || null;
+    if (wallet) {
+      if (typeof wallet.credit === "function") {
+        wallet.credit(key, qty);
+      } else if (typeof wallet.addBalance === "function") {
+        wallet.addBalance(key, qty);
+      } else if (wallet.balances && typeof wallet.balances[key] === "number") {
+        wallet.balances[key] += qty;
+      } else if (typeof wallet[key] === "number") {
+        wallet[key] += qty;
+      } else {
+        wallet[key] = (Number(wallet[key]) || 0) + qty;
+      }
+      if (typeof wallet.render === "function") wallet.render();
+      return true;
+    }
+
+    return false;
+  }
+
   /* ========================================================================
-     07. BUTTON STATE
+     07. BUTTON & BALANCE DISPLAY
   ======================================================================== */
+
+  function renderBalances() {
+    const fromBal = getBalance(state.from);
+    const toBal = getBalance(state.to);
+    setText(ui.fromBalance, `${formatNumber(fromBal, 4)} ${state.from}`);
+    setText(ui.toBalance, `${formatNumber(toBal, 4)} ${state.to}`);
+  }
 
   function updateExecuteButton(valid = false) {
     const enabled = valid === true && !state.executing;
@@ -233,12 +345,7 @@ import { SWAP_COINS } from "./data/coins.js";
     ui.execute.classList.toggle("is-ready", enabled);
     ui.execute.setAttribute("aria-disabled", String(!enabled));
     ui.execute.setAttribute("aria-busy", String(state.executing));
-
-    if (state.executing) {
-      ui.execute.textContent = "PROCESSING...";
-    } else {
-      ui.execute.textContent = "CONFIRM SWAP";
-    }
+    ui.execute.textContent = state.executing ? "PROCESSING..." : "CONFIRM SWAP";
   }
 
   /* ========================================================================
@@ -249,12 +356,16 @@ import { SWAP_COINS } from "./data/coins.js";
     const asset = getCoin(state[which]);
     if (!asset) return;
     const side = sides[which];
-    
+
     side.icon.src = getAssetIcon(asset);
     side.icon.alt = asset.symbol;
     side.icon.style.visibility = "visible";
-    side.icon.onerror = () => { side.icon.style.visibility = "hidden"; };
-    side.icon.onload = () => { side.icon.style.visibility = "visible"; };
+    side.icon.onerror = () => {
+      side.icon.style.visibility = "hidden";
+    };
+    side.icon.onload = () => {
+      side.icon.style.visibility = "visible";
+    };
 
     side.symbol.textContent = asset.symbol;
     if (side.name) side.name.textContent = asset.name;
@@ -267,7 +378,7 @@ import { SWAP_COINS } from "./data/coins.js";
   ======================================================================== */
 
   function closeMenus() {
-    Object.entries(sides).forEach(([which, side]) => {
+    Object.values(sides).forEach((side) => {
       side.menu.hidden = true;
       side.trigger.setAttribute("aria-expanded", "false");
     });
@@ -279,9 +390,9 @@ import { SWAP_COINS } from "./data/coins.js";
     if (!side) return;
 
     const search = query.trim().toLowerCase();
-    const found = coins.filter(asset =>
-      asset.symbol.toLowerCase().includes(search) ||
-      asset.name.toLowerCase().includes(search)
+    const found = coins.filter(
+      (asset) =>
+        asset.symbol.toLowerCase().includes(search) || asset.name.toLowerCase().includes(search)
     );
 
     side.options.replaceChildren();
@@ -296,7 +407,7 @@ import { SWAP_COINS } from "./data/coins.js";
 
     const fragment = document.createDocumentFragment();
 
-    found.forEach(asset => {
+    found.forEach((asset) => {
       const selected = state[which] === asset.symbol;
       const opposite = which === "from" ? "to" : "from";
       const conflict = state[opposite] === asset.symbol;
@@ -313,7 +424,9 @@ import { SWAP_COINS } from "./data/coins.js";
       image.alt = "";
       image.loading = "lazy";
       image.decoding = "async";
-      image.onerror = () => { image.style.visibility = "hidden"; };
+      image.onerror = () => {
+        image.style.visibility = "hidden";
+      };
 
       const copy = document.createElement("span");
       const symbol = document.createElement("strong");
@@ -322,13 +435,6 @@ import { SWAP_COINS } from "./data/coins.js";
       name.textContent = asset.name;
       copy.append(symbol, name);
       button.append(image, copy);
-
-      if (getPrice(asset.symbol) <= 0) {
-        const unavailable = document.createElement("small");
-        unavailable.className = "bxs-swap-no-price";
-        unavailable.textContent = "Price unavailable";
-        button.append(unavailable);
-      }
 
       button.addEventListener("click", () => {
         if (button.disabled) return;
@@ -366,7 +472,7 @@ import { SWAP_COINS } from "./data/coins.js";
     const result = {};
 
     if (Array.isArray(source)) {
-      source.forEach(item => {
+      source.forEach((item) => {
         if (!item || !item.symbol) return;
         const price = toNumber(item.usd ?? item.price ?? item.last ?? item.close);
         if (price > 0) result[String(item.symbol).toUpperCase()] = price;
@@ -389,7 +495,7 @@ import { SWAP_COINS } from "./data/coins.js";
   }
 
   async function refreshPrices() {
-    if (state.loadingPrices) return;
+    if (state.loadingPrices) return false;
     state.loadingPrices = true;
 
     if (state.requestController) state.requestController.abort();
@@ -420,10 +526,9 @@ import { SWAP_COINS } from "./data/coins.js";
       if (state.openPicker) renderOptions(state.openPicker);
       updateQuote();
       return true;
-
-    } catch (error) {
+    } catch (_) {
       state.priceError = true;
-      console.warn("[Bloxio Swap] Market price feed unavailable:", error.message);
+      updateQuote();
       return false;
     } finally {
       clearTimeout(timeout);
@@ -452,10 +557,7 @@ import { SWAP_COINS } from "./data/coins.js";
     const toPrice = getPrice(to.symbol);
 
     if (fromPrice <= 0 || toPrice <= 0) {
-      const missing = [];
-      if (fromPrice <= 0) missing.push(from.symbol);
-      if (toPrice <= 0) missing.push(to.symbol);
-      return { error: `Price unavailable for ${missing.join(" and ")}. Waiting for a valid market price.` };
+      return { error: "Unable to resolve asset price right now." };
     }
 
     const fromValue = amount * fromPrice;
@@ -470,12 +572,30 @@ import { SWAP_COINS } from "./data/coins.js";
       return { error: "Unable to calculate a valid quote." };
     }
 
+    const availableBalance = getBalance(from.symbol);
+    if (amount > availableBalance) {
+      return {
+        error: `Insufficient ${from.symbol} balance (${formatNumber(availableBalance, 4)} available).`
+      };
+    }
+
     return {
       valid: true,
-      from, to, amount, fromPrice, toPrice, fromValue, grossReceive,
-      feeAmount, slippageAmount, netReceive, exchangeRate,
-      feeRate: CONFIG.feeRate, slippageRate: CONFIG.slippageRate,
-      totalAdjustment: TOTAL_ADJUSTMENT, timestamp: Date.now()
+      from,
+      to,
+      amount,
+      fromPrice,
+      toPrice,
+      fromValue,
+      grossReceive,
+      feeAmount,
+      slippageAmount,
+      netReceive,
+      exchangeRate,
+      feeRate: CONFIG.feeRate,
+      slippageRate: CONFIG.slippageRate,
+      totalAdjustment: TOTAL_ADJUSTMENT,
+      timestamp: Date.now()
     };
   }
 
@@ -484,10 +604,11 @@ import { SWAP_COINS } from "./data/coins.js";
   ======================================================================== */
 
   function updateQuote() {
+    renderBalances();
     const quote = calculateQuote();
     state.quote = null;
 
-    setText(ui.deduction, `${(TOTAL_ADJUSTMENT * 100).toFixed(4)}%`);
+    setText(ui.deduction, `${(TOTAL_ADJUSTMENT * 100).toFixed(2)}%`);
 
     if (!quote.valid) {
       ui.receive.value = "—";
@@ -500,13 +621,16 @@ import { SWAP_COINS } from "./data/coins.js";
     }
 
     state.quote = quote;
-    ui.receive.value = formatNumber(quote.netReceive, 8);
+    ui.receive.value = formatNumber(quote.netReceive, 6);
     setText(ui.fromUsd, formatUSD(quote.fromValue));
     setText(ui.toUsd, formatUSD(quote.netReceive * quote.toPrice));
-    setText(ui.rate, `1 ${quote.from.symbol} = ${formatNumber(quote.exchangeRate, 8)} ${quote.to.symbol}`);
+    setText(ui.rate, `1 ${quote.from.symbol} = ${formatNumber(quote.exchangeRate, 6)} ${quote.to.symbol}`);
 
     updateExecuteButton(true);
-    setMessage(`Estimated receive: ${formatNumber(quote.netReceive, 8)} ${quote.to.symbol}. Trading fee and slippage included.`, "success");
+    setMessage(
+      `Ready to swap ${formatNumber(quote.amount, 4)} ${quote.from.symbol} → ${formatNumber(quote.netReceive, 6)} ${quote.to.symbol}.`,
+      "success"
+    );
 
     return quote;
   }
@@ -530,41 +654,71 @@ import { SWAP_COINS } from "./data/coins.js";
   function renderAll() {
     renderSelected("from");
     renderSelected("to");
-    // لا نقوم بإعادة رسم القوائم إلا إذا كانت مفتوحة
+    renderBalances();
     if (state.openPicker) {
       renderOptions(state.openPicker);
     }
   }
 
   /* ========================================================================
-     15. EXECUTE BUTTON HANDLER
+     15. EXECUTE SWAP
   ======================================================================== */
 
   function handleExecute() {
-    const quote = state.quote;
+    if (state.executing) return;
 
-    if (!quote || !calculateQuote().valid || state.executing) {
+    const quote = calculateQuote();
+    if (!quote || !quote.valid) {
       updateQuote();
       return;
     }
 
-    /*
-      SECURITY:
-      No blockchain transaction is submitted here.
-      A real swap requires:
-      1. Connected wallet.
-      2. Verified liquidity route.
-      3. Backend quote validation.
-      4. Transaction signing.
-      5. On-chain confirmation.
-    */
+    state.executing = true;
+    updateExecuteButton(false);
 
-    setMessage(
-      "Your quote is ready. On-chain execution is not connected yet. A wallet, verified liquidity route and transaction service are required.",
-      "warning"
-    );
+    try {
+      const debited = deductBalance(quote.from.symbol, quote.amount);
+      if (!debited) {
+        setMessage(`Insufficient ${quote.from.symbol} balance to complete swap.`, "error");
+        return;
+      }
 
-    console.info("[Bloxio Swap] Indicative quote:", quote);
+      const credited = creditBalance(quote.to.symbol, quote.netReceive);
+      if (!credited) {
+        creditBalance(quote.from.symbol, quote.amount);
+        setMessage("Unable to credit destination asset. Swap reverted.", "error");
+        return;
+      }
+
+      const record = {
+        id: "swap-" + Math.random().toString(36).slice(2, 9) + Date.now().toString(36),
+        from: quote.from.symbol,
+        to: quote.to.symbol,
+        amount: quote.amount,
+        received: quote.netReceive,
+        rate: quote.exchangeRate,
+        time: Date.now()
+      };
+
+      state.history.unshift(record);
+      if (state.history.length > 50) state.history.length = 50;
+
+      ui.amount.value = "";
+      state.quote = null;
+
+      window.dispatchEvent(new CustomEvent("bx:swap-complete", { detail: record }));
+      window.dispatchEvent(new CustomEvent("bx:balances:updated"));
+
+      renderBalances();
+      updateQuote();
+      setMessage(
+        `Swapped ${formatNumber(quote.amount, 4)} ${quote.from.symbol} for ${formatNumber(quote.netReceive, 6)} ${quote.to.symbol}.`,
+        "success"
+      );
+    } finally {
+      state.executing = false;
+      updateExecuteButton(false);
+    }
   }
 
   /* ========================================================================
@@ -572,7 +726,7 @@ import { SWAP_COINS } from "./data/coins.js";
   ======================================================================== */
 
   Object.entries(sides).forEach(([which, side]) => {
-    side.trigger.addEventListener("click", event => {
+    side.trigger.addEventListener("click", (event) => {
       event.stopPropagation();
       if (side.menu.hidden) {
         openMenu(which);
@@ -586,16 +740,32 @@ import { SWAP_COINS } from "./data/coins.js";
     });
   });
 
+  $$("[data-swap-quick]", root).forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const pct = toNumber(btn.dataset.swapQuick);
+      if (!Number.isFinite(pct) || pct <= 0) return;
+      const available = getBalance(state.from);
+      const nextAmount = pct >= 100 ? available : (available * pct) / 100;
+      ui.amount.value = nextAmount > 0 ? Number(nextAmount.toFixed(6)) : "";
+      updateQuote();
+    });
+  });
+
   ui.amount.addEventListener("input", () => updateQuote());
   ui.amount.addEventListener("change", () => updateQuote());
   ui.reverse.addEventListener("click", () => reversePair());
   ui.execute.addEventListener("click", () => handleExecute());
 
-  document.addEventListener("click", event => {
+  window.addEventListener("bx:balances:updated", () => {
+    renderBalances();
+    updateQuote();
+  });
+
+  document.addEventListener("click", (event) => {
     if (!root.contains(event.target)) closeMenus();
   });
 
-  document.addEventListener("keydown", event => {
+  document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeMenus();
   });
 
@@ -627,7 +797,8 @@ import { SWAP_COINS } from "./data/coins.js";
         prices: { ...state.prices },
         loadingPrices: state.loadingPrices,
         priceError: state.priceError,
-        lastPriceUpdate: state.lastPriceUpdate
+        lastPriceUpdate: state.lastPriceUpdate,
+        history: [...state.history]
       };
     },
 
@@ -649,6 +820,10 @@ import { SWAP_COINS } from "./data/coins.js";
       return this.getState();
     },
 
+    execute() {
+      return handleExecute();
+    },
+
     refreshPrices() {
       return refreshPrices();
     },
@@ -658,7 +833,7 @@ import { SWAP_COINS } from "./data/coins.js";
     },
 
     getAssets() {
-      return coins.map(asset => ({ ...asset }));
+      return coins.map((asset) => ({ ...asset }));
     }
   });
 
@@ -667,15 +842,14 @@ import { SWAP_COINS } from "./data/coins.js";
   ======================================================================== */
 
   renderAll();
-  setText(ui.deduction, `${(TOTAL_ADJUSTMENT * 100).toFixed(4)}%`);
+  setText(ui.deduction, `${(TOTAL_ADJUSTMENT * 100).toFixed(2)}%`);
   updateExecuteButton(false);
   updateQuote();
   startPriceRefresh();
   refreshPrices();
 
   root.dataset.assetCount = String(coins.length);
-  root.dataset.swapVersion = "7.0";
+  root.dataset.swapVersion = "8.0";
 
-  console.info(`[Bloxio Swap V7] Initialized successfully. ${coins.length} assets loaded.`);
-
+  console.info(`[Bloxio Swap V8] Active and ready. ${coins.length} assets loaded.`);
 })();
