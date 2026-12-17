@@ -26,10 +26,9 @@ body[data-page="airdrop"] .airdrop-hero {
   gap: 18px;
   flex: 1;
   padding: 22px;
-  border: 1px solid var(--bx-color-border);
+  border: 1px solid rgba(168, 224, 232, 0.22);
   border-radius: var(--radius-lg);
-  background: radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--bx-color-accent) 12%, transparent), transparent 50%),
-              var(--bx-color-surface-raised);
+  background: #03464F;
 }
 
 /* ---------- 2. Main Layout ---------- */
@@ -51,14 +50,49 @@ body[data-page="airdrop"] .airdrop-side {
 /* ---------- 3. Cards ---------- */
 body[data-page="airdrop"] .airdrop-hero,
 body[data-page="airdrop"] .airdrop-card,
-body[data-page="airdrop"] .referral-box {
+body[data-page="airdrop"] .referral-box,
+body[data-page="airdrop"] .enterprise-card {
   min-width: 0;
-  border: 1px solid var(--bx-color-border);
+  border: 1px solid rgba(168, 224, 232, 0.22);
   border-radius: var(--radius-lg);
-  background: var(--bx-color-surface-raised);
+  background: #03464F;
 }
 
-/* ---------- 4. Task Grid ---------- */
+/* ---------- 4. Task Center & Progress ---------- */
+body[data-page="airdrop"] .task-progress-wrap {
+  margin-bottom: 14px;
+}
+
+body[data-page="airdrop"] .task-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 0.78rem;
+  color: #C6DFE3;
+}
+
+body[data-page="airdrop"] .task-progress-meta strong {
+  color: #00D68F;
+  font-family: var(--font-mono);
+}
+
+body[data-page="airdrop"] .task-progress-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+body[data-page="airdrop"] .task-progress-bar > div {
+  height: 100%;
+  background: linear-gradient(90deg, #00D68F, #7CFF6B);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+/* ---------- 5. Task Grid (Social Media Buttons) ---------- */
 body[data-page="airdrop"] .airdrop-grid,
 body[data-page="airdrop"] .task-grid,
 body[data-page="airdrop"] .utility-grid {
@@ -67,34 +101,148 @@ body[data-page="airdrop"] .utility-grid {
   gap: 12px;
 }
 
-/* ---------- 5. Partners Grid ---------- */
+body[data-page="airdrop"] .task {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgba(168, 224, 232, 0.22);
+  border-radius: var(--radius-md);
+  background: rgba(2, 34, 39, 0.45);
+  transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+}
+
+body[data-page="airdrop"] .task:hover {
+  border-color: rgba(0, 214, 143, 0.45);
+  background: rgba(0, 214, 143, 0.06);
+}
+
+body[data-page="airdrop"] .task.is-done {
+  border-color: rgba(0, 214, 143, 0.55);
+  background: rgba(0, 214, 143, 0.12);
+}
+
+body[data-page="airdrop"] .task-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+body[data-page="airdrop"] .task-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 10px;
+  background: #03464F;
+  border: 1px solid rgba(168, 224, 232, 0.22);
+  color: #E8F1EC;
+}
+
+body[data-page="airdrop"] .task-icon svg {
+  width: 19px;
+  height: 19px;
+  fill: currentColor;
+}
+
+body[data-page="airdrop"] .task-icon.tg { color: #26A5E4; }
+body[data-page="airdrop"] .task-icon.wa { color: #25D366; }
+body[data-page="airdrop"] .task-icon.fb { color: #1877F2; }
+body[data-page="airdrop"] .task-icon.x  { color: #FFFFFF; }
+
+body[data-page="airdrop"] .task-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+body[data-page="airdrop"] .task-meta span {
+  color: #FFFFFF;
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body[data-page="airdrop"] .task-meta small {
+  color: #00D68F;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-family: var(--font-mono);
+}
+
+body[data-page="airdrop"] .task-btn {
+  flex: 0 0 auto;
+  min-width: 78px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid rgba(0, 214, 143, 0.45);
+  border-radius: 8px;
+  background: rgba(0, 214, 143, 0.14);
+  color: #00D68F;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+body[data-page="airdrop"] .task-btn:hover:not(:disabled) {
+  background: #00D68F;
+  color: #032219;
+}
+
+body[data-page="airdrop"] .task-btn:disabled {
+  border-color: rgba(168, 224, 232, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+  color: #C6DFE3;
+  cursor: default;
+}
+
+/* ---------- 6. Partners Grid (4 Full Horizontal Cards) ---------- */
 body[data-page="airdrop"] .partners-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: center;
-  gap: 12px;
+  align-items: stretch;
+  gap: 10px;
   width: 100%;
 }
 
-body[data-page="airdrop"] .partners-grid img {
+body[data-page="airdrop"] .partner-card {
+  position: relative;
+  width: 100%;
+  height: 112px;
+  min-width: 0;
+  border: 1px solid rgba(168, 224, 232, 0.24);
+  border-radius: var(--radius-md);
+  background: #03464F;
+  overflow: hidden;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+body[data-page="airdrop"] .partner-card:hover {
+  border-color: #00D68F;
+  transform: translateY(-2px);
+}
+
+body[data-page="airdrop"] .partner-card img,
+body[data-page="airdrop"] .partners-grid > img {
   display: block;
   width: 100%;
-  height: 60px;
-  min-width: 0;
-  padding: 8px;
-  border: 1px solid var(--bx-color-border);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--bx-color-text) 4.5%, transparent);
-  object-fit: contain;
-  transition: border-color var(--transition-fast), background var(--transition-fast);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  object-fit: cover;
+  object-position: center;
 }
 
-body[data-page="airdrop"] .partners-grid img:hover {
-  border-color: var(--bx-color-accent);
-  background: color-mix(in srgb, var(--bx-color-text) 8%, transparent);
-}
-
-/* ---------- 6. Topup Preview ---------- */
+/* ---------- 7. Topup Preview ---------- */
 body[data-page="airdrop"] .topup-preview {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -117,7 +265,7 @@ body[data-page="airdrop"] .topup-preview strong {
   font-family: var(--font-mono);
 }
 
-/* ---------- 7. Side Inputs & Buttons ---------- */
+/* ---------- 8. Side Inputs & Buttons ---------- */
 body[data-page="airdrop"] .airdrop-side input {
   margin-bottom: 9px;
 }
@@ -126,7 +274,7 @@ body[data-page="airdrop"] .airdrop-side .btn {
   width: 100%;
 }
 
-/* ---------- 8. Ref Box & Stats ---------- */
+/* ---------- 9. Ref Box & Stats ---------- */
 body[data-page="airdrop"] .ref-box {
   display: flex;
   gap: 8px;
@@ -169,45 +317,7 @@ body[data-page="airdrop"] .ref-stats strong {
   overflow-wrap: anywhere;
 }
 
-/* ---------- 9. Responsive ---------- */
-@media (max-width: 768px) {
-  body[data-page="airdrop"] .airdrop-top {
-    flex-direction: column;
-  }
-
-  body[data-page="airdrop"] .airdrop-layout {
-    grid-template-columns: 1fr;
-  }
-
-  body[data-page="airdrop"] .wallet-overview,
-  body[data-page="airdrop"] .mining-hero,
-  body[data-page="airdrop"] .airdrop-hero {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 480px) {
-  body[data-page="airdrop"] .airdrop-hero {
-    grid-template-columns: 1fr;
-    padding: 15px;
-  }
-
-  body[data-page="airdrop"] .partners-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  body[data-page="airdrop"] .partners-grid img {
-    height: 60px;
-    padding: 6px;
-  }
-}
-
-@media (max-width: 360px) {
-  body[data-page="airdrop"] .partners-grid img {
-    height: 68px;
-  }
-  }
+/* ---------- 10. VIP Progress ---------- */
 body[data-page="airdrop"] .vip-progress {
   width: 100%;
   height: 8px;
@@ -222,4 +332,51 @@ body[data-page="airdrop"] .vip-progress > div {
   background: var(--bx-color-accent);
   border-radius: 4px;
   transition: width 0.3s ease;
-   }
+}
+
+/* ---------- 11. Responsive ---------- */
+@media (max-width: 768px) {
+  body[data-page="airdrop"] .airdrop-top {
+    flex-direction: column;
+  }
+
+  body[data-page="airdrop"] .airdrop-layout {
+    grid-template-columns: 1fr;
+  }
+
+  body[data-page="airdrop"] .wallet-overview,
+  body[data-page="airdrop"] .mining-hero,
+  body[data-page="airdrop"] .airdrop-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body[data-page="airdrop"] .task-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* تبقى 4 صور أفقية طولية فل على الهاتف أيضاً */
+  body[data-page="airdrop"] .partners-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  body[data-page="airdrop"] .partner-card {
+    height: 92px;
+  }
+}
+
+@media (max-width: 480px) {
+  body[data-page="airdrop"] .airdrop-hero {
+    grid-template-columns: 1fr;
+    padding: 15px;
+  }
+
+  body[data-page="airdrop"] .partners-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  body[data-page="airdrop"] .partner-card {
+    height: 84px;
+  }
+}
