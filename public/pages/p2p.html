@@ -172,29 +172,29 @@
       </button>
     </div>
 
-    <!-- Query Bar (Crypto + Amount + Fiat) -->
+    <!-- Query Bar (Tokens Menu + Amount + Fiat Menu) -->
     <div class="p2p-query-bar">
-      <div class="p2p-crypto-selector" aria-label="Select crypto asset">
+      <div class="p2p-crypto-selector" role="tablist" aria-label="Select crypto token">
         <button class="p2p-crypto-btn active" data-p2p-currency-code="BX" type="button" aria-pressed="true">
-          <img class="p2p-token-icon" src="/assets/images/coins/bx.png" alt="" loading="lazy" width="24" height="24"><strong>BX</strong>
+          <img class="p2p-token-icon" src="/assets/images/coins/bx.png" alt="" loading="lazy" width="22" height="22"><strong>BX</strong>
         </button>
         <button class="p2p-crypto-btn" data-p2p-currency-code="USDT" type="button" aria-pressed="false">
-          <img class="p2p-token-icon" src="/assets/images/coins/usdt.png" alt="" loading="lazy" width="24" height="24"><strong>USDT</strong>
+          <img class="p2p-token-icon" src="/assets/images/coins/usdt.png" alt="" loading="lazy" width="22" height="22"><strong>USDT</strong>
         </button>
         <button class="p2p-crypto-btn" data-p2p-currency-code="USDC" type="button" aria-pressed="false">
-          <img class="p2p-token-icon" src="/assets/images/coins/usdc.png" alt="" loading="lazy" width="24" height="24"><strong>USDC</strong>
+          <img class="p2p-token-icon" src="/assets/images/coins/usdc.png" alt="" loading="lazy" width="22" height="22"><strong>USDC</strong>
         </button>
         <button class="p2p-crypto-btn" data-p2p-currency-code="EUBX" type="button" aria-pressed="false">
-          <img class="p2p-token-icon" src="/assets/images/coins/eubx.png" alt="" loading="lazy" width="24" height="24"><strong>EUBX</strong>
+          <img class="p2p-token-icon" src="/assets/images/coins/eubx.png" alt="" loading="lazy" width="22" height="22"><strong>EUBX</strong>
         </button>
         <button class="p2p-crypto-btn" data-p2p-currency-code="BTC" type="button" aria-pressed="false">
-          <img class="p2p-token-icon" src="/assets/images/coins/btc.png" alt="" loading="lazy" width="24" height="24"><strong>BTC</strong>
+          <img class="p2p-token-icon" src="/assets/images/coins/btc.png" alt="" loading="lazy" width="22" height="22"><strong>BTC</strong>
         </button>
         <button class="p2p-crypto-btn" data-p2p-currency-code="SOL" type="button" aria-pressed="false">
-          <img class="p2p-token-icon" src="/assets/images/coins/sol.png" alt="" loading="lazy" width="24" height="24"><strong>SOL</strong>
+          <img class="p2p-token-icon" src="/assets/images/coins/sol.png" alt="" loading="lazy" width="22" height="22"><strong>SOL</strong>
         </button>
         <button class="p2p-crypto-btn" data-p2p-currency-code="ETH" type="button" aria-pressed="false">
-          <img class="p2p-token-icon" src="/assets/images/coins/eth.png" alt="" loading="lazy" width="24" height="24"><strong>ETH</strong>
+          <img class="p2p-token-icon" src="/assets/images/coins/eth.png" alt="" loading="lazy" width="22" height="22"><strong>ETH</strong>
         </button>
       </div>
 
@@ -205,10 +205,10 @@
           <span class="p2p-amount-suffix" id="p2pFiatSuffix">EUR</span>
         </label>
 
-        <button class="p2p-select-control p2p-fiat-select" data-p2p-open-currency="fiat" type="button">
+        <button class="p2p-select-control p2p-fiat-select" data-p2p-open-currency="fiat" type="button" aria-haspopup="dialog">
           <img id="p2pFiatFlag" src="https://flagcdn.com/eu.svg" alt="EUR" width="20" height="15">
           <strong id="p2pFiatLabel">EUR</strong>
-          <span class="p2p-chevron">▼</span>
+          <span class="p2p-chevron" aria-hidden="true">▼</span>
         </button>
       </div>
 
@@ -223,7 +223,6 @@
     <!-- Payment Chips -->
     <div class="p2p-method-strip">
       <span>Payment</span>
-      <button class="p2p-method-chip active" data-p2p-payment="all" type="button" aria-pressed="true">All methods</button>
       <button class="p2p-method-chip" data-p2p-payment="bank" type="button" aria-pressed="false">Bank transfer</button>
       <button class="p2p-method-chip" data-p2p-payment="postal" type="button" aria-pressed="false">Postal</button>
       <button class="p2p-method-chip" data-p2p-payment="wallet" type="button" aria-pressed="false">E-wallet</button>
@@ -260,7 +259,7 @@
     </div>
   </div>
 
-  <!-- 3. Express View -->
+  <!-- 3. Express View (Full-Width Horizontal Card) -->
   <section class="p2p-express-view" data-p2p-view="express" hidden>
     <div class="p2p-express-heading">
       <h2>P2P Express</h2>
@@ -278,10 +277,10 @@
           <span id="p2pPayLabel">You pay</span>
           <span class="p2p-express-field-row">
             <input id="p2pPayAmount" type="number" inputmode="decimal" min="0" placeholder="Enter amount">
-            <button data-p2p-open-currency="fiat" type="button">
+            <button data-p2p-open-currency="fiat" type="button" aria-haspopup="dialog">
               <img id="p2pExpressFiatFlag" class="p2p-flag-icon" src="https://flagcdn.com/eu.svg" alt="EUR" width="20" height="15">
               <strong id="p2pExpressFiat">EUR</strong>
-              <span class="p2p-chevron">▼</span>
+              <span class="p2p-chevron" aria-hidden="true">▼</span>
             </button>
           </span>
         </label>
@@ -290,10 +289,10 @@
           <span id="p2pReceiveLabel">You receive</span>
           <span class="p2p-express-field-row">
             <input id="p2pReceiveAmount" type="text" placeholder="Rate unavailable" readonly>
-            <button data-p2p-open-currency="asset" type="button">
-              <img id="p2pExpressAssetIcon" class="p2p-token-icon" src="/assets/images/coins/bx.png" alt="" width="24" height="24">
+            <button data-p2p-open-currency="asset" type="button" aria-haspopup="dialog">
+              <img id="p2pExpressAssetIcon" class="p2p-token-icon" src="/assets/images/coins/bx.png" alt="" width="22" height="22">
               <strong id="p2pExpressAsset">BX</strong>
-              <span class="p2p-chevron">▼</span>
+              <span class="p2p-chevron" aria-hidden="true">▼</span>
             </button>
           </span>
         </label>
