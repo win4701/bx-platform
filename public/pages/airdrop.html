@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Bloxio | Airdrop</title>
-  <meta name="theme-color" content="#061A17">
+  <meta name="theme-color" content="#03464F">
   <meta name="description" content="Bloxio Airdrop — Referral, Utility, Rewards, Partner Missions.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="/assets/css/core/base.css">
   <link rel="stylesheet" href="/assets/css/core/components.css">
   <link rel="stylesheet" href="/assets/css/core/responsive.css">
-  
+
   <!-- Page Specific Styles -->
   <link rel="stylesheet" href="/assets/css/pages/airdrop.css">
 </head>
@@ -172,20 +172,20 @@
               <div class="hero-right">
                 <div class="hero-stat">
                   <span>Reward</span>
-                  <strong id="airdropReward">+0 BX</strong>
+                  <strong id="airdropReward">+0.00 BX</strong>
                 </div>
                 <div class="hero-stat">
                   <span>Status</span>
-                  <strong id="airdrop-ref-stats">Loading</strong>
+                  <strong id="airdrop-ref-stats">Ready</strong>
                 </div>
                 <div class="hero-stat">
                   <span>Tasks</span>
-                  <strong id="taskCounter">0</strong>
+                  <strong id="taskCounter">0/4</strong>
                 </div>
               </div>
             </div>
 
-            <button class="btn primary" id="claimAirdropBtn" type="button">Claim BX Reward</button>
+            <button class="btn primary" id="claimAirdropBtn" type="button" disabled>Complete tasks</button>
           </div>
 
           <!-- Airdrop Layout -->
@@ -193,17 +193,27 @@
 
             <!-- Main Column -->
             <div class="airdrop-main">
+
               <!-- Task Center -->
-              <div class="enterprise-card">
+              <div class="enterprise-card airdrop-card">
                 <div class="card-head">
                   <h3>Task Center</h3>
                   <span>BX Missions</span>
+                </div>
+                <div class="task-progress-wrap">
+                  <div class="task-progress-meta">
+                    <span>Social Missions</span>
+                    <strong id="taskProgressText">0 / 4 Completed</strong>
+                  </div>
+                  <div class="task-progress-bar">
+                    <div id="taskProgressFill" style="width: 0%"></div>
+                  </div>
                 </div>
                 <div class="task-grid" id="airdropTasks"></div>
               </div>
 
               <!-- Referral Engine -->
-              <div class="enterprise-card">
+              <div class="enterprise-card airdrop-card">
                 <div class="card-head">
                   <h3>Referral Engine</h3>
                   <span>Invite System</span>
@@ -231,7 +241,7 @@
               </div>
 
               <!-- Whitepaper -->
-              <div class="enterprise-card">
+              <div class="enterprise-card airdrop-card">
                 <div class="card-head">
                   <h3>Whitepaper</h3>
                   <span>Documentation</span>
@@ -240,21 +250,29 @@
               </div>
 
               <!-- Partners -->
-              <div class="enterprise-card">
+              <div class="enterprise-card airdrop-card">
                 <div class="card-head">
                   <h3>Partners</h3>
                   <span>Enterprise Network</span>
                 </div>
                 <div class="partners-grid">
-                  <img src="/assets/images/aliexpress.png" alt="AliExpress">
-                  <img src="/assets/images/xiaomi.png" alt="Xiaomi">
-                  <img src="/assets/images/nike.png" alt="Nike">
-                  <img src="/assets/images/samsung.png" alt="Samsung">
+                  <div class="partner-card">
+                    <img src="/assets/images/aliexpress.png" alt="AliExpress">
+                  </div>
+                  <div class="partner-card">
+                    <img src="/assets/images/xiaomi.png" alt="Xiaomi">
+                  </div>
+                  <div class="partner-card">
+                    <img src="/assets/images/nike.png" alt="Nike">
+                  </div>
+                  <div class="partner-card">
+                    <img src="/assets/images/samsung.png" alt="Samsung">
+                  </div>
                 </div>
               </div>
 
               <!-- Affiliate Program -->
-              <div class="enterprise-card">
+              <div class="enterprise-card airdrop-card">
                 <div class="card-head">
                   <h3>Affiliate Program</h3>
                   <span>Referral</span>
@@ -271,7 +289,7 @@
               </div>
 
               <!-- Leaderboard -->
-              <div class="enterprise-card">
+              <div class="enterprise-card airdrop-card">
                 <div class="card-head">
                   <h3>Leaderboard</h3>
                   <span>Top Players</span>
@@ -281,7 +299,7 @@
               </div>
 
               <!-- Tournament -->
-              <div class="enterprise-card">
+              <div class="enterprise-card airdrop-card">
                 <div class="card-head">
                   <h3>Tournaments</h3>
                   <span>Active</span>
@@ -290,7 +308,7 @@
               </div>
 
               <!-- VIP Program -->
-              <div class="enterprise-card">
+              <div class="enterprise-card airdrop-card">
                 <div class="card-head">
                   <h3>VIP Program</h3>
                   <span>Level</span>
@@ -316,7 +334,7 @@
             <!-- Side Column -->
             <div class="airdrop-side">
               <!-- Mobile Top Up -->
-              <div class="enterprise-card">
+              <div class="enterprise-card airdrop-card">
                 <div class="card-head">
                   <h3>Mobile Top Up</h3>
                   <span>USDT Gateway</span>
@@ -342,7 +360,7 @@
               </div>
 
               <!-- Mining Utility -->
-              <div class="enterprise-card">
+              <div class="enterprise-card airdrop-card">
                 <div class="card-head">
                   <h3>Mining Utility</h3>
                   <span>BX Boost</span>
@@ -353,7 +371,7 @@
               </div>
 
               <!-- Utility Status -->
-              <div class="enterprise-card">
+              <div class="enterprise-card airdrop-card">
                 <div class="card-head">
                   <h3>Utility Status</h3>
                   <span>Network</span>
