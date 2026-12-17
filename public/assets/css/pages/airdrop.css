@@ -1,5 +1,5 @@
 /* =========================================================
-   BLOXIO — AIRDROP & TOURNAMENTS (Refined Cards + Horizontal Full-Width Tasks + Start Accent Button)
+   BLOXIO — AIRDROP & TOURNAMENTS (3 Horizontal VIP Claim Buttons + Mining VIP + EUBX & STR)
    File: /assets/css/pages/airdrop.css
    ========================================================= */
 
@@ -65,7 +65,7 @@ body[data-page="airdrop"] .enterprise-card {
   padding: 18px;
 }
 
-/* ---------- 4. Tournaments Card Styling (130172.jpg) ---------- */
+/* ---------- 4. Tournaments Card Styling ---------- */
 #casinoTournamentList,
 #airdropTournamentList,
 #profileTournamentList,
@@ -175,7 +175,7 @@ body[data-page="airdrop"] .task-progress-meta {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 6px;
-  font-size: 0.78rem;
+  font-size: 0.70rem;
   color: var(--bx-color-text-muted);
 }
 
@@ -199,7 +199,7 @@ body[data-page="airdrop"] .task-progress-bar > div {
   transition: width 0.3s ease;
 }
 
-/* ---------- 6. Task Rows (Horizontal Full-Width to End of Card — 130170.jpg) ---------- */
+/* ---------- 6. Task Rows (Horizontal Full-Width to End of Card) ---------- */
 body[data-page="airdrop"] .airdrop-grid,
 body[data-page="airdrop"] .task-grid,
 body[data-page="airdrop"] .utility-grid,
@@ -214,10 +214,10 @@ body[data-page="airdrop"] .task {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
   width: 100%;
   min-width: 0;
-  padding: 14px 16px;
+  padding: 12px 14px;
   border: 1px solid color-mix(in srgb, var(--bx-color-text) 14%, var(--bx-color-border));
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--bx-color-text) 3.5%, transparent);
@@ -246,9 +246,9 @@ body[data-page="airdrop"] .task-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--bx-color-border);
   background: color-mix(in srgb, var(--bx-color-text) 7%, transparent);
@@ -257,8 +257,8 @@ body[data-page="airdrop"] .task-icon {
 
 body[data-page="airdrop"] .task-icon img,
 body[data-page="airdrop"] .task-icon svg {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   object-fit: contain;
   display: block;
 }
@@ -273,7 +273,7 @@ body[data-page="airdrop"] .task-meta {
 body[data-page="airdrop"] .task-meta span {
   color: var(--bx-color-text);
   font-size: 0.9rem;
-  font-weight: 700;
+  font-weight: 800;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -281,18 +281,17 @@ body[data-page="airdrop"] .task-meta span {
 
 body[data-page="airdrop"] .task-meta small {
   color: #a8e64a;
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: 0.70rem;
+  font-weight: 800;
   font-family: var(--font-mono);
 }
 
-/* زر Start بلون أخضر ليموني واضح ومحاذٍ لنهاية الكارت */
 body[data-page="airdrop"] .task-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  min-width: 92px;
+  min-width: 100px;
   min-height: 36px;
   padding: 7px 18px;
   margin-inline-start: auto;
@@ -300,8 +299,8 @@ body[data-page="airdrop"] .task-btn {
   border: 1px solid #a8e64a;
   background: #a8e64a;
   color: #04241a;
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: 0.80rem;
+  font-weight: 800;
   cursor: pointer;
   transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
 }
@@ -320,7 +319,61 @@ body[data-page="airdrop"] .task-btn:disabled {
   cursor: default;
 }
 
-/* ---------- 7. Partners Grid (4 Full Horizontal Cards) ---------- */
+/* ---------- 7. VIP Card & 3 Horizontal Buttons Layout (130175.jpg) ---------- */
+.vip-stats-grid,
+.vip-perks-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+
+.vip-actions,
+.vip-claim-actions,
+.vip-buttons-row {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100% !important;
+  margin-top: 10px;
+}
+
+#vipClaimDaily,
+#vipClaimWeekly,
+#vipClaimMonthly,
+.vip-actions .btn,
+.vip-claim-actions .btn,
+.vip-buttons-row .btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 9px 6px !important;
+  font-size: 0.74rem !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body[data-page="airdrop"] .vip-progress {
+  width: 100%;
+  height: 8px;
+  background: var(--bx-color-border);
+  border-radius: 4px;
+  margin: 12px 0;
+  overflow: hidden;
+}
+
+body[data-page="airdrop"] .vip-progress > div {
+  height: 100%;
+  background: #a8e64a;
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+/* ---------- 8. Partners Grid (4 Full Horizontal Cards) ---------- */
 body[data-page="airdrop"] .partners-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -358,7 +411,7 @@ body[data-page="airdrop"] .partners-grid > img {
   object-position: center;
 }
 
-/* ---------- 8. Topup Preview ---------- */
+/* ---------- 9. Topup Preview ---------- */
 body[data-page="airdrop"] .topup-preview {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -381,16 +434,16 @@ body[data-page="airdrop"] .topup-preview strong {
   font-family: var(--font-mono);
 }
 
-/* ---------- 9. Side Inputs & Buttons ---------- */
+/* ---------- 10. Side Inputs & Buttons ---------- */
 body[data-page="airdrop"] .airdrop-side input {
   margin-bottom: 9px;
 }
 
-body[data-page="airdrop"] .airdrop-side .btn {
+body[data-page="airdrop"] .airdrop-side .btn:not(#vipClaimDaily):not(#vipClaimWeekly):not(#vipClaimMonthly) {
   width: 100%;
 }
 
-/* ---------- 10. Ref Box & Stats ---------- */
+/* ---------- 11. Ref Box & Stats ---------- */
 body[data-page="airdrop"] .ref-box {
   display: flex;
   gap: 8px;
@@ -433,23 +486,6 @@ body[data-page="airdrop"] .ref-stats strong {
   overflow-wrap: anywhere;
 }
 
-/* ---------- 11. VIP Progress ---------- */
-body[data-page="airdrop"] .vip-progress {
-  width: 100%;
-  height: 8px;
-  background: var(--bx-color-border);
-  border-radius: 4px;
-  margin: 12px 0;
-  overflow: hidden;
-}
-
-body[data-page="airdrop"] .vip-progress > div {
-  height: 100%;
-  background: #a8e64a;
-  border-radius: 4px;
-  transition: width 0.3s ease;
-}
-
 /* ---------- 12. Responsive ---------- */
 @media (max-width: 768px) {
   body[data-page="airdrop"] .airdrop-top {
@@ -484,6 +520,13 @@ body[data-page="airdrop"] .vip-progress > div {
   body[data-page="airdrop"] .airdrop-hero {
     grid-template-columns: 1fr;
     padding: 15px;
+  }
+
+  #vipClaimDaily,
+  #vipClaimWeekly,
+  #vipClaimMonthly {
+    padding: 8px 4px !important;
+    font-size: 0.68rem !important;
   }
 
   body[data-page="airdrop"] .task {
