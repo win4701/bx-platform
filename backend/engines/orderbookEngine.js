@@ -1,423 +1,218 @@
 "use strict";
 
 /* =========================================================
-   BXS ORDERBOOK ENGINE — ENTERPRISE DEPTH SYSTEM
+   BLOXIO ORDERBOOK ENGINE — DECIMAL HARDENED DEPTH SYSTEM
 ========================================================= */
 
-const redis =
-  require("../core/redis");
-
-const ws =
-  require("../ws/wsHub");
-
-/* =========================================================
-   CONFIG
-========================================================= */
+const redis = require("../core/redis");
+const ws = require("../ws/wsHub");
 
 const MAX_DEPTH = 50;
+const SCALE = 10n ** 18n;
+const books = Object.create(null);
 
-/* =========================================================
-   MEMORY BOOK
-========================================================= */
-
-const books = {};
-
-/* =========================================================
-   INIT
-========================================================= */
-
-function initPair(pair){
-
-  if(books[pair]){
-    return;
+function toUnits(value) {
+  if (typeof value !== "string" && typeof value !== "number") {
+    throw new Error("invalid_decimal");
   }
-
-  books[pair] = {
-
-    bids:new Map(),
-
-    asks:new Map(),
-
-    sequence:0,
-
-    updatedAt:Date.now()
-
-  };
-
+  if (typeof value === "number" && !Number.isFinite(value)) {
+    throw new Error("invalid_decimal");
+  }
+  const s = String(value).trim();
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,18})?$/.test(s)) {
+    throw new Error("invalid_decimal");
+  }
+  const [whole, fraction = ""] = s.split(".");
+  return BigInt(whole) * SCALE + BigInt(fraction.padEnd(18, "0"));
 }
 
-/* =========================================================
-   SORT
-========================================================= */
+function fromUnits(units) {
+  const neg = units < 0n;
+  const abs = neg ? -units : units;
+  const whole = abs / SCALE;
+  const frac = String(abs % SCALE).padStart(18, "0").replace(/0+$/, "");
+  return `${neg ? "-" : ""}${whole}${frac ? `.${frac}` : ""}`;
+}
 
-function sorted(map,side){
+function compareUnitsDesc(a, b) {
+  if (b > a) return 1;
+  if (b < a) return -1;
+  return 0;
+}
 
-  const arr = [];
+function compareUnitsAsc(a, b) {
+  if (a > b) return 1;
+  if (a < b) return -1;
+  return 0;
+}
 
-  for(const [
+function initPair(pair) {
+  if (books[pair]) return;
+  books[pair] = {
+    bids: new Map(), // priceUnits -> amountUnits
+    asks: new Map(), // priceUnits -> amountUnits
+    sequence: 0,
+    updatedAt: Date.now()
+  };
+}
 
-    price,
-    amount
-
-  ] of map){
-
-    if(amount <= 0){
-      continue;
-    }
-
-    arr.push({
-
-      price:Number(price),
-
-      amount:Number(amount)
-
-    });
-
+function sorted(map, side) {
+  const entries = [];
+  for (const [priceUnits, amountUnits] of map.entries()) {
+    if (amountUnits <= 0n) continue;
+    entries.push({ priceUnits, amountUnits });
   }
 
-  arr.sort((a,b)=>{
-
-    return side === "bids"
-      ? b.price - a.price
-      : a.price - b.price;
-
-  });
-
-  return arr.slice(
-    0,
-    MAX_DEPTH
+  entries.sort((a, b) =>
+    side === "bids"
+      ? compareUnitsDesc(a.priceUnits, b.priceUnits)
+      : compareUnitsAsc(a.priceUnits, b.priceUnits)
   );
 
+  return entries.slice(0, MAX_DEPTH).map((item) => ({
+    price: fromUnits(item.priceUnits),
+    amount: fromUnits(item.amountUnits)
+  }));
 }
 
-/* =========================================================
-   SNAPSHOT
-========================================================= */
-
-function snapshot(pair){
-
+function snapshot(pair) {
   initPair(pair);
-
   const b = books[pair];
 
   return {
-
     pair,
-
-    sequence:b.sequence,
-
-    bids:
-      sorted(
-        b.bids,
-        "bids"
-      ),
-
-    asks:
-      sorted(
-        b.asks,
-        "asks"
-      ),
-
-    updatedAt:
-      b.updatedAt
-
+    sequence: b.sequence,
+    bids: sorted(b.bids, "bids"),
+    asks: sorted(b.asks, "asks"),
+    updatedAt: b.updatedAt
   };
-
 }
 
-/* =========================================================
-   UPDATE LEVEL
-========================================================= */
-
-async function update({
-
-  pair,
-  side,
-  price,
-  amount
-
-}){
-
+async function update({ pair, side, price, amount }) {
   initPair(pair);
+  const b = books[pair];
+  const map = side === "buy" ? b.bids : b.asks;
 
-  const b =
-    books[pair];
+  const priceUnits = toUnits(price);
+  const amountUnits = toUnits(amount);
 
-  const map =
-    side === "buy"
-      ? b.bids
-      : b.asks;
-
-  const p =
-    Number(price)
-      .toFixed(8);
-
-  const a =
-    Number(amount);
-
-  /* =====================================
-     REMOVE
-  ===================================== */
-
-  if(a <= 0){
-
-    map.delete(p);
-
-  }else{
-
-    map.set(p,a);
-
+  if (amountUnits <= 0n) {
+    map.delete(priceUnits);
+  } else {
+    map.set(priceUnits, amountUnits);
   }
 
-  b.sequence++;
+  b.sequence += 1;
+  b.updatedAt = Date.now();
 
-  b.updatedAt =
-    Date.now();
+  const snap = snapshot(pair);
 
-  /* =====================================
-     REDIS
-  ===================================== */
-
-  await redis.setCache(
-
-    `orderbook:${pair}`,
-
-    snapshot(pair),
-
-    60
-
-  );
-
-  /* =====================================
-     DIFF STREAM
-  ===================================== */
-
-  await ws.publish(
-
-    `depth:${pair}`,
-
-    {
-
-      type:"depth",
-
-      pair,
-
-      sequence:
-        b.sequence,
-
-      side,
-
-      price:Number(p),
-
-      amount:a
-
+  try {
+    if (typeof redis?.setCache === "function") {
+      await redis.setCache(`orderbook:${pair}`, snap, 60);
     }
+  } catch (e) {
+    console.error("[Orderbook] Redis cache failed:", e.message);
+  }
 
-  );
-
+  try {
+    if (typeof ws?.publish === "function") {
+      await ws.publish(`depth:${pair}`, {
+        type: "depth",
+        pair,
+        sequence: b.sequence,
+        side,
+        price: fromUnits(priceUnits),
+        amount: fromUnits(amountUnits)
+      });
+    }
+  } catch (e) {
+    console.error("[Orderbook] WS publish failed:", e.message);
+  }
 }
 
-/* =========================================================
-   LOAD SNAPSHOT
-========================================================= */
+async function load(pair) {
+  initPair(pair);
 
-async function load(pair){
+  try {
+    const cached = typeof redis?.getCache === "function"
+      ? await redis.getCache(`orderbook:${pair}`)
+      : null;
 
-  const cached =
-    await redis.getCache(
-      `orderbook:${pair}`
-    );
+    if (cached && Array.isArray(cached.bids) && Array.isArray(cached.asks)) {
+      const bidsMap = new Map();
+      const asksMap = new Map();
 
-  if(cached){
+      for (const row of cached.bids) {
+        bidsMap.set(toUnits(row.price), toUnits(row.amount));
+      }
+      for (const row of cached.asks) {
+        asksMap.set(toUnits(row.price), toUnits(row.amount));
+      }
 
-    books[pair] = {
-
-      bids:new Map(
-        cached.bids.map(
-          x=>[
-            String(x.price),
-            x.amount
-          ]
-        )
-      ),
-
-      asks:new Map(
-        cached.asks.map(
-          x=>[
-            String(x.price),
-            x.amount
-          ]
-        )
-      ),
-
-      sequence:
-        cached.sequence,
-
-      updatedAt:
-        cached.updatedAt
-
-    };
-
-    return snapshot(pair);
-
+      books[pair] = {
+        bids: bidsMap,
+        asks: asksMap,
+        sequence: Number(cached.sequence || 0),
+        updatedAt: Number(cached.updatedAt || Date.now())
+      };
+    }
+  } catch (e) {
+    console.error("[Orderbook] Load failed:", e.message);
   }
 
   return snapshot(pair);
-
 }
 
-/* =========================================================
-   SPREAD
-========================================================= */
-
-function spread(pair){
-
-  const s =
-    snapshot(pair);
-
-  if(
-    !s.bids.length ||
-    !s.asks.length
-  ){
-
-    return null;
-
-  }
-
-  return Number(
-    (
-      s.asks[0].price -
-      s.bids[0].price
-    ).toFixed(8)
-  );
-
+function spread(pair) {
+  const s = snapshot(pair);
+  if (!s.bids.length || !s.asks.length) return null;
+  const bestBid = toUnits(s.bids[0].price);
+  const bestAsk = toUnits(s.asks[0].price);
+  return fromUnits(bestAsk - bestBid);
 }
 
-/* =========================================================
-   MID PRICE
-========================================================= */
-
-function mid(pair){
-
-  const s =
-    snapshot(pair);
-
-  if(
-    !s.bids.length ||
-    !s.asks.length
-  ){
-
-    return null;
-
-  }
-
-  return Number(
-    (
-      (
-        s.bids[0].price +
-        s.asks[0].price
-      ) / 2
-    ).toFixed(8)
-  );
-
+function mid(pair) {
+  const s = snapshot(pair);
+  if (!s.bids.length || !s.asks.length) return null;
+  const bestBid = toUnits(s.bids[0].price);
+  const bestAsk = toUnits(s.asks[0].price);
+  return fromUnits((bestBid + bestAsk) / 2n);
 }
 
-/* =========================================================
-   IMBALANCE
-========================================================= */
-
-function imbalance(pair){
-
-  const s =
-    snapshot(pair);
-
-  const bids =
-    s.bids.reduce(
-      (a,b)=>a+b.amount,
-      0
-    );
-
-  const asks =
-    s.asks.reduce(
-      (a,b)=>a+b.amount,
-      0
-    );
-
-  if(
-    bids + asks === 0
-  ){
-
-    return 0;
-
-  }
-
-  return Number(
-    (
-      (
-        bids - asks
-      ) /
-      (
-        bids + asks
-      )
-    ).toFixed(4)
-  );
-
+function imbalance(pair) {
+  const s = snapshot(pair);
+  const bidsVol = s.bids.reduce((acc, x) => acc + Number(x.amount), 0);
+  const asksVol = s.asks.reduce((acc, x) => acc + Number(x.amount), 0);
+  const total = bidsVol + asksVol;
+  if (total === 0) return 0;
+  return Number(((bidsVol - asksVol) / total).toFixed(4));
 }
 
-/* =========================================================
-   BROADCAST SNAPSHOT
-========================================================= */
-
-async function broadcast(pair){
-
-  await ws.publish(
-
-    `depth:${pair}`,
-
-    {
-
-      type:"snapshot",
-
-      ...snapshot(pair)
-
+async function broadcast(pair) {
+  try {
+    if (typeof ws?.publish === "function") {
+      await ws.publish(`depth:${pair}`, {
+        type: "snapshot",
+        ...snapshot(pair)
+      });
     }
-
-  );
-
+  } catch (e) {
+    console.error("[Orderbook] Broadcast failed:", e.message);
+  }
 }
 
-/* =========================================================
-   START
-========================================================= */
-
-function start(){
-
-  console.log(
-    "📚 BXS Orderbook Engine LIVE"
-  );
-
+function start() {
+  console.log("📚 BXS Orderbook Engine LIVE");
 }
-
-/* =========================================================
-   EXPORT
-========================================================= */
 
 module.exports = {
-
   start,
-
   update,
-
   snapshot,
-
   load,
-
   spread,
-
   mid,
-
   imbalance,
-
   broadcast
-
 };
