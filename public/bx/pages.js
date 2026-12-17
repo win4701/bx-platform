@@ -1,9 +1,8 @@
-
 /*!
  * BLOXIO Central Page Registry
  * File: /public/bx/pages.js
- * Version: 2.0.0
- * Purpose: immutable page metadata, route resolution and navigation queries.
+ * Version: 2.1.0
+ * Purpose: immutable page metadata, clean-URL route resolution and navigation queries.
  * This module does NOT load assets, mutate the DOM, navigate, or call APIs.
  * Browser: window.BX_PAGES / window.BX_APP.pages
  * CommonJS: module.exports
@@ -11,7 +10,7 @@
 (function (root) {
   "use strict";
 
-  const VERSION = "2.0.0";
+  const VERSION = "2.1.0";
   const APP = "BLOXIO";
   const BASE_PATH = "/";
 
@@ -63,11 +62,59 @@
     social: ["/assets/css/pages/social.css"]
   };
 
+  /* Route normalization (strips .html and normalizes slashes) */
+
+  function normalizePath(path) {
+    if (path == null || path === "") {
+      return "/";
+    }
+
+    let value = String(path).trim();
+
+    try {
+      value = decodeURIComponent(value);
+    } catch (_) {
+      // Keep malformed URI unchanged.
+    }
+
+    value = value
+      .split("#")[0]
+      .split("?")[0]
+      .replace(/\\/g, "/");
+
+    if (!value.startsWith("/")) {
+      value = "/" + value;
+    }
+
+    value = value
+      .replace(/\/{2,}/g, "/")
+      .replace(/\/+$/, "");
+
+    if (!value) {
+      value = "/";
+    }
+
+    if (value.toLowerCase().endsWith(".html")) {
+      value = value.slice(0, -5) || "/";
+    }
+
+    if (value === "/index") {
+      value = "/";
+    }
+
+    return value.toLowerCase();
+  }
+
+  function toCleanRoute(rawPath) {
+    if (!rawPath) return null;
+    return normalizePath(rawPath);
+  }
+
   const pageRecords = [
     {
       id: "wallet",
       title: "Wallet",
-      path: "/index.html",
+      path: "/",
       file: "public/index.html",
       group: "core",
       status: "source-observed",
@@ -114,13 +161,13 @@
         ],
         balances: ["bal-bx", "bal-xbc"]
       },
-      styles: ["/assets/css/pages/wallet.css"]
+      styles: pageStyles.wallet
     },
 
     {
       id: "market",
       title: "Market",
-      path: "/pages/market.html",
+      path: "/pages/market",
       file: "public/pages/market.html",
       group: "trading",
       status: "source-observed",
@@ -160,7 +207,7 @@
     {
       id: "trade",
       title: "Trade",
-      path: "/pages/trade.html",
+      path: "/pages/trade",
       file: "public/pages/trade.html",
       group: "trading",
       status: "source-observed",
@@ -186,7 +233,7 @@
     {
       id: "casino",
       title: "Casino",
-      path: "/pages/casino.html",
+      path: "/pages/casino",
       file: "public/pages/casino.html",
       group: "play",
       status: "source-observed",
@@ -218,7 +265,7 @@
     {
       id: "game",
       title: "Game",
-      path: "/pages/game.html",
+      path: "/pages/game",
       file: "public/pages/game.html",
       group: "play",
       status: "route-observed",
@@ -244,7 +291,7 @@
     {
       id: "mining",
       title: "Mining",
-      path: "/pages/mining.html",
+      path: "/pages/mining",
       file: "public/pages/mining.html",
       group: "earn",
       status: "source-observed",
@@ -313,7 +360,7 @@
     {
       id: "mint",
       title: "Mint",
-      path: "/pages/mint.html",
+      path: "/pages/mint",
       file: "public/pages/mint.html",
       group: "community",
       status: "source-observed",
@@ -363,7 +410,7 @@
     {
       id: "airdrop",
       title: "Airdrop",
-      path: "/pages/airdrop.html",
+      path: "/pages/airdrop",
       file: "public/pages/airdrop.html",
       group: "earn",
       status: "source-observed",
@@ -405,7 +452,7 @@
     {
       id: "reward",
       title: "Reward",
-      path: "/pages/reward.html",
+      path: "/pages/reward",
       file: "public/pages/reward.html",
       group: "earn",
       status: "source-observed",
@@ -427,7 +474,7 @@
     {
       id: "p2p",
       title: "P2P",
-      path: "/pages/p2p.html",
+      path: "/pages/p2p",
       file: "public/pages/p2p.html",
       group: "wallet-services",
       status: "source-observed",
@@ -451,7 +498,7 @@
     {
       id: "ia",
       title: "IA",
-      path: "/pages/ia.html",
+      path: "/pages/ia",
       file: "public/pages/ia.html",
       group: "intelligence",
       status: "source-observed",
@@ -474,7 +521,7 @@
     {
       id: "profile",
       title: "Profile",
-      path: "/pages/profile.html",
+      path: "/pages/profile",
       file: "public/pages/profile.html",
       group: "account",
       status: "source-observed",
@@ -496,7 +543,7 @@
     {
       id: "settings",
       title: "Settings",
-      path: "/pages/settings.html",
+      path: "/pages/settings",
       file: "public/pages/settings.html",
       group: "account",
       status: "source-observed",
@@ -542,7 +589,7 @@
     {
       id: "auth",
       title: "Authentication",
-      path: "/pages/auth.html",
+      path: "/pages/auth",
       file: "public/pages/auth.html",
       group: "account",
       status: "route-defined",
@@ -565,7 +612,7 @@
     {
       id: "news",
       title: "News (Legacy)",
-      path: "/pages/news.html",
+      path: "/pages/mint",
       file: null,
       group: "legacy",
       status: "legacy-alias",
@@ -671,45 +718,6 @@
     return pages[key] || null;
   }
 
-  /* Route normalization */
-
-  function normalizePath(path) {
-    if (path == null || path === "") {
-      return "/";
-    }
-
-    let value = String(path).trim();
-
-    try {
-      value = decodeURIComponent(value);
-    } catch (_) {
-      // Keep malformed URI unchanged.
-    }
-
-    value = value
-      .split("#")[0]
-      .split("?")[0]
-      .replace(/\\/g, "/");
-
-    if (!value.startsWith("/")) {
-      value = "/" + value;
-    }
-
-    value = value
-      .replace(/\/{2,}/g, "/")
-      .replace(/\/+$/, "");
-
-    if (!value) {
-      value = "/";
-    }
-
-    if (value.endsWith(".html")) {
-      value = value.slice(0, -5);
-    }
-
-    return value.toLowerCase();
-  }
-
   /* Resolve route to page */
 
   function resolve(path) {
@@ -769,7 +777,7 @@
     return result ? "?" + result : "";
   }
 
-  /* Build page URL */
+  /* Build clean page URL (no .html extension) */
 
   function url(id, query) {
     const page = get(id);
@@ -778,7 +786,12 @@
       return null;
     }
 
-    return page.path + encodeQuery(query);
+    const cleanRoute = toCleanRoute(page.path);
+    if (!cleanRoute) {
+      return null;
+    }
+
+    return cleanRoute + encodeQuery(query);
   }
 
   /* Filter pages */
