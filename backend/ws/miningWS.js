@@ -1,196 +1,133 @@
+// backend/ws/miningWS.js
 "use strict";
 
-/* =========================================================
-   BLOXIO MINING WS — ULTRA REALTIME ENGINE
-========================================================= */
-
-const wsHub = require("../wsHub");
+const WebSocket = require("ws");
+const wsHub = require("./wsHub");
 const redis = require("../core/redis");
-
-/* =========================================================
-   STATE (LOCAL CACHE)
-========================================================= */
 
 let totalHashrate = 0;
 const miners = new Map();
 const recentRewards = [];
-
 const MAX_HISTORY = 50;
 
-/* =========================================================
-   HELPERS
-========================================================= */
+function recalculateTotal() {
+  let sum = 0;
+  for (const val of miners.values()) {
+    sum += Number(val) || 0;
+  }
+  totalHashrate = Number(sum.toFixed(8));
+}
 
-function pushReward(data){
-
+function pushReward(data) {
   recentRewards.unshift(data);
-
-  if(recentRewards.length > MAX_HISTORY){
-    recentRewards.pop();
+  if (recentRewards.length > MAX_HISTORY) {
+    recentRewards.length = MAX_HISTORY;
   }
-
 }
 
-/* =========================================================
-   HASHRATE UPDATE (DISTRIBUTED)
-========================================================= */
-
-async function updateHashrate(userId, rate){
-
-  rate = Number(rate);
-
-  if(!rate || rate <= 0 || rate > 10000){
-    return;
-  }
-
-  miners.set(userId, rate);
-
-  totalHashrate = [...miners.values()]
-    .reduce((a,b)=>a+b,0);
-
-  /* 🔥 Redis sync */
-  await redis.publish("mining_hashrate", {
-    userId,
-    rate
-  });
-
-  broadcastNetwork();
-
-}
-
-/* =========================================================
-   REMOVE MINER
-========================================================= */
-
-async function removeMiner(userId){
-
-  miners.delete(userId);
-
-  totalHashrate = [...miners.values()]
-    .reduce((a,b)=>a+b,0);
-
-  await redis.publish("mining_remove", { userId });
-
-  broadcastNetwork();
-
-}
-
-/* =========================================================
-   BROADCAST NETWORK
-========================================================= */
-
-function broadcastNetwork(){
-
+function broadcastNetwork() {
   wsHub.broadcast("mining", {
     type: "network",
     totalHashrate,
     miners: miners.size,
     time: Date.now()
   });
-
 }
 
-/* =========================================================
-   REWARD
-========================================================= */
+async function updateHashrate(userId, rate) {
+  const id = String(userId ?? "");
+  const numericRate = Number(rate);
+  if (!id || !Number.isFinite(numericRate) || numericRate <= 0 || numericRate > 10000) {
+    return;
+  }
 
-async function broadcastReward(userId, amount){
+  miners.set(id, numericRate);
+  recalculateTotal();
 
+  try {
+    await redis?.publish?.("mining_hashrate", { userId: id, rate: numericRate });
+  } catch (e) {
+    console.error("[MiningWS] Publish hashrate failed:", e.message);
+  }
+
+  broadcastNetwork();
+}
+
+async function removeMiner(userId) {
+  const id = String(userId ?? "");
+  if (!id) return;
+
+  miners.delete(id);
+  recalculateTotal();
+
+  try {
+    await redis?.publish?.("mining_remove", { userId: id });
+  } catch (e) {
+    console.error("[MiningWS] Publish remove failed:", e.message);
+  }
+
+  broadcastNetwork();
+}
+
+async function broadcastReward(userId, amount) {
   const data = {
     type: "reward",
-    user: userId,
+    user: String(userId ?? ""),
     amount: Number(amount),
     time: Date.now()
   };
 
   pushReward(data);
 
-  /* 🔥 Redis sync */
-  await redis.publish("mining_reward", data);
-
-  wsHub.broadcast("mining", data);
-
-}
-
-/* =========================================================
-   REDIS SUBSCRIBE (🔥 مهم)
-========================================================= */
-
-redis.subscribe("mining_hashrate",(msg)=>{
-
-  miners.set(msg.userId, msg.rate);
-
-  totalHashrate = [...miners.values()]
-    .reduce((a,b)=>a+b,0);
-
-  broadcastNetwork();
-
-});
-
-redis.subscribe("mining_remove",(msg)=>{
-
-  miners.delete(msg.userId);
-
-  totalHashrate = [...miners.values()]
-    .reduce((a,b)=>a+b,0);
-
-  broadcastNetwork();
-
-});
-
-redis.subscribe("mining_reward",(msg)=>{
-
-  pushReward(msg);
-
-  wsHub.broadcast("mining", msg);
-
-});
-
-/* =========================================================
-   SNAPSHOT
-========================================================= */
-
-function sendSnapshot(ws){
-
-  ws.send(JSON.stringify({
-    type: "mining_snapshot",
-    data: {
-      totalHashrate,
-      miners: miners.size,
-      rewards: recentRewards
-    }
-  }));
-
-}
-
-/* =========================================================
-   CONNECTION
-========================================================= */
-
-function handleConnection(ws){
-
-  console.log("⛏ Mining WS connected");
-
-  sendSnapshot(ws);
-
-}
-
-/* =========================================================
-   CLEANUP (IDLE MINERS)
-========================================================= */
-
-setInterval(()=>{
-
-  // example cleanup logic
-  if(miners.size > 10000){
-    miners.clear();
+  try {
+    await redis?.publish?.("mining_reward", data);
+  } catch (e) {
+    console.error("[MiningWS] Publish reward failed:", e.message);
   }
 
-}, 60000);
+  wsHub.broadcast("mining", data);
+}
 
-/* =========================================================
-   EXPORT
-========================================================= */
+if (typeof redis?.subscribe === "function") {
+  redis.subscribe("mining_hashrate", (msg) => {
+    if (!msg?.userId) return;
+    miners.set(String(msg.userId), Number(msg.rate) || 0);
+    recalculateTotal();
+    broadcastNetwork();
+  });
+
+  redis.subscribe("mining_remove", (msg) => {
+    if (!msg?.userId) return;
+    miners.delete(String(msg.userId));
+    recalculateTotal();
+    broadcastNetwork();
+  });
+
+  redis.subscribe("mining_reward", (msg) => {
+    if (!msg) return;
+    pushReward(msg);
+    wsHub.broadcast("mining", msg);
+  });
+}
+
+function sendSnapshot(ws) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(
+    JSON.stringify({
+      type: "mining_snapshot",
+      data: {
+        totalHashrate,
+        miners: miners.size,
+        rewards: recentRewards
+      }
+    })
+  );
+}
+
+function handleConnection(ws) {
+  wsHub.subscribe(ws, "mining");
+  sendSnapshot(ws);
+}
 
 module.exports = {
   updateHashrate,
