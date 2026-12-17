@@ -1,238 +1,191 @@
 "use strict";
 
 /* =========================================================
-   BLOXIO RISK ENGINE — ULTRA PROTECTION SYSTEM
+   BLOXIO RISK ENGINE — HARDENED PROTECTION SYSTEM
 ========================================================= */
 
 const db = require("../database");
 const config = require("../config");
 
-/* =========================================================
-   BASE LIMITS (FROM CONFIG)
-========================================================= */
-
-function limits(){
-
+function limits() {
   return {
-    maxBet: config.trading?.maxBet || 500,
-    maxWin: config.trading?.maxWin || 5000,
-    maxDailyBet: config.trading?.maxDailyBet || 10000,
-    maxExposure: config.trading?.maxExposure || 200000
+    maxBet: Number(config?.trading?.maxBet ?? 500),
+    maxWin: Number(config?.trading?.maxWin ?? 5000),
+    maxDailyBet: Number(config?.trading?.maxDailyBet ?? 10000),
+    maxExposure: Number(config?.trading?.maxExposure ?? 200000),
+    maxOrder: Number(config?.trading?.maxOrder ?? 50000),
+    maxMiningHashRate: Number(config?.mining?.maxHashRate ?? 1000)
   };
-
 }
 
-/* =========================================================
-   USER RISK SCORE (🔥 مهم)
-========================================================= */
-
-async function getUserRisk(userId){
-
-  const r = await db.query(`
-    SELECT COUNT(*) as total
+async function getUserRisk(userId) {
+  const r = await db.query(
+    `
+    SELECT COUNT(*) AS total
     FROM fraud_logs
-    WHERE user_id=$1
-  `,[userId]);
+    WHERE user_id = $1
+    `,
+    [userId]
+  );
 
-  const score = Number(r.rows[0].total);
-
-  return score;
-
+  return Number(r.rows[0]?.total || 0);
 }
-
-/* =========================================================
-   CACHE (ANTI DB OVERLOAD)
-========================================================= */
 
 const cache = new Map();
 
-function cacheGet(key){
+function cacheGet(key) {
   const v = cache.get(key);
-  if(!v) return null;
-  if(Date.now() > v.exp) return null;
+  if (!v) return null;
+  if (Date.now() > v.exp) {
+    cache.delete(key);
+    return null;
+  }
   return v.value;
 }
 
-function cacheSet(key,value,ttl=5000){
-  cache.set(key,{
+function cacheSet(key, value, ttl = 5000) {
+  cache.set(key, {
     value,
     exp: Date.now() + ttl
   });
 }
 
-/* =========================================================
-   BET CHECK (SMART)
-========================================================= */
-
-async function checkBet(userId, bet){
-
-  if(bet <= 0) throw new Error("invalid_bet");
-
-  const l = limits();
-
-  /* ===== risk score ===== */
-  const risk = await getUserRisk(userId);
-
-  const dynamicMax = risk > 5
-    ? l.maxBet / 2
-    : l.maxBet;
-
-  if(bet > dynamicMax){
-    throw new Error("BET_LIMIT_EXCEEDED");
+async function checkBet(userId, bet) {
+  const numericBet = Number(bet);
+  if (!Number.isFinite(numericBet) || numericBet <= 0) {
+    throw new Error("invalid_bet");
   }
 
-  /* ===== daily limit (cached) ===== */
+  const l = limits();
+  const risk = await getUserRisk(userId);
+  const dynamicMax = risk > 5 ? l.maxBet / 2 : l.maxBet;
+
+  if (numericBet > dynamicMax) {
+    throw new Error("BET_LIMIT_EXCEEDED");
+  }
 
   const cacheKey = `bet:${userId}`;
   let total = cacheGet(cacheKey);
 
-  if(total === null){
-
-    const r = await db.query(`
-      SELECT COALESCE(SUM(bet),0) as total
+  if (total === null) {
+    const r = await db.query(
+      `
+      SELECT COALESCE(SUM(bet), 0) AS total
       FROM casino_bets
-      WHERE user_id=$1
-      AND created_at > NOW() - INTERVAL '1 day'
-    `,[userId]);
+      WHERE user_id = $1
+        AND created_at > NOW() - INTERVAL '1 day'
+      `,
+      [userId]
+    );
 
-    total = Number(r.rows[0].total);
-
-    cacheSet(cacheKey,total,5000);
+    total = Number(r.rows[0]?.total || 0);
+    cacheSet(cacheKey, total, 5000);
   }
 
-  if(total + bet > l.maxDailyBet){
+  if (total + numericBet > l.maxDailyBet) {
     throw new Error("DAILY_LIMIT_EXCEEDED");
   }
-
 }
 
-/* =========================================================
-   WIN CHECK
-========================================================= */
-
-function checkWin(win){
+function checkWin(win) {
+  const numericWin = Number(win);
+  if (!Number.isFinite(numericWin) || numericWin < 0) {
+    throw new Error("invalid_win");
+  }
 
   const l = limits();
-
-  if(win > l.maxWin){
+  if (numericWin > l.maxWin) {
     throw new Error("WIN_LIMIT_EXCEEDED");
   }
-
 }
 
-/* =========================================================
-   SYSTEM EXPOSURE (CACHED)
-========================================================= */
-
-async function getExposure(){
-
+async function getExposure() {
   const cacheKey = "exposure";
+  const cached = cacheGet(cacheKey);
+  if (cached !== null) return cached;
 
-  let exposure = cacheGet(cacheKey);
-
-  if(exposure !== null) return exposure;
-
-  const r = await db.query(`
-    SELECT COALESCE(SUM(payout - bet),0) as exposure
+  const r = await db.query(
+    `
+    SELECT COALESCE(SUM(payout - bet), 0) AS exposure
     FROM casino_bets
     WHERE created_at > NOW() - INTERVAL '1 hour'
-  `);
+    `
+  );
 
-  exposure = Number(r.rows[0].exposure);
-
-  cacheSet(cacheKey,exposure,3000);
-
+  const exposure = Number(r.rows[0]?.exposure || 0);
+  cacheSet(cacheKey, exposure, 3000);
   return exposure;
-
 }
 
-async function checkExposure(amount){
-
-  const l = limits();
-
-  const exposure = await getExposure();
-
-  if(exposure + amount > l.maxExposure){
-    throw new Error("HOUSE_RISK_LIMIT");
-  }
-
-}
-
-/* =========================================================
-   MARKET RISK (TRADING)
-========================================================= */
-
-async function checkMarketOrder(userId, amount){
-
-  if(amount <= 0){
+async function checkExposure(amount) {
+  const numericAmount = Number(amount);
+  if (!Number.isFinite(numericAmount) || numericAmount < 0) {
     throw new Error("invalid_amount");
   }
 
+  const l = limits();
+  const exposure = await getExposure();
+  if (exposure + numericAmount > l.maxExposure) {
+    throw new Error("HOUSE_RISK_LIMIT");
+  }
+}
+
+async function checkMarketOrder(userId, amount) {
+  const numericAmount = Number(amount);
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    throw new Error("invalid_amount");
+  }
+
+  const l = limits();
   const risk = await getUserRisk(userId);
 
-  if(risk > 10 && amount > 2000){
+  if (risk > 10 && numericAmount > 2000) {
     throw new Error("RISK_LIMIT");
   }
 
-  if(amount > config.trading.maxOrder){
+  if (numericAmount > l.maxOrder) {
     throw new Error("ORDER_TOO_LARGE");
   }
-
 }
 
-/* =========================================================
-   MINING CONTROL
-========================================================= */
+function checkMining(hashRate) {
+  const numericHash = Number(hashRate);
+  if (!Number.isFinite(numericHash) || numericHash < 0) {
+    throw new Error("invalid_hash_rate");
+  }
 
-function checkMining(hashRate){
-
-  if(hashRate > 1000){
+  const l = limits();
+  if (numericHash > l.maxMiningHashRate) {
     throw new Error("MINING_LIMIT");
   }
-
 }
 
-/* =========================================================
-   ANOMALY DETECTION (🔥 مهم جداً)
-========================================================= */
-
-async function detectAnomaly(userId){
-
-  const r = await db.query(`
-    SELECT COUNT(*) as c
+async function detectAnomaly(userId) {
+  const r = await db.query(
+    `
+    SELECT COUNT(*) AS c
     FROM casino_bets
-    WHERE user_id=$1
-    AND created_at > NOW() - INTERVAL '1 minute'
-  `,[userId]);
+    WHERE user_id = $1
+      AND created_at > NOW() - INTERVAL '1 minute'
+    `,
+    [userId]
+  );
 
-  if(Number(r.rows[0].c) > 20){
+  if (Number(r.rows[0]?.c || 0) > 20) {
     throw new Error("SPAM_ACTIVITY");
   }
-
 }
 
-/* =========================================================
-   GLOBAL RISK CHECK
-========================================================= */
-
-async function fullCheck({userId, amount, type}){
-
+async function fullCheck({ userId, amount, type }) {
   await detectAnomaly(userId);
 
-  if(type === "casino"){
+  if (type === "casino") {
     await checkBet(userId, amount);
     await checkExposure(amount);
-  }
-
-  if(type === "trade"){
+  } else if (type === "trade") {
     await checkMarketOrder(userId, amount);
   }
-
 }
-
-/* =========================================================
-   EXPORT
-========================================================= */
 
 module.exports = {
   checkBet,
@@ -240,7 +193,6 @@ module.exports = {
   checkExposure,
   checkMarketOrder,
   checkMining,
-  dynamicMaxBet: ()=>{}, // deprecated
   fullCheck,
   getUserRisk
 };
