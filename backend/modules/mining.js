@@ -1,171 +1,126 @@
+// backend/modules/mining.js
 "use strict";
-
-/* =========================================================
-   BLOXIO MINING ROUTE — ULTRA PRO
-========================================================= */
 
 const express = require("express");
 const router = express.Router();
 
+const auth = require("../middleware/auth");
 const engine = require("../engines/miningEngine");
 const riskEngine = require("../core/riskEngine");
-
-/* =========================================================
-   CONFIG
-========================================================= */
+const redis = require("../core/redis");
+const ws = require("../ws/wsHub");
 
 const MAX_HASHRATE = 1000;
-const COOLDOWN = 5000;
+const COOLDOWN_SECONDS = 5;
 
-/* =========================================================
-   AUTH MIDDLEWARE
-========================================================= */
-
-function requireAuth(req,res,next){
-
-  if(!req.user?.id){
-    return res.status(401).json({error:"unauthorized"});
+async function checkCooldown(userId) {
+  if (!redis?.incr) return true;
+  try {
+    const key = `mining:cd:${userId}`;
+    const count = Number(await redis.incr(key));
+    if (count === 1 && typeof redis.expire === "function") {
+      await redis.expire(key, COOLDOWN_SECONDS);
+    }
+    return count === 1;
+  } catch {
+    return true;
   }
-
-  next();
 }
 
-/* =========================================================
-   RATE LIMIT (SIMPLE)
-========================================================= */
-
-const lastAction = new Map();
-
-function rateLimit(userId){
-
-  const now = Date.now();
-
-  const last = lastAction.get(userId) || 0;
-
-  if(now - last < COOLDOWN){
-    return false;
-  }
-
-  lastAction.set(userId, now);
-
-  return true;
-}
-
-/* =========================================================
-   START MINING
-========================================================= */
-
-router.post("/start", requireAuth, async (req,res)=>{
-
-  try{
-
+router.post("/start", auth, async (req, res) => {
+  try {
     const userId = req.user.id;
 
-    if(!rateLimit(userId)){
+    if (!(await checkCooldown(userId))) {
       return res.status(429).json({
-        error:"too_many_requests"
+        success: false,
+        error: "too_many_requests"
       });
     }
 
-    let { hashRate } = req.body;
-
-    hashRate = Number(hashRate);
-
-    if(!hashRate || hashRate <= 0){
+    const hashRate = Number(req.body?.hashRate);
+    if (!Number.isFinite(hashRate) || hashRate <= 0) {
       return res.status(400).json({
-        error:"invalid_hashrate"
+        success: false,
+        error: "invalid_hashrate"
       });
     }
 
-    if(hashRate > MAX_HASHRATE){
+    if (hashRate > MAX_HASHRATE) {
       return res.status(400).json({
-        error:"hashrate_too_high"
+        success: false,
+        error: "hashrate_too_high"
       });
     }
 
-    /* 🔥 risk check */
     await riskEngine.checkMining(hashRate);
-
     const result = await engine.startMining(userId, hashRate);
 
-    /* ⚡ realtime */
-    global.WS?.send(userId,{
-      type:"mining_started",
-      hashRate
-    });
+    try {
+      await ws?.sendToUser?.(String(userId), {
+        type: "mining_started",
+        hashRate
+      });
+    } catch (_) {}
 
-    res.json({
-      success:true,
+    return res.json({
+      success: true,
       ...result
     });
-
-  }catch(e){
-
-    res.status(500).json({
-      error:e.message || "mining_start_failed"
+  } catch (e) {
+    const clientErrors = new Set([
+      "invalid_hashrate",
+      "hashrate_out_of_range",
+      "hashrate_too_high",
+      "already_mining",
+      "MINING_LIMIT"
+    ]);
+    const isClient = clientErrors.has(e.code) || clientErrors.has(e.message);
+    return res.status(isClient ? 400 : 500).json({
+      success: false,
+      error: e.message || "mining_start_failed"
     });
-
   }
-
 });
 
-/* =========================================================
-   STOP MINING
-========================================================= */
-
-router.post("/stop", requireAuth, async (req,res)=>{
-
-  try{
-
+router.post("/stop", auth, async (req, res) => {
+  try {
     const userId = req.user.id;
-
     const result = await engine.stopMining(userId);
 
-    global.WS?.send(userId,{
-      type:"mining_stopped"
+    try {
+      await ws?.sendToUser?.(String(userId), {
+        type: "mining_stopped"
+      });
+    } catch (_) {}
+
+    return res.json(result);
+  } catch (e) {
+    console.error("[Mining Stop]", e.message);
+    return res.status(500).json({
+      success: false,
+      error: "mining_stop_failed"
     });
-
-    res.json(result);
-
-  }catch(e){
-
-    res.status(500).json({
-      error:"mining_stop_failed"
-    });
-
   }
-
 });
 
-/* =========================================================
-   STATUS
-========================================================= */
-
-router.get("/status", requireAuth, async (req,res)=>{
-
-  try{
-
+router.get("/status", auth, async (req, res) => {
+  try {
     const userId = req.user.id;
-
     const status = await engine.getMiningStatus(userId);
 
-    res.json({
-      active: !!status && status.status === "active",
+    return res.json({
+      success: true,
+      active: Boolean(status && status.status === "active"),
       session: status
     });
-
-  }catch(e){
-
-    res.status(500).json({
-      error:"mining_status_failed"
+  } catch (e) {
+    console.error("[Mining Status]", e.message);
+    return res.status(500).json({
+      success: false,
+      error: "mining_status_failed"
     });
-
   }
-
 });
-
-/* =========================================================
-   EXPORT
-========================================================= */
 
 module.exports = router;
