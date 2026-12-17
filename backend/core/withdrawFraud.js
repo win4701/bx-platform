@@ -1,213 +1,176 @@
 "use strict";
 
 /* =========================================================
-   BLOXIO WITHDRAW FRAUD ENGINE — ULTRA PROTECTION
+   BLOXIO WITHDRAW FRAUD ENGINE — HARDENED PROTECTION
 ========================================================= */
 
 const config = require("../config");
 
-/* =========================================================
-   CACHE (ANTI DB LOAD)
-========================================================= */
-
 const cache = new Map();
 
-function cacheGet(key){
+function cacheGet(key) {
   const v = cache.get(key);
-  if(!v) return null;
-  if(Date.now() > v.exp) return null;
+  if (!v) return null;
+  if (Date.now() > v.exp) {
+    cache.delete(key);
+    return null;
+  }
   return v.value;
 }
 
-function cacheSet(key,value,ttl=5000){
-  cache.set(key,{
+function cacheSet(key, value, ttl = 5000) {
+  cache.set(key, {
     value,
     exp: Date.now() + ttl
   });
 }
 
-/* =========================================================
-   ENGINE
-========================================================= */
-
-class WithdrawFraud{
-
-  constructor(db){
+class WithdrawFraud {
+  constructor(db) {
     this.db = db;
   }
 
-  /* =========================================================
-     MAIN CHECK
-  ========================================================= */
-
-  async check({ userId, amount, ip }){
-
-    if(!userId || amount <= 0){
+  async check({ userId, amount, ip }) {
+    const numericAmount = Number(amount);
+    if (!userId || !Number.isFinite(numericAmount) || numericAmount <= 0) {
       throw new Error("invalid_data");
     }
 
-    /* ================= HARD LIMIT ================= */
-
-    if(amount > config.withdraw.max){
+    const maxWithdraw = Number(config?.withdraw?.max ?? Infinity);
+    if (numericAmount > maxWithdraw) {
       return this.block("max_limit");
     }
 
-    /* ================= USER RISK ================= */
-
     const risk = await this.getRiskScore(userId);
-
-    if(risk > 10 && amount > 1000){
+    if (risk > 10 && numericAmount > 1000) {
       return this.block("high_risk_user");
     }
 
-    /* ================= VELOCITY ================= */
-
     const velocity = await this.checkVelocity(userId);
-
-    if(velocity){
+    if (velocity) {
       return velocity;
     }
 
-    /* ================= DAILY LIMIT ================= */
-
-    const daily = await this.checkDaily(userId, amount);
-
-    if(daily){
+    const daily = await this.checkDaily(userId, numericAmount);
+    if (daily) {
       return daily;
     }
 
-    /* ================= IP ANOMALY ================= */
-
     const ipCheck = await this.checkIP(userId, ip);
-
-    if(ipCheck){
+    if (ipCheck) {
       return ipCheck;
     }
 
-    /* ================= BLACKLIST ================= */
-
     const black = await this.checkBlacklist(userId);
-
-    if(black){
+    if (black) {
       return black;
     }
 
-    return { blocked:false };
-
+    return { blocked: false };
   }
 
-  /* =========================================================
-     BLOCK RESPONSE
-  ========================================================= */
-
-  block(reason){
+  block(reason) {
     return {
-      blocked:true,
+      blocked: true,
       reason
     };
   }
 
-  /* =========================================================
-     USER RISK SCORE
-  ========================================================= */
-
-  async getRiskScore(userId){
-
+  async getRiskScore(userId) {
     const key = `risk:${userId}`;
     const cached = cacheGet(key);
-    if(cached !== null) return cached;
+    if (cached !== null) return cached;
 
-    const r = await this.db.query(`
-      SELECT COUNT(*) as c
+    const r = await this.db.query(
+      `
+      SELECT COUNT(*) AS c
       FROM fraud_logs
-      WHERE user_id=$1
-    `,[userId]);
+      WHERE user_id = $1
+      `,
+      [userId]
+    );
 
-    const score = Number(r.rows[0].c);
-
-    cacheSet(key,score,10000);
-
+    const score = Number(r.rows[0]?.c || 0);
+    cacheSet(key, score, 10000);
     return score;
-
   }
 
-  /* =========================================================
-     VELOCITY (🔥 مهم)
-  ========================================================= */
-
-  async checkVelocity(userId){
-
-    const r = await this.db.query(`
-      SELECT COUNT(*) as c
+  async checkVelocity(userId) {
+    const r = await this.db.query(
+      `
+      SELECT COUNT(*) AS c
       FROM withdrawals
-      WHERE user_id=$1
-      AND created_at > NOW() - INTERVAL '1 minute'
-    `,[userId]);
+      WHERE user_id = $1
+        AND created_at > NOW() - INTERVAL '1 minute'
+      `,
+      [userId]
+    );
 
-    if(Number(r.rows[0].c) > 3){
+    if (Number(r.rows[0]?.c || 0) > 3) {
       return this.block("velocity_attack");
     }
-
+    return null;
   }
 
-  /* =========================================================
-     DAILY LIMIT
-  ========================================================= */
+  async checkDaily(userId, amount) {
+    const dailyLimit = Number(config?.withdraw?.dailyLimit ?? Infinity);
+    if (!Number.isFinite(dailyLimit)) {
+      return null;
+    }
 
-  async checkDaily(userId, amount){
-
-    const r = await this.db.query(`
-      SELECT COALESCE(SUM(amount),0) as total
+    const r = await this.db.query(
+      `
+      SELECT COALESCE(SUM(amount), 0) AS total
       FROM withdrawals
-      WHERE user_id=$1
-      AND created_at > NOW() - INTERVAL '1 day'
-    `,[userId]);
+      WHERE user_id = $1
+        AND created_at > NOW() - INTERVAL '1 day'
+      `,
+      [userId]
+    );
 
-    const total = Number(r.rows[0].total);
-
-    if(total + amount > config.withdraw.dailyLimit){
+    const total = Number(r.rows[0]?.total || 0);
+    if (total + amount > dailyLimit) {
       return this.block("daily_limit");
     }
-
+    return null;
   }
 
-  /* =========================================================
-     IP CHECK
-  ========================================================= */
+  async checkIP(userId, ip) {
+    if (!ip) return null;
 
-  async checkIP(userId, ip){
+    const r = await this.db.query(
+      `
+      SELECT COUNT(*) AS c
+      FROM audit_logs
+      WHERE user_id = $1
+        AND ip_address = $2
+      `,
+      [userId, String(ip)]
+    );
 
-    if(!ip) return;
-
-    const r = await this.db.query(`
-      SELECT COUNT(*) as c
-      FROM user_ips
-      WHERE user_id=$1 AND ip=$2
-    `,[userId,ip]);
-
-    if(Number(r.rows[0].c) === 0){
+    if (Number(r.rows[0]?.c || 0) === 0) {
       return this.block("new_ip");
     }
-
+    return null;
   }
 
-  /* =========================================================
-     BLACKLIST
-  ========================================================= */
+  async checkBlacklist(userId) {
+    const r = await this.db.query(
+      `
+      SELECT banned, frozen
+      FROM users
+      WHERE id = $1
+      LIMIT 1
+      `,
+      [userId]
+    );
 
-  async checkBlacklist(userId){
-
-    const r = await this.db.query(`
-      SELECT blocked FROM users
-      WHERE id=$1
-    `,[userId]);
-
-    if(r.rows[0]?.blocked){
+    const row = r.rows[0];
+    if (row?.banned || row?.frozen) {
       return this.block("blacklisted");
     }
-
+    return null;
   }
-
 }
 
 module.exports = WithdrawFraud;
