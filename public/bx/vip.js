@@ -1,5 +1,5 @@
 /* =========================================================
-   BLOXIO VIP ENGINE — V6 (Profile, Casino, Airdrop + EUBX & STR in Casino & Reward)
+   BLOXIO VIP ENGINE — V7 (Profile, Casino, Airdrop + Mining VIP + EUBX & STR)
    File: public/bx/vip.js
    BX + XBC + EUBX + STR ECOSYSTEM | 10 LEVELS
 ========================================================= */
@@ -11,7 +11,7 @@ window.BXVIP = (function () {
      01. CONSTANTS
   ======================================================================== */
 
-  const STORAGE_KEY = "bx_vip_v6";
+  const STORAGE_KEY = "bx_vip_v7";
 
   const LEVELS = [
     { id: 0, name: "VIP0", xp: 0, cashback: 0.25, rakeback: 0.25, mining: 1.00 },
@@ -38,6 +38,8 @@ window.BXVIP = (function () {
     cashback: 0.25,
     rakeback: 0.25,
     miningBoost: 1,
+    miningDailyBonusEUBX: 1,
+    miningDailyBonusSTR: 5,
     dailyBX: 5,
     weeklyBX: 25,
     monthlyBX: 100,
@@ -113,6 +115,7 @@ window.BXVIP = (function () {
     try {
       const raw =
         localStorage.getItem(STORAGE_KEY) ||
+        localStorage.getItem("bx_vip_v6") ||
         localStorage.getItem("bx_vip_v5") ||
         localStorage.getItem("bx_vip_v4");
       if (!raw) return;
@@ -138,7 +141,7 @@ window.BXVIP = (function () {
   }
 
   /* ========================================================================
-     04. LEVEL & REWARDS MANAGEMENT (INCLUDING EUBX & STR)
+     04. LEVEL, MINING VIP & REWARDS MANAGEMENT
   ======================================================================== */
 
   function updateLevel() {
@@ -184,6 +187,9 @@ window.BXVIP = (function () {
     state.dailySTR = 10 + state.level * 5;
     state.weeklySTR = 50 + state.level * 25;
     state.monthlySTR = 200 + state.level * 100;
+
+    state.miningDailyBonusEUBX = Number((1 + state.level * 0.5).toFixed(2));
+    state.miningDailyBonusSTR = 5 + state.level * 3;
   }
 
   function levelUp() {
@@ -206,7 +212,7 @@ window.BXVIP = (function () {
   }
 
   /* ========================================================================
-     05. XP & CASINO/REWARD EUBX + STR HELPERS
+     05. XP, MINING VIP & CASINO/REWARD HELPERS
   ======================================================================== */
 
   function addXP(amount) {
@@ -222,6 +228,37 @@ window.BXVIP = (function () {
     state.xp = Math.max(0, Number(amount) || 0);
     updateLevel();
     emit();
+  }
+
+  function getMiningYield(baseAmount, coin = "EUBX") {
+    const base = Math.max(0, Number(baseAmount) || 0);
+    const boosted = Number((base * state.miningBoost).toFixed(4));
+    return {
+      coin: String(coin || "EUBX").toUpperCase(),
+      baseAmount: base,
+      boostedAmount: boosted,
+      multiplier: state.miningBoost
+    };
+  }
+
+  function applyMiningVIPBoost(detail = {}) {
+    const baseAmount = Number(detail.amount ?? detail.reward ?? detail.yield ?? 0);
+    const requestedCoin = String(detail.coin || detail.currency || "").toUpperCase();
+
+    if (baseAmount > 0 && state.miningBoost > 1) {
+      const extraAmount = Number((baseAmount * (state.miningBoost - 1)).toFixed(4));
+      if (extraAmount > 0) {
+        const targetCoin = requestedCoin || "EUBX";
+        credit(targetCoin, extraAmount);
+      }
+    }
+
+    if (detail.includeBonusCoins) {
+      credit("EUBX", state.miningDailyBonusEUBX);
+      credit("STR", state.miningDailyBonusSTR);
+    }
+
+    return getMiningYield(baseAmount, requestedCoin || "EUBX");
   }
 
   function calculateCasinoReward(wagerAmount, coin = "EUBX") {
@@ -392,12 +429,16 @@ window.BXVIP = (function () {
   }
 
   /* ========================================================================
-     07. EVENT & BUTTON BINDINGS (CASINO & REWARD SUPPORT)
+     07. EVENT & BUTTON BINDINGS
   ======================================================================== */
 
   function bindEvents() {
     window.addEventListener("bx:swap-complete", () => addXP(15));
-    window.addEventListener("bx:mining-claim", () => addXP(25));
+
+    window.addEventListener("bx:mining-claim", (event) => {
+      addXP(25);
+      applyMiningVIPBoost(event.detail || {});
+    });
 
     window.addEventListener("bx:casino-bet", (event) => {
       addXP(3);
@@ -468,7 +509,12 @@ window.BXVIP = (function () {
       `${state.miningBoost}x`
     );
 
-    // عرض مكافآت EUBX و STR في Casino و Reward
+    setTextByIds(
+      ["miningVipBoost", "vipMiningEubxBonus"],
+      `${state.miningBoost}x (+${state.miningDailyBonusEUBX} EUBX)`
+    );
+    setTextByIds(["vipMiningStrBonus"], `+${state.miningDailyBonusSTR} STR`);
+
     setTextByIds(
       ["casinoEubxReward", "rewardEubxDaily", "vipDailyEUBX"],
       `+${state.dailyEUBX} EUBX`
@@ -564,13 +610,15 @@ window.BXVIP = (function () {
     startMock();
     emit();
 
-    console.log("👑 BLOXIO VIP V6 READY");
+    console.log("👑 BLOXIO VIP V7 READY");
   }
 
   return {
     init,
     addXP,
     setXP,
+    getMiningYield,
+    applyMiningVIPBoost,
     claimDaily,
     claimWeekly,
     claimMonthly,
