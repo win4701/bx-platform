@@ -1,6 +1,6 @@
 /* BLOXIO — P2P Bloxio-Aligned Layout with Preserved BLOXIO Palette */
 
-/* --- Global Page Structure --- */
+/* --- Global Page Structure (100% Width) --- */
 body[data-page="p2p"] #p2p {
   width: 100%;
   max-width: 100%;
@@ -10,10 +10,17 @@ body[data-page="p2p"] #p2p {
   background: var(--bx-color-bg);
 }
 
+body[data-page="p2p"] #p2p > * {
+  width: 100%;
+  max-width: 100%;
+}
+
 /* --- Top Header & Tabs --- */
 body[data-page="p2p"] #p2p .p2p-topbar {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 100%;
   padding: 16px 16px 0;
   background: var(--bx-color-surface);
   border-bottom: 1px solid var(--bx-color-border);
@@ -44,6 +51,7 @@ body[data-page="p2p"] #p2p .p2p-help-link {
 body[data-page="p2p"] #p2p .p2p-section-tabs {
   display: flex;
   gap: 24px;
+  width: 100%;
   border-bottom: 1px solid var(--bx-color-border);
 }
 
@@ -74,7 +82,7 @@ body[data-page="p2p"] #p2p .p2p-section-tab.active::after {
   border-radius: 3px 3px 0 0;
 }
 
-/* --- Market View (P2P Account) --- */
+/* --- Market View (P2P Account — 100% Width) --- */
 body[data-page="p2p"] #p2p .p2p-market-view {
   padding: 16px;
   display: flex;
@@ -89,11 +97,13 @@ body[data-page="p2p"] #p2p .p2p-trade-toolbar {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  width: 100%;
 }
 
 body[data-page="p2p"] #p2p .p2p-side-switch {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  width: 100%;
   background: var(--bx-color-surface-raised);
   border-radius: 8px;
   padding: 4px;
@@ -123,6 +133,7 @@ body[data-page="p2p"] #p2p .p2p-filter-trigger {
   align-items: center;
   gap: 8px;
   padding: 14px;
+  width: 100%;
   background: var(--bx-color-surface-raised);
   border: 1px solid var(--bx-color-border);
   border-radius: 8px;
@@ -145,7 +156,7 @@ body[data-page="p2p"] #p2p .p2p-filter-count {
   font-weight: 700;
 }
 
-/* Query Bar — Binance-aligned Token Strip + Amount & Fiat Row */
+/* Query Bar Card (100% Width) */
 body[data-page="p2p"] #p2p .p2p-query-bar {
   display: flex;
   flex-direction: column;
@@ -155,13 +166,15 @@ body[data-page="p2p"] #p2p .p2p-query-bar {
   border-radius: 12px;
   border: 1px solid var(--bx-color-border);
   width: 100%;
+  max-width: 100%;
 }
 
-/* Crypto / Tokens Selector Strip */
+/* Crypto / Tokens Quick Strip */
 body[data-page="p2p"] #p2p .p2p-crypto-selector {
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
   overflow-x: auto;
   padding-bottom: 6px;
   scrollbar-width: none;
@@ -198,17 +211,19 @@ body[data-page="p2p"] #p2p .p2p-token-icon {
   height: 22px;
   border-radius: 50%;
   object-fit: contain;
+  flex-shrink: 0;
 }
 
-/* Amount & Fiat Inputs Row (Binance style: Amount + Currency dropdown) */
+/* Binance-Aligned Row: [Tokens Menu] | [Amount Input] | [Fiat Menu] */
 body[data-page="p2p"] #p2p .p2p-query-inputs {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
   align-items: stretch;
   width: 100%;
 }
 
+body[data-page="p2p"] #p2p .p2p-token-select,
 body[data-page="p2p"] #p2p .p2p-amount-field,
 body[data-page="p2p"] #p2p .p2p-fiat-select {
   display: flex;
@@ -217,13 +232,34 @@ body[data-page="p2p"] #p2p .p2p-fiat-select {
   background: var(--bx-color-bg);
   border: 1px solid var(--bx-color-border);
   border-radius: 10px;
-  padding: 0 14px;
+  padding: 0 12px;
   height: 52px;
   min-width: 0;
 }
 
+body[data-page="p2p"] #p2p .p2p-token-select,
+body[data-page="p2p"] #p2p .p2p-fiat-select {
+  justify-content: space-between;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+body[data-page="p2p"] #p2p .p2p-token-select strong,
+body[data-page="p2p"] #p2p .p2p-fiat-select strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--bx-color-text);
+  white-space: nowrap;
+}
+
+body[data-page="p2p"] #p2p .p2p-chevron {
+  font-size: 10px;
+  color: var(--bx-color-text-muted);
+}
+
 body[data-page="p2p"] #p2p .p2p-amount-field input {
   width: 100%;
+  min-width: 0;
   background: transparent;
   border: none;
   outline: none;
@@ -239,24 +275,12 @@ body[data-page="p2p"] #p2p .p2p-amount-suffix {
   white-space: nowrap;
 }
 
-body[data-page="p2p"] #p2p .p2p-fiat-select {
-  justify-content: space-between;
-  gap: 10px;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-body[data-page="p2p"] #p2p .p2p-fiat-select strong {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--bx-color-text);
-}
-
-/* Quick Amount Chips (Binance P2P Style) */
+/* Quick Amount Chips */
 body[data-page="p2p"] #p2p .p2p-amount-presets {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  width: 100%;
 }
 
 body[data-page="p2p"] #p2p .p2p-preset-chip {
@@ -281,6 +305,7 @@ body[data-page="p2p"] #p2p .p2p-method-strip {
   align-items: center;
   gap: 8px;
   padding: 6px 0;
+  width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -309,13 +334,14 @@ body[data-page="p2p"] #p2p .p2p-method-chip.active {
   color: var(--bx-color-accent);
 }
 
-/* List Heading & Table Header */
+/* List Heading, Offers Card & Connection Banner (100% Width) */
 body[data-page="p2p"] #p2p .p2p-list-heading {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
   gap: 12px;
   margin-top: 4px;
+  width: 100%;
 }
 
 body[data-page="p2p"] #p2p .p2p-list-heading h2 {
@@ -340,7 +366,14 @@ body[data-page="p2p"] #p2p .p2p-offers-head {
   display: none;
 }
 
-/* --- Express View (Full-Width Horizontal Card) --- */
+body[data-page="p2p"] #p2p .p2p-offer-list,
+body[data-page="p2p"] #p2p .p2p-empty-state,
+body[data-page="p2p"] #p2p .p2p-connection-note {
+  width: 100%;
+  max-width: 100%;
+}
+
+/* --- Express View (Full-Width Horizontal Card 100%) --- */
 body[data-page="p2p"] #p2p .p2p-express-view {
   padding: 20px 16px;
   display: flex;
@@ -354,6 +387,7 @@ body[data-page="p2p"] #p2p .p2p-express-heading {
   text-align: start;
   margin-bottom: 18px;
   width: 100%;
+  max-width: 100%;
 }
 
 body[data-page="p2p"] #p2p .p2p-express-heading h2 {
@@ -432,6 +466,7 @@ body[data-page="p2p"] #p2p .p2p-express-body {
   gap: 14px;
   background: var(--bx-color-surface);
   width: 100%;
+  max-width: 100%;
 }
 
 body[data-page="p2p"] #p2p .p2p-express-field {
@@ -712,7 +747,7 @@ body[data-page="p2p"] #p2p .p2p-filter-apply {
   color: var(--bx-color-bg);
 }
 
-/* --- Desktop / Tablet Responsive Grid --- */
+/* --- Desktop / Tablet Responsive Grid (100% Width) --- */
 @media (min-width: 768px) {
   body[data-page="p2p"] #p2p .p2p-trade-toolbar {
     flex-direction: row;
@@ -721,11 +756,12 @@ body[data-page="p2p"] #p2p .p2p-filter-apply {
   }
 
   body[data-page="p2p"] #p2p .p2p-side-switch {
-    min-width: 240px;
+    flex: 1;
   }
 
   body[data-page="p2p"] #p2p .p2p-filter-trigger {
-    padding: 12px 18px;
+    width: auto;
+    padding: 12px 20px;
   }
 
   body[data-page="p2p"] #p2p .p2p-express-body {
@@ -736,6 +772,7 @@ body[data-page="p2p"] #p2p .p2p-filter-apply {
     display: grid;
     grid-template-columns: 1.5fr 1fr 1.2fr 0.9fr;
     gap: 12px;
+    width: 100%;
     padding: 10px 16px;
     border-radius: 8px;
     background: var(--bx-color-surface-raised);
