@@ -1,681 +1,203 @@
+// backend/modules/casino.js
 "use strict";
 
-/* =========================================================
-   BXS CASINO API — ENTERPRISE GATEWAY
-========================================================= */
+const express = require("express");
+const Joi = require("joi");
+const crypto = require("crypto");
 
-const express =
-  require("express");
+const router = express.Router();
 
-const router =
-  express.Router();
+const redis = require("../core/redis");
+const casino = require("../engines/casinoEngine");
+const crash = require("../engines/crashEngine");
+const FraudEngine = require("../core/fraudEngine");
+const auth = require("../middleware/auth");
+const ws = require("../ws/wsHub");
+const db = require("../database");
+const { addJob } = require("../queues/systemQueue");
 
-const Joi =
-  require("joi");
-
-const crypto =
-  require("crypto");
-
-const redis =
-  require("../core/redis");
-
-const casino =
-  require("../engines/casinoEngine");
-
-const crash =
-  require("../engines/crashEngine");
-
-const fraud =
-  require("../core/fraudEngine");
-
-const auth =
-  require("../middleware/auth");
-
-const ws =
-  require("../ws/wsHub");
-
-const db =
-  require("../database");
-
-const {
-
-  addJob
-
-} = require(
-  "../queues/systemQueue"
-);
-
-/* =========================================================
-   CONFIG
-========================================================= */
-
+const fraud = new FraudEngine(db);
 const BET_LIMIT = 100_000;
 
-/* =========================================================
-   SCHEMAS
-========================================================= */
+const playSchema = Joi.object({
+  game: Joi.string().trim().min(1).max(64).required(),
+  bet: Joi.number().positive().max(BET_LIMIT).required(),
+  data: Joi.object().default({})
+});
 
-const playSchema =
-  Joi.object({
+function ok(res, data = {}) {
+  return res.json({ success: true, ...data });
+}
 
-    game:
-      Joi.string()
-      .required(),
+function fail(res, error = "error", code = 400) {
+  return res.status(code).json({ success: false, error });
+}
 
-    bet:
-      Joi.number()
-      .positive()
-      .max(BET_LIMIT)
-      .required(),
+async function idempotency(req, res, next) {
+  const key = req.headers["x-idempotency-key"];
+  if (!key || !redis?.getCache || !redis?.setCache) return next();
 
-    data:
-      Joi.object()
-      .default({})
-
-  });
-
-/* =========================================================
-   IDEMPOTENCY
-========================================================= */
-
-async function idempotency(
-
-  req,
-  res,
-  next
-
-){
-
-  const key =
-    req.headers[
-      "x-idempotency-key"
-    ];
-
-  if(!key){
-
+  try {
+    const cacheKey = `idem:${String(key).slice(0, 128)}`;
+    const exists = await redis.getCache(cacheKey);
+    if (exists) return fail(res, "duplicate_request", 409);
+    await redis.setCache(cacheKey, true, 60);
     return next();
-
+  } catch {
+    return next();
   }
-
-  const exists =
-    await redis.getCache(
-      `idem:${key}`
-    );
-
-  if(exists){
-
-    return res.status(409)
-      .json({
-
-        error:
-          "duplicate_request"
-
-      });
-
-  }
-
-  await redis.setCache(
-
-    `idem:${key}`,
-
-    true,
-
-    60
-
-  );
-
-  next();
-
 }
 
-/* =========================================================
-   RATE LIMIT
-========================================================= */
+async function rateLimit(req, res, next) {
+  if (!redis?.incr) return next();
 
-async function rateLimit(
-
-  req,
-  res,
-  next
-
-){
-
-  const userId =
-    req.user.id;
-
-  const key =
-    `casino:rl:${userId}`;
-
-  const count =
-    await redis.incr(key);
-
-  if(count === 1){
-
-    await redis.expire(
-      key,
-      1
-    );
-
+  try {
+    const key = `casino:rl:${req.user.id}`;
+    const count = Number(await redis.incr(key));
+    if (count === 1 && typeof redis.expire === "function") {
+      await redis.expire(key, 1);
+    }
+    if (count > 5) return fail(res, "rate_limited", 429);
+    return next();
+  } catch {
+    return next();
   }
-
-  if(count > 5){
-
-    return res.status(429)
-      .json({
-
-        error:
-          "rate_limited"
-
-      });
-
-  }
-
-  next();
-
 }
 
-/* =========================================================
-   PLAY
-========================================================= */
+router.post("/play", auth, idempotency, rateLimit, async (req, res) => {
+  try {
+    const { error, value } = playSchema.validate(req.body);
+    if (error) return fail(res, error.details[0].message, 400);
 
-router.post(
+    const { game, bet, data } = value;
 
-  "/play",
+    const risk = await fraud.check({
+      userId: req.user.id,
+      amount: bet,
+      ip: req.ip,
+      deviceId: req.headers["x-device-id"]
+    });
 
-  auth,
+    if (risk.blocked) {
+      return fail(res, "risk_blocked", 403);
+    }
 
-  idempotency,
+    let mode = "queue";
+    let result = null;
 
-  rateLimit,
-
-  async(req,res)=>{
-
-    try{
-
-      /* ===================================
-         VALIDATION
-      =================================== */
-
-      const {
-
-        error,
-
-        value
-
-      } =
-        playSchema.validate(
-          req.body
-        );
-
-      if(error){
-
-        return res
-          .status(400)
-          .json({
-
-            error:
-              error.details[0]
-                .message
-
-          });
-
-      }
-
-      const {
-
+    try {
+      await addJob("casino_play", {
+        requestId: crypto.randomUUID(),
+        userId: req.user.id,
         game,
         bet,
         data
-
-      } = value;
-
-      /* ===================================
-         FRAUD CHECK
-      =================================== */
-
-      const risk =
-        await fraud.check({
-
-          userId:
-            req.user.id,
-
-          amount:bet,
-
-          ip:req.ip,
-
-          deviceId:
-            req.headers[
-              "x-device-id"
-            ]
-
-        });
-
-      if(risk.blocked){
-
-        return res
-          .status(403)
-          .json({
-
-            error:
-              "risk_blocked"
-
-          });
-
-      }
-
-      /* ===================================
-         QUEUE
-      =================================== */
-
-      let mode =
-        "queue";
-
-      let result =
-        null;
-
-      try{
-
-        await addJob(
-
-          "casino_play",
-
-          {
-
-            requestId:
-              crypto
-                .randomUUID(),
-
-            userId:
-              req.user.id,
-
-            game,
-            bet,
-            data
-
-          }
-
-        );
-
-      }catch(e){
-
-        mode =
-          "direct";
-
-        result =
-          await casino
-            .processGame({
-
-              userId:
-                req.user.id,
-
-              game,
-              bet,
-              data
-
-            });
-
-      }
-
-      /* ===================================
-         WS USER EVENT
-      =================================== */
-
-      await ws.sendToUser(
-
-        req.user.id,
-
-        {
-
-          type:
-            "casino_request",
-
-          game,
-
-          mode
-
-        }
-
-      );
-
-      return res.json({
-
-        success:true,
-
-        mode,
-
-        result
-
       });
-
-    }catch(e){
-
-      console.error(
-
-        "Casino API:",
-
-        e.message
-
-      );
-
-      return res
-        .status(400)
-        .json({
-
-          error:
-            e.message
-
-        });
-
-    }
-
-  }
-
-);
-
-/* =========================================================
-   CRASH JOIN
-========================================================= */
-
-router.post(
-
-  "/crash/join",
-
-  auth,
-
-  rateLimit,
-
-  async(req,res)=>{
-
-    try{
-
-      const {
-
+    } catch {
+      mode = "direct";
+      result = await casino.processGame({
+        userId: req.user.id,
+        game,
         bet,
-
-        autoCashout
-
-      } = req.body;
-
-      if(
-        !bet ||
-        bet <= 0
-      ){
-
-        return res
-          .status(400)
-          .json({
-
-            error:
-              "invalid_bet"
-
-          });
-
-      }
-
-      await crash.join({
-
-        userId:
-          req.user.id,
-
-        bet,
-
-        autoCashout
-
+        data
       });
-
-      return res.json({
-
-        success:true
-
-      });
-
-    }catch(e){
-
-      return res
-        .status(400)
-        .json({
-
-          error:
-            e.message
-
-        });
-
     }
 
-  }
-
-);
-
-/* =========================================================
-   CRASH CASHOUT
-========================================================= */
-
-router.post(
-
-  "/crash/cashout",
-
-  auth,
-
-  async(req,res)=>{
-
-    try{
-
-      await crash.cashout(
-        req.user.id
-      );
-
-      return res.json({
-
-        success:true
-
+    try {
+      await ws?.sendToUser?.(req.user.id, {
+        type: "casino_request",
+        game,
+        mode
       });
+    } catch (_) {}
 
-    }catch(e){
+    return ok(res, { mode, result });
+  } catch (e) {
+    console.error("[Casino API]", e.message);
+    return fail(res, e.message || "casino_play_failed", 400);
+  }
+});
 
-      return res
-        .status(400)
-        .json({
-
-          error:
-            e.message
-
-        });
-
+router.post("/crash/join", auth, rateLimit, async (req, res) => {
+  try {
+    const { bet, autoCashout } = req.body || {};
+    if (!Number.isFinite(Number(bet)) || Number(bet) <= 0) {
+      return fail(res, "invalid_bet", 400);
     }
 
-  }
-
-);
-
-/* =========================================================
-   HISTORY
-========================================================= */
-
-router.get(
-
-  "/history",
-
-  auth,
-
-  async(req,res)=>{
-
-    try{
-
-      const limit =
-        Math.min(
-
-          Number(
-            req.query.limit
-          ) || 50,
-
-          200
-
-        );
-
-      const r =
-        await db.query(`
-          SELECT
-            game,
-            bet,
-            payout,
-            multiplier,
-            result,
-            nonce,
-            created_at
-          FROM casino_sessions
-          WHERE user_id=$1
-          ORDER BY id DESC
-          LIMIT $2
-      `,[
-
-        req.user.id,
-
-        limit
-
-      ]);
-
-      return res.json({
-
-        sessions:
-          r.rows
-
-      });
-
-    }catch(e){
-
-      return res
-        .status(500)
-        .json({
-
-          error:
-            "history_failed"
-
-        });
-
-    }
-
-  }
-
-);
-
-/* =========================================================
-   VERIFY
-========================================================= */
-
-router.post(
-
-  "/verify",
-
-  async(req,res)=>{
-
-    try{
-
-      const {
-
-        serverSeed,
-        clientSeed,
-        nonce
-
-      } = req.body;
-
-      const result =
-        casino.verify({
-
-          serverSeed,
-          clientSeed,
-          nonce
-
-        });
-
-      return res.json({
-
-        success:true,
-
-        result
-
-      });
-
-    }catch(e){
-
-      return res
-        .status(400)
-        .json({
-
-          error:
-            e.message
-
-        });
-
-    }
-
-  }
-
-);
-
-/* =========================================================
-   GAMES
-========================================================= */
-
-router.get(
-
-  "/games",
-
-  (req,res)=>{
-
-    return res.json({
-
-      games:[
-
-        "dice",
-        "coinflip",
-        "limbo",
-        "crash",
-        "roulette",
-        "blackjack",
-        "mines",
-        "plinko",
-        "slots",
-        "hi-lo",
-        "wheel",
-        "keno"
-
-      ]
-
+    await crash.join({
+      userId: req.user.id,
+      bet: Number(bet),
+      autoCashout
     });
 
+    return ok(res);
+  } catch (e) {
+    return fail(res, e.message || "crash_join_failed", 400);
   }
+});
 
-);
-
-/* =========================================================
-   HEALTH
-========================================================= */
-
-router.get(
-
-  "/health",
-
-  async(req,res)=>{
-
-    return res.json({
-
-      status:"ok",
-
-      ws:
-        ws.getStats(),
-
-      time:
-        Date.now()
-
-    });
-
+router.post("/crash/cashout", auth, async (req, res) => {
+  try {
+    await crash.cashout(req.user.id);
+    return ok(res);
+  } catch (e) {
+    return fail(res, e.message || "crash_cashout_failed", 400);
   }
+});
 
-);
+router.get("/history", auth, async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
+    const r = await db.query(
+      `SELECT game, bet::text AS bet, payout::text AS payout, multiplier, result, nonce, created_at
+       FROM casino_sessions
+       WHERE user_id = $1
+       ORDER BY id DESC
+       LIMIT $2`,
+      [req.user.id, limit]
+    );
+    return ok(res, { sessions: r.rows });
+  } catch {
+    return fail(res, "history_failed", 500);
+  }
+});
 
-/* =========================================================
-   EXPORT
-========================================================= */
+router.post("/verify", async (req, res) => {
+  try {
+    const { serverSeed, clientSeed, nonce } = req.body || {};
+    const result = casino.verify({ serverSeed, clientSeed, nonce });
+    return ok(res, { result });
+  } catch (e) {
+    return fail(res, e.message || "verify_failed", 400);
+  }
+});
 
-module.exports =
-  router;
+router.get("/games", (_req, res) => {
+  return ok(res, {
+    games: [
+      "dice",
+      "coinflip",
+      "limbo",
+      "crash",
+      "roulette",
+      "blackjack",
+      "mines",
+      "plinko",
+      "slots",
+      "hi-lo",
+      "wheel",
+      "keno"
+    ]
+  });
+});
+
+router.get("/health", async (_req, res) => {
+  return ok(res, {
+    status: "ok",
+    ws: ws?.getStats?.() || null,
+    time: Date.now()
+  });
+});
+
+module.exports = router;
