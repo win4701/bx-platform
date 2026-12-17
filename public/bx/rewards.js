@@ -1,12 +1,14 @@
 /*=========================================================
 FILE: public/bx/rewards.js
-BLOXIO REWARDS ENGINE V5
+BLOXIO REWARDS ENGINE V5.1
 EUBX + STR + XBC (Economic Tiers, Missions & Coin Assets)
 =========================================================*/
 
 window.BXRewards = (() => {
   const listeners = new Set();
   const history = [];
+  let initialized = false;
+  let resetTimerId = null;
 
   const STORAGE_KEY = "bx_rewards_v5";
 
@@ -84,14 +86,19 @@ window.BXRewards = (() => {
     updatedAt: 0
   };
 
+  function safeNumber(value, fallback = 0) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
   function uuid() {
-    return crypto.randomUUID
+    return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
       ? crypto.randomUUID()
       : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   }
 
   function formatAmount(value) {
-    return Number(value || 0).toFixed(2);
+    return safeNumber(value).toFixed(2);
   }
 
   function formatTime(timestamp) {
@@ -109,7 +116,7 @@ window.BXRewards = (() => {
   }
 
   function createCoinBadge(code, size = 24) {
-    const meta = COIN_ASSETS[code] || { code, mark: code.slice(0, 1), src: "" };
+    const meta = COIN_ASSETS[code] || { code, mark: String(code || "?").slice(0, 1), src: "" };
     const wrap = document.createElement("span");
     wrap.className = "reward-coin-badge";
 
@@ -139,10 +146,10 @@ window.BXRewards = (() => {
   }
 
   function mountCoinBadges() {
-    document.querySelectorAll("[data-reward-coin]").forEach(container => {
+    document.querySelectorAll("[data-reward-coin]").forEach((container) => {
       const code = String(container.dataset.rewardCoin || "").toUpperCase();
       if (!COIN_ASSETS[code]) return;
-      container.replaceChildren(createCoinBadge(code, 26));
+      container.replaceChildren(createCoinBadge(code, 22));
     });
   }
 
@@ -176,11 +183,11 @@ window.BXRewards = (() => {
       state.completedMissions = Array.isArray(data.completedMissions)
         ? data.completedMissions.map(String)
         : [];
-      state.streak = Number(data.streak) || 0;
-      state.totalEUBX = Number(data.totalEUBX) || 0;
-      state.totalSTR = Number(data.totalSTR) || 0;
-      state.totalXBC = Number(data.totalXBC) || 0;
-      state.missionsCompleted = Number(data.missionsCompleted) || 0;
+      state.streak = safeNumber(data.streak);
+      state.totalEUBX = safeNumber(data.totalEUBX);
+      state.totalSTR = safeNumber(data.totalSTR);
+      state.totalXBC = safeNumber(data.totalXBC);
+      state.missionsCompleted = safeNumber(data.missionsCompleted);
 
       if (Array.isArray(data.history)) {
         history.splice(0, history.length, ...data.history.slice(0, 50));
@@ -190,7 +197,7 @@ window.BXRewards = (() => {
 
   function emit() {
     state.updatedAt = Date.now();
-    listeners.forEach(callback => {
+    listeners.forEach((callback) => {
       try {
         callback(getState());
       } catch (error) {
@@ -203,15 +210,15 @@ window.BXRewards = (() => {
 
   function reward({ eubx = 0, str = 0, xbc = 0, type = "Reward", category = "Cycle" } = {}) {
     const bundle = {
-      eubx: Number(eubx) || 0,
-      str: Number(str) || 0,
-      xbc: Number(xbc) || 0
+      eubx: safeNumber(eubx),
+      str: safeNumber(str),
+      xbc: safeNumber(xbc)
     };
 
-    if (window.Wallet) {
-      if (bundle.eubx) Wallet.credit?.("EUBX", bundle.eubx);
-      if (bundle.str) Wallet.credit?.("STR", bundle.str);
-      if (bundle.xbc) Wallet.credit?.("XBC", bundle.xbc);
+    if (window.Wallet && typeof window.Wallet.credit === "function") {
+      if (bundle.eubx) window.Wallet.credit("EUBX", bundle.eubx);
+      if (bundle.str) window.Wallet.credit("STR", bundle.str);
+      if (bundle.xbc) window.Wallet.credit("XBC", bundle.xbc);
     }
 
     state.totalEUBX += bundle.eubx;
@@ -296,7 +303,7 @@ window.BXRewards = (() => {
   }
 
   function claimMissionById(missionId) {
-    const mission = MISSIONS.find(item => item.id === missionId);
+    const mission = MISSIONS.find((item) => item.id === missionId);
     if (!mission) return false;
 
     const alreadyDone = state.completedMissions.includes(mission.id);
@@ -338,7 +345,9 @@ window.BXRewards = (() => {
   }
 
   function startResetTimers() {
-    setInterval(() => {
+    if (resetTimerId) clearInterval(resetTimerId);
+
+    resetTimerId = setInterval(() => {
       const now = new Date();
       let changed = false;
 
@@ -347,8 +356,8 @@ window.BXRewards = (() => {
           state.dailyClaimed = false;
           changed = true;
         }
-        const dailyMissionIds = MISSIONS.filter(m => m.repeatableDaily).map(m => m.id);
-        const filtered = state.completedMissions.filter(id => !dailyMissionIds.includes(id));
+        const dailyMissionIds = MISSIONS.filter((m) => m.repeatableDaily).map((m) => m.id);
+        const filtered = state.completedMissions.filter((id) => !dailyMissionIds.includes(id));
         if (filtered.length !== state.completedMissions.length) {
           state.completedMissions = filtered;
           changed = true;
@@ -384,7 +393,7 @@ window.BXRewards = (() => {
 
     container.replaceChildren();
 
-    MISSIONS.forEach(mission => {
+    MISSIONS.forEach((mission) => {
       const isCompleted = state.completedMissions.includes(mission.id);
 
       const card = document.createElement("article");
@@ -453,7 +462,7 @@ window.BXRewards = (() => {
       return;
     }
 
-    history.forEach(entry => {
+    history.forEach((entry) => {
       const tr = document.createElement("tr");
 
       const tdReward = document.createElement("td");
@@ -536,6 +545,9 @@ window.BXRewards = (() => {
   }
 
   function init() {
+    if (initialized) return;
+    initialized = true;
+
     load();
     mountCoinBadges();
     bindButtons();
@@ -557,7 +569,7 @@ window.BXRewards = (() => {
 })();
 
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", () => BXRewards.init(), { once: true });
+  document.addEventListener("DOMContentLoaded", () => window.BXRewards.init(), { once: true });
 } else {
-  BXRewards.init();
+  window.BXRewards.init();
 }
