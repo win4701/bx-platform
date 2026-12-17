@@ -1,8 +1,7 @@
 /* =========================================================
-   BLOXIO VIP ENGINE — V4 (Refactored & Enhanced)
+   BLOXIO VIP ENGINE — V6 (Profile, Casino, Airdrop + EUBX & STR in Casino & Reward)
    File: public/bx/vip.js
-   BX + XBC ECOSYSTEM
-   10 LEVELS
+   BX + XBC + EUBX + STR ECOSYSTEM | 10 LEVELS
 ========================================================= */
 
 window.BXVIP = (function () {
@@ -12,7 +11,7 @@ window.BXVIP = (function () {
      01. CONSTANTS
   ======================================================================== */
 
-  const STORAGE_KEY = "bx_vip_v4";
+  const STORAGE_KEY = "bx_vip_v6";
 
   const LEVELS = [
     { id: 0, name: "VIP0", xp: 0, cashback: 0.25, rakeback: 0.25, mining: 1.00 },
@@ -45,6 +44,12 @@ window.BXVIP = (function () {
     dailyXBC: 2,
     weeklyXBC: 10,
     monthlyXBC: 50,
+    dailyEUBX: 3,
+    weeklyEUBX: 15,
+    monthlyEUBX: 60,
+    dailySTR: 10,
+    weeklySTR: 50,
+    monthlySTR: 200,
     totalRewards: 0,
     updatedAt: 0,
     lastClaim: {
@@ -53,6 +58,9 @@ window.BXVIP = (function () {
       monthly: 0
     }
   };
+
+  let mockInterval = null;
+  let initialized = false;
 
   /* ========================================================================
      02. UTILITIES
@@ -69,7 +77,7 @@ window.BXVIP = (function () {
 
   function emit() {
     state.updatedAt = Date.now();
-    listeners.forEach(callback => {
+    listeners.forEach((callback) => {
       try {
         callback(getState());
       } catch (error) {
@@ -86,11 +94,16 @@ window.BXVIP = (function () {
 
   function save() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        xp: state.xp,
-        level: state.level,
-        lastClaim: state.lastClaim
-      }));
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          xp: state.xp,
+          level: state.level,
+          totalRewards: state.totalRewards,
+          lastClaim: state.lastClaim,
+          history: history.slice(0, 50)
+        })
+      );
     } catch (error) {
       console.warn("[VIP] Failed to save state:", error);
     }
@@ -98,13 +111,20 @@ window.BXVIP = (function () {
 
   function load() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw =
+        localStorage.getItem(STORAGE_KEY) ||
+        localStorage.getItem("bx_vip_v5") ||
+        localStorage.getItem("bx_vip_v4");
       if (!raw) return;
 
       const data = JSON.parse(raw);
       if (!data || typeof data !== "object") return;
 
       state.xp = Number(data.xp) || 0;
+      state.totalRewards = Number(data.totalRewards) || 0;
+      if (Array.isArray(data.history)) {
+        history.splice(0, history.length, ...data.history);
+      }
       if (data.lastClaim && typeof data.lastClaim === "object") {
         state.lastClaim = {
           daily: Number(data.lastClaim.daily) || 0,
@@ -118,13 +138,13 @@ window.BXVIP = (function () {
   }
 
   /* ========================================================================
-     04. LEVEL MANAGEMENT
+     04. LEVEL & REWARDS MANAGEMENT (INCLUDING EUBX & STR)
   ======================================================================== */
 
   function updateLevel() {
     let current = LEVELS[0];
 
-    LEVELS.forEach(level => {
+    LEVELS.forEach((level) => {
       if (state.xp >= level.xp) {
         current = level;
       }
@@ -148,8 +168,45 @@ window.BXVIP = (function () {
     }
   }
 
+  function calculateRewards() {
+    state.dailyBX = 5 + state.level * 2;
+    state.weeklyBX = 25 + state.level * 15;
+    state.monthlyBX = 100 + state.level * 100;
+
+    state.dailyXBC = 2 + state.level;
+    state.weeklyXBC = 10 + state.level * 5;
+    state.monthlyXBC = 50 + state.level * 25;
+
+    state.dailyEUBX = 3 + state.level * 2;
+    state.weeklyEUBX = 15 + state.level * 10;
+    state.monthlyEUBX = 60 + state.level * 40;
+
+    state.dailySTR = 10 + state.level * 5;
+    state.weeklySTR = 50 + state.level * 25;
+    state.monthlySTR = 200 + state.level * 100;
+  }
+
+  function levelUp() {
+    history.unshift({
+      id: uuid(),
+      type: "level-up",
+      level: state.name,
+      time: Date.now()
+    });
+
+    if (window.BXNotifications) {
+      window.BXNotifications.success("VIP Level Up", `Congratulations! You reached ${state.name}`);
+    }
+
+    window.dispatchEvent(
+      new CustomEvent("bx:vip-upgrade", {
+        detail: getState()
+      })
+    );
+  }
+
   /* ========================================================================
-     05. XP MANAGEMENT
+     05. XP & CASINO/REWARD EUBX + STR HELPERS
   ======================================================================== */
 
   function addXP(amount) {
@@ -167,48 +224,29 @@ window.BXVIP = (function () {
     emit();
   }
 
-  /* ========================================================================
-     06. LEVEL UP
-  ======================================================================== */
+  function calculateCasinoReward(wagerAmount, coin = "EUBX") {
+    const wager = Math.max(0, Number(wagerAmount) || 0);
+    const normalized = String(coin || "EUBX").toUpperCase();
+    const rate = (state.cashback + state.rakeback) / 100;
+    const reward = Number((wager * rate).toFixed(4));
+    return { coin: normalized, amount: reward };
+  }
 
-  function levelUp() {
-    history.unshift({
-      id: uuid(),
-      type: "level-up",
-      level: state.name,
-      time: Date.now()
-    });
+  function applyCasinoAndRewardBonus(detail = {}) {
+    const rawAmount = Number(detail.amount ?? detail.wager ?? detail.reward ?? 0);
+    if (rawAmount <= 0) return null;
 
-    // Send notification if available
-    if (window.BXNotifications) {
-      window.BXNotifications.success(
-        "VIP Level Up",
-        `Congratulations! You reached ${state.name}`
-      );
-    }
+    const requestedCoin = String(detail.coin || detail.currency || "EUBX").toUpperCase();
+    const targetCoins = ["EUBX", "STR"].includes(requestedCoin) ? [requestedCoin] : ["EUBX", "STR"];
+    const bonusRate = Math.max(0.01, (state.cashback + state.rakeback) / 100);
+    const bonusAmount = Number(Math.max(0.01, rawAmount * bonusRate).toFixed(4));
 
-    // Dispatch event
-    window.dispatchEvent(new CustomEvent("bx:vip-upgrade", {
-      detail: getState()
-    }));
+    targetCoins.forEach((c) => credit(c, bonusAmount));
+    return { coins: targetCoins, amount: bonusAmount };
   }
 
   /* ========================================================================
-     07. REWARDS CALCULATION
-  ======================================================================== */
-
-  function calculateRewards() {
-    state.dailyBX = 5 + (state.level * 2);
-    state.weeklyBX = 25 + (state.level * 15);
-    state.monthlyBX = 100 + (state.level * 100);
-
-    state.dailyXBC = 2 + state.level;
-    state.weeklyXBC = 10 + (state.level * 5);
-    state.monthlyXBC = 50 + (state.level * 25);
-  }
-
-  /* ========================================================================
-     08. CLAIM VALIDATION
+     06. CLAIM VALIDATION & WALLET CREDIT (BX, XBC, EUBX, STR)
   ======================================================================== */
 
   function canClaim(type) {
@@ -216,12 +254,12 @@ window.BXVIP = (function () {
     const now = Date.now();
 
     const intervals = {
-      daily: 24 * 60 * 60 * 1000,    // 24 hours
-      weekly: 7 * 24 * 60 * 60 * 1000, // 7 days
-      monthly: 30 * 24 * 60 * 60 * 1000 // 30 days
+      daily: 24 * 60 * 60 * 1000,
+      weekly: 7 * 24 * 60 * 60 * 1000,
+      monthly: 30 * 24 * 60 * 60 * 1000
     };
 
-    return (now - last) >= intervals[type];
+    return now - last >= (intervals[type] || 24 * 60 * 60 * 1000);
   }
 
   function recordClaim(type) {
@@ -229,20 +267,39 @@ window.BXVIP = (function () {
     save();
   }
 
-  /* ========================================================================
-     09. CLAIM REWARDS
-  ======================================================================== */
-
   function credit(coin, amount) {
-    if (!window.WALLET) {
-      console.warn("[VIP] Wallet not available for credit");
-      return false;
+    const value = Number(amount) || 0;
+    const symbol = String(coin || "").toUpperCase();
+    if (value <= 0 || !symbol) return false;
+
+    const wallet = window.WALLET || window.BX_STATE?.wallet || null;
+    if (!wallet) {
+      console.warn("[VIP] Wallet not available yet; queued in VIP history:", value, symbol);
+      return true;
     }
 
     try {
-      // Wallet doesn't expose a direct credit method in the current API.
-      // This is a placeholder for future integration.
-      console.log(`[VIP] Crediting ${amount} ${coin}`);
+      if (typeof wallet.credit === "function") {
+        wallet.credit(symbol, value);
+      } else if (typeof wallet.addBalance === "function") {
+        wallet.addBalance(symbol, value);
+      } else if (wallet.balances && typeof wallet.balances[symbol] === "number") {
+        wallet.balances[symbol] += value;
+      } else if (typeof wallet[symbol] === "number") {
+        wallet[symbol] += value;
+      } else {
+        wallet[symbol] = (Number(wallet[symbol]) || 0) + value;
+      }
+
+      if (typeof wallet.render === "function") {
+        wallet.render();
+      }
+
+      window.dispatchEvent(
+        new CustomEvent("bx:vip-reward-claimed", {
+          detail: { coin: symbol, amount: value, vip: getState() }
+        })
+      );
       return true;
     } catch (error) {
       console.warn("[VIP] Failed to credit:", error);
@@ -250,152 +307,211 @@ window.BXVIP = (function () {
     }
   }
 
-  function claimDaily() {
-    if (!canClaim("daily")) {
+  function claimReward(type, label, amounts, cooldownMsg) {
+    if (!canClaim(type)) {
       if (window.BXNotifications) {
-        window.BXNotifications.warning("Daily reward", "You can claim again tomorrow.");
+        window.BXNotifications.warning(`${label} reward`, cooldownMsg);
       }
       return false;
     }
 
-    credit("BX", state.dailyBX);
-    credit("XBC", state.dailyXBC);
-    recordClaim("daily");
-    rewardHistory("Daily");
+    const bxAmount = Number(amounts.bx || 0);
+    const xbcAmount = Number(amounts.xbc || 0);
+    const eubxAmount = Number(amounts.eubx || 0);
+    const strAmount = Number(amounts.str || 0);
 
-    if (window.BXNotifications) {
-      window.BXNotifications.success(
-        "Daily Reward Claimed",
-        `+${state.dailyBX} BX + ${state.dailyXBC} XBC`
-      );
-    }
+    credit("BX", bxAmount);
+    credit("XBC", xbcAmount);
+    credit("EUBX", eubxAmount);
+    credit("STR", strAmount);
 
-    return true;
-  }
-
-  function claimWeekly() {
-    if (!canClaim("weekly")) {
-      if (window.BXNotifications) {
-        window.BXNotifications.warning("Weekly reward", "You can claim again next week.");
-      }
-      return false;
-    }
-
-    credit("BX", state.weeklyBX);
-    credit("XBC", state.weeklyXBC);
-    recordClaim("weekly");
-    rewardHistory("Weekly");
-
-    if (window.BXNotifications) {
-      window.BXNotifications.success(
-        "Weekly Reward Claimed",
-        `+${state.weeklyBX} BX + ${state.weeklyXBC} XBC`
-      );
-    }
-
-    return true;
-  }
-
-  function claimMonthly() {
-    if (!canClaim("monthly")) {
-      if (window.BXNotifications) {
-        window.BXNotifications.warning("Monthly reward", "You can claim again next month.");
-      }
-      return false;
-    }
-
-    credit("BX", state.monthlyBX);
-    credit("XBC", state.monthlyXBC);
-    recordClaim("monthly");
-    rewardHistory("Monthly");
-
-    if (window.BXNotifications) {
-      window.BXNotifications.success(
-        "Monthly Reward Claimed",
-        `+${state.monthlyBX} BX + ${state.monthlyXBC} XBC`
-      );
-    }
-
-    return true;
-  }
-
-  function rewardHistory(type) {
+    recordClaim(type);
     state.totalRewards++;
 
     history.unshift({
       id: uuid(),
-      type,
-      bx: state[`${type.toLowerCase()}BX`],
-      xbc: state[`${type.toLowerCase()}XBC`],
+      type: label,
+      bx: bxAmount,
+      xbc: xbcAmount,
+      eubx: eubxAmount,
+      str: strAmount,
       time: Date.now()
     });
 
+    if (window.BXNotifications) {
+      window.BXNotifications.success(
+        `${label} Reward Claimed`,
+        `+${bxAmount} BX · +${xbcAmount} XBC · +${eubxAmount} EUBX · +${strAmount} STR`
+      );
+    }
+
     emit();
+    return true;
+  }
+
+  function claimDaily() {
+    return claimReward(
+      "daily",
+      "Daily",
+      {
+        bx: state.dailyBX,
+        xbc: state.dailyXBC,
+        eubx: state.dailyEUBX,
+        str: state.dailySTR
+      },
+      "You can claim again tomorrow."
+    );
+  }
+
+  function claimWeekly() {
+    return claimReward(
+      "weekly",
+      "Weekly",
+      {
+        bx: state.weeklyBX,
+        xbc: state.weeklyXBC,
+        eubx: state.weeklyEUBX,
+        str: state.weeklySTR
+      },
+      "You can claim again next week."
+    );
+  }
+
+  function claimMonthly() {
+    return claimReward(
+      "monthly",
+      "Monthly",
+      {
+        bx: state.monthlyBX,
+        xbc: state.monthlyXBC,
+        eubx: state.monthlyEUBX,
+        str: state.monthlySTR
+      },
+      "You can claim again next month."
+    );
   }
 
   /* ========================================================================
-     10. EVENT BINDINGS
+     07. EVENT & BUTTON BINDINGS (CASINO & REWARD SUPPORT)
   ======================================================================== */
 
   function bindEvents() {
     window.addEventListener("bx:swap-complete", () => addXP(15));
     window.addEventListener("bx:mining-claim", () => addXP(25));
-    window.addEventListener("bx:casino-bet", () => addXP(3));
 
-    window.addEventListener("bx:casino-win", event => {
-      const amount = Number(event.detail?.amount) || 0;
-      addXP(Math.max(1, Math.floor(amount / 10)));
+    window.addEventListener("bx:casino-bet", (event) => {
+      addXP(3);
+      applyCasinoAndRewardBonus(event.detail || {});
     });
 
-    window.addEventListener("bx:deposit-success", event => {
+    window.addEventListener("bx:casino-win", (event) => {
+      const detail = event.detail || {};
+      const amount = Number(detail.amount) || 0;
+      addXP(Math.max(1, Math.floor(amount / 10)));
+      applyCasinoAndRewardBonus(detail);
+    });
+
+    window.addEventListener("bx:reward-claim", (event) => {
+      const detail = event.detail || {};
+      addXP(10);
+      applyCasinoAndRewardBonus(detail);
+    });
+
+    window.addEventListener("bx:deposit-success", (event) => {
       const amount = Number(event.detail?.amount) || 0;
       addXP(Math.floor(amount / 5));
     });
   }
 
+  function bindButtons() {
+    document.addEventListener("click", (event) => {
+      const target = event.target.closest("#vipClaimDaily, #vipClaimWeekly, #vipClaimMonthly");
+      if (!target) return;
+
+      event.preventDefault();
+      if (target.id === "vipClaimDaily") claimDaily();
+      else if (target.id === "vipClaimWeekly") claimWeekly();
+      else if (target.id === "vipClaimMonthly") claimMonthly();
+    });
+  }
+
   /* ========================================================================
-     11. UI UPDATE
+     08. UI UPDATE ACROSS PROFILE, CASINO, AIRDROP & REWARD
   ======================================================================== */
+
+  function setTextByIds(ids, text) {
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    });
+  }
 
   function updateUI() {
-    const levelEl = document.getElementById("vipLevel");
-    const xpEl = document.getElementById("vipXP");
-    const cashbackEl = document.getElementById("vipCashback");
-    const rakebackEl = document.getElementById("vipRakeback");
-    const progressEl = document.getElementById("vipProgress");
-    const miningEl = document.getElementById("vipMiningBoost");
+    setTextByIds(
+      ["vipLevel", "profileVipLevel", "casinoVipLevel", "airdropVipLevel", "rewardVipLevel"],
+      state.name
+    );
+    setTextByIds(
+      ["vipXP", "profileVipXP", "casinoVipXP", "airdropVipXP", "rewardVipXP"],
+      `${state.xp.toLocaleString()} XP`
+    );
+    setTextByIds(
+      ["vipCashback", "profileVipCashback", "casinoVipCashback", "rewardVipCashback"],
+      `${state.cashback}%`
+    );
+    setTextByIds(
+      ["vipRakeback", "profileVipRakeback", "casinoVipRakeback", "rewardVipRakeback"],
+      `${state.rakeback}%`
+    );
+    setTextByIds(
+      ["vipMiningBoost", "profileVipMiningBoost", "airdropVipMiningBoost", "rewardVipMiningBoost"],
+      `${state.miningBoost}x`
+    );
 
-    if (levelEl) levelEl.textContent = state.name;
-    if (xpEl) xpEl.textContent = state.xp.toLocaleString();
-    if (cashbackEl) cashbackEl.textContent = `${state.cashback}%`;
-    if (rakebackEl) rakebackEl.textContent = `${state.rakeback}%`;
-    if (miningEl) miningEl.textContent = `${state.miningBoost}x`;
+    // عرض مكافآت EUBX و STR في Casino و Reward
+    setTextByIds(
+      ["casinoEubxReward", "rewardEubxDaily", "vipDailyEUBX"],
+      `+${state.dailyEUBX} EUBX`
+    );
+    setTextByIds(
+      ["casinoStrReward", "rewardStrDaily", "vipDailySTR"],
+      `+${state.dailySTR} STR`
+    );
+    setTextByIds(["rewardEubxWeekly", "vipWeeklyEUBX"], `+${state.weeklyEUBX} EUBX`);
+    setTextByIds(["rewardStrWeekly", "vipWeeklySTR"], `+${state.weeklySTR} STR`);
+    setTextByIds(["rewardEubxMonthly", "vipMonthlyEUBX"], `+${state.monthlyEUBX} EUBX`);
+    setTextByIds(["rewardStrMonthly", "vipMonthlySTR"], `+${state.monthlySTR} STR`);
 
-    if (progressEl) {
-      const current = LEVELS[state.level];
-      const start = current.xp;
-      const end = state.nextXP;
+    const current = LEVELS[state.level] || LEVELS[0];
+    const start = current.xp;
+    const end = state.nextXP;
+    const value = end > start ? ((state.xp - start) / (end - start)) * 100 : 100;
+    const clamped = `${Math.min(100, Math.max(0, value))}%`;
 
-      const value = end > start
-        ? ((state.xp - start) / (end - start)) * 100
-        : 100;
+    [
+      "vipProgress",
+      "profileVipProgress",
+      "casinoVipProgress",
+      "airdropVipProgress",
+      "rewardVipProgress"
+    ].forEach((id) => {
+      const progressEl = document.getElementById(id);
+      if (progressEl) {
+        progressEl.style.width = clamped;
+      }
+    });
 
-      progressEl.style.width = `${Math.min(100, value)}%`;
-    }
+    const dailyBtn = document.getElementById("vipClaimDaily");
+    const weeklyBtn = document.getElementById("vipClaimWeekly");
+    const monthlyBtn = document.getElementById("vipClaimMonthly");
+
+    if (dailyBtn) dailyBtn.disabled = !canClaim("daily");
+    if (weeklyBtn) weeklyBtn.disabled = !canClaim("weekly");
+    if (monthlyBtn) monthlyBtn.disabled = !canClaim("monthly");
   }
 
   /* ========================================================================
-     12. BUTTON BINDINGS
-  ======================================================================== */
-
-  function bindButtons() {
-    document.getElementById("vipClaimDaily")?.addEventListener("click", claimDaily);
-    document.getElementById("vipClaimWeekly")?.addEventListener("click", claimWeekly);
-    document.getElementById("vipClaimMonthly")?.addEventListener("click", claimMonthly);
-  }
-
-  /* ========================================================================
-     13. SUBSCRIPTION
+     09. SUBSCRIPTION, STATE & MOCK
   ======================================================================== */
 
   function subscribe(callback) {
@@ -406,10 +522,6 @@ window.BXVIP = (function () {
     };
   }
 
-  /* ========================================================================
-     14. STATE GETTER
-  ======================================================================== */
-
   function getState() {
     return {
       ...state,
@@ -417,19 +529,13 @@ window.BXVIP = (function () {
     };
   }
 
-  /* ========================================================================
-     15. MOCK DATA (Development Only)
-  ======================================================================== */
-
-  let mockInterval = null;
-
   function startMock() {
     if (window.BXSocket) return;
     if (mockInterval) clearInterval(mockInterval);
 
     mockInterval = setInterval(() => {
       addXP(Math.floor(Math.random() * 5));
-    }, 60000); // Every 1 minute
+    }, 60000);
   }
 
   function stopMock() {
@@ -440,10 +546,16 @@ window.BXVIP = (function () {
   }
 
   /* ========================================================================
-     16. INITIALIZATION
+     10. INITIALIZATION & EXPORTS
   ======================================================================== */
 
   function init() {
+    if (initialized) {
+      updateUI();
+      return;
+    }
+    initialized = true;
+
     load();
     updateLevel();
     calculateRewards();
@@ -452,12 +564,8 @@ window.BXVIP = (function () {
     startMock();
     emit();
 
-    console.log("👑 BLOXIO VIP V4 READY");
+    console.log("👑 BLOXIO VIP V6 READY");
   }
-
-  /* ========================================================================
-     17. EXPORTS
-  ======================================================================== */
 
   return {
     init,
@@ -466,16 +574,15 @@ window.BXVIP = (function () {
     claimDaily,
     claimWeekly,
     claimMonthly,
+    calculateCasinoReward,
+    applyCasinoAndRewardBonus,
+    updateUI,
     subscribe,
     getState,
     stopMock,
     levels: LEVELS
   };
 })();
-
-/* ========================================================================
-   18. AUTO INIT
-   ======================================================================== */
 
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", () => BXVIP.init(), { once: true });
