@@ -12,7 +12,7 @@ const DEFAULT_SOCIAL_TASKS = [
     id: "join_telegram",
     name: "Join Telegram Group",
     platform: "tg",
-    reward: 25,
+    reward: 1.5,
     url: "https://t.me/yourgroup",
     done: false
   },
@@ -20,7 +20,7 @@ const DEFAULT_SOCIAL_TASKS = [
     id: "join_whatsapp",
     name: "Join WhatsApp Channel",
     platform: "wa",
-    reward: 25,
+    reward: 1.5,
     url: "https://whatsapp.com/channel/yourchannel",
     done: false
   },
@@ -28,7 +28,7 @@ const DEFAULT_SOCIAL_TASKS = [
     id: "like_facebook",
     name: "Like Facebook Page",
     platform: "fb",
-    reward: 25,
+    reward: 2,
     url: "https://facebook.com/yourpage",
     done: false
   },
@@ -36,7 +36,7 @@ const DEFAULT_SOCIAL_TASKS = [
     id: "follow_x",
     name: "Follow X (Twitter)",
     platform: "x",
-    reward: 25,
+    reward: 2,
     url: "https://x.com/yourhandle",
     done: false
   }
