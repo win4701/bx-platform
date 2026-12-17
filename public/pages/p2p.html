@@ -252,14 +252,30 @@
     <div class="p2p-offer-list" id="p2pOfferList" aria-live="polite">
       <div class="p2p-empty-state" id="p2pEmptyState">
         <div class="p2p-empty-icon" aria-hidden="true">⇄</div>
-        <h3>Offers will appear here</h3>
-        <p>Live merchant offers are not connected yet. Trading stays disabled until verified offers, escrow, payment confirmation and dispute handling are available.</p>
+        <h3>Loading verified merchant offers…</h3>
+        <p>Fetching live liquidity, limits, and payment methods for BX / EUR.</p>
       </div>
     </div>
 
+    <!-- Live Escrow Orders -->
+    <section class="p2p-orders-section" id="p2pOrdersSection" aria-label="P2P escrow orders">
+      <div class="p2p-list-heading">
+        <div>
+          <h2>My P2P Orders</h2>
+          <p>Track active escrow locks, payment confirmations, releases, and disputes.</p>
+        </div>
+        <div class="p2p-order-tabs" role="tablist" aria-label="Filter orders by status">
+          <button class="p2p-order-tab active" type="button" role="tab" aria-selected="true" data-p2p-order-filter="active">Active</button>
+          <button class="p2p-order-tab" type="button" role="tab" aria-selected="false" data-p2p-order-filter="completed">Completed</button>
+          <button class="p2p-order-tab" type="button" role="tab" aria-selected="false" data-p2p-order-filter="all">All</button>
+        </div>
+      </div>
+      <div class="p2p-orders-list" id="p2pOrdersList" aria-live="polite"></div>
+    </section>
+
     <div class="p2p-connection-note" id="p2pConnectionNote" role="status">
       <span class="p2p-status-dot"></span>
-      P2P service not connected · No live prices or merchants are being displayed
+      Connecting to P2P service…
     </div>
   </div>
 
@@ -267,7 +283,7 @@
   <section class="p2p-express-view" data-p2p-view="express" hidden>
     <div class="p2p-express-heading">
       <h2>P2P Express</h2>
-      <p>Buy BX with EUR<br><small>Instant P2P order matching requires a verified pricing &amp; escrow backend</small></p>
+      <p>Buy BX with EUR<br><small>Instant matched escrow execution</small></p>
     </div>
 
     <div class="p2p-express-card">
@@ -280,10 +296,10 @@
         <label class="p2p-express-field">
           <span id="p2pPayLabel">You pay</span>
           <span class="p2p-express-field-row">
-            <input id="p2pPayAmount" type="number" inputmode="decimal" min="0" placeholder="Enter amount">
+            <input id="p2pPayAmount" type="number" inputmode="decimal" min="0" placeholder="Enter EUR amount">
             <button data-p2p-open-currency="fiat" type="button" aria-haspopup="dialog">
               <img id="p2pExpressFiatFlag" class="p2p-flag-icon" src="https://flagcdn.com/eu.svg" alt="EUR" width="20" height="15">
-              <strong id="p2pExpressFiat">EUR</strong>
+              <strong id="p2pExpressFiat"><span id="p2pPayCurrency">EUR</span></strong>
               <span class="p2p-chevron" aria-hidden="true">▼</span>
             </button>
           </span>
@@ -292,10 +308,10 @@
         <label class="p2p-express-field">
           <span id="p2pReceiveLabel">You receive</span>
           <span class="p2p-express-field-row">
-            <input id="p2pReceiveAmount" type="text" placeholder="Rate unavailable" readonly>
+            <input id="p2pReceiveAmount" type="text" placeholder="" readonly>
             <button data-p2p-open-currency="asset" type="button" aria-haspopup="dialog">
               <img id="p2pExpressAssetIcon" class="p2p-token-icon" src="/assets/images/coins/bx.png" alt="" width="22" height="22">
-              <strong id="p2pExpressAsset">BX</strong>
+              <strong id="p2pExpressAsset"><span id="p2pReceiveCurrency">BX</span></strong>
               <span class="p2p-chevron" aria-hidden="true">▼</span>
             </button>
           </span>
@@ -304,21 +320,57 @@
         <div class="p2p-express-summary">
           <div>
             <span>Estimated price <span class="p2p-info-icon">i</span></span>
-            <strong id="p2pEstimatedPrice">Unavailable</strong>
+            <strong id="p2pEstimatedPrice">Enter an amount</strong>
           </div>
           <div>
             <span>Fee <span class="p2p-info-icon">i</span></span>
-            <strong id="p2pExpressFee">Unavailable</strong>
+            <strong id="p2pExpressFee">0.00</strong>
           </div>
         </div>
 
-        <button class="p2p-express-submit" type="button" disabled>Quotes unavailable</button>
-        <p class="p2p-disclaimer">Express quotes will be enabled after the P2P pricing service is connected.</p>
+        <button class="p2p-express-submit" type="button" disabled>Buy BX</button>
+        <p class="p2p-disclaimer">Escrow protection applies automatically once an order is matched.</p>
       </div>
     </div>
   </section>
 
-  <!-- 4. Modals (Filter & Currency/Token Menu) -->
+  <!-- 4. Modals (Order Escrow, Filter & Currency/Token Menu) -->
+  <div class="p2p-modal-backdrop" id="p2pOrderBackdrop" hidden></div>
+  <section class="p2p-bottom-sheet p2p-order-modal" id="p2pOrderModal" role="dialog" aria-modal="true" aria-labelledby="p2pOrderTitle" hidden>
+    <div class="p2p-sheet-handle"></div>
+    <div class="p2p-sheet-header">
+      <h2 id="p2pOrderTitle">Place P2P Order</h2>
+      <button type="button" id="p2pOrderClose" aria-label="Close">×</button>
+    </div>
+    <div class="p2p-order-meta">
+      <div id="p2pOrderMerchant"></div>
+      <div class="p2p-order-stats">
+        <span>Unit price: <strong id="p2pOrderUnitPrice">—</strong></span>
+        <span>Limits: <strong id="p2pOrderLimits">—</strong></span>
+        <span>Window: <strong id="p2pOrderWindow">15 min</strong></span>
+      </div>
+    </div>
+    <div class="p2p-filter-content">
+      <label>
+        <span id="p2pOrderFiatLabel">Fiat amount</span>
+        <input id="p2pOrderFiatInput" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00">
+      </label>
+      <label>
+        <span id="p2pOrderAssetLabel">Crypto amount</span>
+        <input id="p2pOrderAssetInput" type="number" inputmode="decimal" min="0" step="any" placeholder="0.000000">
+      </label>
+      <label>
+        Payment method
+        <select id="p2pOrderPaymentSelect"></select>
+      </label>
+      <p class="p2p-order-error" id="p2pOrderError" role="alert" hidden></p>
+    </div>
+    <div class="p2p-filter-actions">
+      <button class="p2p-filter-reset" id="p2pOrderCancel" type="button">Cancel</button>
+      <button class="p2p-filter-apply" id="p2pOrderSubmit" type="button">Confirm &amp; Lock Escrow</button>
+    </div>
+  </section>
+
   <div class="p2p-modal-backdrop" id="p2pCurrencyBackdrop" hidden></div>
   <section class="p2p-bottom-sheet" id="p2pCurrencySheet" role="dialog" aria-modal="true" aria-labelledby="p2pCurrencyTitle" hidden>
     <div class="p2p-sheet-handle"></div>
