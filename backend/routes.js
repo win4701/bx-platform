@@ -1,8 +1,7 @@
-
 "use strict";
 
 /* =========================================================
-   BLOXIO API GATEWAY — ROUTES V9
+   BLOXIO API GATEWAY — ROUTES V10
    Main API Router
    Mount: app.use("/api", require("./routes"));
 ========================================================= */
@@ -28,18 +27,9 @@ const paymentsRoutes = require("./modules/payments");
 
 const authMiddleware = authRoutes && authRoutes.authMiddleware;
 
-/* =========================================================
-   MODULE VALIDATION
-========================================================= */
-
 function assertRouter(name, candidate) {
-  if (
-    typeof candidate !== "function" ||
-    typeof candidate.use !== "function"
-  ) {
-    throw new TypeError(
-      `BLOXIO ROUTES: Invalid Express router: ${name}`
-    );
+  if (typeof candidate !== "function" || typeof candidate.use !== "function") {
+    throw new TypeError(`BLOXIO ROUTES: Invalid Express router: ${name}`);
   }
 }
 
@@ -58,36 +48,31 @@ for (const [name, candidate] of Object.entries(modules)) {
 }
 
 if (typeof authMiddleware !== "function") {
-  throw new TypeError(
-    "BLOXIO ROUTES: authMiddleware is missing from modules/auth"
-  );
+  throw new TypeError("BLOXIO ROUTES: authMiddleware is missing from modules/auth");
 }
 
 /* =========================================================
-   REQUEST CONTEXT
+   REQUEST CORRELATION & RATE LIMITING
 ========================================================= */
 
 router.use((req, res, next) => {
-  req.requestId = crypto.randomUUID();
+  const existingId = req.get("X-Request-ID") || req.id;
+  const requestId =
+    existingId && /^[a-zA-Z0-9_-]{8,128}$/.test(String(existingId))
+      ? String(existingId)
+      : crypto.randomUUID();
 
-  res.setHeader(
-    "X-Request-ID",
-    req.requestId
-  );
-
+  req.id = requestId;
+  req.requestId = requestId;
+  res.setHeader("X-Request-ID", requestId);
   next();
 });
-
-/* =========================================================
-   RATE LIMITING
-========================================================= */
 
 const globalLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 500,
   standardHeaders: true,
   legacyHeaders: false,
-
   message: {
     success: false,
     error: "too_many_requests"
@@ -99,7 +84,6 @@ const authLimiter = rateLimit({
   max: 30,
   standardHeaders: true,
   legacyHeaders: false,
-
   message: {
     success: false,
     error: "auth_rate_limit"
@@ -109,7 +93,7 @@ const authLimiter = rateLimit({
 router.use(globalLimiter);
 
 /* =========================================================
-   ROOT HANDLER
+   ROOT & HEALTH HANDLERS
 ========================================================= */
 
 function sendApiRoot(req, res) {
@@ -117,46 +101,32 @@ function sendApiRoot(req, res) {
     success: true,
     name: "BLOXIO API",
     status: "online",
-    version: "9.0.0",
+    version: "10.0.0",
     requestId: req.requestId,
     timestamp: Date.now()
   });
 }
 
-/* =========================================================
-   DATABASE HEALTH
-========================================================= */
-
 async function sendHealth(req, res) {
   try {
     if (!db || typeof db.health !== "function") {
-      throw new Error(
-        "Database health function is unavailable"
-      );
+      throw new Error("Database health function is unavailable");
     }
 
     const database = await db.health();
-
     const healthy =
       database === true ||
       database?.status === "ok" ||
       database?.healthy === true;
 
-    return res.status(
-      healthy ? 200 : 503
-    ).json({
+    return res.status(healthy ? 200 : 503).json({
       success: healthy,
       status: healthy ? "ok" : "degraded",
-
-      services: {
-        database
-      },
-
+      services: { database },
       uptime: process.uptime(),
       requestId: req.requestId,
       timestamp: Date.now()
     });
-
   } catch (error) {
     console.error("[BLOXIO HEALTH]", {
       requestId: req.requestId,
@@ -174,34 +144,23 @@ async function sendHealth(req, res) {
 }
 
 /* =========================================================
-   AUTHENTICATED USER VALIDATION
+   AUTH & WALLET HELPERS
 ========================================================= */
 
 function requireAuthenticatedUser(req, res, next) {
-  if (
-    !req.user ||
-    req.user.id === undefined ||
-    req.user.id === null
-  ) {
+  if (!req.user || req.user.id === undefined || req.user.id === null) {
     return res.status(401).json({
       success: false,
       error: "authentication_required",
       requestId: req.requestId
     });
   }
-
   return next();
 }
-
-/* =========================================================
-   WALLET BALANCES
-   Canonical table: wallet_balances
-========================================================= */
 
 async function sendWalletBalances(req, res) {
   try {
     const userId = req.user.id;
-
     const result = await db.query(
       `
         SELECT
@@ -219,18 +178,8 @@ async function sendWalletBalances(req, res) {
     const locked = {};
 
     for (const row of result.rows) {
-      /*
-       * PostgreSQL NUMERIC stays string.
-       * Do not convert financial values to JS Number.
-       */
-
-      balances[row.asset] = String(
-        row.balance ?? "0"
-      );
-
-      locked[row.asset] = String(
-        row.locked ?? "0"
-      );
+      balances[row.asset] = String(row.balance ?? "0");
+      locked[row.asset] = String(row.locked ?? "0");
     }
 
     return res.json({
@@ -239,7 +188,6 @@ async function sendWalletBalances(req, res) {
       locked,
       requestId: req.requestId
     });
-
   } catch (error) {
     console.error("[BLOXIO WALLET READ]", {
       requestId: req.requestId,
@@ -255,106 +203,44 @@ async function sendWalletBalances(req, res) {
   }
 }
 
-/* =========================================================
-   MARKET SNAPSHOT REDIRECT
-========================================================= */
-
 function buildMarketSnapshotRedirect(req, res) {
   const params = new URLSearchParams();
 
   for (const [key, value] of Object.entries(req.query || {})) {
     if (Array.isArray(value)) {
       for (const item of value) {
-        if (
-          typeof item === "string" ||
-          typeof item === "number" ||
-          typeof item === "boolean"
-        ) {
+        if (typeof item === "string" || typeof item === "number" || typeof item === "boolean") {
           params.append(key, String(item));
         }
       }
-    } else if (
-      typeof value === "string" ||
-      typeof value === "number" ||
-      typeof value === "boolean"
-    ) {
+    } else if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
       params.append(key, String(value));
     }
   }
 
   const query = params.toString();
+  const base = `${req.baseUrl || ""}/market/snapshot`;
 
-  const base =
-    `${req.baseUrl || ""}/market/snapshot`;
-
-  return res.redirect(
-    307,
-    query ? `${base}?${query}` : base
-  );
+  return res.redirect(307, query ? `${base}?${query}` : base);
 }
 
 /* =========================================================
-   SHARED API ROUTE SURFACE
-   Used by /api and /api/v1
+   SHARED API ROUTE SURFACE (/api and /api/v1)
 ========================================================= */
 
-function mountApiSurface(
-  target,
-  { includeAdmin = false } = {}
-) {
+function mountApiSurface(target, { includeAdmin = false } = {}) {
+  target.get("/", sendApiRoot);
+  target.get("/health", sendHealth);
 
-  /* ROOT */
+  target.use("/auth", authLimiter, authRoutes);
 
-  target.get(
-    "/",
-    sendApiRoot
-  );
-
-  /* HEALTH */
-
-  target.get(
-    "/health",
-    sendHealth
-  );
-
-  /* AUTH */
-
-  target.use(
-    "/auth",
-    authLimiter,
-    authRoutes
-  );
-
-  /* WALLET */
-
-  target.get(
-    "/wallet",
-    authMiddleware,
-    requireAuthenticatedUser,
-    sendWalletBalances
-  );
-
-  /*
-   * walletRoutes implements its own authentication
-   * on financial operations.
-   */
-
-  target.use(
-    "/finance",
-    walletRoutes
-  );
-
-  target.use(
-    "/wallet",
-    walletRoutes
-  );
-
-  /* CASINO */
+  target.get("/wallet", authMiddleware, requireAuthenticatedUser, sendWalletBalances);
+  target.use("/wallet", walletRoutes);
+  target.use("/finance", walletRoutes);
 
   target.get("/casino", (req, res) => {
     return res.json({
       success: true,
-
       games: [
         "dice",
         "coinflip",
@@ -369,102 +255,41 @@ function mountApiSurface(
         "wheel",
         "keno"
       ],
-
       requestId: req.requestId
     });
   });
 
-  target.use(
-    "/casino",
-    casinoRoutes
-  );
+  target.use("/casino", casinoRoutes);
 
-  /* MARKET */
+  target.get("/market", buildMarketSnapshotRedirect);
+  target.use("/market", marketRoutes);
 
-  target.get(
-    "/market",
-    buildMarketSnapshotRedirect
-  );
-
-  target.use(
-    "/market",
-    marketRoutes
-  );
-
-  /* MINING */
-
-  target.use(
-    "/mining",
-    authMiddleware,
-    requireAuthenticatedUser,
-    miningRoutes
-  );
-
-  /* AIRDROP */
-
-  target.use(
-    "/airdrop",
-    authMiddleware,
-    requireAuthenticatedUser,
-    airdropRoutes
-  );
-
-  /* PAYMENTS */
-
-  /*
-   * Payment module controls authentication
-   * individually. Public provider webhooks remain accessible.
-   */
-
-  target.use(
-    "/payments",
-    paymentsRoutes
-  );
-
-  /* =====================================================
-     ADMIN
-  ===================================================== */
+  target.use("/mining", authMiddleware, requireAuthenticatedUser, miningRoutes);
+  target.use("/airdrop", authMiddleware, requireAuthenticatedUser, airdropRoutes);
+  target.use("/payments", paymentsRoutes);
 
   if (includeAdmin) {
+    const adminRoutes = require("./routes/admin")(db);
+    assertRouter("admin", adminRoutes);
 
-    const adminRoutes =
-      require("./routes/admin")(db);
-
-    assertRouter(
-      "admin",
-      adminRoutes
-    );
-
-    function requireSuperAdmin(req, res, next) {
-      if (
-        String(req.user?.role || "").toLowerCase()
-        !== "superadmin"
-      ) {
+    function requireAdminRole(req, res, next) {
+      const role = String(req.user?.role || "").toLowerCase();
+      if (role !== "admin" && role !== "superadmin") {
         return res.status(403).json({
           success: false,
           error: "forbidden",
           requestId: req.requestId
         });
       }
-
       return next();
     }
 
-    /*
-     * Legacy financial admin endpoints are disabled.
-     * They write to users.bx_balance, which is not
-     * part of the canonical wallet schema.
-     */
-
     for (const action of ["add", "remove"]) {
-
       target.post(
         `/admin/wallet/${action}`,
-
         authMiddleware,
         requireAuthenticatedUser,
-        requireSuperAdmin,
-
+        requireAdminRole,
         (req, res) => {
           return res.status(410).json({
             success: false,
@@ -475,44 +300,18 @@ function mountApiSurface(
       );
     }
 
-    target.use(
-      "/admin",
-
-      authMiddleware,
-      requireAuthenticatedUser,
-      requireSuperAdmin,
-
-      adminRoutes
-    );
+    target.use("/admin", authMiddleware, requireAuthenticatedUser, requireAdminRole, adminRoutes);
   }
 }
 
-/* =========================================================
-   MAIN API
-   /api/...
-========================================================= */
-
-mountApiSurface(router);
-
-/* =========================================================
-   VERSIONED API
-   /api/v1/...
-========================================================= */
+mountApiSurface(router, { includeAdmin: true });
 
 const v1Router = express.Router();
-
-mountApiSurface(
-  v1Router,
-  { includeAdmin: true }
-);
-
-router.use(
-  "/v1",
-  v1Router
-);
+mountApiSurface(v1Router, { includeAdmin: true });
+router.use("/v1", v1Router);
 
 /* =========================================================
-   NOT FOUND
+   404 & CENTRALIZED ERROR HANDLER
 ========================================================= */
 
 router.use((req, res) => {
@@ -525,12 +324,7 @@ router.use((req, res) => {
   });
 });
 
-/* =========================================================
-   GLOBAL ERROR HANDLER
-========================================================= */
-
 router.use((err, req, res, next) => {
-
   console.error("[BLOXIO API ERROR]", {
     requestId: req.requestId,
     method: req.method,
@@ -542,37 +336,33 @@ router.use((err, req, res, next) => {
     return next(err);
   }
 
-  const candidateStatus = Number(
-    err?.status || err?.statusCode
-  );
-
+  const candidateStatus = Number(err?.status || err?.statusCode);
   const status =
-    Number.isInteger(candidateStatus) &&
-    candidateStatus >= 400 &&
-    candidateStatus < 600
+    Number.isInteger(candidateStatus) && candidateStatus >= 400 && candidateStatus < 600
       ? candidateStatus
       : 500;
 
-  const safeClientMessage =
-    status < 500 &&
-    typeof err?.message === "string"
-      ? err.message
-      : "internal_server_error";
+  const codeByStatus = {
+    400: "invalid_request",
+    401: "unauthorized",
+    403: "forbidden",
+    404: "not_found",
+    409: "conflict",
+    413: "payload_too_large",
+    415: "unsupported_media_type",
+    429: "too_many_requests"
+  };
+
+  const errorCode =
+    status === 500
+      ? "internal_server_error"
+      : (typeof err?.code === "string" && err.code) || codeByStatus[status] || "request_error";
 
   return res.status(status).json({
     success: false,
-
-    error:
-      status === 500
-        ? "internal_server_error"
-        : safeClientMessage,
-
+    error: errorCode,
     requestId: req.requestId
   });
 });
-
-/* =========================================================
-   EXPORT
-========================================================= */
 
 module.exports = router;
