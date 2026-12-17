@@ -172,9 +172,9 @@
       </button>
     </div>
 
-    <!-- Query Bar (Tokens Menu + Amount + Fiat Menu) -->
+    <!-- Query Bar (Tokens Menu + Amount + Fiat Menu — Binance Layout) -->
     <div class="p2p-query-bar">
-      <div class="p2p-crypto-selector" role="tablist" aria-label="Select crypto token">
+      <div class="p2p-crypto-selector" role="tablist" aria-label="Quick crypto tokens">
         <button class="p2p-crypto-btn active" data-p2p-currency-code="BX" type="button" aria-pressed="true">
           <img class="p2p-token-icon" src="/assets/images/coins/bx.png" alt="" loading="lazy" width="22" height="22"><strong>BX</strong>
         </button>
@@ -199,13 +199,19 @@
       </div>
 
       <div class="p2p-query-inputs">
+        <button class="p2p-select-control p2p-token-select" id="p2pTokenMenuTrigger" data-p2p-open-currency="asset" type="button" aria-haspopup="dialog" aria-label="Select crypto token menu">
+          <img id="p2pAssetIcon" class="p2p-token-icon" src="/assets/images/coins/bx.png" alt="BX" width="22" height="22">
+          <strong id="p2pAssetLabel">BX</strong>
+          <span class="p2p-chevron" aria-hidden="true">▼</span>
+        </button>
+
         <label class="p2p-amount-field">
           <span class="p2p-sr-only">Amount in fiat currency</span>
           <input id="p2pAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="Enter amount">
           <span class="p2p-amount-suffix" id="p2pFiatSuffix">EUR</span>
         </label>
 
-        <button class="p2p-select-control p2p-fiat-select" data-p2p-open-currency="fiat" type="button" aria-haspopup="dialog">
+        <button class="p2p-select-control p2p-fiat-select" id="p2pFiatMenuTrigger" data-p2p-open-currency="fiat" type="button" aria-haspopup="dialog" aria-label="Select fiat currency menu">
           <img id="p2pFiatFlag" src="https://flagcdn.com/eu.svg" alt="EUR" width="20" height="15">
           <strong id="p2pFiatLabel">EUR</strong>
           <span class="p2p-chevron" aria-hidden="true">▼</span>
@@ -217,12 +223,13 @@
         <button class="p2p-preset-chip" type="button" data-p2p-preset-amount="500">500</button>
         <button class="p2p-preset-chip" type="button" data-p2p-preset-amount="1000">1,000</button>
         <button class="p2p-preset-chip" type="button" data-p2p-preset-amount="5000">5,000</button>
+        <button class="p2p-preset-chip" type="button" data-p2p-preset-amount="10000">10,000</button>
       </div>
     </div>
 
     <!-- Payment Chips -->
     <div class="p2p-method-strip">
-      <span>Payment</span>
+      <span>Pay</span>
       <button class="p2p-method-chip" data-p2p-payment="bank" type="button" aria-pressed="false">Bank transfer</button>
       <button class="p2p-method-chip" data-p2p-payment="postal" type="button" aria-pressed="false">Postal</button>
       <button class="p2p-method-chip" data-p2p-payment="wallet" type="button" aria-pressed="false">E-wallet</button>
@@ -244,7 +251,7 @@
       <span>Payment</span>
     </div>
 
-    <!-- Offers List (Empty State) -->
+    <!-- Offers List (Full Width) -->
     <div class="p2p-offer-list" id="p2pOfferList" aria-live="polite">
       <div class="p2p-empty-state" id="p2pEmptyState">
         <div class="p2p-empty-icon" aria-hidden="true">⇄</div>
@@ -314,7 +321,7 @@
     </div>
   </section>
 
-  <!-- 4. Modals (Filter & Currency) -->
+  <!-- 4. Modals (Filter & Currency/Token Menu) -->
   <div class="p2p-modal-backdrop" id="p2pCurrencyBackdrop" hidden></div>
   <section class="p2p-bottom-sheet" id="p2pCurrencySheet" role="dialog" aria-modal="true" aria-labelledby="p2pCurrencyTitle" hidden>
     <div class="p2p-sheet-handle"></div>
