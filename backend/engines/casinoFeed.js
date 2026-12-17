@@ -1,352 +1,131 @@
+// backend/engines/casinoFeed.js
 "use strict";
 
-/* =========================================================
-   BXS CASINO FEED — ENTERPRISE REALTIME EVENT BUS
-========================================================= */
-
-const crypto =
-  require("crypto");
-
-const redis =
-  require("../core/redis");
-
-const ws =
-  require("../ws/wsHub");
-
-/* =========================================================
-   CONFIG
-========================================================= */
+const crypto = require("crypto");
+const redis = require("../core/redis");
+const ws = require("../ws/wsHub");
 
 const MAX_HISTORY = 200;
-
 const FEED_TTL = 86400;
 
-/* =========================================================
-   EVENT ID
-========================================================= */
-
-function eventId(){
-
-  return crypto
-    .randomBytes(12)
-    .toString("hex");
-
+function eventId() {
+  return crypto.randomBytes(12).toString("hex");
 }
 
-/* =========================================================
-   PUSH EVENT
-========================================================= */
-
-async function pushEvent(
-
-  channel,
-  data
-
-){
-
+async function pushEvent(channel, data) {
   const event = {
-
-    id:eventId(),
-
+    id: eventId(),
     ...data,
-
-    createdAt:Date.now()
-
+    createdAt: Date.now()
   };
 
-  /* =====================================
-     REDIS STREAM
-  ===================================== */
-
-  await redis.lPush(
-
-    `feed:${channel}`,
-
-    JSON.stringify(event)
-
-  );
-
-  await redis.lTrim(
-
-    `feed:${channel}`,
-
-    0,
-
-    MAX_HISTORY
-
-  );
-
-  await redis.expire(
-
-    `feed:${channel}`,
-
-    FEED_TTL
-
-  );
-
-  /* =====================================
-     REALTIME
-  ===================================== */
-
-  await ws.publish(
-
-    `feed:${channel}`,
-
-    event
-
-  );
-
-  return event;
-
-}
-
-/* =========================================================
-   BET EVENT
-========================================================= */
-
-async function broadcastBet({
-
-  user,
-  game,
-  bet,
-  currency="BX"
-
-}){
-
-  return pushEvent(
-
-    "bets",
-
-    {
-
-      type:"bet",
-
-      user,
-
-      game,
-
-      bet:Number(bet),
-
-      currency
-
+  try {
+    const key = `feed:${channel}`;
+    if (typeof redis.lPush === "function") {
+      await redis.lPush(key, JSON.stringify(event));
     }
+    if (typeof redis.lTrim === "function") {
+      await redis.lTrim(key, 0, MAX_HISTORY - 1);
+    }
+    if (typeof redis.expire === "function") {
+      await redis.expire(key, FEED_TTL);
+    }
+  } catch (e) {
+    console.error("[CasinoFeed] Redis push failed:", e.message);
+  }
 
-  );
-
-}
-
-/* =========================================================
-   WIN EVENT
-========================================================= */
-
-async function broadcastWin({
-
-  user,
-  game,
-  payout,
-  multiplier=null,
-  currency="BX"
-
-}){
-
-  const event =
-    await pushEvent(
-
-      "wins",
-
-      {
-
-        type:"win",
-
-        user,
-
-        game,
-
-        payout:Number(payout),
-
-        multiplier,
-
-        currency
-
-      }
-
-    );
-
-  /* =====================================
-     BIG WIN
-  ===================================== */
-
-  if(payout >= 100){
-
-    await pushEvent(
-
-      "bigwins",
-
-      {
-
-        type:"big_win",
-
-        user,
-
-        game,
-
-        payout,
-
-        multiplier,
-
-        currency
-
-      }
-
-    );
-
+  try {
+    await ws?.publish?.(`feed:${channel}`, event);
+  } catch (e) {
+    console.error("[CasinoFeed] WS publish failed:", e.message);
   }
 
   return event;
-
 }
 
-/* =========================================================
-   WHALE EVENT
-========================================================= */
+async function broadcastBet({ user, game, bet, currency = "BX" }) {
+  return pushEvent("bets", {
+    type: "bet",
+    user,
+    game,
+    bet: Number(bet),
+    currency
+  });
+}
 
-async function broadcastWhale({
+async function broadcastWin({ user, game, payout, multiplier = null, currency = "BX" }) {
+  const numericPayout = Number(payout);
+  const event = await pushEvent("wins", {
+    type: "win",
+    user,
+    game,
+    payout: numericPayout,
+    multiplier,
+    currency
+  });
 
-  user,
-  game,
-  wager
-
-}){
-
-  return pushEvent(
-
-    "whales",
-
-    {
-
-      type:"whale",
-
+  if (numericPayout >= 100) {
+    await pushEvent("bigwins", {
+      type: "big_win",
       user,
-
       game,
+      payout: numericPayout,
+      multiplier,
+      currency
+    });
+  }
 
-      wager
+  return event;
+}
 
+async function broadcastWhale({ user, game, wager }) {
+  return pushEvent("whales", {
+    type: "whale",
+    user,
+    game,
+    wager: Number(wager)
+  });
+}
+
+async function broadcastJackpot({ user, game, payout }) {
+  return pushEvent("jackpots", {
+    type: "jackpot",
+    user,
+    game,
+    payout: Number(payout)
+  });
+}
+
+async function leaderboardUpdate(data) {
+  return pushEvent("leaderboard", {
+    type: "leaderboard",
+    data
+  });
+}
+
+async function getHistory(channel = "bets", limit = 50) {
+  if (typeof redis.lRange !== "function") return [];
+  const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), MAX_HISTORY);
+  const data = (await redis.lRange(`feed:${channel}`, 0, safeLimit - 1)) || [];
+  return data.map((x) => {
+    try {
+      return JSON.parse(x);
+    } catch {
+      return null;
     }
-
-  );
-
+  }).filter(Boolean);
 }
 
-/* =========================================================
-   JACKPOT EVENT
-========================================================= */
-
-async function broadcastJackpot({
-
-  user,
-  game,
-  payout
-
-}){
-
-  return pushEvent(
-
-    "jackpots",
-
-    {
-
-      type:"jackpot",
-
-      user,
-
-      game,
-
-      payout
-
-    }
-
-  );
-
+async function cleanup() {
+  // Managed by Redis key expiration
 }
-
-/* =========================================================
-   LEADERBOARD EVENT
-========================================================= */
-
-async function leaderboardUpdate(data){
-
-  return pushEvent(
-
-    "leaderboard",
-
-    {
-
-      type:"leaderboard",
-
-      data
-
-    }
-
-  );
-
-}
-
-/* =========================================================
-   GET HISTORY
-========================================================= */
-
-async function getHistory(
-
-  channel="bets",
-
-  limit=50
-
-){
-
-  const data =
-    await redis.lRange(
-
-      `feed:${channel}`,
-
-      0,
-
-      limit - 1
-
-    );
-
-  return data.map(x=>
-    JSON.parse(x)
-  );
-
-}
-
-/* =========================================================
-   CLEANUP
-========================================================= */
-
-async function cleanup(){
-
-  // Redis TTL handles cleanup
-
-}
-
-/* =========================================================
-   EXPORT
-========================================================= */
 
 module.exports = {
-
   broadcastBet,
-
   broadcastWin,
-
   broadcastWhale,
-
   broadcastJackpot,
-
   leaderboardUpdate,
-
-  getHistory
-
+  getHistory,
+  cleanup
 };
