@@ -1,11 +1,10 @@
-
 "use strict";
 
 /**
- * BLOXIO SYSTEM JOB PROCESSOR
+ * BLOXIO SYSTEM JOB PROCESSOR (HARDENED)
  *
  * لا ينشئ BullMQ Worker جديدًا.
- * العامل الفعلي موجود في backend/queues/systemQueue.js.
+ * العامل الفعلي موجود في queues/systemQueue.js.
  */
 
 const { UnrecoverableError } = require("bullmq");
@@ -22,8 +21,14 @@ const VALID_JOB_NAMES = new Set([
   "email_send"
 ]);
 
+const PAIR_REGEX = /^[A-Z0-9_/-]{3,32}$/;
+
 function invalidJob(message) {
   throw new UnrecoverableError(message);
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 // ============================================================
@@ -31,7 +36,7 @@ function invalidJob(message) {
 // ============================================================
 
 function validateJob(job) {
-  if (!job || typeof job !== "object") {
+  if (!isPlainObject(job)) {
     invalidJob("Invalid job payload");
   }
 
@@ -39,27 +44,20 @@ function validateJob(job) {
     invalidJob("Invalid job name");
   }
 
-  if (!VALID_JOB_NAMES.has(job.name)) {
-    invalidJob(`Unknown job type: ${job.name}`);
+  const jobName = job.name.trim();
+
+  if (!VALID_JOB_NAMES.has(jobName)) {
+    invalidJob(`Unknown job type: ${jobName}`);
   }
 
-  if (
-    !job.data ||
-    typeof job.data !== "object" ||
-    Array.isArray(job.data)
-  ) {
-    invalidJob(`Invalid data for job: ${job.name}`);
+  if (!isPlainObject(job.data)) {
+    invalidJob(`Invalid data for job: ${jobName}`);
   }
 
-  switch (job.name) {
+  switch (jobName) {
     case "market_match": {
-      const pair = job.data.pair;
-
-      if (
-        typeof pair !== "string" ||
-        !pair.trim() ||
-        pair.length > 32
-      ) {
+      const rawPair = typeof job.data.pair === "string" ? job.data.pair.trim().toUpperCase() : "";
+      if (!rawPair || rawPair.length > 32 || !PAIR_REGEX.test(rawPair)) {
         invalidJob("market_match requires a valid pair");
       }
       break;
@@ -67,10 +65,8 @@ function validateJob(job) {
 
     case "casino_play": {
       const userId = job.data.userId;
-
       if (
-        (typeof userId !== "string" &&
-          typeof userId !== "number") ||
+        (typeof userId !== "string" && typeof userId !== "number") ||
         !String(userId).trim()
       ) {
         invalidJob("casino_play requires a valid userId");
@@ -88,14 +84,7 @@ function validateJob(job) {
         invalidJob("email_send requires type and recipient");
       }
 
-      if (
-        job.data.data !== undefined &&
-        (
-          !job.data.data ||
-          typeof job.data.data !== "object" ||
-          Array.isArray(job.data.data)
-        )
-      ) {
+      if (job.data.data !== undefined && !isPlainObject(job.data.data)) {
         invalidJob("email_send data must be an object");
       }
       break;
@@ -115,56 +104,63 @@ function validateJob(job) {
 async function processJob(job) {
   validateJob(job);
 
-  const { name, data } = job;
-  const jobId = job.id || "unknown";
+  const name = job.name.trim();
+  const data = job.data;
+  const jobId = job.id != null ? String(job.id) : "unknown";
 
-  console.info(
-    `[BLOXIO Worker] Processing ${name} (${jobId})`
-  );
+  console.info(`[BLOXIO Worker] Processing ${name} (${jobId})`);
 
   try {
     switch (name) {
-      case "market_match":
-        if (typeof marketEngine.matchOrders !== "function") {
+      case "market_match": {
+        if (!marketEngine || typeof marketEngine.matchOrders !== "function") {
           invalidJob("marketEngine.matchOrders is unavailable");
         }
+        const pair = data.pair.trim().toUpperCase();
+        return await marketEngine.matchOrders(pair);
+      }
 
-        return await marketEngine.matchOrders(data.pair.trim());
-
-      case "casino_play":
-        if (typeof casinoEngine.processGame !== "function") {
+      case "casino_play": {
+        if (!casinoEngine || typeof casinoEngine.processGame !== "function") {
           invalidJob("casinoEngine.processGame is unavailable");
         }
+        return await casinoEngine.processGame({
+          ...data,
+          userId: String(data.userId).trim()
+        });
+      }
 
-        return await casinoEngine.processGame(data);
-
-      case "mining_tick":
-        if (typeof miningEngine.processMining !== "function") {
+      case "mining_tick": {
+        if (!miningEngine || typeof miningEngine.processMining !== "function") {
           invalidJob("miningEngine.processMining is unavailable");
         }
-
         return await miningEngine.processMining();
+      }
 
       case "email_send": {
         // Lazy loading prevents a circular dependency.
-        const emailService = require("../services/email");
+        const emailService = require("../Services/email");
 
-        if (typeof emailService.process !== "function") {
+        if (!emailService || typeof emailService.process !== "function") {
           invalidJob("emailService.process is unavailable");
         }
 
-        return await emailService.process(job);
+        return await emailService.process({
+          ...job,
+          name,
+          data: {
+            ...data,
+            type: data.type.trim(),
+            to: data.to.trim()
+          }
+        });
       }
 
       default:
         invalidJob(`Unsupported job type: ${name}`);
     }
   } catch (error) {
-    console.error(
-      `[BLOXIO Worker] ${name} failed (${jobId}):`,
-      error.message
-    );
-
+    console.error(`[BLOXIO Worker] ${name} failed (${jobId}):`, error.message);
     throw error;
   }
 }
@@ -175,11 +171,7 @@ async function processJob(job) {
 
 async function health() {
   try {
-    if (
-      !redis ||
-      redis.disabled ||
-      typeof redis.health !== "function"
-    ) {
+    if (!redis || redis.disabled || typeof redis.health !== "function") {
       return {
         available: false,
         status: "redis_disabled"
@@ -187,14 +179,11 @@ async function health() {
     }
 
     const result = await redis.health();
-
     const connected =
       result === true ||
-      (
-        result &&
-        typeof result === "object" &&
-        result.connected === true
-      );
+      result === "OK" ||
+      result === "PONG" ||
+      (isPlainObject(result) && result.connected === true);
 
     return {
       available: connected,
