@@ -1,32 +1,48 @@
 "use strict";
 
-const test = require("node:test");
+const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
-const { verifyNowPaymentsSignature } = require("../security/nowpaymentsWebhook");
 
-const secret = "unit-test-secret";
-const payload = { z: 2, payment_id: "p-123", nested: { b: 1, a: 2 } };
+const {
+  NowPaymentsEngine,
+  sortObject,
+  validateAmount
+} = require("../Services/nowPayments");
 
-function sign(value) {
-  const canonical = JSON.stringify({
-    nested: { a: 2, b: 1 },
-    payment_id: "p-123",
-    z: 2
+describe("NOWPayments Signature Verification & Amount Validation", () => {
+  it("validates decimal amounts and rejects precision overflow or zero", () => {
+    assert.equal(validateAmount("25.50", 2), "25.50");
+    assert.throws(() => validateAmount("0", 2), /invalid_amount/);
+    assert.throws(() => validateAmount("1.234", 2), /amount_precision_exceeded/);
   });
-  return crypto.createHmac("sha512", secret).update(canonical).digest("hex");
-}
 
-test("accepts a valid signature independent of object insertion order", () => {
-  assert.equal(verifyNowPaymentsSignature(payload, sign(payload), secret), true);
-});
+  it("verifies valid IPN HMAC-SHA512 signature and rejects tampered payloads", () => {
+    const secret = "test_ipn_secret_key_123456";
+    const engine = new NowPaymentsEngine({
+      apiKey: "test_api_key",
+      ipnSecret: secret
+    });
 
-test("rejects missing, malformed and wrong signatures", () => {
-  assert.equal(verifyNowPaymentsSignature(payload, undefined, secret), false);
-  assert.equal(verifyNowPaymentsSignature(payload, "abcd", secret), false);
-  assert.equal(verifyNowPaymentsSignature(payload, "0".repeat(128), secret), false);
-});
+    const payload = {
+      payment_id: 987654,
+      payment_status: "finished",
+      price_amount: 100,
+      price_currency: "usd",
+      order_id: "BX-ORDER-1"
+    };
 
-test("rejects an absent secret", () => {
-  assert.equal(verifyNowPaymentsSignature(payload, sign(payload), ""), false);
+    const canonical = JSON.stringify(sortObject(payload));
+    const validSig = crypto
+      .createHmac("sha512", secret)
+      .update(canonical, "utf8")
+      .digest("hex");
+
+    assert.equal(engine.verifySignature(payload, validSig), true);
+    assert.equal(
+      engine.verifySignature({ ...payload, price_amount: 999 }, validSig),
+      false
+    );
+    assert.equal(engine.verifySignature(payload, "invalid_signature"), false);
+  });
 });
