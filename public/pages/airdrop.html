@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Bloxio | Airdrop</title>
-  <meta name="theme-color" content="#061A17">
+  <meta name="theme-color" content="#03464F">
   <meta name="description" content="Bloxio Airdrop — Referral, Utility, Rewards, Partner Missions.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -172,11 +172,11 @@
               <div class="hero-right">
                 <div class="hero-stat">
                   <span>Reward</span>
-                  <strong id="airdropReward">+0 BX</strong>
+                  <strong id="airdropReward">+0.00 BX</strong>
                 </div>
                 <div class="hero-stat">
                   <span>Status</span>
-                  <strong id="airdrop-ref-stats">Loading</strong>
+                  <strong id="airdrop-ref-stats">Ready</strong>
                 </div>
                 <div class="hero-stat">
                   <span>Tasks</span>
@@ -185,7 +185,7 @@
               </div>
             </div>
 
-            <button class="btn primary" id="claimAirdropBtn" type="button">Claim BX Reward</button>
+            <button class="btn primary" id="claimAirdropBtn" type="button" disabled>Complete tasks</button>
           </div>
 
           <!-- Airdrop Layout -->
@@ -193,6 +193,7 @@
 
             <!-- Main Column -->
             <div class="airdrop-main">
+
               <!-- Task Center -->
               <div class="enterprise-card airdrop-card">
                 <div class="card-head">
@@ -202,7 +203,7 @@
                 <div class="task-progress-wrap">
                   <div class="task-progress-meta">
                     <span>Social Media Missions</span>
-                    <strong id="taskProgressText">0 / 4</strong>
+                    <strong id="taskProgressText">0 / 4 Completed</strong>
                   </div>
                   <div class="task-progress-bar">
                     <div id="taskProgressFill" style="width: 0%"></div>
@@ -259,6 +260,23 @@
                   <img src="/assets/images/xiaomi.png" alt="Xiaomi">
                   <img src="/assets/images/nike.png" alt="Nike">
                   <img src="/assets/images/samsung.png" alt="Samsung">
+                </div>
+              </div>
+
+              <!-- Affiliate Program -->
+              <div class="enterprise-card airdrop-card">
+                <div class="card-head">
+                  <h3>Affiliate Program</h3>
+                  <span>Referral</span>
+                </div>
+                <div class="ref-stats">
+                  <div><span>Referrals</span><strong id="affiliateReferrals">0</strong></div>
+                  <div><span>Commission</span><strong id="affiliateCommission">0 BX</strong></div>
+                  <div><span>Tier</span><strong id="affiliateTier">Starter</strong></div>
+                </div>
+                <div class="ref-box">
+                  <input id="affiliateLink" readonly>
+                  <button class="btn" id="copyAffiliateLink" type="button">Copy</button>
                 </div>
               </div>
 
