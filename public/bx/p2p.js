@@ -25,7 +25,6 @@
     const currencies = [
       { type: 'crypto', code: 'BX', mark: 'B', name: 'Bloxio', icon: '/assets/images/coins/bx.png' },
       { type: 'crypto', code: 'USDT', mark: '₮', name: 'Tether', icon: '/assets/images/coins/usdt.png' },
-      { type: 'crypto', code: 'USDC', mark: '$', name: 'USD Coin', icon: '/assets/images/coins/usdc.png' },
       { type: 'crypto', code: 'EUBX', mark: '€', name: 'Euro Bloxio', icon: '/assets/images/coins/eubx.png' },
       { type: 'crypto', code: 'BTC', mark: '₿', name: 'Bitcoin', icon: '/assets/images/coins/btc.png' },
       { type: 'crypto', code: 'SOL', mark: 'S', name: 'Solana', icon: '/assets/images/coins/sol.png' },
