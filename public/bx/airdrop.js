@@ -19,7 +19,7 @@ const DEFAULT_SOCIAL_TASKS = [
     id: "join_telegram",
     name: "Telegram Group",
     iconSrc: "/assets/icons/tg.svg",
-    reward: 25,
+    reward: 1.5,
     url: "https://t.me/yourgroup",
     done: false
   },
@@ -27,7 +27,7 @@ const DEFAULT_SOCIAL_TASKS = [
     id: "join_whatsapp",
     name: "WhatsApp Channel",
     iconSrc: "/assets/icons/wa.svg",
-    reward: 25,
+    reward: 1.5,
     url: "https://whatsapp.com/channel/yourchannel",
     done: false
   },
@@ -35,15 +35,15 @@ const DEFAULT_SOCIAL_TASKS = [
     id: "like_facebook",
     name: "Facebook Page",
     iconSrc: "/assets/icons/fb.svg",
-    reward: 25,
-    url: "https://facebook.com/yourpage",
+    reward: 2,
+    url: "https://facebook.com/bloxio.x",
     done: false
   },
   {
     id: "follow_x",
     name: "X Twitter",
     iconSrc: "/assets/icons/x.svg",
-    reward: 25,
+    reward: 2,
     url: "https://x.com/yourhandle",
     done: false
   }
