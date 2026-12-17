@@ -1,7 +1,7 @@
 /*=========================================================
 FILE: public/bx/rewards.js
-BLOXIO REWARDS ENGINE V5.1
-EUBX + STR + XBC (Economic Tiers, Missions & Coin Assets)
+BLOXIO REWARDS ENGINE V6.0
+Weekly & Monthly Cycle Claims Only (EUBX + STR + XBC)
 =========================================================*/
 
 window.BXRewards = (() => {
@@ -10,79 +10,73 @@ window.BXRewards = (() => {
   let initialized = false;
   let resetTimerId = null;
 
-  const STORAGE_KEY = "bx_rewards_v5";
+  const STORAGE_KEY = "bx_rewards_v6";
 
   const COIN_ASSETS = {
     EUBX: {
       code: "EUBX",
       mark: "E",
-      src: "/assets/images/coins/eubx.png",
-      role: "Stability & Guaranteed Pool"
+      src: "/assets/images/coins/eubx.png"
     },
     STR: {
       code: "STR",
       mark: "S",
-      src: "/assets/images/coins/str.png",
-      role: "Streak & Daily Activity Pool"
+      src: "/assets/images/coins/str.png"
     },
     XBC: {
       code: "XBC",
       mark: "X",
-      src: "/assets/images/coins/xbc.png",
-      role: "Competitive & High-Value Pool"
+      src: "/assets/images/coins/xbc.png"
     }
   };
 
   const REWARDS = {
-    daily: { eubx: 2, str: 15, xbc: 5 },
     weekly: { eubx: 15, str: 120, xbc: 50 },
     monthly: { eubx: 60, str: 500, xbc: 250 }
   };
 
   const MISSIONS = [
     {
-      id: "mission_daily_checkin",
-      title: "Daily Activity Check-In",
-      economicNote: "Builds daily participation & protects streak momentum",
-      reward: { eubx: 1, str: 10, xbc: 2 },
-      repeatableDaily: true
-    },
-    {
       id: "mission_four_day_cadence",
       title: "4-Day Weekly Cadence",
-      economicNote: "Encourages multi-day retention over one-off spikes",
+      economicNote: "Sustains multi-day weekly engagement across BLOXIO",
       reward: { eubx: 4, str: 35, xbc: 12 },
-      repeatableDaily: false
+      cycle: "Weekly"
     },
     {
       id: "mission_active_flow",
-      title: "Platform Utility Mission",
-      economicNote: "Rewards genuine product engagement across BLOXIO",
+      title: "Cycle Utility Mission",
+      economicNote: "Rewards verified product usage during the cycle",
       reward: { eubx: 3, str: 25, xbc: 10 },
-      repeatableDaily: true
+      cycle: "Weekly"
     },
     {
       id: "mission_weekly_sprint",
       title: "Weekly Competitive Sprint",
-      economicNote: "Allocates higher XBC weight for sustained weekly effort",
+      economicNote: "Allocates structured XBC weight for weekly effort",
       reward: { eubx: 6, str: 45, xbc: 25 },
-      repeatableDaily: false
+      cycle: "Weekly"
+    },
+    {
+      id: "mission_monthly_milestone",
+      title: "Monthly Cycle Milestone",
+      economicNote: "Rewards consistent monthly participation across cycles",
+      reward: { eubx: 18, str: 140, xbc: 75 },
+      cycle: "Monthly"
     }
   ];
 
   const state = {
-    dailyClaimed: false,
     weeklyClaimed: false,
     monthlyClaimed: false,
     completedMissions: [],
 
-    streak: 0,
     totalEUBX: 0,
     totalSTR: 0,
     totalXBC: 0,
     missionsCompleted: 0,
 
-    statusMessage: "Weekly economic pool active · Complete missions or claim eligible cycle rewards.",
+    statusMessage: "Weekly & monthly reward pool active · Claim eligible cycle rewards or complete missions.",
     updatedAt: 0
   };
 
@@ -115,7 +109,7 @@ window.BXRewards = (() => {
     return parts.length ? parts.join(" · ") : "0.00";
   }
 
-  function createCoinBadge(code, size = 24) {
+  function createCoinBadge(code, size = 22) {
     const meta = COIN_ASSETS[code] || { code, mark: String(code || "?").slice(0, 1), src: "" };
     const wrap = document.createElement("span");
     wrap.className = "reward-coin-badge";
@@ -156,18 +150,16 @@ window.BXRewards = (() => {
   function save() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        dailyClaimed: state.dailyClaimed,
         weeklyClaimed: state.weeklyClaimed,
         monthlyClaimed: state.monthlyClaimed,
         completedMissions: state.completedMissions,
-        streak: state.streak,
         totalEUBX: state.totalEUBX,
         totalSTR: state.totalSTR,
         totalXBC: state.totalXBC,
         missionsCompleted: state.missionsCompleted,
         history: history.slice(0, 50)
       }));
-    } catch (_) { /* storage quota or privacy mode */ }
+    } catch (_) {}
   }
 
   function load() {
@@ -177,13 +169,11 @@ window.BXRewards = (() => {
       const data = JSON.parse(raw);
       if (!data || typeof data !== "object") return;
 
-      state.dailyClaimed = Boolean(data.dailyClaimed);
       state.weeklyClaimed = Boolean(data.weeklyClaimed);
       state.monthlyClaimed = Boolean(data.monthlyClaimed);
       state.completedMissions = Array.isArray(data.completedMissions)
         ? data.completedMissions.map(String)
         : [];
-      state.streak = safeNumber(data.streak);
       state.totalEUBX = safeNumber(data.totalEUBX);
       state.totalSTR = safeNumber(data.totalSTR);
       state.totalXBC = safeNumber(data.totalXBC);
@@ -192,7 +182,7 @@ window.BXRewards = (() => {
       if (Array.isArray(data.history)) {
         history.splice(0, history.length, ...data.history.slice(0, 50));
       }
-    } catch (_) { /* ignore malformed state */ }
+    } catch (_) {}
   }
 
   function emit() {
@@ -208,7 +198,7 @@ window.BXRewards = (() => {
     save();
   }
 
-  function reward({ eubx = 0, str = 0, xbc = 0, type = "Reward", category = "Cycle" } = {}) {
+  function reward({ eubx = 0, str = 0, xbc = 0, type = "Reward", category = "Weekly" } = {}) {
     const bundle = {
       eubx: safeNumber(eubx),
       str: safeNumber(str),
@@ -237,24 +227,6 @@ window.BXRewards = (() => {
     if (history.length > 50) history.length = 50;
     state.statusMessage = `${type} claimed: ${formatBundle(bundle)}.`;
     emit();
-  }
-
-  function claimDaily() {
-    if (state.dailyClaimed) {
-      state.statusMessage = "Daily reward already claimed for today.";
-      updateUI();
-      return false;
-    }
-
-    state.dailyClaimed = true;
-    state.streak += 1;
-
-    reward({
-      ...REWARDS.daily,
-      type: "Daily Cycle Reward",
-      category: "Daily"
-    });
-    return true;
   }
 
   function claimWeekly() {
@@ -291,14 +263,14 @@ window.BXRewards = (() => {
     return true;
   }
 
-  function missionReward(name, { eubx = 0, str = 0, xbc = 0 } = {}) {
+  function missionReward(name, { eubx = 0, str = 0, xbc = 0 } = {}, category = "Weekly") {
     state.missionsCompleted += 1;
     reward({
       eubx,
       str,
       xbc,
       type: name,
-      category: "Mission"
+      category
     });
   }
 
@@ -314,33 +286,29 @@ window.BXRewards = (() => {
     }
 
     state.completedMissions.push(mission.id);
-    if (mission.id === "mission_daily_checkin") {
-      state.streak += 1;
-    }
-
-    missionReward(mission.title, mission.reward);
+    missionReward(mission.title, mission.reward, mission.cycle);
     return true;
   }
 
   function bindEvents() {
     window.addEventListener("bx:mining-claim", () => {
-      missionReward("Mining Mission", { eubx: 0.5, str: 10, xbc: 2 });
+      missionReward("Mining Mission", { eubx: 0.5, str: 10, xbc: 2 }, "Weekly");
     });
 
     window.addEventListener("bx:casino-win", () => {
-      missionReward("Casino Mission", { eubx: 1, str: 15, xbc: 3 });
+      missionReward("Casino Mission", { eubx: 1, str: 15, xbc: 3 }, "Weekly");
     });
 
     window.addEventListener("bx:swap-complete", () => {
-      missionReward("Swap Mission", { eubx: 0.5, str: 10, xbc: 1 });
+      missionReward("Swap Mission", { eubx: 0.5, str: 10, xbc: 1 }, "Weekly");
     });
 
     window.addEventListener("bx:referral-success", () => {
-      missionReward("Referral Mission", { eubx: 10, str: 80, xbc: 50 });
+      missionReward("Referral Mission", { eubx: 10, str: 80, xbc: 50 }, "Monthly");
     });
 
     window.addEventListener("bx:vip-upgrade", () => {
-      missionReward("VIP Mission", { eubx: 8, str: 60, xbc: 40 });
+      missionReward("VIP Mission", { eubx: 8, str: 60, xbc: 40 }, "Monthly");
     });
   }
 
@@ -351,37 +319,30 @@ window.BXRewards = (() => {
       const now = new Date();
       let changed = false;
 
-      if (now.getHours() === 0 && now.getMinutes() === 0) {
-        if (state.dailyClaimed) {
-          state.dailyClaimed = false;
+      if (now.getDay() === 1 && now.getHours() === 0 && now.getMinutes() === 0) {
+        if (state.weeklyClaimed) {
+          state.weeklyClaimed = false;
           changed = true;
         }
-        const dailyMissionIds = MISSIONS.filter((m) => m.repeatableDaily).map((m) => m.id);
-        const filtered = state.completedMissions.filter((id) => !dailyMissionIds.includes(id));
+        const weeklyIds = MISSIONS.filter((m) => m.cycle === "Weekly").map((m) => m.id);
+        const filtered = state.completedMissions.filter((id) => !weeklyIds.includes(id));
         if (filtered.length !== state.completedMissions.length) {
           state.completedMissions = filtered;
           changed = true;
         }
       }
 
-      if (now.getDay() === 1 && now.getHours() === 0 && now.getMinutes() === 0) {
-        if (state.weeklyClaimed) {
-          state.weeklyClaimed = false;
+      if (now.getDate() === 1 && now.getHours() === 0 && now.getMinutes() === 0) {
+        if (state.monthlyClaimed) {
+          state.monthlyClaimed = false;
           changed = true;
         }
-        if (state.completedMissions.length) {
-          state.completedMissions = [];
-          changed = true;
-        }
-      }
-
-      if (now.getDate() === 1 && now.getHours() === 0 && now.getMinutes() === 0 && state.monthlyClaimed) {
-        state.monthlyClaimed = false;
+        state.completedMissions = [];
         changed = true;
       }
 
       if (changed) {
-        state.statusMessage = "New reward cycle & missions unlocked.";
+        state.statusMessage = "New reward cycle unlocked.";
         emit();
       }
     }, 60000);
@@ -399,6 +360,8 @@ window.BXRewards = (() => {
       const card = document.createElement("article");
       card.className = "reward-mission-card";
 
+      const content = document.createElement("div");
+
       const top = document.createElement("div");
       top.className = "reward-mission-head";
 
@@ -407,7 +370,7 @@ window.BXRewards = (() => {
 
       const cycleTag = document.createElement("span");
       cycleTag.className = "reward-mission-tag";
-      cycleTag.textContent = mission.repeatableDaily ? "Daily" : "Weekly";
+      cycleTag.textContent = mission.cycle;
 
       top.append(title, cycleTag);
 
@@ -419,6 +382,8 @@ window.BXRewards = (() => {
       payout.className = "reward-mission-payout";
       payout.textContent = formatBundle(mission.reward);
 
+      content.append(top, desc, payout);
+
       const actionBtn = document.createElement("button");
       actionBtn.type = "button";
       actionBtn.className = isCompleted ? "reward-btn secondary" : "reward-btn primary";
@@ -426,7 +391,7 @@ window.BXRewards = (() => {
       actionBtn.textContent = isCompleted ? "Completed" : "Claim Mission";
       actionBtn.addEventListener("click", () => claimMissionById(mission.id));
 
-      card.append(top, desc, payout, actionBtn);
+      card.append(content, actionBtn);
       container.append(card);
     });
   }
@@ -469,7 +434,7 @@ window.BXRewards = (() => {
       tdReward.textContent = entry.reward || "Reward";
 
       const tdType = document.createElement("td");
-      tdType.textContent = entry.type || "Cycle";
+      tdType.textContent = entry.type || "Weekly";
 
       const tdDate = document.createElement("td");
       tdDate.textContent = formatTime(entry.time);
@@ -489,28 +454,23 @@ window.BXRewards = (() => {
   }
 
   function updateUI() {
-    const streakNode = document.getElementById("rewardStreak");
+    const missionsCountNode = document.getElementById("rewardMissionsCount");
     const eubxNode = document.getElementById("rewardEUBX");
     const strNode = document.getElementById("rewardSTR");
     const xbcNode = document.getElementById("rewardXBC");
     const missionsNode = document.getElementById("rewardMissions");
     const statusNode = document.getElementById("rewardLiveStatus");
 
-    if (streakNode) streakNode.textContent = String(state.streak);
+    if (missionsCountNode) missionsCountNode.textContent = String(state.missionsCompleted);
     if (eubxNode) eubxNode.textContent = formatAmount(state.totalEUBX);
     if (strNode) strNode.textContent = formatAmount(state.totalSTR);
     if (xbcNode) xbcNode.textContent = formatAmount(state.totalXBC);
     if (missionsNode) missionsNode.textContent = String(state.missionsCompleted);
     if (statusNode) statusNode.textContent = state.statusMessage;
 
-    const dailyBtn = document.getElementById("rewardClaimDaily");
     const weeklyBtn = document.getElementById("rewardClaimWeekly");
     const monthlyBtn = document.getElementById("rewardClaimMonthly");
 
-    if (dailyBtn) {
-      dailyBtn.disabled = state.dailyClaimed;
-      dailyBtn.textContent = state.dailyClaimed ? "Daily Claimed" : "Claim Daily";
-    }
     if (weeklyBtn) {
       weeklyBtn.disabled = state.weeklyClaimed;
       weeklyBtn.textContent = state.weeklyClaimed ? "Weekly Claimed" : "Claim Weekly";
@@ -525,7 +485,6 @@ window.BXRewards = (() => {
   }
 
   function bindButtons() {
-    document.getElementById("rewardClaimDaily")?.addEventListener("click", claimDaily);
     document.getElementById("rewardClaimWeekly")?.addEventListener("click", claimWeekly);
     document.getElementById("rewardClaimMonthly")?.addEventListener("click", claimMonthly);
   }
@@ -558,7 +517,6 @@ window.BXRewards = (() => {
 
   return {
     init,
-    claimDaily,
     claimWeekly,
     claimMonthly,
     claimMissionById,
