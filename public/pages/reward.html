@@ -28,7 +28,7 @@
     <!-- Header -->
     <header class="app-header enterprise-header">
       <div class="header-left">
-        <a class="enterprise-brand" href="/index.html" aria-label="BLOXIO Home">
+        <a class="enterprise-brand" href="/" aria-label="BLOXIO Home">
           <img class="brand-icon" src="/assets/images/branding/logo.svg" alt="BLOXIO">
           <img class="brand-text-img" src="/assets/images/branding/bloxio.svg" alt="BLOXIO">
         </a>
@@ -46,38 +46,38 @@
           <details class="header-more-menu" id="headerMoreMenu">
             <summary aria-label="Open More menu" aria-controls="headerMoreDropdown">
               <img src="/assets/icons/more.svg" alt="" aria-hidden="true" class="header-icon-svg">
-              <span class="visually-hidden"></span>
+              <span class="visually-hidden">More</span>
             </summary>
             <nav class="header-more-dropdown" id="headerMoreDropdown" aria-label="More services">
-              <a href="/pages/trade.html" data-view="trade">
+              <a href="/pages/trade" data-view="trade">
                 <img src="/assets/icons/trade.svg" alt="" aria-hidden="true">
                 <span>Trade</span>
               </a>
-              <a href="/pages/ia.html" data-view="ia">
+              <a href="/pages/ia" data-view="ia">
                 <img src="/assets/icons/ai.svg" alt="" aria-hidden="true">
                 <span>IA</span>
               </a>
-              <a href="/pages/airdrop.html" data-view="airdrop">
+              <a href="/pages/airdrop" data-view="airdrop">
                 <img src="/assets/icons/airdrop.svg" alt="" aria-hidden="true">
                 <span>Airdrop</span>
               </a>
-              <a href="/pages/mint.html" data-view="mint">
+              <a href="/pages/mint" data-view="mint">
                 <img src="/assets/icons/mint.svg" alt="" aria-hidden="true">
                 <span>Mint</span>
               </a>
-              <a href="/pages/p2p.html" data-view="p2p">
+              <a href="/pages/p2p" data-view="p2p">
                 <img src="/assets/icons/p2p.svg" alt="" aria-hidden="true">
                 <span>P2P</span>
               </a>
-              <a href="/pages/settings.html" data-view="settings">
+              <a href="/pages/settings" data-view="settings">
                 <img src="/assets/icons/settings.svg" alt="" aria-hidden="true">
                 <span>Settings</span>
               </a>
-              <a href="/pages/profile.html" data-view="profile">
+              <a href="/pages/profile" data-view="profile">
                 <img src="/assets/icons/profile.svg" alt="" aria-hidden="true">
                 <span>Profile</span>
               </a>
-              <a href="/pages/reward.html" data-view="reward">
+              <a href="/pages/reward" data-view="reward" aria-current="page">
                 <img src="/assets/icons/rewards.svg" alt="" aria-hidden="true">
                 <span>Rewards</span>
               </a>
@@ -89,7 +89,7 @@
                   <span class="account-caret" aria-hidden="true">⌄</span>
                 </button>
                 <ul class="user-dropdown" id="userDropdown">
-                  <li><a href="/pages/settings.html">Security &amp; Settings</a></li>
+                  <li><a href="/pages/settings">Security &amp; Settings</a></li>
                   <li><button id="logoutBtn" type="button">Logout</button></li>
                 </ul>
               </div>
@@ -101,7 +101,7 @@
           <button class="locale-trigger" id="localeTrigger" type="button"
                   aria-controls="localeMenu" aria-expanded="false">
             <img src="/assets/icons/translate.svg" alt="" aria-hidden="true" class="header-icon-svg">
-            <span id="currentLocale" class="visually-hidden"></span>
+            <span id="currentLocale" class="visually-hidden">EN</span>
           </button>
           <ul class="locale-menu" id="localeMenu">
             <li><button type="button" data-lang="EN">EN</button></li>
@@ -119,8 +119,8 @@
 
       <div class="header-right">
         <div class="auth-toolbar" id="guestToolbar">
-          <a class="header-btn secondary" href="/pages/auth.html#login">Login</a>
-          <a class="header-btn primary" href="/pages/auth.html#register">Register</a>
+          <a class="header-btn secondary" href="/pages/auth#login">Login</a>
+          <a class="header-btn primary" href="/pages/auth#register">Register</a>
         </div>
       </div>
     </header>
@@ -128,24 +128,26 @@
     <!-- Sidebar -->
     <aside class="desktop-sidebar" aria-label="BLOXIO sections">
       <div class="sidebar-label">Workspace</div>
-      <a data-view="wallet" href="/index.html"><img src="/assets/icons/home.svg" alt="">Wallet</a>
-      <a data-view="market" href="/pages/market.html"><img src="/assets/icons/market.svg" alt="">Market</a>
-      <a data-view="casino" href="/pages/casino.html"><img src="/assets/icons/casino.svg" alt="">Casino</a>
-      <a data-view="mining" href="/pages/mining.html"><img src="/assets/icons/mining.svg" alt="">Mining</a>
-      <a data-view="mint" href="/pages/mint.html"><img src="/assets/icons/mint.svg" alt="">Mint</a>
+      <a data-view="wallet" href="/"><img src="/assets/icons/home.svg" alt="">Wallet</a>
+      <a data-view="market" href="/pages/market"><img src="/assets/icons/market.svg" alt="">Market</a>
+      <a data-view="casino" href="/pages/casino"><img src="/assets/icons/casino.svg" alt="">Casino</a>
+      <a data-view="mining" href="/pages/mining"><img src="/assets/icons/mining.svg" alt="">Mining</a>
+      <a data-view="mint" href="/pages/mint"><img src="/assets/icons/mint.svg" alt="">Mint</a>
     </aside>
 
     <!-- Main Content -->
     <main class="app-container" id="app">
       <section class="reward-page">
 
-        <div class="reward-heading">
+        <header class="reward-heading">
           <div>
             <h1>Rewards Center</h1>
             <p>Weekly &amp; cycle rewards across EUBX, STR, and XBC.</p>
           </div>
-          <span class="reward-live-status" id="rewardLiveStatus" role="status" aria-live="polite">Weekly economic pool active · Complete missions or claim eligible cycle rewards.</span>
-        </div>
+          <span class="reward-live-status" id="rewardLiveStatus" role="status" aria-live="polite">
+            Weekly economic pool active · Complete missions or claim eligible cycle rewards.
+          </span>
+        </header>
 
         <!-- Promotional Economic Banner -->
         <aside class="reward-banner" aria-label="Weekly economic reward highlight">
@@ -278,26 +280,26 @@
           </div>
         </section>
 
-        <div class="reward-note">
+        <p class="reward-note">
           Weekly figures represent the planned campaign allocation across EUBX, STR, and XBC, not a personal balance or guaranteed payout. Eligibility, final results and token credits must be confirmed by authenticated BLOXIO services.
-        </div>
+        </p>
       </section>
     </main>
 
     <!-- Mobile Nav -->
     <nav class="mobile-nav" aria-label="Primary navigation">
-      <a class="nav-btn" data-view="wallet" href="/index.html"><img src="/assets/icons/home.svg" alt=""><span>Wallet</span></a>
-      <a class="nav-btn" data-view="market" href="/pages/market.html"><img src="/assets/icons/market.svg" alt=""><span>Market</span></a>
-      <a class="nav-btn" data-view="casino" href="/pages/casino.html"><img src="/assets/icons/casino.svg" alt=""><span>Casino</span></a>
-      <a class="nav-btn" data-view="mining" href="/pages/mining.html"><img src="/assets/icons/mining.svg" alt=""><span>Mining</span></a>
-      <a class="nav-btn" data-view="mint" href="/pages/mint.html"><img src="/assets/icons/mint.svg" alt=""><span>Mint</span></a>
+      <a class="nav-btn" data-view="wallet" href="/"><img src="/assets/icons/home.svg" alt=""><span>Wallet</span></a>
+      <a class="nav-btn" data-view="market" href="/pages/market"><img src="/assets/icons/market.svg" alt=""><span>Market</span></a>
+      <a class="nav-btn" data-view="casino" href="/pages/casino"><img src="/assets/icons/casino.svg" alt=""><span>Casino</span></a>
+      <a class="nav-btn" data-view="mining" href="/pages/mining"><img src="/assets/icons/mining.svg" alt=""><span>Mining</span></a>
+      <a class="nav-btn" data-view="mint" href="/pages/mint"><img src="/assets/icons/mint.svg" alt=""><span>Mint</span></a>
     </nav>
 
     <footer class="legal-footer">
       <div class="footer-socials">
-        <a href="/terms.html">Terms</a>
-        <a href="/privacy.html">Privacy</a>
-        <a href="/risk.html">Risk</a>
+        <a href="/terms">Terms</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/risk">Risk</a>
       </div>
       <p>© 2026 BLOXIO</p>
     </footer>
