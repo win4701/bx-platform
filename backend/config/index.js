@@ -1,5 +1,8 @@
-// backend/config/index.js
 "use strict";
+
+/* =========================================================
+   BLOXIO GLOBAL CONFIG
+========================================================= */
 
 require("dotenv").config();
 const assert = require("assert");
@@ -7,7 +10,9 @@ const assert = require("assert");
 function env(key, fallback = undefined) {
   const value = process.env[key];
   if (value === undefined || value === "") {
-    if (fallback !== undefined) return fallback;
+    if (fallback !== undefined) {
+      return fallback;
+    }
     throw new Error(`❌ Missing ENV: ${key}`);
   }
   return value;
@@ -29,7 +34,9 @@ function bool(key, fallback = false) {
 
 function optional(key, fallback = null) {
   const value = process.env[key];
-  if (value === undefined || value === "") return fallback;
+  if (value === undefined || value === "") {
+    return fallback;
+  }
   return value;
 }
 
@@ -38,8 +45,10 @@ const config = {
     name: "BLOXIO",
     env: env("NODE_ENV", "development"),
     port: num("PORT", 3000),
-    url: env("APP_URL", "http://localhost:3000")
+    url: env("APP_URL", "http://localhost:3000"),
+    corsOrigins: optional("CORS_ORIGINS", "")
   },
+
   security: {
     jwtSecret: env("JWT_SECRET"),
     jwtExpire: env("JWT_EXPIRE", "7d"),
@@ -49,19 +58,23 @@ const config = {
       max: num("RATE_LIMIT_MAX", 100)
     }
   },
+
   db: {
     url: env("DATABASE_URL"),
     ssl: bool("DB_SSL", true)
   },
+
   redis: {
     url: optional("REDIS_URL"),
     prefix: env("REDIS_PREFIX", "bx:")
   },
+
   nowpayments: {
     apiKey: optional("NOWPAY_API_KEY"),
     ipnSecret: optional("NOWPAY_IPN_SECRET"),
     baseURL: "https://api.nowpayments.io/v1"
   },
+
   trading: {
     fee: {
       maker: num("MAKER_FEE", 0.001),
@@ -70,19 +83,23 @@ const config = {
     minOrder: num("MIN_ORDER", 1),
     maxOrder: num("MAX_ORDER", 100000)
   },
+
   withdraw: {
     min: num("WITHDRAW_MIN", 10),
     max: num("WITHDRAW_MAX", 50000),
     dailyLimit: num("WITHDRAW_DAILY_LIMIT", 100000)
   },
+
   fraud: {
     maxWithdrawPerHour: num("FRAUD_WITHDRAW_HOUR", 5),
     maxIPsPerUser: num("FRAUD_MAX_IP", 5),
     blockScore: num("FRAUD_BLOCK_SCORE", 100)
   },
+
   ws: {
     heartbeat: num("WS_HEARTBEAT", 30000)
   },
+
   features: {
     trading: bool("FEATURE_TRADING", true),
     casino: bool("FEATURE_CASINO", true),
@@ -92,13 +109,17 @@ const config = {
 };
 
 (function validate() {
-  assert(config.security.jwtSecret.length >= 16, "JWT_SECRET must be at least 16 characters");
+  assert(
+    config.security.jwtSecret.length >= 16,
+    "JWT_SECRET must be at least 16 characters"
+  );
 
   if (config.app.env === "production") {
     if (!config.db.ssl) {
       console.warn("⚠️ DB SSL disabled in production");
     }
-    if (config.security.jwtSecret === "change_me" || config.security.jwtSecret.includes("secret")) {
+    const lower = config.security.jwtSecret.toLowerCase();
+    if (lower === "change_me" || lower.includes("secret") || lower.includes("default")) {
       throw new Error("❌ Weak JWT_SECRET in production");
     }
   }
