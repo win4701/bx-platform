@@ -1,4 +1,4 @@
-/* BLOXIO — Rewards (Deep Navy Institutional Layout, Horizontal Flow) */
+/* BLOXIO — Rewards (#03464F Cards, Full-Height Vertical Accent Line, Weekly & Monthly Only) */
 
 body[data-page="reward"] .reward-page {
   width: 100%;
@@ -8,17 +8,48 @@ body[data-page="reward"] .reward-page {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  --bx-navy-bg: #070d18;
-  --bx-navy-surface: #0c1526;
-  --bx-navy-card: #101b30;
-  --bx-navy-card-hover: #15233d;
-  --bx-navy-border: rgba(125, 165, 224, 0.14);
-  --bx-navy-border-strong: rgba(148, 184, 235, 0.28);
-  --bx-navy-text: #f1f5f9;
-  --bx-navy-muted: #94a3b8;
-  --bx-navy-accent: #38bdf8;
-  --bx-navy-gold: #c09d2d;
-  --bx-navy-lime: #a3e635;
+  --bx-card-bg: #03464F;
+  --bx-card-bg-hover: #03464F;
+  --bx-card-line: #38bdf8;
+  --bx-card-gold: #e5be52;
+  --bx-card-border: rgba(255, 255, 255, 0.14);
+  --bx-text-main: #f4f8fb;
+  --bx-text-sub: #c6dce2;
+}
+
+/* Full-height (100%) vertical line on every card */
+body[data-page="reward"] .reward-heading,
+body[data-page="reward"] .reward-banner,
+body[data-page="reward"] .reward-hero,
+body[data-page="reward"] .reward-stat,
+body[data-page="reward"] .reward-section,
+body[data-page="reward"] .reward-mission-card,
+body[data-page="reward"] .reward-asset,
+body[data-page="reward"] .reward-eligibility {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bx-card-bg);
+  border: 1px solid var(--bx-card-border);
+  border-radius: 12px;
+}
+
+body[data-page="reward"] .reward-heading::before,
+body[data-page="reward"] .reward-banner::before,
+body[data-page="reward"] .reward-hero::before,
+body[data-page="reward"] .reward-stat::before,
+body[data-page="reward"] .reward-section::before,
+body[data-page="reward"] .reward-mission-card::before,
+body[data-page="reward"] .reward-asset::before,
+body[data-page="reward"] .reward-eligibility::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  height: 100%;
+  background-color: var(--bx-card-line);
+  pointer-events: none;
 }
 
 /* --- Header --- */
@@ -28,10 +59,7 @@ body[data-page="reward"] .reward-heading {
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  padding: 14px 18px;
-  border: 1px solid var(--bx-navy-border);
-  border-radius: 12px;
-  background: var(--bx-navy-surface);
+  padding: 14px 18px 14px 20px;
 }
 
 body[data-page="reward"] .reward-heading h1 {
@@ -39,12 +67,12 @@ body[data-page="reward"] .reward-heading h1 {
   font-size: clamp(20px, 2.2vw, 26px);
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: var(--bx-navy-text);
+  color: var(--bx-text-main);
 }
 
 body[data-page="reward"] .reward-heading p {
   margin: 3px 0 0;
-  color: var(--bx-navy-muted);
+  color: var(--bx-text-sub);
   font-size: 13px;
 }
 
@@ -54,23 +82,20 @@ body[data-page="reward"] .reward-live-status {
   gap: 6px;
   padding: 6px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: #03464F;
   font-size: 12px;
-  color: var(--bx-navy-accent);
+  color: var(--bx-text-main);
   font-weight: 600;
 }
 
-/* --- Promotional Economic Banner (Horizontal Wide Strip) --- */
+/* --- Promotional Economic Banner --- */
 body[data-page="reward"] .reward-banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 20px;
-  border: 1px solid var(--bx-navy-border);
-  border-radius: 14px;
-  background: linear-gradient(90deg, #0c1526 0%, #111e36 55%, #0b1424 100%);
+  padding: 16px 20px 16px 22px;
 }
 
 body[data-page="reward"] .reward-banner-copy {
@@ -85,9 +110,9 @@ body[data-page="reward"] .reward-banner-badge {
   align-self: flex-start;
   padding: 3px 9px;
   border-radius: 6px;
-  background: rgba(192, 157, 45, 0.14);
-  border: 1px solid rgba(192, 157, 45, 0.34);
-  color: #f3d472;
+  background-color: #03464F;
+  border: 1px solid rgba(229, 190, 82, 0.45);
+  color: var(--bx-card-gold);
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -95,14 +120,14 @@ body[data-page="reward"] .reward-banner-badge {
 
 body[data-page="reward"] .reward-banner-copy strong {
   font-size: 15px;
-  color: var(--bx-navy-text);
+  color: var(--bx-text-main);
 }
 
 body[data-page="reward"] .reward-banner-copy p {
   margin: 0;
   font-size: 12.5px;
   line-height: 1.45;
-  color: var(--bx-navy-muted);
+  color: var(--bx-text-sub);
 }
 
 body[data-page="reward"] .reward-banner-coins {
@@ -120,11 +145,11 @@ body[data-page="reward"] .reward-coin-badge {
   gap: 7px;
   padding: 5px 10px;
   border-radius: 8px;
-  border: 1px solid var(--bx-navy-border);
-  background: rgba(7, 13, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: #03464F;
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--bx-navy-text);
+  color: var(--bx-text-main);
   white-space: nowrap;
 }
 
@@ -142,26 +167,26 @@ body[data-page="reward"] .reward-coin-badge i {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: rgba(56, 189, 248, 0.14);
-  color: var(--bx-navy-accent);
+  background-color: #03464F;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: var(--bx-card-gold);
   font-size: 10.5px;
   font-style: normal;
   flex-shrink: 0;
 }
 
-/* --- Hero Section (Horizontal Split) --- */
+/* --- Hero Section --- */
 body[data-page="reward"] .reward-hero {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(240px, 0.75fr);
   align-items: center;
   gap: 20px;
-  padding: 20px 22px;
-  border: 1px solid var(--bx-navy-border);
-  border-radius: 16px;
-  background: linear-gradient(125deg, #0b1322 0%, #101c33 60%, #0b1426 100%);
+  padding: 20px 22px 20px 24px;
 }
 
 body[data-page="reward"] .reward-hero-copy {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -169,7 +194,7 @@ body[data-page="reward"] .reward-hero-copy {
 }
 
 body[data-page="reward"] .reward-kicker {
-  color: var(--bx-navy-accent);
+  color: var(--bx-card-gold);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -180,24 +205,26 @@ body[data-page="reward"] .reward-hero h2 {
   margin: 0;
   font-size: clamp(21px, 2.5vw, 28px);
   line-height: 1.2;
-  color: var(--bx-navy-text);
+  color: var(--bx-text-main);
 }
 
 body[data-page="reward"] .reward-hero p {
   margin: 0;
-  color: var(--bx-navy-muted);
+  color: var(--bx-text-sub);
   font-size: 13.5px;
   line-height: 1.5;
 }
 
 body[data-page="reward"] .reward-hero-art {
+  position: relative;
+  z-index: 1;
   width: 100%;
   aspect-ratio: 16 / 9;
   max-height: 175px;
-  border-radius: 12px;
+  border-radius: 10px;
   overflow: hidden;
-  border: 1px solid var(--bx-navy-border);
-  background: #060b14;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: #03464F;
 }
 
 body[data-page="reward"] .reward-hero-art img {
@@ -207,7 +234,7 @@ body[data-page="reward"] .reward-hero-art img {
   display: block;
 }
 
-/* --- Claim Buttons (Matched to Auth Login/Register Button Sizing) --- */
+/* --- Claim Buttons (Weekly & Monthly Only, Matched to Auth Login/Register Sizing) --- */
 body[data-page="reward"] .reward-actions {
   display: flex;
   flex-direction: row;
@@ -231,7 +258,7 @@ body[data-page="reward"] .reward-btn {
   line-height: 1;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
+  transition: opacity 0.15s ease, transform 0.15s ease;
   white-space: nowrap;
 }
 
@@ -247,17 +274,17 @@ body[data-page="reward"] .reward-btn:disabled {
 }
 
 body[data-page="reward"] .reward-btn.primary {
-  background: var(--bx-color-accent, var(--bx-navy-lime));
-  color: #07111e;
+  background-color: var(--bx-card-gold);
+  color: #041d21;
 }
 
 body[data-page="reward"] .reward-btn.secondary {
-  background: #132038;
-  color: var(--bx-navy-text);
-  border-color: var(--bx-navy-border-strong);
+  background-color: #03464F;
+  color: var(--bx-text-main);
+  border-color: rgba(255, 255, 255, 0.24);
 }
 
-/* --- Stats Grid (Horizontal Row on Desktop/iPad, 2-Col Compact on Phones) --- */
+/* --- Stats Grid --- */
 body[data-page="reward"] .reward-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -270,26 +297,17 @@ body[data-page="reward"] .reward-stat {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 14px 16px;
-  border: 1px solid var(--bx-navy-border);
-  border-radius: 12px;
-  background: var(--bx-navy-card);
-  transition: border-color 0.18s ease, background-color 0.18s ease;
-}
-
-body[data-page="reward"] .reward-stat:hover {
-  border-color: var(--bx-navy-border-strong);
-  background: var(--bx-navy-card-hover);
+  padding: 14px 16px 14px 18px;
 }
 
 body[data-page="reward"] .reward-stat > span {
-  color: var(--bx-navy-muted);
+  color: var(--bx-text-sub);
   font-size: 12.5px;
   font-weight: 600;
 }
 
 body[data-page="reward"] .reward-stat strong {
-  color: var(--bx-navy-text);
+  color: var(--bx-text-main);
   font-size: 18px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -300,10 +318,7 @@ body[data-page="reward"] .reward-section {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 18px 20px;
-  border: 1px solid var(--bx-navy-border);
-  border-radius: 14px;
-  background: var(--bx-navy-surface);
+  padding: 18px 20px 18px 22px;
 }
 
 body[data-page="reward"] .reward-section-head {
@@ -318,16 +333,16 @@ body[data-page="reward"] .reward-section-head h3 {
   margin: 0;
   font-size: 16px;
   font-weight: 700;
-  color: var(--bx-navy-text);
+  color: var(--bx-text-main);
 }
 
 body[data-page="reward"] .reward-section-head span {
   font-size: 12.5px;
-  color: var(--bx-navy-muted);
+  color: var(--bx-text-sub);
   font-variant-numeric: tabular-nums;
 }
 
-/* --- Missions Grid (Horizontal Card Layout) --- */
+/* --- Missions Grid --- */
 body[data-page="reward"] .reward-missions-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -340,10 +355,7 @@ body[data-page="reward"] .reward-mission-card {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 14px 16px;
-  border: 1px solid var(--bx-navy-border);
-  border-radius: 12px;
-  background: var(--bx-navy-card);
+  padding: 14px 16px 14px 18px;
 }
 
 body[data-page="reward"] .reward-mission-card > div:first-child {
@@ -364,14 +376,15 @@ body[data-page="reward"] .reward-mission-head {
 
 body[data-page="reward"] .reward-mission-head strong {
   font-size: 14px;
-  color: var(--bx-navy-text);
+  color: var(--bx-text-main);
 }
 
 body[data-page="reward"] .reward-mission-tag {
   padding: 2px 8px;
   border-radius: 6px;
-  background: rgba(56, 189, 248, 0.14);
-  color: var(--bx-navy-accent);
+  background-color: #03464F;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: var(--bx-card-gold);
   font-size: 10.5px;
   font-weight: 700;
   white-space: nowrap;
@@ -381,13 +394,13 @@ body[data-page="reward"] .reward-mission-desc {
   margin: 0;
   font-size: 12px;
   line-height: 1.4;
-  color: var(--bx-navy-muted);
+  color: var(--bx-text-sub);
 }
 
 body[data-page="reward"] .reward-mission-payout {
   font-size: 12px;
   font-weight: 700;
-  color: #f3d472;
+  color: var(--bx-card-gold);
   font-variant-numeric: tabular-nums;
 }
 
@@ -395,7 +408,7 @@ body[data-page="reward"] .reward-mission-card .reward-btn {
   flex: 0 0 auto;
 }
 
-/* --- Weekly Allocation (Horizontal Asset Strip) --- */
+/* --- Weekly Allocation --- */
 body[data-page="reward"] .reward-allocation {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -406,10 +419,7 @@ body[data-page="reward"] .reward-asset {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 14px 16px;
-  border: 1px solid var(--bx-navy-border);
-  border-radius: 12px;
-  background: var(--bx-navy-card);
+  padding: 14px 16px 14px 18px;
 }
 
 body[data-page="reward"] .reward-asset-label {
@@ -419,27 +429,27 @@ body[data-page="reward"] .reward-asset-label {
   gap: 8px;
   font-size: 13.5px;
   font-weight: 700;
-  color: var(--bx-navy-text);
+  color: var(--bx-text-main);
 }
 
 body[data-page="reward"] .reward-asset strong {
   font-size: 19px;
-  color: var(--bx-navy-text);
+  color: var(--bx-text-main);
   font-variant-numeric: tabular-nums;
 }
 
 body[data-page="reward"] .reward-asset small {
   font-size: 12px;
-  color: var(--bx-navy-muted);
+  color: var(--bx-text-sub);
 }
 
 /* --- Table (History) --- */
 body[data-page="reward"] .reward-table-wrap {
   width: 100%;
   overflow-x: auto;
-  border: 1px solid var(--bx-navy-border);
-  border-radius: 12px;
-  background: var(--bx-navy-card);
+  border: 1px solid var(--bx-card-border);
+  border-radius: 10px;
+  background-color: #03464F;
 }
 
 body[data-page="reward"] .reward-table {
@@ -452,14 +462,15 @@ body[data-page="reward"] .reward-table {
 body[data-page="reward"] .reward-table th,
 body[data-page="reward"] .reward-table td {
   padding: 12px 14px;
-  border-bottom: 1px solid var(--bx-navy-border);
+  border-bottom: 1px solid var(--bx-card-border);
   font-size: 13px;
+  color: var(--bx-text-main);
   font-variant-numeric: tabular-nums;
 }
 
 body[data-page="reward"] .reward-table th {
-  background: #0b1424;
-  color: var(--bx-navy-muted);
+  background-color: #03464F;
+  color: var(--bx-text-sub);
   font-weight: 600;
 }
 
@@ -471,8 +482,9 @@ body[data-page="reward"] .reward-status-badge {
   display: inline-block;
   padding: 3px 9px;
   border-radius: 6px;
-  background: rgba(56, 189, 248, 0.14);
-  color: var(--bx-navy-accent);
+  background-color: #03464F;
+  border: 1px solid rgba(229, 190, 82, 0.45);
+  color: var(--bx-card-gold);
   font-size: 11.5px;
   font-weight: 600;
 }
@@ -480,29 +492,26 @@ body[data-page="reward"] .reward-status-badge {
 body[data-page="reward"] .reward-empty {
   padding: 24px;
   text-align: center;
-  color: var(--bx-navy-muted);
+  color: var(--bx-text-sub);
 }
 
 body[data-page="reward"] .reward-empty-icon {
   display: block;
   margin-bottom: 6px;
   font-size: 20px;
-  color: var(--bx-navy-accent);
+  color: var(--bx-card-gold);
 }
 
 /* --- Eligibility (Details) --- */
 body[data-page="reward"] .reward-eligibility {
-  padding: 14px 18px;
-  border: 1px solid var(--bx-navy-border);
-  border-radius: 12px;
-  background: var(--bx-navy-surface);
+  padding: 14px 18px 14px 20px;
 }
 
 body[data-page="reward"] .reward-eligibility summary {
   cursor: pointer;
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--bx-navy-text);
+  color: var(--bx-text-main);
 }
 
 body[data-page="reward"] .reward-eligibility ul {
@@ -511,14 +520,14 @@ body[data-page="reward"] .reward-eligibility ul {
   gap: 8px 18px;
   margin: 12px 0 0;
   padding-left: 18px;
-  color: var(--bx-navy-muted);
+  color: var(--bx-text-sub);
   font-size: 12.5px;
   line-height: 1.5;
 }
 
 body[data-page="reward"] .reward-note {
   font-size: 12px;
-  color: var(--bx-navy-muted);
+  color: var(--bx-text-sub);
   text-align: center;
   margin: 2px 0 0;
 }
@@ -532,7 +541,7 @@ body[data-page="reward"] .reward-note {
 
   body[data-page="reward"] .reward-hero {
     grid-template-columns: minmax(0, 1.25fr) minmax(200px, 0.75fr);
-    padding: 18px;
+    padding: 18px 18px 18px 20px;
   }
 
   body[data-page="reward"] .reward-stats {
@@ -562,13 +571,13 @@ body[data-page="reward"] .reward-note {
   body[data-page="reward"] .reward-banner {
     flex-direction: column;
     align-items: stretch;
-    padding: 14px;
+    padding: 14px 14px 14px 16px;
     gap: 10px;
   }
 
   body[data-page="reward"] .reward-hero {
     grid-template-columns: 1fr;
-    padding: 16px 14px;
+    padding: 16px 14px 16px 16px;
     gap: 12px;
   }
 
@@ -578,15 +587,15 @@ body[data-page="reward"] .reward-note {
 
   body[data-page="reward"] .reward-actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
   body[data-page="reward"] .reward-btn {
     height: 36px;
     min-height: 36px;
-    padding: 0 8px;
-    font-size: 12px;
+    padding: 0 10px;
+    font-size: 12.5px;
   }
 
   body[data-page="reward"] .reward-stats {
@@ -598,7 +607,7 @@ body[data-page="reward"] .reward-note {
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
-    padding: 12px;
+    padding: 12px 12px 12px 14px;
   }
 
   body[data-page="reward"] .reward-stat strong {
@@ -606,7 +615,7 @@ body[data-page="reward"] .reward-note {
   }
 
   body[data-page="reward"] .reward-section {
-    padding: 14px;
+    padding: 14px 14px 14px 16px;
     gap: 10px;
   }
 
@@ -619,7 +628,7 @@ body[data-page="reward"] .reward-note {
     flex-direction: row;
     align-items: center;
     gap: 10px;
-    padding: 12px;
+    padding: 12px 12px 12px 14px;
   }
 
   body[data-page="reward"] .reward-allocation {
@@ -632,7 +641,7 @@ body[data-page="reward"] .reward-note {
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    padding: 12px 14px;
+    padding: 12px 14px 12px 16px;
   }
 
   body[data-page="reward"] .reward-asset small {
