@@ -1,230 +1,88 @@
 "use strict";
 
 /* =========================================================
-   BLOXIO DATABASE CORE
+   BLOXIO DATABASE CORE (HARDENED)
 ========================================================= */
 
-const { Pool } =
-  require("pg");
+const { Pool } = require("pg");
 
-/* =========================================================
-   ENV
-========================================================= */
+const DATABASE_URL = process.env.DATABASE_URL;
 
-const DATABASE_URL =
-  process.env.DATABASE_URL;
-
-if(!DATABASE_URL){
-
-  throw new Error(
-    "❌ Missing DATABASE_URL"
-  );
-
+if (!DATABASE_URL) {
+  throw new Error("❌ Missing DATABASE_URL");
 }
 
-/* =========================================================
-   POOL
-========================================================= */
+const useSSL =
+  process.env.DB_SSL === "true" ||
+  process.env.NODE_ENV === "production";
 
-const pool =
-  new Pool({
+const rejectUnauthorized =
+  process.env.DB_SSL_REJECT_UNAUTHORIZED === "true";
 
-    connectionString:
-      DATABASE_URL,
+const pool = new Pool({
+  connectionString: DATABASE_URL,
+  ssl: useSSL ? { rejectUnauthorized } : false,
+  max: Number(process.env.DB_POOL_MAX) || 10,
+  idleTimeoutMillis: Number(process.env.DB_IDLE_TIMEOUT_MS) || 30000,
+  connectionTimeoutMillis: Number(process.env.DB_CONNECT_TIMEOUT_MS) || 10000
+});
 
-    ssl:{
-      rejectUnauthorized:false
-    },
+pool.on("connect", () => {
+  console.log("✅ PostgreSQL connected");
+});
 
-    max:10,
+pool.on("error", (err) => {
+  console.error("❌ PostgreSQL pool error:", err.message);
+});
 
-    idleTimeoutMillis:
-      30000,
+async function query(text, params = []) {
+  const start = Date.now();
+  const client = await pool.connect();
 
-    connectionTimeoutMillis:
-      10000
+  try {
+    const result = await client.query(text, params);
+    const elapsed = Date.now() - start;
 
-  });
-
-/* =========================================================
-   EVENTS
-========================================================= */
-
-pool.on(
-
-  "connect",
-
-  ()=>{
-
-    console.log(
-      "✅ PostgreSQL connected"
-    );
-
-  }
-
-);
-
-pool.on(
-
-  "error",
-
-  err=>{
-
-    console.error(
-
-      "❌ PostgreSQL:",
-
-      err.message
-
-    );
-
-  }
-
-);
-
-/* =========================================================
-   QUERY
-========================================================= */
-
-async function query(
-  text,
-  params=[]
-){
-
-  const start =
-    Date.now();
-
-  let client;
-
-  try{
-
-    client =
-      await pool.connect();
-
-    const result =
-      await client.query(
-        text,
-        params
-      );
-
-    const time =
-      Date.now() - start;
-
-    if(time > 1000){
-
-      console.warn(
-
-        "⚠️ Slow query:",
-
-        time,
-        "ms"
-
-      );
-
+    if (elapsed > 1000) {
+      console.warn("⚠️ Slow query:", elapsed, "ms");
     }
 
     return result;
-
-  }catch(err){
-
-    console.error(
-
-      "❌ DB query error:",
-
-      err.message
-
-    );
-
-    throw err;
-
-  }finally{
-
-    if(client){
-
-      client.release();
-
-    }
-
-  }
-
-}
-
-/* =========================================================
-   TRANSACTION
-========================================================= */
-
-async function transaction(
-  callback
-){
-
-  const client =
-    await pool.connect();
-
-  try{
-
-    await client.query(
-      "BEGIN"
-    );
-
-    const result =
-      await callback(client);
-
-    await client.query(
-      "COMMIT"
-    );
-
-    return result;
-
-  }catch(err){
-
-    await client.query(
-      "ROLLBACK"
-    );
-
-    throw err;
-
-  }finally{
-
+  } finally {
     client.release();
-
   }
-
 }
 
-/* =========================================================
-   HEALTH
-========================================================= */
+async function transaction(callback) {
+  const client = await pool.connect();
 
-async function health(){
+  try {
+    await client.query("BEGIN");
+    const result = await callback(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (_) {}
+    throw err;
+  } finally {
+    client.release();
+  }
+}
 
-  try{
-
-    await query(
-      "SELECT NOW()"
-    );
-
+async function health() {
+  try {
+    await query("SELECT 1");
     return true;
-
-  }catch{
-
+  } catch {
     return false;
-
   }
-
 }
-
-/* =========================================================
-   EXPORT
-========================================================= */
 
 module.exports = {
-
   pool,
-
   query,
-
   transaction,
-
   health
-
 };
