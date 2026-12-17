@@ -177,6 +177,15 @@
       });
     };
 
+    const updateTokenIcon = (currency) => {
+      ['#p2pAssetIcon', '#p2pExpressAssetIcon'].forEach((selector) => {
+        const icon = $(selector);
+        if (!icon || !currency.icon) return;
+        icon.src = currency.icon;
+        icon.alt = currency.code;
+      });
+    };
+
     const selectCurrency = (currency) => {
       if (currency.type === 'fiat') {
         state.fiat = currency.code;
@@ -193,11 +202,7 @@
         const expressAsset = $('#p2pExpressAsset');
         if (assetLabel) assetLabel.textContent = currency.code;
         if (expressAsset) expressAsset.textContent = currency.code;
-        const expressAssetIcon = $('#p2pExpressAssetIcon');
-        if (expressAssetIcon && currency.icon) {
-          expressAssetIcon.src = currency.icon;
-          expressAssetIcon.alt = '';
-        }
+        updateTokenIcon(currency);
       }
 
       $$('.p2p-crypto-btn').forEach((button) => {
@@ -313,7 +318,7 @@
       if (!list.length) {
         const empty = document.createElement('p');
         empty.className = 'p2p-disclaimer';
-        empty.textContent = 'No matching currency';
+        empty.textContent = state.currencyTarget === 'fiat' ? 'No matching currency' : 'No matching token';
         currencyList.append(empty);
       }
     }
@@ -321,8 +326,11 @@
     const openCurrencySheet = (target) => {
       state.currencyTarget = target === 'asset' ? 'crypto' : 'fiat';
       const title = $('#p2pCurrencyTitle');
-      if (title) title.textContent = state.currencyTarget === 'fiat' ? 'Select payment currency' : 'Select crypto asset';
-      if (currencySearch) currencySearch.value = '';
+      if (title) title.textContent = state.currencyTarget === 'fiat' ? 'Select payment currency' : 'Select token';
+      if (currencySearch) {
+        currencySearch.value = '';
+        currencySearch.placeholder = state.currencyTarget === 'fiat' ? 'Search currency' : 'Search token';
+      }
       renderCurrencies();
       setSheet(currencySheet, currencyBackdrop, true);
     };
@@ -377,7 +385,7 @@
       if (express) express.hidden = state.section !== 'express';
     }));
 
-    // Currency selector triggers.
+    // Token & Fiat selector triggers.
     $$('[data-p2p-open-currency]').forEach((button) => {
       button.addEventListener('click', () => openCurrencySheet(button.dataset.p2pOpenCurrency));
     });
@@ -474,15 +482,16 @@
     const fiatLabel = $('#p2pFiatLabel');
     const fiatSuffix = $('#p2pFiatSuffix');
     const expressFiat = $('#p2pExpressFiat');
+    const assetLabel = $('#p2pAssetLabel');
     const expressAsset = $('#p2pExpressAsset');
     if (fiatLabel) fiatLabel.textContent = state.fiat;
     if (fiatSuffix) fiatSuffix.textContent = state.fiat;
     if (expressFiat) expressFiat.textContent = state.fiat;
+    if (assetLabel) assetLabel.textContent = state.asset;
     if (expressAsset) expressAsset.textContent = state.asset;
 
     const initialAsset = currencies.find((c) => c.type === 'crypto' && c.code === state.asset);
-    const initialAssetIcon = $('#p2pExpressAssetIcon');
-    if (initialAssetIcon && initialAsset?.icon) initialAssetIcon.src = initialAsset.icon;
+    if (initialAsset) updateTokenIcon(initialAsset);
 
     updateOffersTitle();
     syncExpressView();
