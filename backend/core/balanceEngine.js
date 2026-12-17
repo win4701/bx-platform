@@ -1,168 +1,95 @@
 "use strict";
 
 /* =========================================================
-   BLOXIO BALANCE ENGINE — ULTRA CORE
+   BLOXIO BALANCE ENGINE — HARDENED CORE
 ========================================================= */
 
-const ledger = require("../core/ledger");
+const ledger = require("./ledger");
 
-class BalanceEngine{
-
-  constructor(walletRepo, db){
+class BalanceEngine {
+  constructor(walletRepo, db) {
     this.wallet = walletRepo;
     this.db = db;
   }
 
-  /* =========================================================
-     VALIDATION
-  ========================================================= */
-
-  validate(amount){
-    if(!amount || amount <= 0){
-      throw new Error("invalid_amount");
-    }
+  validate(amount) {
+    return ledger.normalizeAmount(amount, "amount");
   }
 
-  /* =========================================================
-     LOCK (SAFE)
-  ========================================================= */
+  async lock({ userId, asset, amount, reason = "order_lock", tx }) {
+    const normalizedAmount = this.validate(amount);
+    const normalizedAsset = ledger.normalizeAsset(asset);
 
-  async lock({ userId, asset, amount, tx }){
-
-    this.validate(amount);
-
-    const client = tx || this.db;
-
-    /* 🔒 FOR UPDATE */
-    const r = await client.query(`
-      SELECT balance, locked
-      FROM wallet_balances
-      WHERE user_id=$1 AND asset=$2
-      FOR UPDATE
-    `,[userId,asset]);
-
-    const balance = Number(r.rows[0]?.balance || 0);
-
-    if(balance < amount){
-      throw new Error("insufficient_balance");
-    }
-
-    await this.wallet.lock(userId, asset, amount, client);
-
-  }
-
-  /* =========================================================
-     UNLOCK
-  ========================================================= */
-
-  async unlock({ userId, asset, amount, tx }){
-
-    this.validate(amount);
-
-    const client = tx || this.db;
-
-    await this.wallet.unlock(userId, asset, amount, client);
-
-  }
-
-  /* =========================================================
-     TRANSFER INTERNAL (FAST PATH)
-  ========================================================= */
-
-  async transfer({
-    from,
-    to,
-    asset,
-    amount,
-    tx
-  }){
-
-    this.validate(amount);
-
-    const client = tx || await this.db.connect();
-
-    try{
-
-      if(!tx) await client.query("BEGIN");
-
-      /* 🔒 LOCK BOTH */
-      const r = await client.query(`
-        SELECT user_id, balance
-        FROM wallet_balances
-        WHERE user_id = ANY($1) AND asset=$2
-        FOR UPDATE
-      `,[[from,to],asset]);
-
-      const sender = r.rows.find(r=>r.user_id === from);
-
-      if(!sender || Number(sender.balance) < amount){
-        throw new Error("insufficient_balance");
-      }
-
-      /* 💰 DEBIT */
-      await ledger.debit({
-        userId: from,
-        asset,
-        amount,
-        reason: "internal_transfer",
-        tx: client
+    if (typeof ledger.freeze === "function") {
+      return ledger.freeze({
+        userId,
+        asset: normalizedAsset,
+        amount: normalizedAmount,
+        reason,
+        tx
       });
-
-      /* 💰 CREDIT */
-      await ledger.credit({
-        userId: to,
-        asset,
-        amount,
-        reason: "internal_transfer",
-        tx: client
-      });
-
-      if(!tx) await client.query("COMMIT");
-
-      /* ⚡ WS */
-      global.WS?.send(from,{type:"wallet_update"});
-      global.WS?.send(to,{type:"wallet_update"});
-
-    }catch(e){
-
-      if(!tx) await client.query("ROLLBACK");
-      throw e;
-
-    }finally{
-      if(!tx) client.release();
     }
 
+    if (this.wallet && typeof this.wallet.lock === "function") {
+      return this.wallet.lock(userId, normalizedAsset, normalizedAmount, tx || this.db);
+    }
+
+    throw new Error("balance_lock_unavailable");
   }
 
-  /* =========================================================
-     SAFE EXECUTION WRAPPER
-  ========================================================= */
+  async unlock({ userId, asset, amount, reason = "order_unlock", tx }) {
+    const normalizedAmount = this.validate(amount);
+    const normalizedAsset = ledger.normalizeAsset(asset);
 
-  async safe(fn){
+    if (typeof ledger.unfreeze === "function") {
+      return ledger.unfreeze({
+        userId,
+        asset: normalizedAsset,
+        amount: normalizedAmount,
+        reason,
+        tx
+      });
+    }
+
+    if (this.wallet && typeof this.wallet.unlock === "function") {
+      return this.wallet.unlock(userId, normalizedAsset, normalizedAmount, tx || this.db);
+    }
+
+    throw new Error("balance_unlock_unavailable");
+  }
+
+  async transfer({ from, to, asset, amount, reason = "internal_transfer", tx }) {
+    const normalizedAmount = this.validate(amount);
+    const normalizedAsset = ledger.normalizeAsset(asset);
+
+    return ledger.transfer({
+      fromUser: from,
+      toUser: to,
+      asset: normalizedAsset,
+      amount: normalizedAmount,
+      reason,
+      tx
+    });
+  }
+
+  async safe(fn) {
+    if (typeof this.db?.transaction === "function") {
+      return this.db.transaction(fn);
+    }
 
     const client = await this.db.connect();
-
-    try{
-
+    try {
       await client.query("BEGIN");
-
       const result = await fn(client);
-
       await client.query("COMMIT");
-
       return result;
-
-    }catch(e){
-
+    } catch (e) {
       await client.query("ROLLBACK");
       throw e;
-
-    }finally{
+    } finally {
       client.release();
     }
-
   }
-
 }
 
 module.exports = BalanceEngine;
