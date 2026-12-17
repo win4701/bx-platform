@@ -1,421 +1,165 @@
 "use strict";
 
 /* =========================================================
-   BXS LIQUIDITY ENGINE — ENTERPRISE MARKET MAKER
+   BXS LIQUIDITY ENGINE — ENTERPRISE MARKET MAKER (HARDENED)
 ========================================================= */
 
-const redis =
-  require("../core/redis");
+const redis = require("../core/redis");
+const db = require("../database");
+const ws = require("../ws/wsHub");
+const market = require("../engines/marketEngine");
 
-const db =
-  require("../database");
-
-const ws =
-  require("../ws/wsHub");
-
-const market =
-  require("../engines/marketEngine");
-
-/* =========================================================
-   CONFIG
-========================================================= */
-
-const PAIRS = [
-
-  "BX_USDT"
-
-];
-
+const PAIRS = ["BX_USDT"];
 const BOT_ID = 0;
-
 const LEVELS = 20;
-
 const BASE_SPREAD = 0.002;
-
-const MAX_EXPOSURE =
-  500_000;
-
+const MAX_EXPOSURE = 500_000;
 const REFRESH_MS = 2000;
 
-/* =========================================================
-   STATE
-========================================================= */
-
 const state = {
-
-  inventory:{},
-
-  lastPrice:{},
-
-  volatility:{}
-
+  inventory: {},
+  lastPrice: {},
+  volatility: {}
 };
 
-/* =========================================================
-   RANDOM NORMAL
-========================================================= */
+let timer = null;
+let running = false;
 
-function gaussian(){
-
+function gaussian() {
   let u = 0;
   let v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
 
-  while(u === 0){
-    u = Math.random();
+async function nextPrice(pair) {
+  const fetched = typeof market?.getPrice === "function" ? Number(await market.getPrice(pair)) : NaN;
+  const fallbackPrice = Number.isFinite(fetched) && fetched > 0 ? fetched : 1;
+  const current = Number.isFinite(state.lastPrice[pair]) && state.lastPrice[pair] > 0
+    ? state.lastPrice[pair]
+    : fallbackPrice;
+
+  const volatility = Number.isFinite(state.volatility[pair]) && state.volatility[pair] > 0
+    ? state.volatility[pair]
+    : 0.002;
+
+  const drift = gaussian() * volatility;
+  let next = current * (1 + drift);
+  if (!Number.isFinite(next) || next < 1) {
+    next = 1;
   }
 
-  while(v === 0){
-    v = Math.random();
-  }
-
-  return Math.sqrt(
-    -2 * Math.log(u)
-  ) *
-  Math.cos(
-    2 * Math.PI * v
-  );
-
+  const rounded = Number(next.toFixed(4));
+  state.lastPrice[pair] = rounded;
+  return rounded;
 }
 
-/* =========================================================
-   PRICE ENGINE
-========================================================= */
-
-async function nextPrice(pair){
-
-  const current =
-    state.lastPrice[pair]
-    || await market.getPrice(pair);
-
-  const volatility =
-    state.volatility[pair]
-    || 0.002;
-
-  const drift =
-    gaussian() *
-    volatility;
-
-  let next =
-    current *
-    (1 + drift);
-
-  /* =====================================
-     CLAMP
-  ===================================== */
-
-  next =
-    Math.max(1,next);
-
-  state.lastPrice[pair] =
-    next;
-
-  return Number(
-    next.toFixed(4)
-  );
-
+function getInventory(pair) {
+  const val = Number(state.inventory[pair] || 0);
+  return Number.isFinite(val) ? val : 0;
 }
 
-/* =========================================================
-   INVENTORY
-========================================================= */
-
-function inventory(pair){
-
-  return state.inventory[pair]
-    || 0;
-
-}
-
-/* =========================================================
-   SPREAD
-========================================================= */
-
-function spread(pair){
-
-  const inv =
-    inventory(pair);
-
-  let spread =
-    BASE_SPREAD;
-
-  /* =====================================
-     INVENTORY RISK
-  ===================================== */
-
-  if(
-    Math.abs(inv) >
-    MAX_EXPOSURE * 0.5
-  ){
-
+function getSpread(pair) {
+  const inv = getInventory(pair);
+  let spread = BASE_SPREAD;
+  if (Math.abs(inv) > MAX_EXPOSURE * 0.5) {
     spread *= 2;
-
   }
-
   return spread;
-
 }
 
-/* =========================================================
-   DEPTH SIZE
-========================================================= */
+function levelSize() {
+  return Number((5 + Math.random() * 20).toFixed(4));
+}
 
-function size(level){
-
-  return Number(
-    (
-      5 +
-      Math.random() * 20
-    ).toFixed(4)
+async function clearOld(pair) {
+  await db.query(
+    `DELETE FROM orders
+     WHERE user_id = $1
+       AND pair = $2
+       AND status = 'open'`,
+    [BOT_ID, pair]
   );
-
 }
 
-/* =========================================================
-   CLEAR OLD
-========================================================= */
-
-async function clearOld(pair){
-
-  await db.query(`
-    DELETE FROM orders
-    WHERE user_id=$1
-    AND pair=$2
-    AND status='open'
-  `,[BOT_ID,pair]);
-
-}
-
-/* =========================================================
-   GENERATE BOOK
-========================================================= */
-
-async function generate(pair){
-
-  const price =
-    await nextPrice(pair);
-
-  const s =
-    spread(pair);
-
-  /* =====================================
-     CLEAR
-  ===================================== */
+async function generate(pair) {
+  const price = await nextPrice(pair);
+  const s = getSpread(pair);
 
   await clearOld(pair);
 
-  /* =====================================
-     LEVELS
-  ===================================== */
+  for (let i = 1; i <= LEVELS; i++) {
+    const bid = Number(Math.max(0.0001, price - price * s * i).toFixed(4));
+    const ask = Number((price + price * s * i).toFixed(4));
+    const bidSize = levelSize();
+    const askSize = levelSize();
 
-  for(let i=1;i<=LEVELS;i++){
+    await db.query(
+      `INSERT INTO orders (user_id, pair, side, price, amount, remaining, status, is_bot)
+       VALUES ($1, $2, 'buy', $3, $4, $4, 'open', true)`,
+      [BOT_ID, pair, bid, bidSize]
+    );
 
-    const bid =
-      price -
-      (price * s * i);
-
-    const ask =
-      price +
-      (price * s * i);
-
-    const bidSize =
-      size(i);
-
-    const askSize =
-      size(i);
-
-    /* ===================================
-       BUY
-    =================================== */
-
-    await db.query(`
-      INSERT INTO orders
-      (
-        user_id,
-        pair,
-        side,
-        price,
-        amount,
-        remaining,
-        status,
-        is_bot
-      )
-      VALUES(
-        $1,$2,'buy',
-        $3,$4,$4,
-        'open',true
-      )
-    `,[
-
-      BOT_ID,
-
-      pair,
-
-      bid,
-
-      bidSize
-
-    ]);
-
-    /* ===================================
-       SELL
-    =================================== */
-
-    await db.query(`
-      INSERT INTO orders
-      (
-        user_id,
-        pair,
-        side,
-        price,
-        amount,
-        remaining,
-        status,
-        is_bot
-      )
-      VALUES(
-        $1,$2,'sell',
-        $3,$4,$4,
-        'open',true
-      )
-    `,[
-
-      BOT_ID,
-
-      pair,
-
-      ask,
-
-      askSize
-
-    ]);
-
+    await db.query(
+      `INSERT INTO orders (user_id, pair, side, price, amount, remaining, status, is_bot)
+       VALUES ($1, $2, 'sell', $3, $4, $4, 'open', true)`,
+      [BOT_ID, pair, ask, askSize]
+    );
   }
 
-  /* =====================================
-     CACHE MID PRICE
-  ===================================== */
+  await redis.setCache(`mid:${pair}`, price, 5);
 
-  await redis.setCache(
-
-    `mid:${pair}`,
-
-    price,
-
-    5
-
-  );
-
-  /* =====================================
-     WS
-  ===================================== */
-
-  await ws.publish(
-
-    `market:${pair}`,
-
-    {
-
-      type:"liquidity",
-
+  try {
+    await ws.publish(`market:${pair}`, {
+      type: "liquidity",
       pair,
-
       price
-
-    }
-
-  );
+    });
+  } catch (_) {}
 
   return price;
-
 }
 
-/* =========================================================
-   LOOP
-========================================================= */
-
-async function loop(){
-
-  for(const pair of PAIRS){
-
-    try{
-
-      const price =
-        await generate(pair);
-
-      console.log(
-
-        "💧 MM",
-
-        pair,
-
-        price
-
-      );
-
-    }catch(e){
-
-      console.error(
-
-        "Liquidity:",
-
-        e.message
-
-      );
-
+async function loop() {
+  for (const pair of PAIRS) {
+    try {
+      const price = await generate(pair);
+      console.log("💧 MM", pair, price);
+    } catch (e) {
+      console.error("Liquidity:", e.message);
     }
-
   }
-
 }
 
-/* =========================================================
-   START
-========================================================= */
-
-function start(){
-
-  console.log(
-    "💧 BXS Market Maker LIVE"
-  );
-
-  setInterval(
-
-    loop,
-
-    REFRESH_MS
-
-  );
-
+function start() {
+  if (running) return;
+  running = true;
+  console.log("💧 BXS Market Maker LIVE");
+  timer = setInterval(loop, REFRESH_MS);
+  if (typeof timer.unref === "function") {
+    timer.unref();
+  }
 }
 
-/* =========================================================
-   STATS
-========================================================= */
+function stop() {
+  running = false;
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+}
 
-function stats(){
-
+function stats() {
   return {
-
-    pairs:PAIRS,
-
-    inventory:
-      state.inventory,
-
-    volatility:
-      state.volatility
-
+    pairs: PAIRS,
+    inventory: state.inventory,
+    volatility: state.volatility
   };
-
 }
-
-/* =========================================================
-   EXPORT
-========================================================= */
 
 module.exports = {
-
   start,
-
+  stop,
   stats
-
 };
