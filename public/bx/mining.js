@@ -173,27 +173,27 @@
       id: "elite",
       name: "Elite",
       hash: "240 GH/s",
-      daily: 1.21,
+      daily: 1.20,
       days: 45,
-      boost: 0.37,
+      boost: 0.36,
       min: { BX: 1200, ETC: 150, LTC: 35, EUBX: 5000, BNB: 5, SOL: 20, XRP: 7500, USDC: 2500, DOGE: 25000, TON: 350 }
     },
     {
       id: "ultra",
       name: "Ultra",
       hash: "540 GH/s",
-      daily: 1.23,
+      daily: 1.21,
       days: 60,
-      boost: 0.39,
+      boost: 0.37,
       min: { BX: 2500, ETC: 350, LTC: 75, EUBX: 12000, BNB: 15, SOL: 40, XRP: 15000, USDC: 5000, DOGE: 50000, TON: 700 }
     },
     {
       id: "legend",
       name: "Legend",
       hash: "1200 GH/s",
-      daily: 1.25,
+      daily: 1.23,
       days: 90,
-      boost: 0.41,
+      boost: 0.39,
       min: { BX: 4500, ETC: 750, LTC: 150, EUBX: 25000, BNB: 50, SOL: 100, XRP: 30000, USDC: 10000, DOGE: 100000, TON: 1500 }
     }
   ];
