@@ -1,149 +1,129 @@
 "use strict";
 
-/* =========================================================
-   BLOXIO MARKET WS — ULTRA REALTIME ENGINE
-========================================================= */
-
-const wsHub = require("../wsHub");
+const WebSocket = require("ws");
+const wsHub = require("./wsHub");
 const tradesFeed = require("../engines/tradesFeed");
 const marketEngine = require("../engines/marketEngine");
 const redis = require("../core/redis");
 
-/* =========================================================
-   INIT
-========================================================= */
+let initialized = false;
 
-function initMarketWS(){
+function initMarketWS() {
+  if (initialized) return;
+  initialized = true;
 
   console.log("📡 Market WS initialized");
+  tradesFeed.attachWS?.(wsHub);
 
-  tradesFeed.attachWS(wsHub);
-
-  /* 🔥 Redis sync */
-  redis.subscribe("market_trade", (msg)=>{
-    wsHub.broadcast(`market:${msg.symbol}`, msg);
-  });
-
-}
-
-/* =========================================================
-   SNAPSHOT
-========================================================= */
-
-async function sendSnapshot(ws, symbol){
-
-  try{
-
-    const price = await marketEngine.getPrice(symbol);
-    const orderbook = await marketEngine.orderbook(symbol);
-    const trades = tradesFeed.getTrades(symbol);
-
-    ws.send(JSON.stringify({
-      type: "snapshot",
-      symbol,
-      data: {
-        price,
-        orderbook,
-        trades
+  if (typeof redis?.subscribe === "function") {
+    redis.subscribe("market_trade", (msg) => {
+      const symbol = msg?.symbol || msg?.pair;
+      if (symbol) {
+        wsHub.broadcast(`market:${symbol}`, msg);
       }
-    }));
-
-  }catch(e){
-    console.error("Snapshot error:", e.message);
+    });
   }
-
 }
 
-/* =========================================================
-   SUBSCRIBE SYSTEM (🔥 مهم)
-========================================================= */
+async function sendSnapshot(ws, symbol) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
 
-function handleConnection(ws){
+  try {
+    const cleanSymbol = String(symbol || "").trim().toUpperCase();
+    const [price, orderbook, trades] = await Promise.all([
+      marketEngine.getPrice(cleanSymbol),
+      marketEngine.orderbook(cleanSymbol),
+      typeof tradesFeed.getTrades === "function"
+        ? tradesFeed.getTrades({ pair: cleanSymbol, limit: 100 }).catch(() => tradesFeed.getTrades(cleanSymbol))
+        : []
+    ]);
 
-  console.log("📡 Market client connected");
+    ws.send(
+      JSON.stringify({
+        type: "snapshot",
+        symbol: cleanSymbol,
+        data: {
+          price,
+          orderbook,
+          trades
+        }
+      })
+    );
+  } catch (e) {
+    console.error("[MarketWS] Snapshot error:", e.message);
+  }
+}
 
-  ws.on("message",(msg)=>{
+function handleConnection(ws) {
+  ws.on("message", (msg) => {
+    try {
+      const raw = typeof msg === "string" ? msg : msg.toString("utf8");
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== "object") return;
 
-    try{
-
-      const data = JSON.parse(msg);
-
-      switch(data.type){
-
-        /* ================= SUBSCRIBE ================= */
-        case "subscribe":
-
-          if(!data.symbol) return;
-
-          ws.symbol = data.symbol;
-
-          wsHub.subscribe(ws, `market:${data.symbol}`);
-
-          sendSnapshot(ws, data.symbol);
-
-          break;
-
-        /* ================= UNSUBSCRIBE ================= */
-        case "unsubscribe":
-
-          if(ws.symbol){
+      switch (data.type) {
+        case "subscribe": {
+          const symbol = String(data.symbol || "").trim().toUpperCase();
+          if (!symbol) return;
+          if (ws.symbol && ws.symbol !== symbol) {
             wsHub.unsubscribe(ws, `market:${ws.symbol}`);
           }
-
+          ws.symbol = symbol;
+          wsHub.subscribe(ws, `market:${symbol}`);
+          sendSnapshot(ws, symbol);
           break;
-
+        }
+        case "unsubscribe": {
+          const symbol = String(data.symbol || ws.symbol || "").trim().toUpperCase();
+          if (symbol) {
+            wsHub.unsubscribe(ws, `market:${symbol}`);
+          }
+          if (ws.symbol === symbol) {
+            ws.symbol = null;
+          }
+          break;
+        }
       }
-
-    }catch(e){
-      console.error("WS message error:", e.message);
+    } catch (e) {
+      console.error("[MarketWS] Message error:", e.message);
     }
-
   });
-
 }
 
-/* =========================================================
-   PUSH TRADE (REALTIME)
-========================================================= */
-
-async function pushTrade(trade){
-
-  /* 🔥 Redis broadcast */
-  await redis.publish("market_trade", trade);
-
+async function pushTrade(trade) {
+  try {
+    if (typeof redis?.publish === "function") {
+      await redis.publish("market_trade", trade);
+    } else {
+      const symbol = trade?.symbol || trade?.pair;
+      if (symbol) {
+        wsHub.broadcast(`market:${symbol}`, trade);
+      }
+    }
+  } catch (e) {
+    console.error("[MarketWS] Push trade failed:", e.message);
+  }
 }
 
-/* =========================================================
-   PUSH ORDERBOOK UPDATE (DELTA)
-========================================================= */
-
-function pushOrderbook(symbol, data){
-
-  wsHub.broadcast(`market:${symbol}`, {
-    type:"orderbook_update",
-    symbol,
+function pushOrderbook(symbol, data) {
+  const cleanSymbol = String(symbol || "").trim().toUpperCase();
+  if (!cleanSymbol) return;
+  wsHub.broadcast(`market:${cleanSymbol}`, {
+    type: "orderbook_update",
+    symbol: cleanSymbol,
     data
   });
-
 }
 
-/* =========================================================
-   PUSH PRICE UPDATE
-========================================================= */
-
-function pushPrice(symbol, price){
-
-  wsHub.broadcast(`market:${symbol}`, {
-    type:"price",
-    symbol,
+function pushPrice(symbol, price) {
+  const cleanSymbol = String(symbol || "").trim().toUpperCase();
+  if (!cleanSymbol) return;
+  wsHub.broadcast(`market:${cleanSymbol}`, {
+    type: "price",
+    symbol: cleanSymbol,
     price
   });
-
 }
-
-/* =========================================================
-   EXPORT
-========================================================= */
 
 module.exports = {
   initMarketWS,
