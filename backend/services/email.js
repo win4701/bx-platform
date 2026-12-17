@@ -1,19 +1,12 @@
-
 "use strict";
 
 /**
  * BLOXIO EMAIL SERVICE
  * Direct email delivery using Nodemailer.
- *
- * Required environment variables:
- * SMTP_HOST
- * SMTP_PORT
- * SMTP_USER
- * SMTP_PASS
- * EMAIL_FROM (optional; defaults to SMTP_USER)
  */
 
 const nodemailer = require("nodemailer");
+const config = require("../config");
 
 let transporter = null;
 
@@ -24,10 +17,6 @@ const EMAIL_CONFIG = {
   pass: process.env.SMTP_PASS,
   from: process.env.EMAIL_FROM || process.env.SMTP_USER
 };
-
-// ============================================================
-// VALIDATION
-// ============================================================
 
 function validateConfig() {
   const { host, port, user, pass, from } = EMAIL_CONFIG;
@@ -51,11 +40,7 @@ function validateRecipient(to) {
   }
 
   const email = to.trim();
-
-  if (
-    email.length > 254 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-  ) {
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new TypeError("Invalid recipient email address");
   }
 
@@ -63,20 +48,12 @@ function validateRecipient(to) {
 }
 
 function normalizeData(data = {}) {
-  if (
-    data === null ||
-    typeof data !== "object" ||
-    Array.isArray(data)
-  ) {
+  if (data === null || typeof data !== "object" || Array.isArray(data)) {
     throw new TypeError("Email template data must be an object");
   }
 
   return data;
 }
-
-// ============================================================
-// TRANSPORTER
-// ============================================================
 
 function getTransporter() {
   if (transporter) return transporter;
@@ -102,12 +79,8 @@ function getTransporter() {
   return transporter;
 }
 
-// ============================================================
-// HTML ESCAPING
-// ============================================================
-
 function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
@@ -116,33 +89,28 @@ function escapeHtml(value) {
   }[char]));
 }
 
-// ============================================================
-// URL VALIDATION
-// ============================================================
-
 function validateHttpUrl(value) {
   if (typeof value !== "string" || !value.trim()) {
     throw new TypeError("Verification URL is required");
   }
 
   let parsed;
-
   try {
     parsed = new URL(value);
   } catch {
     throw new TypeError("Invalid verification URL");
   }
 
+  const appEnv = config?.app?.env || process.env.NODE_ENV;
   if (!["https:", "http:"].includes(parsed.protocol)) {
     throw new TypeError("Verification URL must use HTTP or HTTPS");
+  }
+  if (appEnv === "production" && parsed.protocol !== "https:") {
+    throw new TypeError("Verification URL must use HTTPS in production");
   }
 
   return parsed.href;
 }
-
-// ============================================================
-// EMAIL TEMPLATES
-// ============================================================
 
 function renderTemplate(type, data = {}) {
   data = normalizeData(data);
@@ -190,7 +158,6 @@ function renderTemplate(type, data = {}) {
 
     case "deposit": {
       const amount = escapeHtml(data.amount);
-
       return {
         subject: "BLOXIO Deposit Confirmed",
         html: `
@@ -205,7 +172,6 @@ function renderTemplate(type, data = {}) {
 
     case "withdraw": {
       const amount = escapeHtml(data.amount);
-
       return {
         subject: "BLOXIO Withdrawal Request",
         html: `
@@ -219,7 +185,6 @@ function renderTemplate(type, data = {}) {
 
     default: {
       const message = String(data.message ?? "You have a new notification.");
-
       return {
         subject: "BLOXIO Notification",
         html: `<div style="font-family:Arial,sans-serif"><p>${escapeHtml(message)}</p></div>`,
@@ -228,10 +193,6 @@ function renderTemplate(type, data = {}) {
     }
   }
 }
-
-// ============================================================
-// SEND RAW EMAIL
-// ============================================================
 
 async function sendRaw({ to, subject, html, text }) {
   const recipient = validateRecipient(to);
@@ -255,10 +216,6 @@ async function sendRaw({ to, subject, html, text }) {
   });
 }
 
-// ============================================================
-// PUBLIC SEND API
-// ============================================================
-
 async function send(type, to, data = {}) {
   if (typeof type !== "string" || !type.trim()) {
     throw new TypeError("Email type is required");
@@ -273,11 +230,6 @@ async function send(type, to, data = {}) {
     text: template.text
   });
 }
-
-// ============================================================
-// QUEUE-COMPATIBLE PROCESSOR
-// Can be called by a worker after email_send is registered.
-// ============================================================
 
 async function process(job) {
   if (!job || !job.data || typeof job.data !== "object") {
@@ -298,20 +250,11 @@ async function process(job) {
   };
 }
 
-// ============================================================
-// SHUTDOWN
-// ============================================================
-
 async function close() {
   if (!transporter) return;
-
   transporter.close();
   transporter = null;
 }
-
-// ============================================================
-// EXPORTS
-// ============================================================
 
 module.exports = {
   send,
