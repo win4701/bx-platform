@@ -1,22 +1,24 @@
 /* =========================================================
-   BLOXIO AIRDROP ENGINE — V3 (Social SVG Icons & Missions)
+   BLOXIO AIRDROP ENGINE — V4 (EUBX = 1 EUR + Active Social Media Icons)
    File: /bx/airdrop.js
    ========================================================= */
 
 "use strict";
 
 /* ========================================================================
-   01. HELPERS & SOCIAL CONFIG (/assets/icons)
+   01. HELPERS & SOCIAL CONFIG (1 EUBX = 1 EUR)
    ======================================================================== */
 
 const $ = (id) => document.getElementById(id);
-const STORAGE_KEY = "bloxio_airdrop_social_v3";
+const STORAGE_KEY = "bloxio_airdrop_eubx_v4";
+const REWARD_UNIT = "EUBX";
+const EURO_RATE = 1; // 1 EUBX = 1 EUR
 
 const DEFAULT_SOCIAL_TASKS = [
   {
     id: "join_telegram",
     name: "Telegram Group",
-    iconClass: "icon-tg",
+    iconSrc: "/assets/icons/tg.svg",
     reward: 25,
     url: "https://t.me/yourgroup",
     done: false
@@ -24,7 +26,7 @@ const DEFAULT_SOCIAL_TASKS = [
   {
     id: "join_whatsapp",
     name: "WhatsApp Channel",
-    iconClass: "icon-wa",
+    iconSrc: "/assets/icons/wa.svg",
     reward: 25,
     url: "https://whatsapp.com/channel/yourchannel",
     done: false
@@ -32,7 +34,7 @@ const DEFAULT_SOCIAL_TASKS = [
   {
     id: "like_facebook",
     name: "Facebook Page",
-    iconClass: "icon-fb",
+    iconSrc: "/assets/icons/fb.svg",
     reward: 25,
     url: "https://facebook.com/yourpage",
     done: false
@@ -40,12 +42,17 @@ const DEFAULT_SOCIAL_TASKS = [
   {
     id: "follow_x",
     name: "X Twitter",
-    iconClass: "icon-x",
+    iconSrc: "/assets/icons/x.svg",
     reward: 25,
     url: "https://x.com/yourhandle",
     done: false
   }
 ];
+
+function formatEUBX(amount) {
+  const num = Number(amount || 0);
+  return `${num.toFixed(2)} ${REWARD_UNIT}`;
+}
 
 function showToast(message, type = "info") {
   if (window.BXNotifications) {
@@ -104,6 +111,16 @@ function saveLocalState() {
   } catch {}
 }
 
+function resolveTaskIcon(task, index = 0) {
+  if (task && task.iconSrc) return task.iconSrc;
+  const key = `${task?.id || ""} ${task?.name || ""}`.toLowerCase();
+  if (key.includes("fb") || key.includes("facebook")) return "/assets/icons/fb.svg";
+  if (key.includes("x") || key.includes("twitter")) return "/assets/icons/x.svg";
+  if (key.includes("wa") || key.includes("whatsapp")) return "/assets/icons/wa.svg";
+  if (key.includes("tg") || key.includes("telegram")) return "/assets/icons/tg.svg";
+  return DEFAULT_SOCIAL_TASKS[index % DEFAULT_SOCIAL_TASKS.length].iconSrc;
+}
+
 /* ========================================================================
    02. STATE
    ======================================================================== */
@@ -154,7 +171,7 @@ async function loadAirdrop() {
           return {
             ...base,
             ...t,
-            iconClass: t.iconClass || base.iconClass
+            iconSrc: resolveTaskIcon(t, i)
           };
         });
       }
@@ -178,7 +195,7 @@ function renderAirdrop() {
 
   const rewardEl = $("airdropReward");
   if (rewardEl) {
-    rewardEl.innerText = `+${AIRDROP.reward.toFixed(2)} BX`;
+    rewardEl.innerText = `+${formatEUBX(AIRDROP.reward)}`;
   }
 
   const counterEl = $("taskCounter");
@@ -198,11 +215,12 @@ function renderAirdrop() {
 
   const statsEl = $("airdrop-ref-stats");
   if (statsEl) {
-    statsEl.innerText = AIRDROP.claimed
-      ? "Claimed"
-      : doneCount === totalCount && totalCount > 0
-      ? "Ready to Claim"
-      : `${doneCount}/${totalCount} Active`;
+    statsEl.innerText = `👥 ${AIRDROP.referrals} · 💶 ${AIRDROP.refReward} ${REWARD_UNIT} (${AIRDROP.refReward * EURO_RATE} EUR)`;
+  }
+
+  const earnedEl = $("earnedBX");
+  if (earnedEl) {
+    earnedEl.innerText = `${AIRDROP.refReward} ${REWARD_UNIT}`;
   }
 
   const link = generateReferralLink();
@@ -223,13 +241,13 @@ function renderAirdrop() {
     btn.innerText = "Complete tasks";
     btn.disabled = true;
   } else {
-    btn.innerText = `Claim ${AIRDROP.reward.toFixed(2)} BX`;
+    btn.innerText = `Claim ${formatEUBX(AIRDROP.reward)}`;
     btn.disabled = false;
   }
 }
 
 /* ========================================================================
-   05. TASKS (SOCIAL MEDIA BUTTONS WITH /assets/icons SVG)
+   05. TASKS (ACTIVE SOCIAL IMAGES + AUTH-STYLED BUTTONS)
    ======================================================================== */
 
 function renderTasks() {
@@ -238,19 +256,19 @@ function renderTasks() {
 
   box.innerHTML = "";
 
-  AIRDROP.tasks.forEach((task) => {
+  AIRDROP.tasks.forEach((task, index) => {
     const row = document.createElement("div");
-    const iconClass = escapeHTML(task.iconClass || "icon-tg");
+    const iconPath = resolveTaskIcon(task, index);
     row.className = `task${task.done ? " is-done" : ""}`;
 
     row.innerHTML = `
       <div class="task-left">
-        <span class="task-icon-badge" aria-hidden="true">
-          <span class="task-icon-mask ${iconClass}"></span>
+        <span class="task-icon" aria-hidden="true">
+          <img src="${escapeHTML(iconPath)}" alt="" loading="lazy">
         </span>
         <div class="task-meta">
           <span>${escapeHTML(task.name)}</span>
-          <small>+${escapeHTML(task.reward)} BX</small>
+          <small>+${escapeHTML(task.reward)} ${REWARD_UNIT} (€${escapeHTML(Number(task.reward || 0) * EURO_RATE)})</small>
         </div>
       </div>
       <button type="button" class="task-btn" ${task.done ? "disabled" : ""}>
@@ -277,7 +295,7 @@ async function completeTask(task) {
 
   await safeFetch("/airdrop/task", {
     method: "POST",
-    body: { task_id: task.id }
+    body: { task_id: task.id, currency: REWARD_UNIT }
   });
 
   task.done = true;
@@ -288,11 +306,11 @@ async function completeTask(task) {
   saveLocalState();
   renderAirdrop();
   playSound("snd-success");
-  showToast(`Task completed: +${task.reward} BX`, "success");
+  showToast(`Task completed: +${task.reward} ${REWARD_UNIT} (1 ${REWARD_UNIT} = 1 EUR)`, "success");
 }
 
 /* ========================================================================
-   06. CLAIM AIRDROP
+   06. CLAIM AIRDROP (EUBX)
    ======================================================================== */
 
 async function claimAirdrop() {
@@ -300,14 +318,19 @@ async function claimAirdrop() {
 
   playSound("snd-click");
   const rewardValue = AIRDROP.reward;
-  const res = await safeFetch("/airdrop/claim", { method: "POST" });
+  const res = await safeFetch("/airdrop/claim", {
+    method: "POST",
+    body: { currency: REWARD_UNIT }
+  });
   const finalReward = res && res.success ? Number(res.reward || rewardValue) : rewardValue;
 
   AIRDROP.claimed = true;
   AIRDROP.reward = 0;
 
   if (window.WALLET && typeof window.WALLET === "object") {
-    if (typeof window.WALLET.BX === "number") {
+    if (typeof window.WALLET.EUBX === "number") {
+      window.WALLET.EUBX += finalReward;
+    } else if (typeof window.WALLET.BX === "number") {
       window.WALLET.BX += finalReward;
     }
     if (typeof window.WALLET.render === "function") {
@@ -317,7 +340,7 @@ async function claimAirdrop() {
 
   saveLocalState();
   playSound("snd-success");
-  showToast(`+${finalReward.toFixed(2)} BX claimed!`, "success");
+  showToast(`+${formatEUBX(finalReward)} (${finalReward * EURO_RATE} EUR) claimed!`, "success");
   renderAirdrop();
 }
 
