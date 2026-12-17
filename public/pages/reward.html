@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BLOXIO | Rewards</title>
-  <meta name="theme-color" content="#061A17">
-  <meta name="description" content="Manage your BLOXIO rewards, missions, and reward history.">
+  <meta name="theme-color" content="#03464F">
+  <meta name="description" content="Manage your BLOXIO weekly and monthly rewards, missions, and reward history.">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/images/branding/logo.svg">
 
@@ -142,19 +142,19 @@
         <header class="reward-heading">
           <div>
             <h1>Rewards Center</h1>
-            <p>Weekly &amp; cycle rewards across EUBX, STR, and XBC.</p>
+            <p>Weekly &amp; monthly cycle rewards across EUBX, STR, and XBC.</p>
           </div>
           <span class="reward-live-status" id="rewardLiveStatus" role="status" aria-live="polite">
-            Weekly economic pool active · Complete missions or claim eligible cycle rewards.
+            Weekly &amp; monthly reward pool active · Claim eligible cycle rewards or complete missions.
           </span>
         </header>
 
         <!-- Promotional Economic Banner -->
         <aside class="reward-banner" aria-label="Weekly economic reward highlight">
           <div class="reward-banner-copy">
-            <span class="reward-banner-badge">WEEKLY ECONOMIC ARENA</span>
+            <span class="reward-banner-badge">WEEKLY &amp; MONTHLY POOL</span>
             <strong>30,000 Weekly Pool · Balanced Across EUBX, STR &amp; XBC</strong>
-            <p>Structured to reward steady multi-day engagement over short bursts, pairing stability (EUBX), cadence (STR), and competitive weight (XBC).</p>
+            <p>Weekly and monthly cycles distribute structured rewards across EUBX, STR, and XBC with verified mission progress.</p>
           </div>
           <div class="reward-banner-coins" aria-label="Supported reward currencies">
             <span data-reward-coin="EUBX"></span>
@@ -167,11 +167,10 @@
         <section class="reward-hero">
           <div class="reward-hero-copy">
             <div class="reward-kicker">BLOXIO REWARD PROGRAM</div>
-            <h2>Make every move count.</h2>
-            <p>Earn and claim cycle rewards across EUBX, STR, and XBC through consistent activity, weekly challenges, and completed missions.</p>
+            <h2>Weekly &amp; monthly cycle rewards.</h2>
+            <p>Claim your eligible weekly or monthly rewards across EUBX, STR, and XBC and complete active cycle missions.</p>
             <div class="reward-actions">
-              <button class="reward-btn primary" id="rewardClaimDaily" type="button">Claim Daily</button>
-              <button class="reward-btn secondary" id="rewardClaimWeekly" type="button">Claim Weekly</button>
+              <button class="reward-btn primary" id="rewardClaimWeekly" type="button">Claim Weekly</button>
               <button class="reward-btn secondary" id="rewardClaimMonthly" type="button">Claim Monthly</button>
             </div>
           </div>
@@ -183,8 +182,8 @@
         <!-- Stats Grid -->
         <section class="reward-stats" aria-label="Reward statistics">
           <div class="reward-stat">
-            <span>Reward Streak</span>
-            <strong id="rewardStreak">0</strong>
+            <span>Completed Missions</span>
+            <strong id="rewardMissionsCount">0</strong>
           </div>
           <div class="reward-stat">
             <span class="reward-stat-coin-head" data-reward-coin="EUBX"></span>
@@ -211,10 +210,10 @@
 
         <!-- Eligibility (Collapsible) -->
         <details class="reward-eligibility">
-          <summary>Eligibility &amp; economic rules</summary>
+          <summary>Eligibility &amp; cycle rules</summary>
           <ul>
+            <li>Claims are available strictly on Weekly and Monthly cycles.</li>
             <li>Account must pass BLOXIO identity and security checks.</li>
-            <li>Only eligible completed activities count toward streaks and missions.</li>
             <li>Weekly participation must span at least four different days to sustain full weekly eligibility.</li>
             <li>One eligible account may claim once per reward cycle.</li>
             <li>Automated, duplicate or abusive activity may be disqualified.</li>
@@ -238,12 +237,12 @@
             <article class="reward-asset">
               <div class="reward-asset-label" data-reward-coin="STR"><i>S</i> STR</div>
               <strong>10,000</strong>
-              <small>Streak &amp; daily participation rewards</small>
+              <small>Cycle participation &amp; cadence rewards</small>
             </article>
             <article class="reward-asset">
               <div class="reward-asset-label" data-reward-coin="XBC"><i>X</i> XBC</div>
               <strong>10,000</strong>
-              <small>Competitive &amp; high-tier weekly rewards</small>
+              <small>Competitive &amp; high-tier cycle rewards</small>
             </article>
           </div>
         </section>
@@ -281,7 +280,7 @@
         </section>
 
         <p class="reward-note">
-          Weekly figures represent the planned campaign allocation across EUBX, STR, and XBC, not a personal balance or guaranteed payout. Eligibility, final results and token credits must be confirmed by authenticated BLOXIO services.
+          Weekly and monthly figures represent planned reward allocations across EUBX, STR, and XBC, not a personal balance or guaranteed payout. Eligibility, final results and token credits must be confirmed by authenticated BLOXIO services.
         </p>
       </section>
     </main>
