@@ -1,5 +1,5 @@
 /* =========================================================
-   BXS ENTERPRISE INDEXES
+   BXS ENTERPRISE INDEXES (HARDENED)
 ========================================================= */
 
 /* =========================================================
@@ -13,13 +13,14 @@ CREATE INDEX IF NOT EXISTS idx_users_username
 ON users(username);
 
 CREATE INDEX IF NOT EXISTS idx_users_referral
-ON users(referral_code);
+ON users(referral_code)
+WHERE referral_code IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_users_role
 ON users(role);
 
 CREATE INDEX IF NOT EXISTS idx_users_created
-ON users(created_at);
+ON users(created_at DESC);
 
 /* =========================================================
    USER SESSIONS
@@ -45,7 +46,8 @@ CREATE INDEX IF NOT EXISTS idx_wallets_asset
 ON wallets(asset);
 
 CREATE INDEX IF NOT EXISTS idx_wallets_address
-ON wallets(deposit_address);
+ON wallets(deposit_address)
+WHERE deposit_address IS NOT NULL;
 
 /* =========================================================
    WALLET BALANCES
@@ -55,7 +57,7 @@ CREATE INDEX IF NOT EXISTS idx_wallet_balances_asset
 ON wallet_balances(asset);
 
 CREATE INDEX IF NOT EXISTS idx_wallet_balances_updated
-ON wallet_balances(updated_at);
+ON wallet_balances(updated_at DESC);
 
 /* =========================================================
    WALLET TRANSACTIONS
@@ -84,7 +86,8 @@ CREATE INDEX IF NOT EXISTS idx_payments_user
 ON payments(user_id);
 
 CREATE INDEX IF NOT EXISTS idx_payments_external
-ON payments(external_id);
+ON payments(external_id)
+WHERE external_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_payments_status
 ON payments(status);
@@ -132,7 +135,7 @@ ON orders(pair, side, status, price, created_at);
 
 CREATE INDEX IF NOT EXISTS idx_orders_open
 ON orders(status)
-WHERE status='open';
+WHERE status = 'open';
 
 /* =========================================================
    TRADES
@@ -180,7 +183,8 @@ CREATE INDEX IF NOT EXISTS idx_casino_created
 ON casino_sessions(created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_casino_nonce
-ON casino_sessions(nonce);
+ON casino_sessions(nonce)
+WHERE nonce IS NOT NULL;
 
 /* =========================================================
    MINING
@@ -226,7 +230,8 @@ CREATE INDEX IF NOT EXISTS idx_audit_created
 ON audit_logs(created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_audit_request
-ON audit_logs(request_id);
+ON audit_logs(request_id)
+WHERE request_id IS NOT NULL;
 
 /* =========================================================
    API KEYS
@@ -412,11 +417,4 @@ USING GIN(payload);
 
 CREATE INDEX IF NOT EXISTS idx_notifications_search
 ON notifications
-USING GIN(to_tsvector('english', title || ' ' || body));
-
-/* =========================================================
-   PERFORMANCE HELPERS
-========================================================= */
-
-ANALYZE;
-
+USING GIN(to_tsvector('english', COALESCE(title, '') || ' ' || COALESCE(body, '')));
