@@ -1,8 +1,7 @@
-
 "use strict";
 
 (() => {
-  if (window.BLOXIO_FUTURES) return; // already loaded
+  if (window.BLOXIO_FUTURES) return;
 
   const $ = (id) => document.getElementById(id);
 
@@ -11,25 +10,20 @@
     return Number.isFinite(n) ? n : 0;
   };
 
-  const format = (value, digits = 8) =>
-    number(value).toLocaleString(undefined, {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: digits,
-    });
-
   const CONFIG = {
     endpoints: {
-      order:        "/futures/order",
-      market:       "/futures/market",
-      cancel:       "/futures/cancel",
-      cancelAll:    "/futures/cancel-all",
-      positions:    "/futures/positions",
-      orders:       "/futures/orders",
-      balance:      "/futures/balance",
-      funding:      "/futures/funding",
+      order: "/futures/order",
+      market: "/futures/market",
+      cancel: "/futures/cancel",
+      cancelAll: "/futures/cancel-all",
+      closePosition: "/futures/position/close",
+      positions: "/futures/positions",
+      orders: "/futures/orders",
+      balance: "/futures/balance",
+      funding: "/futures/funding",
       openInterest: "/futures/open-interest",
-      leverage:     "/futures/leverage",
-      marginMode:   "/futures/margin-mode",
+      leverage: "/futures/leverage",
+      marginMode: "/futures/margin-mode",
       adjustMargin: "/futures/margin",
     },
     refreshInterval: 8000,
@@ -43,49 +37,34 @@
     cancelling: false,
     loadingBalance: false,
     adjustingLeverage: false,
-
-    /* Selected pair context */
-    pair: null,
+    pair: "BX_USDT",
     leverage: 1,
     marginMode: "isolated",
-
-    /* Account state */
     balance: null,
     positions: [],
     openOrders: [],
-
-    /* Market info */
     funding: null,
     openInterest: 0,
-
     listeners: [],
     heartbeat: null,
 
-    /* ---------- lifecycle ---------- */
     init() {
       if (this.initialized) return true;
       this.initialized = true;
-
       this.bind();
       this.syncFromMarket();
       this.refreshAll();
-
-      console.log("[BLOXIO FUTURES] READY");
-      this.dispatch("bloxio:futures-ready", {});
+      this.dispatch("bloxio:futures-ready", { pair: this.pair });
       return true;
     },
 
     destroy() {
       this.initialized = false;
       clearInterval(this.heartbeat);
-      this.listeners.forEach(({ event, handler }) => {
-        document.removeEventListener(event, handler);
-      });
+      this.listeners.forEach(({ event, handler }) => document.removeEventListener(event, handler));
       this.listeners = [];
-      console.log("[BLOXIO FUTURES] DESTROYED");
     },
 
-    /* ---------- binding ---------- */
     bind() {
       this.on("bloxio:futures-submit", (event) => this.submitOrder(event.detail));
       this.on("bloxio:futures-cancel", (event) => this.cancelOrder(event.detail?.orderId));
@@ -93,11 +72,10 @@
       this.on("bloxio:futures-leverage-change", (event) => this.setLeverage(event.detail?.leverage));
       this.on("bloxio:futures-margin-mode-change", (event) => this.setMarginMode(event.detail?.marginMode));
       this.on("bloxio:market-pair-changed", (event) => {
-        this.pair = event.detail?.pair || window.MARKET?.pair || null;
+        this.pair = event.detail?.pair || window.MARKET?.pair || this.pair;
         this.refreshAll();
       });
       this.on("bloxio:auth-changed", () => this.refreshAll());
-
       this.startHeartbeat();
     },
 
@@ -110,14 +88,10 @@
       document.dispatchEvent(new CustomEvent(name, { detail }));
     },
 
-    /* ---------- market context ---------- */
     syncFromMarket() {
-      if (window.MARKET) {
-        this.pair = window.MARKET.pair || null;
-      }
+      if (window.MARKET?.pair) this.pair = String(window.MARKET.pair).toUpperCase();
     },
 
-    /* ---------- auth ---------- */
     isAuthenticated() {
       if (window.AUTH?.state?.authenticated === true) return true;
       try {
@@ -140,7 +114,6 @@
       return false;
     },
 
-    /* ---------- API ---------- */
     async apiGet(endpoint, params = {}) {
       if (!window.API?.get) throw new Error("API_UNAVAILABLE");
       const query = new URLSearchParams();
@@ -168,7 +141,6 @@
       return response.data !== undefined ? response.data : response;
     },
 
-    /* ---------- validation ---------- */
     validateOrder(order) {
       if (!order || typeof order !== "object") throw new Error("INVALID_ORDER");
       if (!order.pair) throw new Error("PAIR_REQUIRED");
@@ -193,11 +165,9 @@
 
       const tif = order.timeInForce || "GTC";
       if (!["GTC", "IOC", "FOK", "PostOnly"].includes(tif)) throw new Error("INVALID_TIF");
-
       return true;
     },
 
-    /* ---------- leverage / margin mode ---------- */
     async setLeverage(leverage) {
       if (this.adjustingLeverage) return { ok: false, error: "BUSY" };
       if (!this.requireAuth()) return { ok: false, error: "UNAUTHENTICATED" };
@@ -214,10 +184,7 @@
 
       this.adjustingLeverage = true;
       try {
-        const response = await this.apiPost(CONFIG.endpoints.leverage, {
-          pair: this.pair,
-          leverage: value,
-        });
+        const response = await this.apiPost(CONFIG.endpoints.leverage, { pair: this.pair, leverage: value });
         this.leverage = value;
         this.notify(`Leverage updated to ${value}x`, "success");
         this.dispatch("bloxio:futures-leverage-updated", { leverage: value, response });
@@ -246,10 +213,7 @@
 
       this.adjustingLeverage = true;
       try {
-        const response = await this.apiPost(CONFIG.endpoints.marginMode, {
-          pair: this.pair,
-          marginMode: value,
-        });
+        const response = await this.apiPost(CONFIG.endpoints.marginMode, { pair: this.pair, marginMode: value });
         this.marginMode = value;
         this.notify(`Margin mode: ${value}`, "success");
         this.dispatch("bloxio:futures-margin-mode-updated", { marginMode: value, response });
@@ -262,7 +226,6 @@
       }
     },
 
-    /* ---------- order placement ---------- */
     async submitOrder(order) {
       if (this.submitting) return { ok: false, error: "BUSY" };
       if (!this.requireAuth()) return { ok: false, error: "UNAUTHENTICATED" };
@@ -285,33 +248,28 @@
 
       try {
         const payload = {
-          pair: order.pair,
+          pair: String(order.pair).toUpperCase(),
           side: order.side,
           type: order.type,
           amount: number(order.amount),
           leverage: number(order.leverage || this.leverage),
           marginMode: order.marginMode || this.marginMode,
           timeInForce: order.timeInForce || "GTC",
+          reduceOnly: Boolean(order.reduceOnly),
         };
         if (order.type === "limit") payload.price = number(order.price);
+        if (order.takeProfit) payload.takeProfit = number(order.takeProfit);
+        if (order.stopLoss) payload.stopLoss = number(order.stopLoss);
 
         const endpoint = order.type === "limit" ? CONFIG.endpoints.order : CONFIG.endpoints.market;
         const response = await this.apiPost(endpoint, payload);
 
         this.notify("Futures order submitted", "success");
-        this.dispatch("bloxio:futures-submitted", {
-          order: response.order || response,
-          payload,
-        });
+        this.dispatch("bloxio:futures-submitted", { order: response.order || response, payload });
 
-        await Promise.allSettled([
-          this.refreshBalance(),
-          this.refreshPositions(),
-          this.refreshOpenOrders(),
-        ]);
+        await Promise.allSettled([this.refreshBalance(), this.refreshPositions(), this.refreshOpenOrders()]);
         return { ok: true, order: response.order || response };
       } catch (error) {
-        console.error("[FUTURES ORDER]", error);
         const message = error.message || "Order submission failed";
         this.notify(message, "error");
         this.dispatch("bloxio:futures-error", { error: message });
@@ -325,7 +283,6 @@
       }
     },
 
-    /* ---------- cancellation ---------- */
     async cancelOrder(orderId) {
       if (this.cancelling) return { ok: false, error: "BUSY" };
       if (!this.requireAuth()) return { ok: false, error: "UNAUTHENTICATED" };
@@ -368,15 +325,16 @@
 
     async closePosition(positionId) {
       if (!this.requireAuth()) return { ok: false, error: "UNAUTHENTICATED" };
-      const id = String(positionId || "").trim();
-      if (!id) {
+      const id = String(positionId ?? "").trim();
+      if (!id || id === "undefined" || id === "null") {
         this.notify("Invalid position ID", "error");
         return { ok: false, error: "INVALID_POSITION_ID" };
       }
       try {
-        const response = await this.apiPost("/futures/position/close", { positionId: id });
+        const response = await this.apiPost(CONFIG.endpoints.closePosition, { positionId: id });
         this.notify("Position closed", "success");
-        await this.refreshPositions();
+        this.dispatch("bloxio:futures-position-closed", { positionId: id, response });
+        await Promise.allSettled([this.refreshPositions(), this.refreshBalance()]);
         return { ok: true, response };
       } catch (error) {
         this.notify(error.message || "Close failed", "error");
@@ -384,7 +342,6 @@
       }
     },
 
-    /* ---------- balance ---------- */
     async refreshBalance() {
       if (this.loadingBalance || !this.isAuthenticated()) return null;
       this.loadingBalance = true;
@@ -394,8 +351,7 @@
         window.BLOXIO_FUTURES_AVAILABLE_BALANCE = this.getAvailableBalance(data);
         this.dispatch("bloxio:futures-balance", { balance: data });
         return data;
-      } catch (error) {
-        console.warn("[FUTURES BALANCE]", error);
+      } catch {
         return null;
       } finally {
         this.loadingBalance = false;
@@ -404,59 +360,38 @@
 
     getAvailableBalance(data) {
       if (!data) return 0;
-      return number(
-        data.availableMargin ??
-        data.available ??
-        data.availableBalance ??
-        data.free ??
-        data.balance
-      );
+      return number(data.availableMargin ?? data.available ?? data.availableBalance ?? data.free ?? data.balance);
     },
 
     getTotalEquity(data) {
       if (!data) return 0;
-      return number(
-        data.totalEquity ??
-        data.equity ??
-        data.walletBalance ??
-        data.balance
-      );
+      return number(data.totalEquity ?? data.equity ?? data.walletBalance ?? data.balance);
     },
 
-    /* ---------- positions ---------- */
     async refreshPositions() {
       if (!this.isAuthenticated()) return [];
       try {
-        const data = await this.apiGet(CONFIG.endpoints.positions, {
-          pair: this.pair || undefined,
-        });
+        const data = await this.apiGet(CONFIG.endpoints.positions, { pair: this.pair || undefined });
         this.positions = Array.isArray(data) ? data : [];
         this.dispatch("bloxio:futures-positions", { positions: this.positions });
         return this.positions;
-      } catch (error) {
-        console.warn("[FUTURES POSITIONS]", error);
+      } catch {
         return [];
       }
     },
 
-    /* ---------- open orders ---------- */
     async refreshOpenOrders() {
       if (!this.isAuthenticated()) return [];
       try {
-        const data = await this.apiGet(CONFIG.endpoints.orders, {
-          pair: this.pair || undefined,
-          status: "open",
-        });
+        const data = await this.apiGet(CONFIG.endpoints.orders, { pair: this.pair || undefined, status: "open" });
         this.openOrders = Array.isArray(data) ? data : [];
         this.dispatch("bloxio:futures-orders", { orders: this.openOrders });
         return this.openOrders;
-      } catch (error) {
-        console.warn("[FUTURES ORDERS]", error);
+      } catch {
         return [];
       }
     },
 
-    /* ---------- market info ---------- */
     async refreshFunding() {
       if (!this.pair) return null;
       try {
@@ -464,8 +399,7 @@
         this.funding = data;
         this.dispatch("bloxio:futures-funding", { funding: data });
         return data;
-      } catch (error) {
-        console.warn("[FUTURES FUNDING]", error);
+      } catch {
         return null;
       }
     },
@@ -477,13 +411,11 @@
         this.openInterest = number(data?.openInterest ?? data);
         this.dispatch("bloxio:futures-open-interest", { openInterest: this.openInterest });
         return this.openInterest;
-      } catch (error) {
-        console.warn("[FUTURES OI]", error);
+      } catch {
         return 0;
       }
     },
 
-    /* ---------- bulk refresh ---------- */
     async refreshAll() {
       await Promise.allSettled([
         this.refreshBalance(),
@@ -494,7 +426,6 @@
       ]);
     },
 
-    /* ---------- helpers ---------- */
     calcRequiredMargin(amount, price, leverage) {
       const a = number(amount);
       const p = number(price);
@@ -503,18 +434,14 @@
       return (a * p) / l;
     },
 
-    calcLiquidationPrice(side, entryPrice, leverage, marginMode = "isolated") {
+    calcLiquidationPrice(side, entryPrice, leverage) {
       const entry = number(entryPrice);
       const l = number(leverage);
       if (entry <= 0 || l <= 0) return 0;
-      const maintenanceMargin = 0.005; // 0.5%
-      if (side === "buy") {
-        return entry * (1 - 1 / l + maintenanceMargin);
-      }
-      return entry * (1 + 1 / l - maintenanceMargin);
+      const maintenanceMargin = 0.005;
+      return side === "buy" ? entry * (1 - 1 / l + maintenanceMargin) : entry * (1 + 1 / l - maintenanceMargin);
     },
 
-    /* ---------- heartbeat ---------- */
     startHeartbeat() {
       clearInterval(this.heartbeat);
       this.heartbeat = setInterval(() => {
@@ -523,9 +450,7 @@
       }, CONFIG.refreshInterval);
     },
 
-    /* ---------- notify ---------- */
     notify(message, type = "info") {
-      console[type === "error" ? "error" : "log"]("[FUTURES]", message);
       const status = $("marketStatus");
       if (status) {
         status.textContent = message;
@@ -535,7 +460,6 @@
       this.dispatch("bloxio:futures-message", { message, type });
     },
 
-    /* ---------- state ---------- */
     getState() {
       return {
         initialized: this.initialized,
@@ -556,12 +480,9 @@
 
   window.BLOXIO_FUTURES = FUTURES;
 
-  function boot() {
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", () => FUTURES.init(), { once: true });
-    } else {
-      FUTURES.init();
-    }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => FUTURES.init(), { once: true });
+  } else {
+    FUTURES.init();
   }
-  boot();
 })();
