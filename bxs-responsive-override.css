@@ -1,0 +1,37 @@
+:root {
+  --bxs-bg: #090d10;
+  --bxs-surface: #121a1f;
+  --bxs-accent: #0f9d8a;
+  --bxs-accent-2: #1e6fd9;
+  --bxs-text: #f4f7f8;
+  --bxs-border: rgba(244, 247, 248, 0.12);
+  --bxs-gutter: clamp(12px, 2vw, 24px);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bxs-bg);
+  color: var(--bxs-text);
+  overflow-x: hidden;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.bxs-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--bxs-gutter);
+  padding: var(--bxs-gutter);
+}
+
+.bxs-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+@media (min-width: 768px) {
+  .bxs-grid-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--bxs-gutter); }
+}
+
+@media (min-width: 1200px) {
+  .bxs-shell { grid-template-columns: 260px minmax(0, 1fr); max-width: 1440px; margin: 0 auto; }
+  .bxs-grid-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
