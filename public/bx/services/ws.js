@@ -1,6 +1,5 @@
-
 /* =========================================================
-   BLOXIO WEBSOCKET ENGINE V8
+   BLOXIO WEBSOCKET ENGINE V8.1
    public/bx/services/ws.js
 
    Native WebSocket Client
@@ -53,6 +52,7 @@
     let connected = false;
     let connecting = false;
     let authenticated = false;
+    let lastAuthedToken = "";
 
     let manuallyDisconnected = false;
     let destroyed = false;
@@ -103,20 +103,43 @@
     }
 
     /* =====================================================
-       URL
+       URL & NORMALIZATION
     ===================================================== */
 
     function getURL() {
 
-        const protocol =
-            location.protocol === "https:"
-                ? "wss:"
-                : "ws:";
+        if (typeof window.BLOXIO_WS_URL === "string" && window.BLOXIO_WS_URL.trim()) {
+            return window.BLOXIO_WS_URL.trim();
+        }
 
-        return protocol +
-            "//" +
-            location.host +
-            CONFIG.PATH;
+        const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+        const path = CONFIG.PATH.startsWith("/") ? CONFIG.PATH : "/" + CONFIG.PATH;
+
+        return `${protocol}//${location.host}${path}`;
+
+    }
+
+    function normalizePair(pair) {
+
+        return String(pair || "")
+            .trim()
+            .toUpperCase()
+            .replace(/[\s-]+/g, "_")
+            .replace("/", "_");
+
+    }
+
+    function normalizeChannel(channel) {
+
+        const raw = String(channel || "").trim();
+        if (!raw) return "";
+
+        if (raw.startsWith("market:")) {
+            const pair = normalizePair(raw.slice(7));
+            return pair ? `market:${pair}` : "market";
+        }
+
+        return raw;
 
     }
 
@@ -130,19 +153,18 @@
 
             if (typeof window.API?.token === "function") {
                 const value = window.API.token();
-
-                if (value) return value;
+                if (value) return String(value).trim();
             }
 
             if (typeof window.API?.token === "string") {
-                return window.API.token;
+                return window.API.token.trim();
             }
 
             return (
                 localStorage.getItem("accessToken") ||
                 localStorage.getItem("token") ||
                 ""
-            );
+            ).trim();
 
         } catch {
             return "";
@@ -156,10 +178,7 @@
 
     function on(event, callback) {
 
-        if (
-            typeof event !== "string" ||
-            typeof callback !== "function"
-        ) {
+        if (typeof event !== "string" || typeof callback !== "function") {
             return () => {};
         }
 
@@ -170,12 +189,12 @@
         listeners.get(event).add(callback);
 
         return () => off(event, callback);
+
     }
 
     function off(event, callback) {
 
         const group = listeners.get(event);
-
         if (!group) return;
 
         group.delete(callback);
@@ -189,25 +208,27 @@
     function emit(event, payload = {}) {
 
         const group = listeners.get(event);
-
         if (!group) return;
 
         [...group].forEach(callback => {
-
             try {
                 callback(payload);
-
             } catch (error) {
-
-                console.error(
-                    "[BLOXIO WS EVENT]",
-                    event,
-                    error
-                );
-
+                console.error("[BLOXIO WS EVENT]", event, error);
             }
-
         });
+
+    }
+
+    function dispatchDomEvent(name, detail) {
+
+        try {
+            const ev = new CustomEvent(name, { detail });
+            window.dispatchEvent(ev);
+            if (typeof document !== "undefined") {
+                document.dispatchEvent(new CustomEvent(name, { detail }));
+            }
+        } catch {}
 
     }
 
@@ -217,30 +238,19 @@
 
     function sendRaw(message) {
 
-        if (
-            !socket ||
-            socket.readyState !== WebSocket.OPEN
-        ) {
+        if (!socket || socket.readyState !== WebSocket.OPEN) {
             return false;
         }
 
         try {
-
             socket.send(JSON.stringify(message));
-
             metrics.sent++;
-
             log("SEND", message);
-
             return true;
-
         } catch (error) {
-
             metrics.failed++;
             metrics.lastError = error.message;
-
             warn("Send failed", error);
-
             return false;
         }
 
@@ -250,22 +260,23 @@
        AUTH MESSAGE
     ===================================================== */
 
-    function authenticate() {
+    function authenticate(force = false) {
 
         const accessToken = getToken();
 
         if (!accessToken) {
-
             authenticated = false;
+            lastAuthedToken = "";
+            emit("guest", { connected: true });
+            return true;
+        }
 
-            emit("guest", {
-                connected: true
-            });
-
+        if (!force && authenticated && lastAuthedToken === accessToken) {
             return true;
         }
 
         authenticated = false;
+        lastAuthedToken = accessToken;
 
         return sendRaw({
             type: "auth",
@@ -280,44 +291,47 @@
 
     function subscribe(channel) {
 
-        if (
-            typeof channel !== "string" ||
-            !channel.trim()
-        ) {
-            return false;
-        }
+        const normalized = normalizeChannel(channel);
+        if (!normalized) return false;
 
-        channel = channel.trim();
-
-        channels.add(channel);
+        channels.add(normalized);
 
         if (!connected) {
-            log("Subscription queued:", channel);
+            log("Subscription queued:", normalized);
             return true;
         }
 
         return sendRaw({
             type: "subscribe",
-            channel
+            channel: normalized
         });
 
     }
 
+    function subscribeMany(list = []) {
+        if (!Array.isArray(list)) return false;
+        return list.every(ch => subscribe(ch));
+    }
+
     function unsubscribe(channel) {
 
-        if (!channel) return false;
+        const normalized = normalizeChannel(channel);
+        if (!normalized) return false;
 
-        channel = String(channel).trim();
-
-        channels.delete(channel);
+        channels.delete(normalized);
 
         if (!connected) return true;
 
         return sendRaw({
             type: "unsubscribe",
-            channel
+            channel: normalized
         });
 
+    }
+
+    function unsubscribeMany(list = []) {
+        if (!Array.isArray(list)) return false;
+        return list.every(ch => unsubscribe(ch));
     }
 
     function resubscribe() {
@@ -325,12 +339,10 @@
         if (!connected) return;
 
         channels.forEach(channel => {
-
             sendRaw({
                 type: "subscribe",
                 channel
             });
-
         });
 
     }
@@ -340,13 +352,10 @@
     ===================================================== */
 
     function stopHeartbeat() {
-
         clearInterval(heartbeatTimer);
         clearTimeout(heartbeatTimeout);
-
         heartbeatTimer = null;
         heartbeatTimeout = null;
-
     }
 
     function startHeartbeat() {
@@ -359,48 +368,28 @@
 
             if (
                 lastPong > 0 &&
-                Date.now() - lastPong >
-                    CONFIG.HEARTBEAT_INTERVAL +
-                    CONFIG.HEARTBEAT_TIMEOUT
+                Date.now() - lastPong > CONFIG.HEARTBEAT_INTERVAL + CONFIG.HEARTBEAT_TIMEOUT
             ) {
-
                 metrics.heartbeatTimeouts++;
-
                 warn("Heartbeat timeout");
-
                 try {
-                    socket?.close(
-                        4000,
-                        "Heartbeat timeout"
-                    );
+                    socket?.close(4000, "Heartbeat timeout");
                 } catch {}
-
                 return;
             }
 
-            const sent = sendRaw({
-                type: "ping"
-            });
-
+            const sent = sendRaw({ type: "ping" });
             if (!sent) return;
 
             clearTimeout(heartbeatTimeout);
 
             heartbeatTimeout = setTimeout(() => {
-
                 if (!connected) return;
-
                 metrics.heartbeatTimeouts++;
-
                 warn("Pong not received");
-
                 try {
-                    socket?.close(
-                        4000,
-                        "Pong timeout"
-                    );
+                    socket?.close(4000, "Pong timeout");
                 } catch {}
-
             }, CONFIG.HEARTBEAT_TIMEOUT);
 
         }, CONFIG.HEARTBEAT_INTERVAL);
@@ -408,193 +397,106 @@
     }
 
     /* =====================================================
-       MESSAGE NORMALIZATION
+       MESSAGE NORMALIZATION & DISPATCH
     ===================================================== */
 
     function parseMessage(raw) {
 
-        if (typeof raw !== "string") {
-            return null;
-        }
+        if (typeof raw !== "string") return null;
 
-        if (
-            raw.length >
-            CONFIG.MAX_MESSAGE_SIZE
-        ) {
+        if (raw.length > CONFIG.MAX_MESSAGE_SIZE) {
             metrics.invalidMessages++;
-
             warn("Message too large");
-
             return null;
         }
 
         try {
-
             const message = JSON.parse(raw);
-
-            if (
-                !message ||
-                typeof message !== "object" ||
-                Array.isArray(message)
-            ) {
+            if (!message || typeof message !== "object" || Array.isArray(message)) {
                 throw new Error("Invalid message object");
             }
-
             return message;
-
         } catch (error) {
-
             metrics.invalidMessages++;
-
             warn("Invalid JSON message", error);
-
             return null;
         }
 
     }
 
-    /* =====================================================
-       SERVER MESSAGE
-    ===================================================== */
-
     function handleMessage(event) {
 
         const message = parseMessage(event.data);
-
         if (!message) return;
 
         metrics.received++;
         metrics.lastMessageAt = Date.now();
-
         log("RECEIVE", message);
 
-        const type = String(
-            message.type || message.event || ""
-        );
-
-        const payload =
-            message.data ??
-            message.payload ??
-            message;
+        const type = String(message.type || message.event || "");
+        const payload = message.data ?? message.payload ?? message;
 
         switch (type) {
 
-            /* -----------------------------
-               AUTH
-            ----------------------------- */
-
             case "auth_success":
-
                 authenticated = true;
-
                 emit("authenticated", payload);
                 emit("auth_success", payload);
-
                 log("Authentication successful");
-
                 break;
 
             case "auth_error":
             case "auth_failed":
-
                 authenticated = false;
-
+                lastAuthedToken = "";
                 emit("auth_error", payload);
-
                 warn("WebSocket authentication failed");
-
                 break;
 
-            /* -----------------------------
-               CONNECTION
-            ----------------------------- */
-
             case "subscribed":
-
                 emit("subscribed", payload);
-
-                if (payload.channel) {
-                    emit(
-                        "subscribed:" + payload.channel,
-                        payload
-                    );
+                if (payload?.channel) {
+                    emit("subscribed:" + normalizeChannel(payload.channel), payload);
                 }
-
                 break;
 
             case "unsubscribed":
-
                 emit("unsubscribed", payload);
-
                 break;
 
-            /* -----------------------------
-               HEARTBEAT
-            ----------------------------- */
-
             case "pong":
-
                 lastPong = Date.now();
-
                 metrics.lastPongAt = lastPong;
-
                 clearTimeout(heartbeatTimeout);
-
                 emit("pong", payload);
-
                 break;
 
             case "ping":
-
-                sendRaw({
-                    type: "pong"
-                });
-
+                sendRaw({ type: "pong" });
                 break;
 
-            /* -----------------------------
-               ERRORS
-            ----------------------------- */
-
             case "error":
-
                 emit("server_error", payload);
-
                 warn("Server error", payload);
-
                 break;
 
             default:
-
-                dispatchApplicationEvent(
-                    type,
-                    payload,
-                    message
-                );
-
+                dispatchApplicationEvent(type, payload, message);
                 break;
+
         }
 
     }
 
-    /* =====================================================
-       APPLICATION EVENTS
-    ===================================================== */
-
-    function dispatchApplicationEvent(
-        type,
-        payload,
-        original
-    ) {
+    function dispatchApplicationEvent(type, payload, original) {
 
         if (!type) return;
 
-        const channel = String(
-            original?.channel || payload?.channel || ""
+        const channel = normalizeChannel(original?.channel || payload?.channel || "");
+        const symbol = normalizePair(
+            payload?.pair || payload?.symbol || original?.pair || original?.symbol ||
+            (channel.startsWith("market:") ? channel.slice(7) : "")
         );
-
-        const symbol = payload?.pair || payload?.symbol ||
-            original?.pair || original?.symbol || "";
 
         const normalizedPayload = payload && typeof payload === "object"
             ? {
@@ -628,7 +530,6 @@
 
         let alias = aliases[type];
 
-        // Pair-specific wsHub messages use {channel:"market:PAIR", type:"price"}.
         if (!alias && channel.startsWith("market:")) {
             if (type === "snapshot") {
                 emit("market:snapshot", normalizedPayload);
@@ -636,15 +537,17 @@
                 const pair = symbol || channel.slice(7);
 
                 if (snapshot.price !== undefined) {
-                    emit("market:price", {
-                        pair,
-                        price: snapshot.price?.price ?? snapshot.price
-                    });
+                    const priceVal = snapshot.price?.price ?? snapshot.price;
+                    const priceDetail = { pair, price: priceVal };
+                    emit("market:price", priceDetail);
+                    dispatchDomEvent("bloxio:market-price", priceDetail);
                 }
 
                 const depth = snapshot.orderbook || snapshot.depth;
                 if (depth) {
-                    emit("market:depth", { pair, ...depth });
+                    const depthDetail = { pair, ...depth };
+                    emit("market:depth", depthDetail);
+                    dispatchDomEvent("bloxio:market-depth", depthDetail);
                 }
 
                 if (Array.isArray(snapshot.trades)) {
@@ -667,54 +570,54 @@
             emit(original.event, normalizedPayload);
         }
 
+        if (alias === "market:price" || type === "market:price" || type === "price") {
+            dispatchDomEvent("bloxio:market-price", {
+                ...(normalizedPayload && typeof normalizedPayload === "object" ? normalizedPayload : {}),
+                pair: symbol || "META_EUBX"
+            });
+        }
+
+        if (alias === "market:depth" || type === "market:depth" || type === "orderbook") {
+            dispatchDomEvent("bloxio:market-depth", {
+                ...(normalizedPayload && typeof normalizedPayload === "object" ? normalizedPayload : {}),
+                pair: symbol || "META_EUBX"
+            });
+        }
+
         if (
             alias === "market:candle" ||
             alias === "market:kline" ||
             type === "market:candle" ||
             type === "market.kline"
         ) {
-            const detail = {
-                ...(normalizedPayload && typeof normalizedPayload === "object"
-                    ? normalizedPayload
-                    : {}),
-                pair: symbol || "BX_USDT"
-            };
-
-            window.dispatchEvent(
-                new CustomEvent("bloxio:market-candle", { detail })
-            );
+            dispatchDomEvent("bloxio:market-candle", {
+                ...(normalizedPayload && typeof normalizedPayload === "object" ? normalizedPayload : {}),
+                pair: symbol || "META_EUBX"
+            });
         }
+
     }
 
     /* =====================================================
-       CONNECTION EVENTS
+       CONNECTION & RECONNECT
     ===================================================== */
 
     function handleOpen() {
 
         clearTimeout(connectTimer);
-
         connected = true;
         connecting = false;
-
         reconnectAttempts = 0;
 
         metrics.connectedAt = Date.now();
-
         metrics.reconnects++;
-
         lastPong = Date.now();
 
         log("Connected");
+        emit("connected", { url: getURL() });
 
-        emit("connected", {
-            url: getURL()
-        });
-
-        authenticate();
-
+        authenticate(true);
         resubscribe();
-
         startHeartbeat();
 
     }
@@ -722,20 +625,15 @@
     function handleClose(event) {
 
         clearTimeout(connectTimer);
-
         stopHeartbeat();
 
         connected = false;
         connecting = false;
         authenticated = false;
+        lastAuthedToken = "";
 
         metrics.disconnectedAt = Date.now();
-
-        log(
-            "Disconnected",
-            event.code,
-            event.reason
-        );
+        log("Disconnected", event.code, event.reason);
 
         emit("disconnected", {
             code: event.code,
@@ -743,32 +641,18 @@
             clean: event.wasClean
         });
 
-        if (
-            !manuallyDisconnected &&
-            !destroyed &&
-            CONFIG.RECONNECT
-        ) {
+        if (!manuallyDisconnected && !destroyed && CONFIG.RECONNECT) {
             scheduleReconnect();
         }
 
     }
 
     function handleError(event) {
-
         metrics.failed++;
-
-        metrics.lastError =
-            "WebSocket connection error";
-
+        metrics.lastError = "WebSocket connection error";
         emit("connect_error", event);
-
         warn("Connection error", event);
-
     }
-
-    /* =====================================================
-       RECONNECT
-    ===================================================== */
 
     function scheduleReconnect() {
 
@@ -781,66 +665,33 @@
             return;
         }
 
-        if (
-            reconnectAttempts >=
-            CONFIG.MAX_RECONNECT_ATTEMPTS
-        ) {
-
-            emit("reconnect_failed", {
-                attempts: reconnectAttempts
-            });
-
+        if (reconnectAttempts >= CONFIG.MAX_RECONNECT_ATTEMPTS) {
+            emit("reconnect_failed", { attempts: reconnectAttempts });
             return;
         }
 
         reconnectAttempts++;
 
         const delay = Math.min(
-            CONFIG.RECONNECT_INITIAL *
-            Math.pow(
-                CONFIG.RECONNECT_FACTOR,
-                reconnectAttempts - 1
-            ),
-
+            CONFIG.RECONNECT_INITIAL * Math.pow(CONFIG.RECONNECT_FACTOR, reconnectAttempts - 1),
             CONFIG.RECONNECT_MAX
         );
+        const wait = delay + Math.random() * 500;
 
-        const jitter = Math.random() * 500;
-
-        const wait = delay + jitter;
-
-        emit("reconnecting", {
-            attempt: reconnectAttempts,
-            delay: wait
-        });
-
-        log(
-            "Reconnecting in",
-            Math.round(wait),
-            "ms"
-        );
+        emit("reconnecting", { attempt: reconnectAttempts, delay: wait });
+        log("Reconnecting in", Math.round(wait), "ms");
 
         reconnectTimer = setTimeout(() => {
-
             reconnectTimer = null;
-
             connect();
-
         }, wait);
 
     }
 
     function clearReconnect() {
-
         clearTimeout(reconnectTimer);
-
         reconnectTimer = null;
-
     }
-
-    /* =====================================================
-       CONNECT
-    ===================================================== */
 
     function connect() {
 
@@ -849,18 +700,12 @@
             return false;
         }
 
-        if (destroyed) {
-            destroyed = false;
-        }
-
+        if (destroyed) destroyed = false;
         manuallyDisconnected = false;
 
         if (
             socket &&
-            (
-                socket.readyState === WebSocket.OPEN ||
-                socket.readyState === WebSocket.CONNECTING
-            )
+            (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)
         ) {
             return true;
         }
@@ -868,174 +713,90 @@
         clearReconnect();
 
         if (!("WebSocket" in window)) {
-
             metrics.failed++;
-
-            emit("error", {
-                message: "WebSocket is not supported"
-            });
-
+            emit("error", { message: "WebSocket is not supported" });
             return false;
         }
 
         try {
 
             connectionGeneration++;
-
             const generation = connectionGeneration;
-
             connecting = true;
 
             socket = new WebSocket(getURL());
 
             socket.addEventListener("open", () => {
-
-                if (generation !== connectionGeneration) {
-                    return;
-                }
-
+                if (generation !== connectionGeneration) return;
                 handleOpen();
-
             });
 
             socket.addEventListener("message", event => {
-
-                if (generation !== connectionGeneration) {
-                    return;
-                }
-
+                if (generation !== connectionGeneration) return;
                 handleMessage(event);
-
             });
 
             socket.addEventListener("error", event => {
-
-                if (generation !== connectionGeneration) {
-                    return;
-                }
-
+                if (generation !== connectionGeneration) return;
                 handleError(event);
-
             });
 
             socket.addEventListener("close", event => {
-
-                if (generation !== connectionGeneration) {
-                    return;
-                }
-
+                if (generation !== connectionGeneration) return;
                 handleClose(event);
-
             });
 
             connectTimer = setTimeout(() => {
-
-                if (
-                    connecting &&
-                    socket?.readyState === WebSocket.CONNECTING
-                ) {
-
+                if (connecting && socket?.readyState === WebSocket.CONNECTING) {
                     warn("Connection timeout");
-
-                    try {
-                        socket.close(
-                            4001,
-                            "Connection timeout"
-                        );
-                    } catch {}
-
+                    try { socket.close(4001, "Connection timeout"); } catch {}
                 }
-
             }, CONFIG.CONNECT_TIMEOUT);
 
             return true;
 
         } catch (error) {
-
             connecting = false;
-
             metrics.failed++;
-
             metrics.lastError = error.message;
-
             emit("error", error);
-
             warn("Connection initialization failed", error);
-
             scheduleReconnect();
-
             return false;
         }
 
     }
-
-    /* =====================================================
-       SEND
-       No queue for financial operations.
-    ===================================================== */
 
     function send(type, payload = {}) {
 
-        if (
-            typeof type !== "string" ||
-            !type.trim()
-        ) {
-            return false;
-        }
+        if (typeof type !== "string" || !type.trim()) return false;
 
         return sendRaw({
             type,
-            ...(
-                payload &&
-                typeof payload === "object"
-                    ? payload
-                    : { data: payload }
-            )
+            ...(payload && typeof payload === "object" ? payload : { data: payload })
         });
 
     }
-
-    /* =====================================================
-       AUTH REFRESH
-    ===================================================== */
 
     function refreshAuth() {
 
-        if (!connected) {
-            return false;
-        }
+        if (!connected) return false;
 
         const accessToken = getToken();
-
         if (!accessToken) {
-
             authenticated = false;
-
-            sendRaw({
-                type: "auth",
-                token: ""
-            });
-
+            lastAuthedToken = "";
+            sendRaw({ type: "auth", token: "" });
             return true;
         }
 
-        authenticated = false;
-
-        return sendRaw({
-            type: "auth",
-            token: accessToken
-        });
+        return authenticate(true);
 
     }
-
-    /* =====================================================
-       DISCONNECT
-    ===================================================== */
 
     function disconnect() {
 
         manuallyDisconnected = true;
-
         clearReconnect();
         stopHeartbeat();
 
@@ -1043,95 +804,52 @@
             connected = false;
             connecting = false;
             authenticated = false;
+            lastAuthedToken = "";
             return;
         }
 
         const current = socket;
-
         socket = null;
-
         connected = false;
         connecting = false;
         authenticated = false;
-
+        lastAuthedToken = "";
         connectionGeneration++;
 
-        try {
-            current.close(
-                1000,
-                "Client disconnect"
-            );
-        } catch {}
-
-        emit("disconnected", {
-            reason: "client_disconnect"
-        });
+        try { current.close(1000, "Client disconnect"); } catch {}
+        emit("disconnected", { reason: "client_disconnect" });
 
     }
-
-    /* =====================================================
-       DESTROY
-    ===================================================== */
 
     function destroy() {
-
         destroyed = true;
-
         disconnect();
-
         listeners.clear();
         channels.clear();
-
         log("Destroyed");
-
     }
-
-    /* =====================================================
-       RESTART
-    ===================================================== */
 
     function restart() {
-
         disconnect();
-
         destroyed = false;
         manuallyDisconnected = false;
-
         reconnectAttempts = 0;
-
         return connect();
-
     }
 
-    /* =====================================================
-       STATUS
-    ===================================================== */
-
     function getState() {
-
         return {
             connected,
             connecting,
             authenticated,
-
             manuallyDisconnected,
             destroyed,
-
             reconnectAttempts,
-
             channels: [...channels],
-
-            readyState: socket
-                ? socket.readyState
-                : (typeof WebSocket !== "undefined" ? WebSocket.CLOSED : 3),
-
+            readyState: socket ? socket.readyState : (typeof WebSocket !== "undefined" ? WebSocket.CLOSED : 3),
             url: getURL(),
-
-            metrics: {
-                ...metrics
-            }
+            metrics: { ...metrics }
         };
-
     }
 
     /* =====================================================
@@ -1139,81 +857,41 @@
     ===================================================== */
 
     window.WS = {
-
         __BLOXIO_WS_V8__: true,
-
         connect,
         disconnect,
         destroy,
         restart,
-
         send,
-
         on,
         off,
         emit,
-
         subscribe,
+        subscribeMany,
         unsubscribe,
-
+        unsubscribeMany,
         refreshAuth,
-
         getState,
-
         metrics,
-
-        get connected() {
-            return connected;
-        },
-
-        get connecting() {
-            return connecting;
-        },
-
-        get authenticated() {
-            return authenticated;
-        },
-
-        get channels() {
-            return [...channels];
-        }
-
+        get connected() { return connected; },
+        get connecting() { return connecting; },
+        get authenticated() { return authenticated; },
+        get channels() { return [...channels]; }
     };
 
     /* =====================================================
-       AUTH EVENTS
+       AUTH & NETWORK EVENTS
     ===================================================== */
 
-    window.addEventListener(
-        "auth:login",
-        () => {
-            refreshAuth();
-        }
-    );
+    window.addEventListener("auth:login", () => {
+        refreshAuth();
+    });
 
-    window.addEventListener(
-        "auth:logout",
-        () => {
-
-            authenticated = false;
-
-            /*
-              Keep the public market connection alive.
-              Private channel access must be enforced
-              by the backend.
-            */
-
-            if (connected) {
-                refreshAuth();
-            }
-
-        }
-    );
-
-    /* =====================================================
-       NETWORK RECOVERY
-       CORE owns the initial connect() call.
-    ===================================================== */
+    window.addEventListener("auth:logout", () => {
+        authenticated = false;
+        lastAuthedToken = "";
+        if (connected) refreshAuth();
+    });
 
     window.addEventListener("online", () => {
         if (!manuallyDisconnected && !destroyed && !connected && !connecting) {
@@ -1224,17 +902,23 @@
     window.addEventListener("offline", () => {
         clearReconnect();
         stopHeartbeat();
-
-        if (socket && (
-            socket.readyState === WebSocket.OPEN ||
-            socket.readyState === WebSocket.CONNECTING
-        )) {
-            try {
-                socket.close(1001, "Browser offline");
-            } catch {}
+        if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+            try { socket.close(1001, "Browser offline"); } catch {}
         }
     });
 
-    console.log("[BLOXIO WS] V8 initialized");
+    if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible" && !manuallyDisconnected && !destroyed) {
+                if (!connected && !connecting) {
+                    connect();
+                } else if (connected && lastPong > 0 && Date.now() - lastPong > CONFIG.HEARTBEAT_INTERVAL * 2) {
+                    try { socket?.close(4000, "Stale tab heartbeat"); } catch {}
+                }
+            }
+        });
+    }
+
+    console.log("[BLOXIO WS] V8.1 initialized");
 
 })();
