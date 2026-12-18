@@ -1,5 +1,5 @@
 /* =========================================================
-   BLOXIO GAME ARENA — V3.1 (BC.Game Aligned)
+   BLOXIO GAME ARENA — V3.2 (BC.Game Aligned)
    File: /bx/game.js
    ========================================================= */
 
@@ -38,35 +38,62 @@
   }[c]));
 
   const FALLBACK_COINS = [
-    { code: "BX", name: "Bloxio", min: 0.1 },
-    { code: "XBC", name: "Bloxio Casino", min: 10 },
-    { code: "STR", name: "STR", min: null },
-    { code: "EUBX", name: "Euro Bloxio", min: 0.2 },
-    { code: "SHIB", name: "Shiba Inu", min: null },
-    { code: "PEPE", name: "Pepe", min: null },
-    { code: "BONK", name: "Bonk", min: null },
-    { code: "XUSD", name: "XUSD", min: null }
+    { code: "BX", name: "Bloxio", min: 0.1, max: 1000 },
+    { code: "XBC", name: "Bloxio Casino", min: 10, max: 500000 },
+    { code: "STR", name: "STR", min: 1, max: 100000 },
+    { code: "EUBX", name: "Euro Bloxio", min: 0.2, max: 5000 },
+    { code: "DOGE", name: "Dogecoin", min: 1, max: 100000 },
+    { code: "SHIB", name: "Shiba Inu", min: 1, max: 100000 },
+    { code: "PEPE", name: "Pepe", min: 1, max: 100000 },
+    { code: "XUSD", name: "XUSD", min: 1, max: 50000 }
   ];
 
-  const CASINO_COINS = Array.isArray(window.CASINO_COINS)
+  const RAW_COINS = Array.isArray(window.CASINO_COINS)
     ? window.CASINO_COINS
     : (window.BLOXIO_CASINO_DATA && Array.isArray(window.BLOXIO_CASINO_DATA.CASINO_COINS)
         ? window.BLOXIO_CASINO_DATA.CASINO_COINS
         : FALLBACK_COINS.map(x => x.code));
 
-  const MIN_BETS_BY_CURRENCY = window.MIN_BETS ||
-    (window.BLOXIO_CASINO_DATA && window.BLOXIO_CASINO_DATA.MIN_BETS) || { BX: 0.1, XBC: 10, EUBX: 0.2 };
+  const CASINO_COINS = [...new Set([
+    ...RAW_COINS.map(item => String(typeof item === "string" ? item : item?.code || "").trim().toUpperCase()).filter(Boolean),
+    "DOGE"
+  ])];
 
-  const GAME_ASSETS = (CASINO_COINS.length ? CASINO_COINS : FALLBACK_COINS.map(x => x.code))
+  const MIN_BETS_BY_CURRENCY = {
+    BX: 0.1,
+    EUBX: 0.2,
+    XBC: 10,
+    STR: 1,
+    DOGE: 1,
+    SHIB: 1,
+    PEPE: 1,
+    XUSD: 1,
+    ...(window.MIN_BETS || (window.BLOXIO_CASINO_DATA && window.BLOXIO_CASINO_DATA.MIN_BETS) || {})
+  };
+
+  const MAX_BETS_BY_CURRENCY = {
+    BX: 1000,
+    EUBX: 5000,
+    XBC: 500000,
+    STR: 100000,
+    DOGE: 100000,
+    SHIB: 100000,
+    PEPE: 100000,
+    XUSD: 50000,
+    ...(window.MAX_BETS || (window.BLOXIO_CASINO_DATA && window.BLOXIO_CASINO_DATA.MAX_BETS) || {})
+  };
+
+  const GAME_ASSETS = CASINO_COINS
     .slice(0, 8)
-    .map(item => {
-      const code = typeof item === "string" ? item : item.code;
-      const fallback = FALLBACK_COINS.find(x => x.code === code) || { code, name: code, min: null };
+    .map(code => {
+      const fallback = FALLBACK_COINS.find(x => x.code === code) || { code, name: code, min: null, max: null };
       const minimum = Number(MIN_BETS_BY_CURRENCY[code] ?? fallback.min);
+      const maximum = Number(MAX_BETS_BY_CURRENCY[code] ?? fallback.max);
       return {
         ...fallback,
         code,
         min: Number.isFinite(minimum) && minimum > 0 ? minimum : null,
+        max: Number.isFinite(maximum) && maximum > 0 ? maximum : null,
         enabled: Number.isFinite(minimum) && minimum > 0
       };
     });
@@ -74,6 +101,11 @@
   const minBetFor = code => {
     const sharedMinimum = Number(MIN_BETS_BY_CURRENCY[code]);
     return Number.isFinite(sharedMinimum) && sharedMinimum > 0 ? sharedMinimum : 0;
+  };
+
+  const maxBetFor = code => {
+    const sharedMaximum = Number(MAX_BETS_BY_CURRENCY[code]);
+    return Number.isFinite(sharedMaximum) && sharedMaximum > 0 ? sharedMaximum : null;
   };
 
   const ACTIVE_HANDLERS = new Set(["crash", "mines", "plinko", "wheel", "dice", "coinflip", "limbo", "hilo"]);
@@ -95,6 +127,10 @@
   const createBloxioChartEngine = window.createBloxioChartEngine ||
     (window.BloxioCharts && window.BloxioCharts.createBloxioChartEngine);
   const CHART_ENGINE = typeof createBloxioChartEngine === "function" ? createBloxioChartEngine() : null;
+
+  let activeGameId = null;
+  let activeCurrency = "BX";
+  let activeStream = null;
 
   /* ========================================================================
      04. FALLBACK GAMES
@@ -324,14 +360,14 @@
     demoFrame = requestAnimationFrame(drawDemoChart);
   }
 
-  function toggleDemoChart(gameId) {
+  function toggleDemoChart(gameId, currency = activeCurrency) {
     if (demoRunning) {
       stopDemoChart();
       const button = $("bxGameDemoToggle");
       const status = $("bxGameChartStatus");
       if (button) { button.textContent = "Run demo"; button.setAttribute("aria-pressed", "false"); }
       if (status) status.textContent = "Demo stopped · synthetic data was not saved";
-      if (gameId) loadVerifiedHistory(gameId);
+      if (gameId) loadVerifiedHistory(gameId, currency);
       return;
     }
     if (CHART_ENGINE && gameId && typeof CHART_ENGINE.unmount === "function") {
@@ -346,11 +382,53 @@
     demoFrame = requestAnimationFrame(drawDemoChart);
   }
 
+  function connectLiveChartStream(gameId, currency) {
+    const streamUrl = window.BLOXIO_CHART_WS_URL ||
+      (window.BLOXIO_CASINO_DATA && window.BLOXIO_CASINO_DATA.CHART_WS_URL) ||
+      null;
+    if (!streamUrl || !CHART_ENGINE) return;
+
+    const currencies = GAME_ASSETS.filter(a => a.enabled).map(a => a.code);
+    if (activeStream && typeof activeStream.subscribe === "function") {
+      activeStream.subscribe({ games: [gameId], currencies });
+      return;
+    }
+
+    const token = window.BLOXIO_AUTH_TOKEN ||
+      (typeof localStorage !== "undefined" ? localStorage.getItem("bloxio:token") : null) ||
+      null;
+
+    if (typeof CHART_ENGINE.connectStream === "function") {
+      activeStream = CHART_ENGINE.connectStream({
+        url: streamUrl,
+        token,
+        games: [gameId],
+        currencies,
+        onRecord: record => {
+          if (record.gameId !== activeGameId) return;
+          if (demoRunning) {
+            stopDemoChart();
+            const button = $("bxGameDemoToggle");
+            if (button) { button.textContent = "Run demo"; button.setAttribute("aria-pressed", "false"); }
+          }
+          const empty = $("bxGameChartEmpty");
+          const chartStatus = $("bxGameChartStatus");
+          if (empty) empty.hidden = true;
+          if (chartStatus) chartStatus.textContent = `Live server feed · ${record.currency || activeCurrency}`;
+          CHART_ENGINE.refresh(activeGameId, { currency: activeCurrency });
+        }
+      });
+    }
+  }
+
   /* ========================================================================
      08. VERIFIED HISTORY
      ======================================================================== */
 
-  async function loadVerifiedHistory(gameId) {
+  async function loadVerifiedHistory(gameId, currency = activeCurrency) {
+    activeGameId = gameId;
+    if (currency) activeCurrency = String(currency).toUpperCase();
+
     const canvas = $("bxGameChartCanvas");
     const empty = $("bxGameChartEmpty");
     const chartStatus = $("bxGameChartStatus");
@@ -362,6 +440,7 @@
       if (CHART_ENGINE && typeof CHART_ENGINE.mount === "function") {
         try {
           CHART_ENGINE.mount(gameId, canvas, {
+            currency: activeCurrency,
             height: window.matchMedia("(max-width: 760px)").matches ? 270 : 360,
             responsive: true,
             showVolume: true,
@@ -381,21 +460,28 @@
         throw new Error("CasinoAPI.history is not available on window.");
       }
 
-      const response = await CasinoAPI.history();
-      const sessions = Array.isArray(response) ? response : (response?.sessions || []);
+      const response = CasinoAPI.history.length >= 1
+        ? await CasinoAPI.history(gameId, activeCurrency)
+        : await CasinoAPI.history();
+      const sessions = Array.isArray(response) ? response : (response?.sessions || response?.items || []);
       const rows = sessions
-        .filter(row => row && canonicalGameId(row.game) === gameId && row.created_at)
-        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+        .filter(row => row && canonicalGameId(row.game || row.gameId) === gameId && (row.created_at || row.timestamp))
+        .sort((a, b) => new Date(a.created_at || a.timestamp).getTime() - new Date(b.created_at || b.timestamp).getTime());
 
       const records = rows.map(row => {
-        const timestamp = new Date(row.created_at).getTime();
+        const rawTime = row.created_at || row.timestamp;
+        const timestamp = typeof rawTime === "number" ? rawTime : new Date(rawTime).getTime();
         const result = chartResultFor(gameId, row);
+        const rowCurrency = row.currency ? String(row.currency).toUpperCase() : null;
+        const validCurrency = rowCurrency && GAME_ASSETS.some(a => a.code === rowCurrency && a.enabled)
+          ? rowCurrency
+          : null;
         if (!Number.isFinite(timestamp) || timestamp <= 0 || result == null) return null;
         return {
           gameId,
-          roundId: String(row.id ?? row.round_id ?? `${gameId}-${timestamp}`),
+          roundId: String(row.id ?? row.round_id ?? row.roundId ?? `${gameId}-${timestamp}`),
           timestamp,
-          currency: null,
+          currency: validCurrency,
           result,
           metadata: {
             bet: Math.max(0, Number(row.bet) || 0),
@@ -408,7 +494,7 @@
       if (records.length) {
         if (CHART_ENGINE) {
           CHART_ENGINE.ingestMany(records);
-          CHART_ENGINE.refresh(gameId);
+          CHART_ENGINE.refresh(gameId, { currency: activeCurrency });
         }
         empty.hidden = true;
         canvas.hidden = false;
@@ -419,7 +505,8 @@
             const shown = gameId === "crash" || gameId === "limbo"
               ? (result?.multiplier != null ? `${Number(result.multiplier).toFixed(2)}×` : "—")
               : (typeof result === "object" ? esc(JSON.stringify(result)) : esc(result ?? "—"));
-            return `<div class="bxg-result-row"><span>${esc(new Date(row.created_at).toLocaleString())}</span><strong>${shown}</strong></div>`;
+            const rowCurr = row.currency ? ` · ${esc(String(row.currency).toUpperCase())}` : "";
+            return `<div class="bxg-result-row"><span>${esc(new Date(row.created_at || row.timestamp).toLocaleString())}${rowCurr}</span><strong>${shown}</strong></div>`;
           }).join("");
         }
         if (chartStatus) chartStatus.textContent = "Server-confirmed history loaded";
@@ -430,6 +517,8 @@
         count.textContent = "0 chartable rounds";
         if (history) history.innerHTML = `<div class="bxg-empty-row">No chart-compatible server results yet.</div>`;
       }
+
+      connectLiveChartStream(gameId, activeCurrency);
     } catch (error) {
       canvas.hidden = false;
       empty.hidden = false;
@@ -455,10 +544,11 @@
     const canBet = ACTIVE_HANDLERS.has(game.id) && Boolean(engine && method && typeof engine[method] === "function");
 
     const gameAssets = GAME_ASSETS;
-    const currentCurrency = Currency && typeof Currency.get === "function" ? Currency.get() : "BX";
+    const currentCurrency = Currency && typeof Currency.get === "function" ? String(Currency.get()).toUpperCase() : "BX";
     const currency = gameAssets.some(asset => asset.code === currentCurrency && asset.enabled)
       ? currentCurrency
       : (gameAssets.find(asset => asset.enabled)?.code || "BX");
+    activeCurrency = currency;
 
     host.innerHTML = `
       <div class="bxg-layout">
@@ -569,11 +659,11 @@
         </footer>
       </div>`;
 
-    loadVerifiedHistory(game.id);
+    loadVerifiedHistory(game.id, currency);
 
     const demoToggle = $("bxGameDemoToggle");
     if (demoToggle) {
-      demoToggle.addEventListener("click", () => toggleDemoChart(game.id));
+      demoToggle.addEventListener("click", () => toggleDemoChart(game.id, activeCurrency));
     }
 
     if (!canBet) return;
@@ -598,8 +688,10 @@
           return;
         }
         currencySelect.value = code;
+        activeCurrency = code;
         updateCurrencyFields();
         syncAssetStrip(code);
+        loadVerifiedHistory(game.id, code);
       });
     });
 
@@ -608,8 +700,10 @@
         currencySelect.value = Currency.get();
         return;
       }
+      activeCurrency = currencySelect.value;
       updateCurrencyFields();
       syncAssetStrip(currencySelect.value);
+      loadVerifiedHistory(game.id, currencySelect.value);
     });
 
     function syncAssetStrip(selected) {
@@ -628,16 +722,32 @@
       const hint = $("bxGameMinHint");
       if (hint) hint.textContent = `${minimum} ${selected}`;
       amountInput.min = String(minimum);
+      const max = maxBetFor(selected);
+      if (max) amountInput.max = String(max);
       amountInput.value = String(minimum);
     }
 
     host.querySelectorAll("[data-bx-adjust]").forEach(button => {
       button.addEventListener("click", () => {
-        const min = minBetFor(currencySelect.value);
+        const code = currencySelect.value;
+        const min = minBetFor(code);
+        const max = maxBetFor(code);
         const current = Math.max(min, Number(amountInput.value) || min);
         const action = button.dataset.bxAdjust;
-        amountInput.value = String(action === "half" ? Math.max(min, current / 2) :
-          action === "double" ? current * 2 : current);
+        if (action === "half") {
+          amountInput.value = String(Math.max(min, current / 2));
+        } else if (action === "double") {
+          const doubled = current * 2;
+          amountInput.value = String(max ? Math.min(max, doubled) : doubled);
+        } else if (action === "max") {
+          const balance = BetEngine && typeof BetEngine.getBalance === "function"
+            ? Number(BetEngine.getBalance(code))
+            : null;
+          const cap = Number.isFinite(balance) && balance > 0
+            ? (max ? Math.min(balance, max) : balance)
+            : (max || current);
+          amountInput.value = String(Math.max(min, cap));
+        }
       });
     });
 
@@ -653,7 +763,7 @@
           submit.textContent = "JOIN CRASH →";
           const cashout = response?.result ?? response;
           result.textContent = `Cashout response received from server · Payout: ${cashout?.payout ?? "—"} ${Currency.get()}`;
-          loadVerifiedHistory(game.id);
+          loadVerifiedHistory(game.id, activeCurrency);
         } catch (error) {
           result.textContent = `Cashout failed: ${error?.message || "Server request error"}`;
         } finally { submit.disabled = false; }
@@ -665,8 +775,13 @@
       const amount = Number(amountInput.value);
       const selectedCurrency = currencySelect.value;
       const minimum = minBetFor(selectedCurrency);
+      const maximum = maxBetFor(selectedCurrency);
       if (!Number.isFinite(amount) || minimum <= 0 || amount < minimum) {
         result.textContent = `Minimum bet for ${selectedCurrency} is ${minimum}.`;
+        return;
+      }
+      if (maximum && amount > maximum) {
+        result.textContent = `Maximum bet for ${selectedCurrency} is ${maximum}.`;
         return;
       }
 
@@ -681,9 +796,10 @@
 
       try {
         Currency.set(selectedCurrency);
+        activeCurrency = selectedCurrency;
         let response;
         if (game.id === "crash") {
-          response = await GameFactory.get("crash").start(amount);
+          response = await GameFactory.get("crash").start(amount, selectedCurrency);
           result.textContent = "Crash round joined. Cashout is controlled by the server.";
           submit.textContent = "CASH OUT";
           submit.dataset.crashJoined = "true";
@@ -697,7 +813,7 @@
             ? `Server response received · Payout: ${settled.payout ?? response?.payout ?? "—"} ${selectedCurrency}`
             : "Bet submitted. Waiting for the server-confirmed round result.";
         }
-        loadVerifiedHistory(game.id);
+        loadVerifiedHistory(game.id, selectedCurrency);
       } catch (error) {
         result.textContent = `Bet failed: ${error?.message || "Server request error"}`;
       } finally {
@@ -736,7 +852,10 @@
     }
   }
 
-  window.addEventListener("pagehide", stopDemoChart, { once: true });
+  window.addEventListener("pagehide", () => {
+    stopDemoChart();
+    if (activeStream && typeof activeStream.close === "function") activeStream.close();
+  }, { once: true });
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init, { once: true });
@@ -745,10 +864,10 @@
   }
 
   window.BLOXIO_GAME_ARENA = Object.freeze({
-    version: "3.1.0",
+    version: "3.2.0",
     games: FALLBACK_GAMES.map(game => game.id),
-    currencies: GAME_ASSETS.map(asset => ({ code: asset.code, min: asset.min })),
-    refresh: gameId => gameId ? loadVerifiedHistory(gameId) : null
+    currencies: GAME_ASSETS.map(asset => ({ code: asset.code, min: asset.min, max: asset.max })),
+    refresh: (gameId, currency) => gameId ? loadVerifiedHistory(gameId, currency || activeCurrency) : null
   });
 
 })(window, document);
