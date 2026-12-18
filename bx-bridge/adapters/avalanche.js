@@ -1,6 +1,8 @@
 
 "use strict";
 
+const { verifyMerkleProof } = require("../merkle-verify");
+
 /*
 ====================================================
 BXS NETWORK
@@ -710,7 +712,20 @@ class AvalancheAdapter extends Adapter {
     ==========================================
     */
 
-    async status() {
+    
+  verifyProofPayload(payload = {}) {
+    const { leaf, root, proof, positions, chainId } = payload;
+    return verifyMerkleProof({
+      leaf,
+      root,
+      proof,
+      positions,
+      chainId,
+      expectedChainId: this.chainId,
+    });
+  }
+
+  async status() {
 
         const baseStatus = await super.status();
 
