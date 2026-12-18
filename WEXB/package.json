@@ -1,0 +1,14 @@
+{
+  "name": "wexb",
+  "version": "4.2.0",
+  "private": true,
+  "description": "BXS Worldwide Exchange Bridge",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
