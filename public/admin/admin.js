@@ -1,382 +1,411 @@
 /* =========================================================
-   BLOXIO ADMIN ENGINE — ULTRA PRO MAX
+   BLOXIO ADMIN ENGINE — ULTRA PRO MAX (HARDENED)
 ========================================================= */
 
 "use strict";
 
 const ADMIN = {
-
-  state:{
-    currentTab:"dashboard",
-    loading:false
+  state: {
+    currentTab: "dashboard",
+    busy: new Set(),
+    user: null
   },
 
-  el:{},
+  el: {},
 
-  /* =========================================================
-     INIT
-  ========================================================= */
-
-  async init(){
-
+  async init() {
     this.cache();
+    this.bindDrawer();
 
-    await this.protect(); // 🔐 guard
+    const ok = await this.protect();
+    if (!ok) return;
 
     this.bindTabs();
     this.bindActions();
     this.bindRealtime();
 
     this.boot();
-
   },
 
   /* =========================================================
      PROTECTION (SUPERADMIN ONLY)
   ========================================================= */
 
-  async protect(){
-
+  async protect() {
     const token = localStorage.getItem("token");
-
-    if(!token){
-      return this.redirect();
+    if (!token) {
+      this.redirect();
+      return false;
     }
 
-    try{
-
-      const res = await fetch("/api/auth/me",{
-        headers:{ Authorization:"Bearer "+token }
+    try {
+      const res = await fetch("/api/auth/me", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json"
+        },
+        cache: "no-store"
       });
 
-      const data = await res.json();
-
-      if(!data?.user || data.user.role !== "superadmin"){
-        return this.redirect();
+      if (!res.ok) {
+        this.redirect();
+        return false;
       }
 
-      this.user = data.user;
+      const data = await res.json();
+      if (!data?.user || data.user.role !== "superadmin") {
+        this.redirect();
+        return false;
+      }
 
-      this.log("ACCESS GRANTED → " + data.user.email);
-
-    }catch(e){
-
-      return this.redirect();
-
+      this.state.user = data.user;
+      if (this.el.identity) {
+        this.el.identity.textContent = `${data.user.email} (${data.user.role})`;
+      }
+      this.log(`ACCESS GRANTED → ${data.user.email}`);
+      return true;
+    } catch {
+      this.redirect();
+      return false;
     }
-
   },
 
-  redirect(){
-    location.href = "/";
+  redirect() {
+    location.replace("/");
   },
 
   /* =========================================================
-     CACHE
+     CACHE & DRAWER
   ========================================================= */
 
-  cache(){
+  cache() {
+    this.el.sidebar = $("adminSidebar");
+    this.el.backdrop = $("sidebarBackdrop");
+    this.el.openSidebar = $("openSidebar");
+    this.el.closeSidebar = $("closeSidebar");
+    this.el.pageTitle = $("pageTitle");
+    this.el.identity = $("adminIdentity");
+    this.el.refreshBtn = $("refreshBtn");
+    this.el.clearLogs = $("clearLogs");
+    this.el.toast = $("toast");
 
-    this.el.tabs   = document.querySelectorAll(".admin-sidebar button");
-    this.el.panels = document.querySelectorAll(".tab");
+    this.el.tabs = Array.from(document.querySelectorAll(".admin-sidebar nav button"));
+    this.el.panels = Array.from(document.querySelectorAll(".tab"));
 
-    this.el.logs  = $("logsBox");
+    this.el.logs = $("logsBox");
     this.el.stats = $("statsBox");
-
   },
 
-  /* =========================================================
-     BOOT
-  ========================================================= */
+  bindDrawer() {
+    const close = () => {
+      this.el.sidebar?.classList.remove("open");
+      if (this.el.backdrop) this.el.backdrop.hidden = true;
+    };
 
-  boot(){
+    const open = () => {
+      this.el.sidebar?.classList.add("open");
+      if (this.el.backdrop) this.el.backdrop.hidden = false;
+    };
 
+    this.el.openSidebar?.addEventListener("click", open);
+    this.el.closeSidebar?.addEventListener("click", close);
+    this.el.backdrop?.addEventListener("click", close);
+  },
+
+  boot() {
     this.switchTab("dashboard");
     this.loadStats();
-
     this.log("ADMIN READY");
-
   },
 
   /* =========================================================
      TABS
   ========================================================= */
 
-  bindTabs(){
-
-    this.el.tabs.forEach(btn=>{
-
-      btn.onclick = ()=>{
-
+  bindTabs() {
+    this.el.tabs.forEach((btn) => {
+      btn.addEventListener("click", () => {
         const tab = btn.dataset.tab;
-        this.switchTab(tab);
-
-      };
-
+        if (tab) {
+          this.switchTab(tab);
+          this.el.sidebar?.classList.remove("open");
+          if (this.el.backdrop) this.el.backdrop.hidden = true;
+        }
+      });
     });
-
   },
 
-  switchTab(tab){
-
+  switchTab(tab) {
     this.state.currentTab = tab;
 
-    this.el.tabs.forEach(b=>{
+    this.el.tabs.forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === tab);
     });
 
-    this.el.panels.forEach(p=>{
-      p.classList.remove("active");
+    this.el.panels.forEach((p) => {
+      p.classList.toggle("active", p.id === `tab-${tab}`);
     });
 
-    $("tab-"+tab)?.classList.add("active");
+    if (this.el.pageTitle) {
+      this.el.pageTitle.textContent = tab.charAt(0).toUpperCase() + tab.slice(1);
+    }
 
-    this.log("TAB → " + tab);
-
+    if (tab === "dashboard") {
+      this.loadStats();
+    }
   },
 
   /* =========================================================
-     ACTIONS (CONNECTED TO API)
+     ACTIONS
   ========================================================= */
 
-  bindActions(){
+  bindActions() {
+    this.el.refreshBtn?.addEventListener("click", () => this.loadStats());
 
-    /* ===== USERS ===== */
-
-    this.safe("banUser", async ()=>{
-
-      const userId = $("userId").value;
-
-      await this.api("/admin/user/ban",{userId});
-
-      this.success("User banned");
-
+    this.el.clearLogs?.addEventListener("click", () => {
+      if (this.el.logs) this.el.logs.replaceChildren();
     });
 
-    this.safe("unbanUser", async ()=>{
+    /* ===== USERS ===== */
+    this.safe("banUser", async () => {
+      const userId = this.requiredId("userId");
+      if (!confirm(`Ban user #${userId}?`)) return;
+      await this.api("/admin/user/ban", { userId });
+      this.success(`User #${userId} banned`);
+    });
 
-      const userId = $("userId").value;
-
-      await this.api("/admin/user/unban",{userId});
-
-      this.success("User unbanned");
-
+    this.safe("unbanUser", async () => {
+      const userId = this.requiredId("userId");
+      await this.api("/admin/user/unban", { userId });
+      this.success(`User #${userId} unbanned`);
     });
 
     /* ===== WALLET ===== */
-
-    this.safe("walletAdd", async ()=>{
-
-      const userId = $("walletUser").value;
-      const amount = $("walletAmount").value;
-
-      await this.api("/admin/wallet/add",{userId,amount});
-
-      this.success("Balance added");
-
+    this.safe("walletAdd", async () => {
+      const userId = this.requiredId("walletUser");
+      const asset = this.assetVal("walletAsset");
+      const amount = this.positiveNum("walletAmount");
+      const reason = ($("walletReason")?.value || "").trim() || "admin_credit";
+      await this.api("/admin/wallet/add", { userId, asset, amount, reason });
+      this.success(`Added ${amount} ${asset} to user #${userId}`);
     });
 
-    this.safe("walletRemove", async ()=>{
-
-      const userId = $("walletUser").value;
-      const amount = $("walletAmount").value;
-
-      await this.api("/admin/wallet/remove",{userId,amount});
-
-      this.success("Balance removed");
-
+    this.safe("walletRemove", async () => {
+      const userId = this.requiredId("walletUser");
+      const asset = this.assetVal("walletAsset");
+      const amount = this.positiveNum("walletAmount");
+      const reason = ($("walletReason")?.value || "").trim() || "admin_debit";
+      if (!confirm(`Remove ${amount} ${asset} from user #${userId}?`)) return;
+      await this.api("/admin/wallet/remove", { userId, asset, amount, reason });
+      this.success(`Removed ${amount} ${asset} from user #${userId}`);
     });
 
     /* ===== AIRDROP ===== */
-
-    this.safe("airdropUpdate", async ()=>{
-
-      const reward = $("airdropValue").value;
-
-      await this.api("/admin/airdrop/update",{reward});
-
+    this.safe("airdropUpdate", async () => {
+      const reward = this.positiveNum("airdropValue");
+      await this.api("/admin/airdrop/update", { reward });
       this.success("Airdrop updated");
-
     });
 
     /* ===== MINING ===== */
-
-    this.safe("miningUpdate", async ()=>{
-
-      const rate = $("miningRate").value;
-
-      await this.api("/admin/mining/update",{rate});
-
+    this.safe("miningUpdate", async () => {
+      const rate = this.positiveNum("miningRate");
+      await this.api("/admin/mining/update", { rate });
       this.success("Mining updated");
-
     });
 
     /* ===== MARKET ===== */
-
-    this.safe("marketUpdate", async ()=>{
-
-      const price = $("marketPrice").value;
-
-      await this.api("/admin/market/update",{price});
-
-      this.success("Market updated");
-
+    this.safe("marketUpdate", async () => {
+      const pair = ($("marketPair")?.value || "BTC_USDT").trim().toUpperCase();
+      const price = this.positiveNum("marketPrice");
+      await this.api("/admin/market/update", { pair, price });
+      this.success(`Market updated (${pair})`);
     });
 
     /* ===== CASINO ===== */
-
-    this.safe("casinoUpdate", async ()=>{
-
-      const rtp = $("casinoRtp").value;
-
-      await this.api("/admin/casino/update",{rtp});
-
-      this.success("Casino updated");
-
+    this.safe("casinoUpdate", async () => {
+      const rtp = this.positiveNum("casinoRtp");
+      await this.api("/admin/casino/update", { rtp });
+      this.success("Casino RTP updated");
     });
-
   },
 
   /* =========================================================
      API WRAPPER
   ========================================================= */
 
-  async api(url, body={}){
-
-    try{
-
-      const res = await API.post(url, body);
-
-      if(!res || res.error){
+  async api(url, body = {}) {
+    if (window.API && typeof window.API.post === "function") {
+      const res = await window.API.post(url, body);
+      if (!res || res.error) {
         throw new Error(res?.error || "API error");
       }
-
-      this.log("API OK → " + url);
-
+      this.log(`API OK → ${url}`);
       return res;
-
-    }catch(e){
-
-      this.error(e.message);
-      throw e;
-
     }
 
+    const token = localStorage.getItem("token");
+    const res = await fetch(`/api${url}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify(body)
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data?.error) {
+      throw new Error(data?.error || `HTTP ${res.status}`);
+    }
+
+    this.log(`API OK → ${url}`);
+    return data;
   },
 
   /* =========================================================
-     REALTIME (WS + STATE)
+     REALTIME (WS)
   ========================================================= */
 
-  bindRealtime(){
+  bindRealtime() {
+    if (!window.WS || typeof window.WS.on !== "function") return;
 
-    if(window.WS){
-
-      WS.on("wallet:update", ()=> this.loadStats());
-      WS.on("mining:reward", ()=> this.loadStats());
-      WS.on("notify", (d)=> this.log("🔔 " + d.message));
-
-    }
-
-    if(window.STATE){
-
-      STATE.on("*", ()=>{
-        // optional reactive updates
-      });
-
-    }
-
+    window.WS.on("wallet:update", () => this.loadStats());
+    window.WS.on("mining:reward", () => this.loadStats());
+    window.WS.on("notify", (d) => {
+      if (d?.message) this.log(`🔔 ${d.message}`);
+    });
   },
 
   /* =========================================================
      STATS
   ========================================================= */
 
-  async loadStats(){
+  async loadStats() {
+    if (!this.el.stats) return;
 
-    try{
+    try {
+      let res;
+      if (window.API && typeof window.API.get === "function") {
+        res = await window.API.get("/admin/dashboard");
+      } else {
+        const token = localStorage.getItem("token");
+        const r = await fetch("/api/admin/dashboard", {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          cache: "no-store"
+        });
+        res = await r.json();
+      }
 
-      const res = await API.get("/admin/dashboard");
+      if (!res || res.error) return;
 
-      if(res.error) return;
+      const items = [
+        ["Users", res.users ?? 0],
+        ["Volume", res.volume ?? 0],
+        ["Revenue", res.revenue ?? 0],
+        ["Active", res.active ?? 0]
+      ];
 
-      this.el.stats.innerHTML = `
-        <div class="stat"><h4>Users</h4><span>${res.users}</span></div>
-        <div class="stat"><h4>Volume</h4><span>${res.volume}</span></div>
-        <div class="stat"><h4>Revenue</h4><span>${res.revenue}</span></div>
-        <div class="stat"><h4>Active</h4><span>${res.active}</span></div>
-      `;
+      const frag = document.createDocumentFragment();
+      for (const [label, val] of items) {
+        const card = document.createElement("div");
+        card.className = "stat";
 
-    }catch{}
+        const h4 = document.createElement("h4");
+        h4.textContent = label;
 
+        const span = document.createElement("span");
+        span.textContent = String(val);
+
+        card.append(h4, span);
+        frag.append(card);
+      }
+
+      this.el.stats.replaceChildren(frag);
+    } catch (e) {
+      this.log(`Stats error: ${e.message}`);
+    }
   },
 
   /* =========================================================
-     HELPERS
+     VALIDATION & HELPERS
   ========================================================= */
 
-  safe(id, fn){
+  requiredId(id) {
+    const raw = ($(id)?.value || "").trim();
+    if (!/^\d+$/.test(raw)) {
+      throw new Error("Invalid User ID");
+    }
+    return Number(raw);
+  },
 
-    const el = $(id);
-    if(!el) return;
+  assetVal(id) {
+    const val = ($(id)?.value || "").trim().toUpperCase();
+    if (!/^[A-Z0-9_]{2,16}$/.test(val)) {
+      throw new Error("Invalid asset symbol");
+    }
+    return val;
+  },
 
-    el.onclick = async ()=>{
+  positiveNum(id) {
+    const n = Number($(id)?.value);
+    if (!Number.isFinite(n) || n <= 0) {
+      throw new Error("Amount/value must be greater than 0");
+    }
+    return n;
+  },
 
-      if(this.state.loading) return;
+  safe(id, fn) {
+    const btn = $(id);
+    if (!btn) return;
 
-      try{
+    btn.addEventListener("click", async () => {
+      if (this.state.busy.has(id)) return;
 
-        this.state.loading = true;
+      this.state.busy.add(id);
+      btn.disabled = true;
 
+      try {
         await fn();
-
-      }catch(e){
-
-      }finally{
-
-        this.state.loading = false;
-
+      } catch (e) {
+        this.error(e?.message || "Action failed");
+      } finally {
+        this.state.busy.delete(id);
+        btn.disabled = false;
       }
-
-    };
-
+    });
   },
 
-  log(msg){
-
-    if(!this.el.logs) return;
-
-    const el = document.createElement("div");
-
-    el.innerText =
-      "[" + new Date().toLocaleTimeString() + "] " + msg;
-
-    this.el.logs.prepend(el);
-
+  showToast(msg, type = "ok") {
+    if (!this.el.toast) return;
+    this.el.toast.textContent = msg;
+    this.el.toast.className = `toast ${type}`;
+    this.el.toast.hidden = false;
   },
 
-  success(msg){
-    this.log("✅ " + msg);
+  log(msg) {
+    if (!this.el.logs) return;
+    const line = document.createElement("div");
+    line.className = "log-line";
+    line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+    this.el.logs.prepend(line);
   },
 
-  error(msg){
-    this.log("❌ " + msg);
+  success(msg) {
+    this.log(`✅ ${msg}`);
+    this.showToast(msg, "ok");
+  },
+
+  error(msg) {
+    this.log(`❌ ${msg}`);
+    this.showToast(msg, "err");
   }
-
 };
 
-/* =========================================================
-   HELPERS
-========================================================= */
-
-function $(id){
+function $(id) {
   return document.getElementById(id);
 }
 
-/* =========================================================
-   START
-========================================================= */
-
-window.addEventListener("DOMContentLoaded", ()=>{
+window.addEventListener("DOMContentLoaded", () => {
   ADMIN.init();
 });
