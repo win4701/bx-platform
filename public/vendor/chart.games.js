@@ -2,9 +2,33 @@
  * ============================================================================
  * BLOXIO — CHART.GAMES.JS
  * Unified Casino Game Universe & Chart Registry (BC.Game Aligned)
- * Version: 2.2.0
+ * Version: 2.3.0
  * ============================================================================
  */
+
+const BLOXIO_GAME_CURRENCIES = ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD", "DOGE", "SHIB"];
+
+const BLOXIO_CURRENCY_CONFIG = {
+    BX:   { code: "BX",   enabled: true, min: 0.1,  max: 1000 },
+    XBC:  { code: "XBC",  enabled: true, min: 10,   max: 500000 },
+    STR:  { code: "STR",  enabled: true, min: 1,    max: 100000 },
+    MEME: { code: "MEME", enabled: true, min: 1,    max: 100000 },
+    EUBX: { code: "EUBX", enabled: true, min: 0.2,  max: 5000 },
+    XUSD: { code: "XUSD", enabled: true, min: 1,    max: 50000 },
+    DOGE: { code: "DOGE", enabled: true, min: 1,    max: 100000 },
+    SHIB: { code: "SHIB", enabled: true, min: 1,    max: 100000 }
+};
+
+const BLOXIO_GAME_LIMITS = {
+    BX:   { min: 0.1,  max: 1000 },
+    EUBX: { min: 0.2,  max: 5000 },
+    XBC:  { min: 10,   max: 500000 },
+    STR:  { min: 1,    max: 100000 },
+    MEME: { min: 1,    max: 100000 },
+    XUSD: { min: 1,    max: 50000 },
+    DOGE: { min: 1,    max: 100000 },
+    SHIB: { min: 1,    max: 100000 }
+};
 
 const BLOXIO_GAME_CATALOG = [
     {
@@ -12,7 +36,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Crash",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/crash.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "original",
         "chart": {
@@ -29,7 +53,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Dice",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/dice.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "original",
         "chart": {
@@ -46,7 +70,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Limbo",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/limbo.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "original",
         "chart": {
@@ -63,7 +87,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Mines",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/mines.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "original",
         "chart": {
@@ -80,7 +104,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "HiLo",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/hilo.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "original",
         "chart": {
@@ -97,7 +121,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Coin Flip",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/coinflip.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "original",
         "chart": {
@@ -114,7 +138,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Plinko",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/plinko.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "original",
         "chart": {
@@ -131,7 +155,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Wheel",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/wheel.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "original",
         "chart": {
@@ -148,7 +172,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Keno",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/keno.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "original",
         "chart": {
@@ -165,7 +189,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Blackjack",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/blackjack.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "card",
         "chart": {
@@ -182,7 +206,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Baccarat",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/baccarat.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "card",
         "chart": {
@@ -199,7 +223,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Roulette",
         "provider": "Bloxio Originals",
         "image": "/assets/images/casino/roulette.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "roulette",
         "chart": {
@@ -216,7 +240,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Air Boss",
         "provider": "Bloxio Arcade",
         "image": "/assets/images/casino/airboss.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "arcade",
         "chart": {
@@ -233,7 +257,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Birds Party",
         "provider": "Bloxio Arcade",
         "image": "/assets/images/casino/birdsparty.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "arcade",
         "chart": {
@@ -250,7 +274,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Tower Rush",
         "provider": "Bloxio Arcade",
         "image": "/assets/images/casino/tower.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "arcade",
         "chart": {
@@ -267,7 +291,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Chicken Road",
         "provider": "Bloxio Arcade",
         "image": "/assets/images/casino/chicken.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "arcade",
         "chart": {
@@ -284,7 +308,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Banana Farm",
         "provider": "Bloxio Slots",
         "image": "/assets/images/casino/bananafarm.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "slot",
         "chart": {
@@ -301,7 +325,7 @@ const BLOXIO_GAME_CATALOG = [
         "name": "Fruit Party",
         "provider": "Bloxio Slots",
         "image": "/assets/images/casino/fruitparty.webp",
-        "currency": ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"],
+        "currency": [...BLOXIO_GAME_CURRENCIES],
         "status": "active",
         "category": "slot",
         "chart": {
@@ -329,23 +353,6 @@ const BLOXIO_GAME_CATEGORIES = [
     { "id": "card", "name": "Cards" },
     { "id": "roulette", "name": "Roulette" }
 ];
-
-const BLOXIO_GAME_CURRENCIES = ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD"];
-
-const BLOXIO_CURRENCY_CONFIG = {
-    BX:   { code: "BX",   enabled: true, min: 0.1,  max: 1000 },
-    XBC:  { code: "XBC",  enabled: true, min: 10,   max: 500000 },
-    STR:  { code: "STR",  enabled: true, min: null, max: null },
-    MEME: { code: "MEME", enabled: true, min: null, max: null },
-    EUBX: { code: "EUBX", enabled: true, min: 0.2,  max: 5000 },
-    XUSD: { code: "XUSD", enabled: true, min: null, max: null }
-};
-
-const BLOXIO_GAME_LIMITS = {
-    BX:   { min: 0.1,  max: 1000 },
-    EUBX: { min: 0.2,  max: 5000 },
-    XBC:  { min: 10,   max: 500000 }
-};
 
 const BLOXIO_CHART_PROFILES = {
     "multiplier-series": {
@@ -570,7 +577,7 @@ function registerBloxioGame(game, { addToHome = true } = {}) {
     if (!BLOXIO_GAME_CATEGORIES.some(item => item.id === game.category)) {
         throw new Error(`Unknown game category: ${game.category}`);
     }
-    const currencies = Array.isArray(game.currency) ? game.currency : ["BX", "XBC"];
+    const currencies = Array.isArray(game.currency) ? game.currency : [...BLOXIO_GAME_CURRENCIES];
     for (const code of currencies) {
         if (!BLOXIO_CURRENCY_CONFIG[code]) {
             throw new Error(`Unsupported currency "${code}". Register it first.`);
@@ -613,15 +620,16 @@ function registerBloxioChartProfile(type, profile) {
 }
 
 function validateBloxioStake(currency, amount) {
-    const config = BLOXIO_CURRENCY_CONFIG[currency];
+    const code = String(currency || "").trim().toUpperCase();
+    const config = BLOXIO_CURRENCY_CONFIG[code];
     if (!config || !config.enabled) return { valid: false, reason: "UNSUPPORTED_CURRENCY" };
-    const limits = BLOXIO_GAME_LIMITS[currency];
-    if (!limits) return { valid: false, reason: "CURRENCY_LIMITS_NOT_CONFIGURED", currency };
+    const limits = BLOXIO_GAME_LIMITS[code];
+    if (!limits) return { valid: false, reason: "CURRENCY_LIMITS_NOT_CONFIGURED", currency: code };
     const value = Number(amount);
     if (!Number.isFinite(value)) return { valid: false, reason: "INVALID_AMOUNT" };
     if (value < limits.min) return { valid: false, reason: "BELOW_MINIMUM", min: limits.min };
     if (value > limits.max) return { valid: false, reason: "ABOVE_MAXIMUM", max: limits.max };
-    return { valid: true, currency, amount: value };
+    return { valid: true, currency: code, amount: value };
 }
 
 function groupBloxioChartRecords(records = []) {
@@ -2263,8 +2271,8 @@ function createBloxioPostgresChartAdapter({
         }
 
         if (currency) {
-            params.push(currency);
-            where.push(`UPPER(COALESCE(result->>'currency', '')) = $${params.length}`);
+            params.push(String(currency).trim().toUpperCase());
+            where.push(`UPPER(COALESCE(currency, result->>'currency', '')) = $${params.length}`);
         }
         if (from !== null) {
             params.push(new Date(from));
@@ -2291,6 +2299,7 @@ function createBloxioPostgresChartAdapter({
             SELECT
                 id,
                 game,
+                currency,
                 multiplier,
                 result,
                 created_at
@@ -2317,13 +2326,13 @@ function createBloxioPostgresChartAdapter({
             const timestamp = row.created_at instanceof Date
                 ? row.created_at.getTime()
                 : new Date(row.created_at).getTime();
+            const rowCurrency = row.currency || resultObject.currency || null;
 
             return {
                 gameId: String(row.game).toLowerCase(),
                 roundId: String(row.id),
                 timestamp,
-                currency: resultObject.currency
-                    ? String(resultObject.currency).toUpperCase() : null,
+                currency: rowCurrency ? String(rowCurrency).toUpperCase() : null,
                 result: resultObject,
                 metadata: {}
             };
@@ -2489,7 +2498,7 @@ function createBloxioFullscreenController({
 }
 
 const BloxioGames = Object.freeze({
-    version: "2.2.0",
+    version: "2.3.0",
     catalog: BLOXIO_GAME_CATALOG,
     homeOrder: BLOXIO_GAME_HOME_ORDER,
     categories: BLOXIO_GAME_CATEGORIES,
@@ -2557,9 +2566,9 @@ export {
     validateBloxioStake,
     registerBloxioCurrency,
     configureBloxioCurrencyLimits,
-    registerGame,
-    registerCategory,
-    registerChartProfile,
+    registerBloxioGame as registerGame,
+    registerBloxioCategory as registerCategory,
+    registerBloxioChartProfile,
     BLOXIO_CHART_THEME,
     BLOXIO_CHART_RANGES,
     BloxioChartStore,
@@ -2570,13 +2579,13 @@ export {
     createMobileChartOptions,
     analyzeBloxioChartMetrics,
     createExpressChartRouter,
-    createPostgresChartAdapter,
-    summarizeRecords,
-    exportCSV,
-    analyzeGame,
-    ChartStream,
-    createChartStream,
-    attachChartWebSocket,
+    createPostgresChartAdapter: createBloxioPostgresChartAdapter,
+    summarizeBloxioRecords as summarizeRecords,
+    exportBloxioChartCSV as exportCSV,
+    analyzeBloxioGame as analyzeGame,
+    BloxioChartStream as ChartStream,
+    createBloxioChartStream,
+    attachBloxioChartWebSocket,
     createFullscreenController
 };
 
