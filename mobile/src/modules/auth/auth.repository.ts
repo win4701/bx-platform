@@ -1,0 +1,1 @@
+import {request} from '@/core/api';import type {Credentials,Session,User} from './auth.types';export const authRepository={login:(input:Credentials)=>request<Session>('/auth/login',{method:'POST',body:input,authenticated:false}),logout:()=>request<{success:boolean}>('/auth/logout',{method:'POST'}),me:()=>request<{user:User}>('/auth/me')};

@@ -1,0 +1,1 @@
+import {request} from '@/core/api';import type {NotificationItem} from './notifications.types';export const notificationsRepository={list:()=>request<{notifications:NotificationItem[]}>('/notifications'),markRead:(id:string)=>request(`/notifications/${encodeURIComponent(id)}/read`,{method:'POST'})};

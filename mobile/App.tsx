@@ -1,0 +1,1 @@
+import React from 'react';import '@/core/i18n';import {StatusBar} from 'expo-status-bar';import {RootNavigator} from '@/navigation';export default function App():React.JSX.Element{return <><StatusBar style="light"/><RootNavigator/></>;}

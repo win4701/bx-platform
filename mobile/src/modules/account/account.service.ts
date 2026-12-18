@@ -1,0 +1,1 @@
+import { accountRepository } from './account.repository'; import { deletionSchema } from './account.schema'; import { secureStore } from '@/core/security/secureStore'; export const accountService={async deleteAccount(input:{confirmation:string;reason?:string}):Promise<void>{await accountRepository.deleteAccount(deletionSchema.parse(input));await secureStore.clearSession();}};

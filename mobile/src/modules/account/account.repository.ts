@@ -1,0 +1,1 @@
+import { request } from '@/core/api'; import type { AccountDeletionRequest } from './account.types'; export const accountRepository={deleteAccount:(body:AccountDeletionRequest)=>request('/auth/account',{method:'DELETE',body,idempotency:true})};

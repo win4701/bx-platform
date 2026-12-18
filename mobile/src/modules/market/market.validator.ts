@@ -1,0 +1,1 @@
+import { orderSchema,marketOrderSchema } from './market.schema'; export const marketValidator={order:(v:unknown)=>orderSchema.safeParse(v).success,marketOrder:(v:unknown)=>marketOrderSchema.safeParse(v).success};

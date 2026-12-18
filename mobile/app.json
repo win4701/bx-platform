@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Bloxio",
+    "slug": "bloxio",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "scheme": "bloxio",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.bloxio.mobile"
+    },
+    "android": {
+      "package": "com.bloxio.mobile",
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      "expo-secure-store"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "REPLACE_WITH_EAS_PROJECT_ID"
+      }
+    }
+  }
+}

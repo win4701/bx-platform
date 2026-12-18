@@ -1,0 +1,1 @@
+type AuditMetadata=Readonly<Record<string,string|number|boolean|null>>;export const audit={record(event:string,metadata:AuditMetadata={}):void{const safe=Object.fromEntries(Object.entries(metadata).filter(([key])=>!/token|secret|password|authorization|cookie|key/i.test(key)));if(__DEV__)console.info('[audit]',event,safe);}};

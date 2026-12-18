@@ -1,0 +1,1 @@
+export interface User{id:string|number;username?:string;email?:string;role?:string}export interface Session{accessToken:string;refreshToken:string;user:User}export interface Credentials{email:string;password:string}

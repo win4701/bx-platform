@@ -1,0 +1,1 @@
+import { depositSchema,withdrawSchema } from './payments.schema'; export const paymentsValidator={deposit:(v:unknown)=>depositSchema.safeParse(v).success,withdraw:(v:unknown)=>withdrawSchema.safeParse(v).success};

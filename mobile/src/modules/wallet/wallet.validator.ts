@@ -1,0 +1,1 @@
+import { transferSchema,withdrawSchema } from './wallet.schema'; export const walletValidator={transfer:(v:unknown)=>transferSchema.safeParse(v).success,withdraw:(v:unknown)=>withdrawSchema.safeParse(v).success};

@@ -1,0 +1,1 @@
+import { request } from '@/core/api'; import { featureConfig } from '@/config/features'; export const airdropRepository={async status():Promise<unknown>{if(!featureConfig.enabled('airdrop'))throw new Error('feature_disabled');return request('/airdrop/status');}};

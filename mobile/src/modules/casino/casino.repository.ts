@@ -1,0 +1,1 @@
+import { request } from '@/core/api'; import { featureConfig } from '@/config/features'; export const casinoRepository={async status():Promise<unknown>{if(!featureConfig.enabled('casino'))throw new Error('feature_disabled');return request('/casino/status');}};

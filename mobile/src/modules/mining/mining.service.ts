@@ -1,0 +1,1 @@
+import { featureConfig } from '@/config/features'; import { miningRepository } from './mining.repository'; export const miningService={isEnabled:()=>featureConfig.enabled('mining'),status:()=>miningRepository.status()};

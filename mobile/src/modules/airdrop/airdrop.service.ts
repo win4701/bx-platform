@@ -1,0 +1,1 @@
+import { featureConfig } from '@/config/features'; import { airdropRepository } from './airdrop.repository'; export const airdropService={isEnabled:()=>featureConfig.enabled('airdrop'),status:()=>airdropRepository.status()};

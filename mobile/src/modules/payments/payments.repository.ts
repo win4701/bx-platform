@@ -1,0 +1,1 @@
+import { request } from '@/core/api'; import type { DepositInput,WithdrawInput } from './payments.types'; export const paymentsRepository={create:(body:DepositInput)=>request('/payments/create',{method:'POST',body,idempotency:true}),withdraw:(body:WithdrawInput)=>request('/payments/withdraw',{method:'POST',body,idempotency:true}),history:()=>request('/payments/history')};

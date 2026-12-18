@@ -1,0 +1,1 @@
+import { featureConfig } from '@/config/features'; import { casinoRepository } from './casino.repository'; export const casinoService={isEnabled:()=>featureConfig.enabled('casino'),status:()=>casinoRepository.status()};

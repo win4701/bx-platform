@@ -1,0 +1,3 @@
+import React from 'react'; import {Text,StyleSheet} from 'react-native'; import {useTranslation} from 'react-i18next'; import {Screen} from '@/core/components/Screen'; import {theme} from '@/core/theme/tokens';
+export default function HomeScreen():React.JSX.Element{const {t}=useTranslation();return <Screen><Text style={s.brand}>{t('appName')}</Text><Text style={s.subtitle}>Secure access to your Bloxio account, wallet and market.</Text></Screen>}
+const s=StyleSheet.create({brand:{fontSize:32,fontWeight:'800',color:theme.colors.text},subtitle:{fontSize:16,color:theme.colors.muted,marginTop:12}});

@@ -1,0 +1,1 @@
+import { request } from '@/core/api'; import { featureConfig } from '@/config/features'; export const miningRepository={async status():Promise<unknown>{if(!featureConfig.enabled('mining'))throw new Error('feature_disabled');return request('/mining/status');}};

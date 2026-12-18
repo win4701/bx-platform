@@ -1,0 +1,1 @@
+export interface Balance { asset:string; balance:string; locked:string } export interface TransferInput { to_user:string; asset:string; amount:string } export interface WithdrawInput { asset:string; amount:string; address:string }

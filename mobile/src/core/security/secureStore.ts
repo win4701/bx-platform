@@ -1,0 +1,3 @@
+import * as SecureStore from 'expo-secure-store';
+const ACCESS='bloxio.access.v1';const REFRESH='bloxio.refresh.v1';
+export const secureStore={async saveSession(access:string,refresh:string):Promise<void>{await SecureStore.setItemAsync(ACCESS,access,{keychainAccessible:SecureStore.AFTER_FIRST_UNLOCK});await SecureStore.setItemAsync(REFRESH,refresh,{keychainAccessible:SecureStore.AFTER_FIRST_UNLOCK});},getAccessToken:():Promise<string|null>=>SecureStore.getItemAsync(ACCESS),getRefreshToken:():Promise<string|null>=>SecureStore.getItemAsync(REFRESH),async clearSession():Promise<void>{await Promise.all([SecureStore.deleteItemAsync(ACCESS),SecureStore.deleteItemAsync(REFRESH)]);}};
