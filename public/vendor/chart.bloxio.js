@@ -1,5 +1,5 @@
 /*!
- * BLOXIO CHART ENGINE V8.2.0 — Responsive Real Market Edition
+ * BLOXIO CHART ENGINE V8.2.1 — Responsive Real Market Edition
  * Standalone, zero-dependency, real-data-only financial chart.
  */
 (function (root, factory) {
@@ -13,7 +13,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : window, function (root) {
   'use strict';
 
-  const VERSION = '8.2.0';
+  const VERSION = '8.2.1';
 
   const DEFAULTS = {
     symbol: 'BX/USDT',
@@ -139,7 +139,6 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
 .bx-terminal-book{display:block;width:100%;height:var(--bx-book-h,360px)}
 .bx-depth-v5{padding:12px;border-top:1px solid rgba(150,170,205,.16);background:#0D1422;color:#A8B4C8}
 
-/* iPad / Tablet Portrait & Landscape (641px - 1024px) */
 @media(max-width:1024px) and (min-width:641px){
   .bx-chart{border-radius:12px}
   .bx-head{padding:11px 14px}
@@ -147,7 +146,6 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
   .bx-terminal{grid-template-columns:minmax(0,1fr) minmax(210px,32%);gap:8px;padding:8px}
 }
 
-/* Mobile Phones (<= 640px) */
 @media(max-width:640px){
   .bx-chart{border-radius:10px}
   .bx-head{padding:9px 10px;gap:8px}
@@ -180,7 +178,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
 
   function esc(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, c =>
-      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
   function getViewportProfile(width) {
@@ -224,11 +222,11 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       time = c[0]; open = c[1]; high = c[2]; low = c[3]; close = c[4];
       volume = c[5] != null ? c[5] : 0;
     } else if (typeof c === 'object') {
-      time   = c.time ?? c.t ?? c.timestamp ?? c[0];
-      open   = c.open ?? c.o ?? c[1];
-      high   = c.high ?? c.h ?? c[2];
-      low    = c.low  ?? c.l ?? c[3];
-      close  = c.close ?? c.c ?? c[4];
+      time = c.time ?? c.t ?? c.timestamp ?? c[0];
+      open = c.open ?? c.o ?? c[1];
+      high = c.high ?? c.h ?? c[2];
+      low = c.low ?? c.l ?? c[3];
+      close = c.close ?? c.c ?? c[4];
       volume = c.volume ?? c.v ?? c[5] ?? 0;
     } else {
       throw new TypeError('Candle must be array or object.');
@@ -292,6 +290,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       this.destroyed = false;
       this._mounted = false;
       this.frame = 0;
+      this._resizeFrame = 0;
       this.dpr = 1;
       this.plot = null;
       this._deviceProfile = getViewportProfile(this.target.clientWidth || root.innerWidth);
@@ -299,6 +298,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       this._indicatorDefinitions = [];
       this._indicatorCache = [];
       this._indicatorSequence = 0;
+      this._oscCache = { len: 0, lastTime: null, lastClose: null, rsi: null, macd: null };
       this._drawings = [];
       this._drawingTool = null;
       this._drawingStart = null;
@@ -552,7 +552,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
           this._clearFullscreenFallback();
         }
         this._updateFullscreenButton();
-        this.resize();
+        this._scheduleResize();
       };
       this._onFullscreenKeyDown = event => {
         if (event.key === 'Escape' && this._fullscreenFallback) this._clearFullscreenFallback();
@@ -567,12 +567,21 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       root.addEventListener('orientationchange', this._onOrientationChange);
 
       if (typeof root.ResizeObserver === 'function') {
-        this.observer = new root.ResizeObserver(() => this.resize());
+        this.observer = new root.ResizeObserver(() => this._scheduleResize());
         this.observer.observe(this.target);
       } else {
-        this._onWindowResize = () => this.resize();
+        this._onWindowResize = () => this._scheduleResize();
         root.addEventListener('resize', this._onWindowResize);
       }
+    }
+
+    _scheduleResize() {
+      if (this._resizeFrame || this.destroyed) return;
+      const raf = root.requestAnimationFrame || (fn => root.setTimeout(fn, 16));
+      this._resizeFrame = raf(() => {
+        this._resizeFrame = 0;
+        this.resize();
+      });
     }
 
     _isFullscreen() {
@@ -613,7 +622,6 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     async enterFullscreen() {
       this._assert();
       if (this._isFullscreen()) return this;
-      const doc = this.target.ownerDocument;
       if (typeof this.target.requestFullscreen === 'function') {
         try {
           await this.target.requestFullscreen({ navigationUI: 'hide' });
@@ -707,11 +715,10 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
         this.viewEnd = Math.max(this.visibleBars, Math.min(this.data.length, this.drag.end - shift));
       }
       this._scheduleDraw();
+      const candle = this.data[this.hoverIndex];
       if (typeof this.options.onCrosshairMove === 'function') {
-        const candle = this.data[this.hoverIndex];
         this.options.onCrosshairMove(candle ? Object.assign({}, candle) : null, this.hoverIndex);
       }
-      const candle = this.data[this.hoverIndex];
       if (candle) {
         dispatchDoc('bloxio:chart-crosshair', { candle: Object.assign({}, candle), index: this.hoverIndex });
       }
@@ -758,7 +765,9 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       const top = isCompact ? 26 : 18;
       const bottom = isCompact ? 24 : 28;
       const panelCount = (this.options.showRSI ? 1 : 0) + (this.options.showMACD ? 1 : 0);
-      const oscUnit = isCompact ? Math.max(58, (Number(this.options.oscillatorHeight) || 92) * 0.78) : Math.max(64, Number(this.options.oscillatorHeight) || 92);
+      const oscUnit = isCompact
+        ? Math.max(58, (Number(this.options.oscillatorHeight) || 92) * 0.78)
+        : Math.max(64, Number(this.options.oscillatorHeight) || 92);
       const oscillatorTotal = panelCount * oscUnit;
       const volumeHeight = this.options.showVolume ? Math.max(28, h * this.options.volumeRatio) : 0;
       const priceBottom = Math.max(top + 40, h - bottom - volumeHeight - oscillatorTotal);
@@ -772,7 +781,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       this._syncResponsiveStageHeight();
       const width = Math.max(1, this.stage.clientWidth);
       const height = Math.max(this.options.minHeight, this.stage.clientHeight || resolveResponsiveStageHeight(this.options, width));
-      this.dpr = Math.max(1, Math.min(4, Number(root.devicePixelRatio) || 1));
+      this.dpr = Math.max(1, Math.min(3, Number(root.devicePixelRatio) || 1));
       [this.canvas, this.backgroundCanvas].forEach(canvas => {
         if (!canvas) return;
         const pw = Math.round(width * this.dpr);
@@ -802,11 +811,15 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       const visible = this._visible();
       const rows = visible.rows;
       let min = Infinity, max = -Infinity;
-      rows.forEach(c => { min = Math.min(min, c.low); max = Math.max(max, c.high); });
+      for (let i = 0; i < rows.length; i++) {
+        const c = rows[i];
+        if (c.low < min) min = c.low;
+        if (c.high > max) max = c.high;
+      }
       if (!rows.length) { min = 0; max = 1; }
       let span = max - min;
-      if (!Number.isFinite(span) || span <= 0) span = Math.max(Math.abs(max) * .002, this.options.minMove || .01);
-      min -= span * .09; max += span * .09;
+      if (!Number.isFinite(span) || span <= 0) span = Math.max(Math.abs(max) * 0.002, this.options.minMove || 0.01);
+      min -= span * 0.09; max += span * 0.09;
       this.plot = {
         left, right: width - right, top, bottom: priceBottom,
         start: visible.start, end: visible.end,
@@ -818,18 +831,18 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
         ctx.save(); ctx.strokeStyle = 'rgba(145,164,154,.05)'; ctx.lineWidth = 1;
         for (let i = 0; i <= 5; i++) {
           const py = top + priceHeight * i / 5;
-          ctx.beginPath(); ctx.moveTo(left, Math.round(py) + .5); ctx.lineTo(width - right, Math.round(py) + .5); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(left, Math.round(py) + 0.5); ctx.lineTo(width - right, Math.round(py) + 0.5); ctx.stroke();
         }
         const vCols = isCompact ? 4 : 6;
         for (let i = 0; i <= vCols; i++) {
           const px = left + plotWidth * i / vCols;
-          ctx.beginPath(); ctx.moveTo(Math.round(px) + .5, top); ctx.lineTo(Math.round(px) + .5, height - bottom); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(Math.round(px) + 0.5, top); ctx.lineTo(Math.round(px) + 0.5, height - bottom); ctx.stroke();
         }
         ctx.restore();
       }
       if (this.options.showWatermark) {
         const wmSize = isCompact ? Math.max(24, Math.min(36, Math.round(width * 0.08))) : Math.min(54, Math.round(width * 0.055));
-        ctx.save(); ctx.globalAlpha = .03; ctx.fillStyle = '#B8F56A';
+        ctx.save(); ctx.globalAlpha = 0.03; ctx.fillStyle = '#B8F56A';
         ctx.font = '800 ' + wmSize + 'px ' + this.options.font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(this.options.watermark || 'BLOXIO', left + plotWidth / 2, top + priceHeight / 2); ctx.restore();
       }
@@ -845,8 +858,10 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       if (range === 'ALL' || !Number.isFinite(endTime)) return null;
       const date = new Date(endTime * 1000);
       const cutoff = new Date(date.getTime());
-      const units = { '1D': ['day', 1], '1W': ['day', 7], '1M': ['month', 1],
-        '3M': ['month', 3], '6M': ['month', 6], '1Y': ['year', 1] };
+      const units = {
+        '1D': ['day', 1], '1W': ['day', 7], '1M': ['month', 1],
+        '3M': ['month', 3], '6M': ['month', 6], '1Y': ['year', 1]
+      };
       const unit = units[range];
       if (!unit) return null;
       if (unit[0] === 'day') cutoff.setUTCDate(cutoff.getUTCDate() - unit[1]);
@@ -915,6 +930,21 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       return this;
     }
 
+    _getOscillators() {
+      const len = this.data.length;
+      const last = len ? this.data[len - 1] : null;
+      const cache = this._oscCache;
+      if (cache.len === len && last && cache.lastTime === last.time && cache.lastClose === last.close) {
+        return cache;
+      }
+      cache.len = len;
+      cache.lastTime = last ? last.time : null;
+      cache.lastClose = last ? last.close : null;
+      cache.rsi = this.options.showRSI ? indicators.rsi(this.data, { period: 14 }).values : null;
+      cache.macd = this.options.showMACD ? indicators.macd(this.data, { fast: 12, slow: 26, signal: 9 }) : null;
+      return cache;
+    }
+
     _draw() {
       if (this.destroyed || !this._mounted) return;
       const ctx = this.ctx;
@@ -943,10 +973,12 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       this._hideNoData();
 
       let min = Infinity, max = -Infinity, maxVolume = 0;
-      rows.forEach(c => {
-        min = Math.min(min, c.low); max = Math.max(max, c.high);
-        maxVolume = Math.max(maxVolume, c.volume);
-      });
+      for (let i = 0; i < rows.length; i++) {
+        const c = rows[i];
+        if (c.low < min) min = c.low;
+        if (c.high > max) max = c.high;
+        if (c.volume > maxVolume) maxVolume = c.volume;
+      }
       let range = max - min;
       if (!Number.isFinite(range) || range === 0) range = Math.max(Math.abs(max) * 0.002, this.options.minMove || 0.01);
       const padding = range * 0.09;
@@ -963,8 +995,9 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       this._drawPendingDrawing(ctx, x, y, visible.start, visible.end);
 
       let panelY = priceBottom + volumeHeight;
-      if (this.options.showRSI) panelY = this._drawRSIPanel(ctx, rows, visible.start, x, panelY, plotWidth, h);
-      if (this.options.showMACD) panelY = this._drawMACDPanel(ctx, rows, visible.start, x, panelY, plotWidth, h);
+      const osc = (this.options.showRSI || this.options.showMACD) ? this._getOscillators() : null;
+      if (this.options.showRSI && osc?.rsi) panelY = this._drawRSIPanel(ctx, rows, visible.start, x, panelY, plotWidth, osc.rsi);
+      if (this.options.showMACD && osc?.macd) panelY = this._drawMACDPanel(ctx, rows, visible.start, x, panelY, plotWidth, osc.macd);
       if (this.options.showVolume) this._volume(ctx, rows, visible.start, x, candleStep, maxVolume, priceBottom + volumeHeight);
       this._timeAxis(ctx, rows, visible.start, x, w, h, bottom);
       if (this.options.showLastPrice) this._lastPrice(ctx, rows[rows.length - 1].close, y, w, left, right);
@@ -985,6 +1018,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       if (name === 'rsi') this.options.showRSI = !this.options.showRSI;
       else if (name === 'macd') this.options.showMACD = !this.options.showMACD;
       else throw new TypeError('Panel must be rsi or macd.');
+      this._oscCache.len = 0;
       this.target.querySelectorAll('[data-panel]').forEach(button => {
         const active = button.dataset.panel === name &&
           (name === 'rsi' ? this.options.showRSI : this.options.showMACD);
@@ -1015,7 +1049,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       return this;
     }
 
-    _drawDrawings(ctx, x, y, start, end) {
+    _drawDrawings(ctx, x, y) {
       if (!this._drawings.length) return;
       ctx.save();
       this._drawings.forEach(d => {
@@ -1037,10 +1071,10 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
             const py = y(d.b.price - diff * ratio);
             ctx.strokeStyle = ratio === 0.5 ? 'rgba(0,230,160,.8)' : 'rgba(139,124,255,.58)';
             ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
-            ctx.beginPath(); ctx.moveTo(Math.min(ax,bx), py); ctx.lineTo(Math.max(ax,bx), py); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(Math.min(ax, bx), py); ctx.lineTo(Math.max(ax, bx), py); ctx.stroke();
             ctx.setLineDash([]);
             ctx.fillStyle = '#C9D2E2'; ctx.textAlign = 'left';
-            ctx.fillText(label, Math.min(ax,bx) + 4, py - 3);
+            ctx.fillText(label, Math.min(ax, bx) + 4, py - 3);
           });
         }
       });
@@ -1074,10 +1108,10 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       ctx.restore();
     }
 
-    _drawRSIPanel(ctx, rows, start, x, yTop, width) {
+    _drawRSIPanel(ctx, rows, start, x, yTop, width, fullValues) {
       const height = (this.plot && this.plot.oscUnit) || Math.max(64, Number(this.options.oscillatorHeight) || 92);
       const top = yTop + 4, bottom = yTop + height - 8;
-      const values = indicators.rsi(this.data, { period: 14 }).values.slice(start, start + rows.length);
+      const values = fullValues.slice(start, start + rows.length);
       this._panelFrame(ctx, 'RSI 14', yTop, width, height);
       const yy = v => bottom - (v / 100) * (bottom - top);
       ctx.save();
@@ -1088,11 +1122,12 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       });
       ctx.setLineDash([]);
       ctx.beginPath(); let begun = false;
-      values.forEach((v, i) => {
-        if (v == null) { begun = false; return; }
+      for (let i = 0; i < values.length; i++) {
+        const v = values[i];
+        if (v == null) { begun = false; continue; }
         if (!begun) { ctx.moveTo(x(start + i), yy(v)); begun = true; }
         else ctx.lineTo(x(start + i), yy(v));
-      });
+      }
       ctx.strokeStyle = '#8B7CFF'; ctx.lineWidth = 1.7; ctx.stroke();
       ctx.fillStyle = this.options.muted; ctx.font = '9px ' + this.options.font;
       ctx.textAlign = 'left';
@@ -1102,38 +1137,43 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       return yTop + height;
     }
 
-    _drawMACDPanel(ctx, rows, start, x, yTop, width) {
+    _drawMACDPanel(ctx, rows, start, x, yTop, width, full) {
       const height = (this.plot && this.plot.oscUnit) || Math.max(64, Number(this.options.oscillatorHeight) || 92);
       const top = yTop + 15, bottom = yTop + height - 8;
-      const full = indicators.macd(this.data, { fast: 12, slow: 26, signal: 9 });
       const result = {
         values: full.values.slice(start, start + rows.length),
         signal: full.signal.slice(start, start + rows.length),
         histogram: full.histogram.slice(start, start + rows.length)
       };
-      const all = result.values.concat(result.signal, result.histogram).filter(Number.isFinite);
       let abs = 1e-9;
-      for (let i = 0; i < all.length; i++) abs = Math.max(abs, Math.abs(all[i]));
+      for (let i = 0; i < result.values.length; i++) {
+        const v = result.values[i], s = result.signal[i], hVal = result.histogram[i];
+        if (Number.isFinite(v)) abs = Math.max(abs, Math.abs(v));
+        if (Number.isFinite(s)) abs = Math.max(abs, Math.abs(s));
+        if (Number.isFinite(hVal)) abs = Math.max(abs, Math.abs(hVal));
+      }
       const zeroY = (top + bottom) / 2;
       const scale = (bottom - top) / (2 * abs * 1.12);
       this._panelFrame(ctx, 'MACD 12 · 26 · 9', yTop, width, height);
       ctx.save();
       ctx.strokeStyle = this.options.grid;
       ctx.beginPath(); ctx.moveTo(this.plot.left, zeroY); ctx.lineTo(this.plot.right, zeroY); ctx.stroke();
-      const barW = Math.max(1, Math.min(8, this.plot.candleStep * .58));
-      result.histogram.forEach((v, i) => {
-        if (v == null) return;
+      const barW = Math.max(1, Math.min(8, this.plot.candleStep * 0.58));
+      for (let i = 0; i < result.histogram.length; i++) {
+        const v = result.histogram[i];
+        if (v == null) continue;
         ctx.fillStyle = v >= 0 ? 'rgba(0,230,160,.65)' : 'rgba(255,85,118,.65)';
         const yy = zeroY - v * scale;
         ctx.fillRect(x(start + i) - barW / 2, Math.min(yy, zeroY), barW, Math.max(1, Math.abs(yy - zeroY)));
-      });
+      }
       const drawLine = (values, color, lw) => {
         ctx.beginPath(); let begun = false;
-        values.forEach((v, i) => {
-          if (v == null) { begun = false; return; }
+        for (let i = 0; i < values.length; i++) {
+          const v = values[i];
+          if (v == null) { begun = false; continue; }
           const xx = x(start + i), yy = zeroY - v * scale;
           if (!begun) { ctx.moveTo(xx, yy); begun = true; } else ctx.lineTo(xx, yy);
-        });
+        }
         ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.stroke();
       };
       drawLine(result.values, '#8B7CFF', 1.5);
@@ -1149,19 +1189,20 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     _candles(ctx, rows, start, x, y, step) {
       ctx.save();
       const bodyWidth = Math.max(1, Math.min(18, step * 0.66));
-      rows.forEach((c, i) => {
+      const lw = Math.max(1, Math.min(1.5, step * 0.12));
+      for (let i = 0; i < rows.length; i++) {
+        const c = rows[i];
         const xx = x(start + i);
         const bullish = c.close >= c.open;
         const color = bullish ? this.options.up : this.options.down;
         const openY = y(c.open), closeY = y(c.close);
         ctx.strokeStyle = color; ctx.fillStyle = color;
-        ctx.lineWidth = Math.max(1, Math.min(1.5, step * .12));
+        ctx.lineWidth = lw;
         ctx.beginPath(); ctx.moveTo(xx, y(c.high)); ctx.lineTo(xx, y(c.low)); ctx.stroke();
         const bodyTop = Math.min(openY, closeY);
         const bodyHeight = Math.max(1, Math.abs(closeY - openY));
-        if (bodyHeight < 2) ctx.fillRect(xx - bodyWidth / 2, bodyTop, bodyWidth, 1.5);
-        else ctx.fillRect(xx - bodyWidth / 2, bodyTop, bodyWidth, bodyHeight);
-      });
+        ctx.fillRect(xx - bodyWidth / 2, bodyTop, bodyWidth, bodyHeight < 2 ? 1.5 : bodyHeight);
+      }
       ctx.restore();
     }
 
@@ -1169,10 +1210,10 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       if (!rows.length) return;
       ctx.save();
       ctx.beginPath();
-      rows.forEach((c, i) => {
-        const xx = x(start + i), yy = y(c.close);
+      for (let i = 0; i < rows.length; i++) {
+        const xx = x(start + i), yy = y(rows[i].close);
         if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
-      });
+      }
       if (area) {
         ctx.lineTo(x(start + rows.length - 1), bottom);
         ctx.lineTo(x(start), bottom);
@@ -1182,10 +1223,10 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
         gradient.addColorStop(1, 'rgba(8,116,123,0.01)');
         ctx.fillStyle = gradient; ctx.fill();
         ctx.beginPath();
-        rows.forEach((c, i) => {
-          const xx = x(start + i), yy = y(c.close);
+        for (let i = 0; i < rows.length; i++) {
+          const xx = x(start + i), yy = y(rows[i].close);
           if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
-        });
+        }
       }
       ctx.strokeStyle = area ? this.options.accent : this.options.up;
       ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
@@ -1196,30 +1237,32 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       const list = this._indicatorCache || [];
       if (!list.length) return;
       ctx.save();
+      const end = start + rows.length;
       list.forEach(indicator => {
         if (!indicator.visible || !indicator.values) return;
         const drawPath = values => {
           ctx.beginPath(); let begun = false;
-          values.forEach((value, i) => {
-            if (value == null || !Number.isFinite(value)) { begun = false; return; }
-            const px = x(start + i), py = y(value);
+          for (let i = start; i < end; i++) {
+            const value = values[i];
+            if (value == null || !Number.isFinite(value)) { begun = false; continue; }
+            const px = x(i), py = y(value);
             if (!begun) { ctx.moveTo(px, py); begun = true; } else ctx.lineTo(px, py);
-          });
+          }
           ctx.stroke();
         };
         ctx.strokeStyle = indicator.color;
         ctx.lineWidth = indicator.width || 1.6;
         ctx.setLineDash(indicator.dash || []);
-        const end = start + this.plot.end - this.plot.start;
-        drawPath(indicator.values.slice(start, end));
-        if (indicator.upper) { ctx.strokeStyle = indicator.bandColor || indicator.color; drawPath(indicator.upper.slice(start, end)); }
-        if (indicator.lower) { ctx.strokeStyle = indicator.bandColor || indicator.color; drawPath(indicator.lower.slice(start, end)); }
+        drawPath(indicator.values);
+        if (indicator.upper) { ctx.strokeStyle = indicator.bandColor || indicator.color; drawPath(indicator.upper); }
+        if (indicator.lower) { ctx.strokeStyle = indicator.bandColor || indicator.color; drawPath(indicator.lower); }
       });
       ctx.setLineDash([]);
       ctx.restore();
     }
 
     _refreshIndicators() {
+      this._oscCache.len = 0;
       this._indicatorCache = (this._indicatorDefinitions || []).map(def => {
         const result = indicators[def.type] ? indicators[def.type](this.data, def.params || {}) : { values: [] };
         return {
@@ -1348,12 +1391,13 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       ctx.save();
       ctx.strokeStyle = this.options.grid;
       ctx.beginPath(); ctx.moveTo(this.plot.left, top); ctx.lineTo(this.plot.right, top); ctx.stroke();
-      const bw = Math.max(1, Math.min(18, step * .66));
-      rows.forEach((c, i) => {
-        const height = c.volume / maxVolume * available * .9;
+      const bw = Math.max(1, Math.min(18, step * 0.66));
+      for (let i = 0; i < rows.length; i++) {
+        const c = rows[i];
+        const height = c.volume / maxVolume * available * 0.9;
         ctx.fillStyle = c.close >= c.open ? 'rgba(0,230,160,.36)' : 'rgba(255,85,118,.36)';
         ctx.fillRect(x(start + i) - bw / 2, bottom - height, bw, height);
-      });
+      }
       ctx.restore();
     }
 
@@ -1366,10 +1410,11 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       ctx.textAlign = 'center';
       const minSpacing = isCompact ? 78 : 105;
       const slots = Math.max(2, Math.floor(this.plot.width / minSpacing));
+      const spanDays = rows.length > 1 && rows[rows.length - 1].time - rows[0].time > 86400 * 2;
       for (let i = 0; i <= slots; i++) {
         const idx = Math.min(rows.length - 1, Math.floor(i * (rows.length - 1) / slots));
         const date = new Date(rows[idx].time * 1000);
-        const label = rows.length > 1 && rows[idx].time - rows[0].time > 86400 * 2
+        const label = spanDays
           ? date.toLocaleDateString(this.options.locale, { month: 'short', day: 'numeric' })
           : date.toLocaleTimeString(this.options.locale, { hour: '2-digit', minute: '2-digit', hour12: false });
         const xx = Math.max(this.plot.left + 18, Math.min(this.plot.right - 18, x(start + idx)));
@@ -1386,7 +1431,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       const last = this.data[this.data.length - 1];
       const previous = this.data.length > 1 ? this.data[this.data.length - 2] : last;
       const priceColor = last && previous && last.close < previous.close ? this.options.down : this.options.up;
-      ctx.strokeStyle = priceColor; ctx.globalAlpha = .65;
+      ctx.strokeStyle = priceColor; ctx.globalAlpha = 0.65;
       ctx.beginPath(); ctx.moveTo(left, yy); ctx.lineTo(w - right, yy); ctx.stroke();
       ctx.setLineDash([]); ctx.globalAlpha = 1;
       const label = numberFormat(price, this.options, isCompact && String(price).length > 8);
@@ -1400,7 +1445,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       ctx.restore();
     }
 
-    _crosshair(ctx, index, x, y, priceAtY, w, h, rows, start) {
+    _crosshair(ctx, index, x, y, priceAtY, w, h) {
       const c = this.data[index];
       if (!c) return;
       const px = x(index);
@@ -1416,8 +1461,8 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       ctx.setLineDash([]);
       const date = new Date(c.time * 1000).toLocaleString(this.options.locale);
       const label = isCompact
-        ? `O ${numberFormat(c.open,this.options)} H ${numberFormat(c.high,this.options)} L ${numberFormat(c.low,this.options)} C ${numberFormat(c.close,this.options)}`
-        : `${date}  O ${numberFormat(c.open,this.options)}  H ${numberFormat(c.high,this.options)}  L ${numberFormat(c.low,this.options)}  C ${numberFormat(c.close,this.options)}`;
+        ? `O ${numberFormat(c.open, this.options)} H ${numberFormat(c.high, this.options)} L ${numberFormat(c.low, this.options)} C ${numberFormat(c.close, this.options)}`
+        : `${date}  O ${numberFormat(c.open, this.options)}  H ${numberFormat(c.high, this.options)}  L ${numberFormat(c.low, this.options)}  C ${numberFormat(c.close, this.options)}`;
       ctx.font = (isCompact ? '9px ' : '10px ') + this.options.font;
       const tw = Math.min(w - 12, ctx.measureText(label).width + 14);
       const bx = Math.max(6, Math.min(w - tw - 6, px - tw / 2));
@@ -1434,21 +1479,16 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       if (!this.priceNode || !candle) return;
       this.priceNode.textContent = numberFormat(candle.close, this.options);
       const first = this.data[0];
-      if (first && first.open !== 0) {
-        const pct = ((candle.close - first.open) / first.open) * 100;
+      const pct = first && first.open !== 0 ? ((candle.close - first.open) / first.open) * 100 : 0;
+      if (first && first.open !== 0 && this.changeNode) {
         this.changeNode.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '% since loaded range';
         this.changeNode.classList.toggle('up', pct >= 0);
         this.changeNode.classList.toggle('down', pct < 0);
       }
       if (typeof this.options.onPriceChange === 'function') {
-        const firstOpen = first && first.open ? first.open : candle.close;
-        const change = firstOpen ? ((candle.close - firstOpen) / firstOpen) * 100 : 0;
-        try { this.options.onPriceChange({ price: candle.close, change }); } catch (_) {}
+        try { this.options.onPriceChange({ price: candle.close, change: pct }); } catch (_) {}
       }
-      dispatchDoc('bloxio:chart-price-change', {
-        price: candle.close,
-        change: first && first.open ? ((candle.close - first.open) / first.open) * 100 : 0
-      });
+      dispatchDoc('bloxio:chart-price-change', { price: candle.close, change: pct });
     }
 
     setData(input) {
@@ -1459,13 +1499,13 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       }
       const byTime = new Map();
       let rejected = 0;
-      input.forEach(raw => {
+      for (let i = 0; i < input.length; i++) {
         try {
-          const candle = normalize(raw);
+          const candle = normalize(input[i]);
           byTime.set(candle.time, candle);
         } catch (_) { rejected++; }
-      });
-      const normalized = Array.from(byTime.values()).sort((a,b) => a.time - b.time);
+      }
+      const normalized = Array.from(byTime.values()).sort((a, b) => a.time - b.time);
 
       this.data = normalized;
       this.viewEnd = normalized.length;
@@ -1475,10 +1515,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
         if (this.options.autoFit) {
           const profile = getViewportProfile((this.stage && this.stage.clientWidth) || root.innerWidth);
           const cap = profile === 'mobile' ? 50 : (profile === 'tablet' ? 80 : this.options.maxVisibleBars);
-          this.visibleBars = Math.min(
-            cap,
-            Math.max(this.options.minVisibleBars, normalized.length)
-          );
+          this.visibleBars = Math.min(cap, Math.max(this.options.minVisibleBars, normalized.length));
         }
       } else {
         this._showNoData('No candles returned by server');
@@ -1537,7 +1574,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
 
     setChartType(type) {
       this._assert();
-      if (!['candles','line','area'].includes(type)) throw new TypeError('Type must be candles, line, or area.');
+      if (!['candles', 'line', 'area'].includes(type)) throw new TypeError('Type must be candles, line, or area.');
       this.options.chartType = type;
       this._buttonsState();
       this._scheduleDraw();
@@ -1546,7 +1583,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
 
     setSymbol(symbol, interval) {
       this._assert();
-      this.options.symbol = String(symbol || this.options.symbol);
+      if (symbol) this.options.symbol = String(symbol);
       if (interval) this.options.interval = String(interval);
       const a = this.target.querySelector('.bx-symbol');
       const b = this.target.querySelector('.bx-interval');
@@ -1629,10 +1666,9 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       if (this.observer) this.observer.disconnect();
       if (this._onWindowResize) root.removeEventListener('resize', this._onWindowResize);
       if (this._onOrientationChange) root.removeEventListener('orientationchange', this._onOrientationChange);
-      if (this.frame) {
-        const cancel = root.cancelAnimationFrame || root.clearTimeout;
-        cancel(this.frame);
-      }
+      const cancel = root.cancelAnimationFrame || root.clearTimeout;
+      if (this.frame) cancel(this.frame);
+      if (this._resizeFrame) cancel(this._resizeFrame);
       if (this.canvas) {
         this.canvas.removeEventListener('pointermove', this._onPointerMove);
         this.canvas.removeEventListener('pointerdown', this._onPointerDown);
@@ -1659,7 +1695,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     this.pauseReplay();
     this._replayHistory = history;
     this._replayIndex = Math.max(1, Math.min(history.length, Math.floor(cfg.from) || 1));
-    this._replaySpeed = Math.max(.25, Math.min(32, Number(cfg.speed) || 1));
+    this._replaySpeed = Math.max(0.25, Math.min(32, Number(cfg.speed) || 1));
     this._replayInterval = Math.max(50, Number(cfg.interval) || 500);
     this._applyReplayFrame();
     this.statusNode.textContent = 'Replay ' + this._replayIndex + ' / ' + history.length;
@@ -1696,7 +1732,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     const wasRunning = !!this._replayTimer;
     const history = this._replayHistory; const index = this._replayIndex;
     const interval = this._replayInterval;
-    this._replaySpeed = Math.max(.25, Math.min(32, Number(speed) || 1));
+    this._replaySpeed = Math.max(0.25, Math.min(32, Number(speed) || 1));
     if (wasRunning && history) {
       this.pauseReplay();
       this._replayHistory = history; this._replayIndex = index;
@@ -1728,10 +1764,10 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       price: Number(Array.isArray(row) ? row[0] : row.price),
       amount: Number(Array.isArray(row) ? row[1] : row.amount)
     })).filter(row => Number.isFinite(row.price) && Number.isFinite(row.amount) &&
-      row.price > 0 && row.amount > 0).sort((a,b) => a.price - b.price);
+      row.price > 0 && row.amount > 0).sort((a, b) => a.price - b.price);
     this._orderBook = {
-      bids: clean(bids).sort((a,b) => b.price - a.price),
-      asks: clean(asks).sort((a,b) => a.price - b.price)
+      bids: clean(bids).sort((a, b) => b.price - a.price),
+      asks: clean(asks).sort((a, b) => a.price - b.price)
     };
     this._renderOrderBook(options);
     return this;
@@ -1752,32 +1788,32 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     const width = Math.max(1, canvas.clientWidth);
     const height = cfg.height;
     const dpr = Math.max(1, Math.min(3, root.devicePixelRatio || 1));
-    canvas.width = width * dpr; canvas.height = height * dpr;
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    ctx.clearRect(0,0,width,height);
-    const bids = this._orderBook.bids.slice(0,cfg.levels);
-    const asks = this._orderBook.asks.slice(0,cfg.levels);
+    canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    const bids = this._orderBook.bids.slice(0, cfg.levels);
+    const asks = this._orderBook.asks.slice(0, cfg.levels);
     const bestBid = bids[0] && bids[0].price;
     const bestAsk = asks[asks.length - 1] && asks[asks.length - 1].price;
     const spread = bestBid && bestAsk ? bestAsk - bestBid : null;
     const spreadNode = this._depthWrap.querySelector('[data-bx-spread]');
-    spreadNode.textContent = spread == null ? 'Spread —' : 'Spread ' + numberFormat(spread,this.options);
-    const bidSum = bids.reduce((a,r)=>a+r.amount,0);
-    const askSum = asks.reduce((a,r)=>a+r.amount,0);
-    const max = Math.max(1e-12,bidSum,askSum);
-    const mid = width/2, rowH = (height-24)/Math.max(1,cfg.levels);
-    ctx.font=(width < 520 ? '9px ' : '10px ') + this.options.font;
-    bids.forEach((row,i)=>{
-      const y=18+i*rowH, bar=row.amount/max*(width*.43);
-      ctx.fillStyle='rgba(0,230,160,.22)'; ctx.fillRect(mid-bar,y,bar,Math.max(2,rowH-2));
-      ctx.fillStyle=this.options.text; ctx.textAlign='right';
-      ctx.fillText(numberFormat(row.price,this.options)+' · '+numberFormat(row.amount,this.options),mid-bar-5,y+rowH*.65);
+    spreadNode.textContent = spread == null ? 'Spread —' : 'Spread ' + numberFormat(spread, this.options);
+    const bidSum = bids.reduce((a, r) => a + r.amount, 0);
+    const askSum = asks.reduce((a, r) => a + r.amount, 0);
+    const max = Math.max(1e-12, bidSum, askSum);
+    const mid = width / 2, rowH = (height - 24) / Math.max(1, cfg.levels);
+    ctx.font = (width < 520 ? '9px ' : '10px ') + this.options.font;
+    bids.forEach((row, i) => {
+      const y = 18 + i * rowH, bar = row.amount / max * (width * 0.43);
+      ctx.fillStyle = 'rgba(0,230,160,.22)'; ctx.fillRect(mid - bar, y, bar, Math.max(2, rowH - 2));
+      ctx.fillStyle = this.options.text; ctx.textAlign = 'right';
+      ctx.fillText(numberFormat(row.price, this.options) + ' · ' + numberFormat(row.amount, this.options), mid - bar - 5, y + rowH * 0.65);
     });
-    asks.forEach((row,i)=>{
-      const y=18+i*rowH, bar=row.amount/max*(width*.43);
-      ctx.fillStyle='rgba(255,85,118,.22)'; ctx.fillRect(mid,y,bar,Math.max(2,rowH-2));
-      ctx.fillStyle=this.options.text; ctx.textAlign='left';
-      ctx.fillText(numberFormat(row.price,this.options)+' · '+numberFormat(row.amount,this.options),mid+bar+5,y+rowH*.65);
+    asks.forEach((row, i) => {
+      const y = 18 + i * rowH, bar = row.amount / max * (width * 0.43);
+      ctx.fillStyle = 'rgba(255,85,118,.22)'; ctx.fillRect(mid, y, bar, Math.max(2, rowH - 2));
+      ctx.fillStyle = this.options.text; ctx.textAlign = 'left';
+      ctx.fillText(numberFormat(row.price, this.options) + ' · ' + numberFormat(row.amount, this.options), mid + bar + 5, y + rowH * 0.65);
     });
   };
 
@@ -1793,56 +1829,60 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     this._drawingItems = [];
     this._drawingPending = null;
     const resize = () => {
-      const w=this.stage.clientWidth,h=this.stage.clientHeight,dpr=Math.max(1,Math.min(3,root.devicePixelRatio||1));
-      canvas.width=w*dpr; canvas.height=h*dpr;
-      this._drawingContext.setTransform(dpr,0,0,dpr,0,0);
+      const w = this.stage.clientWidth, h = this.stage.clientHeight, dpr = Math.max(1, Math.min(3, root.devicePixelRatio || 1));
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      this._drawingContext.setTransform(dpr, 0, 0, dpr, 0, 0);
       this._paintDrawings();
     };
     this._drawingResize = resize;
-    this._drawingObserver = typeof root.ResizeObserver==='function' ? new root.ResizeObserver(resize) : null;
-    if(this._drawingObserver)this._drawingObserver.observe(this.stage);
+    this._drawingObserver = typeof root.ResizeObserver === 'function' ? new root.ResizeObserver(resize) : null;
+    if (this._drawingObserver) this._drawingObserver.observe(this.stage);
     resize();
     canvas.addEventListener('pointerdown', e => {
-      const rect=canvas.getBoundingClientRect();
-      const point={x:e.clientX-rect.left,y:e.clientY-rect.top};
-      if(!this._drawingPending)this._drawingPending=point;
-      else {this._drawingItems.push({a:this._drawingPending,b:point});this._drawingPending=null;}
+      const rect = canvas.getBoundingClientRect();
+      const point = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      if (!this._drawingPending) this._drawingPending = point;
+      else { this._drawingItems.push({ a: this._drawingPending, b: point }); this._drawingPending = null; }
       this._paintDrawings();
     });
     canvas.addEventListener('pointermove', e => {
-      if(!this._drawingPending)return;
-      const rect=canvas.getBoundingClientRect();
-      this._drawingPreview={x:e.clientX-rect.left,y:e.clientY-rect.top};
+      if (!this._drawingPending) return;
+      const rect = canvas.getBoundingClientRect();
+      this._drawingPreview = { x: e.clientX - rect.left, y: e.clientY - rect.top };
       this._paintDrawings();
     });
     return this;
   };
 
   Engine.prototype._paintDrawings = function () {
-    if(!this._drawingCanvas)return;
-    const ctx=this._drawingContext,w=this.stage.clientWidth,h=this.stage.clientHeight;
-    ctx.clearRect(0,0,w,h);
-    ctx.lineWidth=1.6;
-    const line=(a,b,color)=>{ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();};
-    (this._drawingItems||[]).forEach(item=>{
-      line(item.a,item.b,'#F5C451');
-      ctx.fillStyle='#F5C451';
-      [item.a,item.b].forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();});
+    if (!this._drawingCanvas) return;
+    const ctx = this._drawingContext, w = this.stage.clientWidth, h = this.stage.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+    ctx.lineWidth = 1.6;
+    const line = (a, b, color) => { ctx.strokeStyle = color; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); };
+    (this._drawingItems || []).forEach(item => {
+      line(item.a, item.b, '#F5C451');
+      ctx.fillStyle = '#F5C451';
+      [item.a, item.b].forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill(); });
     });
-    if(this._drawingPending&&this._drawingPreview)line(this._drawingPending,this._drawingPreview,'rgba(139,124,255,.8)');
+    if (this._drawingPending && this._drawingPreview) line(this._drawingPending, this._drawingPreview, 'rgba(139,124,255,.8)');
   };
 
   Engine.prototype.clearDrawingObjects = function () {
-    this._drawingItems=[]; this._drawingPending=null; this._drawingPreview=null;
+    this._drawingItems = []; this._drawingPending = null; this._drawingPreview = null;
     this._paintDrawings();
     return this;
   };
 
   /* =========================================================
-     Indicators (real computation only — no synthetic fallback)
+     Indicators (real computation only — O(n) SMA + cached EMA)
   ========================================================= */
 
-  function closes(data) { return data.map(c => Number(c.close)); }
+  function closes(data) {
+    const out = new Array(data.length);
+    for (let i = 0; i < data.length; i++) out[i] = Number(data[i].close);
+    return out;
+  }
 
   function emaArray(values, period) {
     const p = Math.max(1, Math.floor(period || 14));
@@ -1881,7 +1921,10 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       const lower = new Array(values.length).fill(null);
       for (let i = period - 1; i < values.length; i++) {
         let variance = 0;
-        for (let j = i - period + 1; j <= i; j++) variance += Math.pow(values[j] - middle[i], 2);
+        for (let j = i - period + 1; j <= i; j++) {
+          const diff = values[j] - middle[i];
+          variance += diff * diff;
+        }
         const deviation = Math.sqrt(variance / period);
         upper[i] = middle[i] + multiplier * deviation;
         lower[i] = middle[i] - multiplier * deviation;
@@ -1895,14 +1938,15 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       let gains = 0, losses = 0;
       for (let i = 1; i <= period; i++) {
         const delta = values[i] - values[i - 1];
-        gains += Math.max(0, delta); losses += Math.max(0, -delta);
+        if (delta > 0) gains += delta;
+        else losses -= delta;
       }
       let avgGain = gains / period, avgLoss = losses / period;
       out[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
       for (let i = period + 1; i < values.length; i++) {
         const delta = values[i] - values[i - 1];
-        avgGain = (avgGain * (period - 1) + Math.max(0, delta)) / period;
-        avgLoss = (avgLoss * (period - 1) + Math.max(0, -delta)) / period;
+        avgGain = (avgGain * (period - 1) + (delta > 0 ? delta : 0)) / period;
+        avgLoss = (avgLoss * (period - 1) + (delta < 0 ? -delta : 0)) / period;
         out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
       }
       return { values: out };
@@ -1930,9 +1974,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
   };
 
   /* =========================================================
-     createMulti / createCasinoAnalytics / createDepthHeatmap /
-     createTerminal / createRiskManager / createPaperTrader /
-     createAlertEngine / backtest / registerPlugin — preserved
+     Analytics / Terminal / Risk / PaperTrader / Alerts / Backtest
   ========================================================= */
 
   function createMulti(targets, options) {
@@ -1945,10 +1987,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     return {
       charts: instances,
       get: i => instances[i] || null,
-      setData(datasets) {
-        instances.forEach((chart, i) => chart.setData(datasets[i] || []));
-        return this;
-      },
+      setData(datasets) { instances.forEach((chart, i) => chart.setData(datasets[i] || [])); return this; },
       destroy() { instances.forEach(c => c.destroy()); }
     };
   }
@@ -1964,14 +2003,11 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     canvas.style.cssText = 'display:block;width:100%;height:' + cfg.height + 'px';
     node.innerHTML = ''; node.appendChild(canvas);
     const ctx = canvas.getContext('2d');
-    let data = [];
     const normalizeRounds = rows => (Array.isArray(rows) ? rows : []).map(row => ({
-      wager: Number(row.wager) || 0,
-      payout: Number(row.payout) || 0,
-      game: String(row.game || 'Game'),
-      time: row.time || null
+      wager: Number(row.wager) || 0, payout: Number(row.payout) || 0,
+      game: String(row.game || 'Game'), time: row.time || null
     })).filter(row => row.wager >= 0 && row.payout >= 0);
-    data = normalizeRounds(rounds);
+    let data = normalizeRounds(rounds);
     const draw = () => {
       const width = Math.max(1, canvas.clientWidth), height = cfg.height;
       const dpr = Math.max(1, Math.min(3, root.devicePixelRatio || 1));
@@ -1992,14 +2028,11 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       const isCompact = width < 640;
       const cols = isCompact ? 2 : 5;
       const rowsCount = Math.ceil(cards.length / cols);
-      const gap = 8;
-      const cardH = isCompact ? 46 : 56;
+      const gap = 8, cardH = isCompact ? 46 : 56;
       const cardWidth = (width - gap * (cols + 1)) / cols;
       cards.forEach((card, i) => {
-        const col = i % cols;
-        const row = Math.floor(i / cols);
-        const x = gap + col * (cardWidth + gap);
-        const y = 8 + row * (cardH + gap);
+        const x = gap + (i % cols) * (cardWidth + gap);
+        const y = 8 + Math.floor(i / cols) * (cardH + gap);
         ctx.fillStyle = '#0D1422'; ctx.fillRect(x, y, cardWidth, cardH);
         ctx.fillStyle = cfg.text; ctx.font = '9px sans-serif'; ctx.fillText(card[0], x + 7, y + 15);
         ctx.fillStyle = i === 3 ? (net >= 0 ? cfg.up : cfg.down) : '#F4F7FC';
@@ -2014,7 +2047,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       const slot = (width - padX * 2) / Math.max(1, visible.length);
       visible.forEach((row, i) => {
         const x = padX + i * slot;
-        const barWidth = Math.max(2, slot * .34);
+        const barWidth = Math.max(2, slot * 0.34);
         const wh = row.wager / maxValue * (base - top);
         const ph = row.payout / maxValue * (base - top);
         ctx.fillStyle = cfg.accent; ctx.fillRect(x, base - wh, barWidth, wh);
@@ -2038,8 +2071,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
   function createDepthHeatmap(target, snapshots, options) {
     const node = typeof target === 'string' ? root.document.querySelector(target) : target;
     if (!node) throw new Error('Depth heatmap target not found.');
-    const cfg = Object.assign({ height: 260, maxRows: 80, background: '#080D18',
-      bidColor: [0,230,160], askColor: [255,85,118] }, options || {});
+    const cfg = Object.assign({ height: 260, maxRows: 80, background: '#080D18', bidColor: [0, 230, 160], askColor: [255, 85, 118] }, options || {});
     const canvas = node.ownerDocument.createElement('canvas');
     canvas.style.cssText = 'display:block;width:100%;height:' + cfg.height + 'px';
     node.innerHTML = ''; node.appendChild(canvas);
@@ -2047,39 +2079,39 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     let data = [];
     const normalizeSnapshot = snap => ({
       time: Number(snap.time),
-      bids: (snap.bids || []).map(x=>({price:Number(Array.isArray(x)?x[0]:x.price),size:Number(Array.isArray(x)?x[1]:x.size)})),
-      asks: (snap.asks || []).map(x=>({price:Number(Array.isArray(x)?x[0]:x.price),size:Number(Array.isArray(x)?x[1]:x.size)}))
+      bids: (snap.bids || []).map(x => ({ price: Number(Array.isArray(x) ? x[0] : x.price), size: Number(Array.isArray(x) ? x[1] : x.size) })),
+      asks: (snap.asks || []).map(x => ({ price: Number(Array.isArray(x) ? x[0] : x.price), size: Number(Array.isArray(x) ? x[1] : x.size) }))
     });
     const draw = () => {
-      const w=Math.max(1,canvas.clientWidth),h=cfg.height,dpr=Math.max(1,Math.min(3,root.devicePixelRatio||1));
-      canvas.width=w*dpr; canvas.height=h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
-      ctx.fillStyle=cfg.background; ctx.fillRect(0,0,w,h);
-      const rows=data.slice(-cfg.maxRows);
-      if(!rows.length)return;
-      const levels=rows.flatMap(r=>r.bids.concat(r.asks)).filter(x=>Number.isFinite(x.price)&&Number.isFinite(x.size)&&x.size>=0);
-      if(!levels.length)return;
-      const min=Math.min(...levels.map(x=>x.price)),max=Math.max(...levels.map(x=>x.price));
-      const span=Math.max(1e-12,max-min);
-      const cellW=w/rows.length,cellH=h/Math.max(1,Math.min(40,Math.max(...rows.map(r=>Math.max(r.bids.length,r.asks.length)))));
-      rows.forEach((snap,i)=>{
-        const paint=(levels,color)=>{
-          levels.forEach(level=>{
-            const x=i*cellW;
-            const y=(max-level.price)/span*h;
-            const intensity=Math.max(0,Math.min(1,Math.log1p(level.size)/Math.log1p(Math.max(1,...levels.map(v=>v.size)))));
-            ctx.fillStyle='rgba('+color.join(',')+','+(0.08+intensity*.68)+')';
-            ctx.fillRect(x,Math.max(0,y-cellH/2),Math.max(1,cellW+0.5),Math.max(2,cellH));
+      const w = Math.max(1, canvas.clientWidth), h = cfg.height, dpr = Math.max(1, Math.min(3, root.devicePixelRatio || 1));
+      canvas.width = w * dpr; canvas.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = cfg.background; ctx.fillRect(0, 0, w, h);
+      const rows = data.slice(-cfg.maxRows);
+      if (!rows.length) return;
+      const levels = rows.flatMap(r => r.bids.concat(r.asks)).filter(x => Number.isFinite(x.price) && Number.isFinite(x.size) && x.size >= 0);
+      if (!levels.length) return;
+      const min = Math.min(...levels.map(x => x.price)), max = Math.max(...levels.map(x => x.price));
+      const span = Math.max(1e-12, max - min);
+      const cellW = w / rows.length, cellH = h / Math.max(1, Math.min(40, Math.max(...rows.map(r => Math.max(r.bids.length, r.asks.length)))));
+      rows.forEach((snap, i) => {
+        const paint = (lvls, color) => {
+          lvls.forEach(level => {
+            const x = i * cellW;
+            const y = (max - level.price) / span * h;
+            const intensity = Math.max(0, Math.min(1, Math.log1p(level.size) / Math.log1p(Math.max(1, ...lvls.map(v => v.size)))));
+            ctx.fillStyle = 'rgba(' + color.join(',') + ',' + (0.08 + intensity * 0.68) + ')';
+            ctx.fillRect(x, Math.max(0, y - cellH / 2), Math.max(1, cellW + 0.5), Math.max(2, cellH));
           });
         };
-        paint(snap.bids,cfg.bidColor); paint(snap.asks,cfg.askColor);
+        paint(snap.bids, cfg.bidColor); paint(snap.asks, cfg.askColor);
       });
     };
-    const observer=typeof root.ResizeObserver==='function'?new root.ResizeObserver(draw):null;
-    if(observer)observer.observe(node);
-    const api={
-      update(next){data=(next||[]).map(normalizeSnapshot);draw();return this;},
-      push(snapshot){data.push(normalizeSnapshot(snapshot));if(data.length>cfg.maxRows)data.shift();draw();return this;},
-      destroy(){if(observer)observer.disconnect();node.innerHTML='';}
+    const observer = typeof root.ResizeObserver === 'function' ? new root.ResizeObserver(draw) : null;
+    if (observer) observer.observe(node);
+    const api = {
+      update(next) { data = (next || []).map(normalizeSnapshot); draw(); return this; },
+      push(snapshot) { data.push(normalizeSnapshot(snapshot)); if (data.length > cfg.maxRows) data.shift(); draw(); return this; },
+      destroy() { if (observer) observer.disconnect(); node.innerHTML = ''; }
     };
     api.update(snapshots || []);
     return api;
@@ -2088,8 +2120,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
   function createTerminal(target, options) {
     const node = typeof target === 'string' ? root.document.querySelector(target) : target;
     if (!node) throw new Error('Terminal target not found.');
-    const cfg = Object.assign({ symbol:'BX/USDT', interval:'1m', height:480,
-      showDepth:true, background:'#080D18' }, options || {});
+    const cfg = Object.assign({ symbol: 'BX/USDT', interval: '1m', height: 480, showDepth: true, background: '#080D18' }, options || {});
     installCss(node.ownerDocument);
     node.innerHTML = `
       <section class="bx-terminal" style="background:${cfg.background}">
@@ -2097,63 +2128,59 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
         <aside data-bx-terminal-side style="min-width:0"></aside>
         <div data-bx-terminal-metrics style="grid-column:1/-1;min-width:0"></div>
       </section>`;
-    const chartNode=node.querySelector('[data-bx-terminal-chart]');
-    const sideNode=node.querySelector('[data-bx-terminal-side]');
+    const chartNode = node.querySelector('[data-bx-terminal-chart]');
+    const sideNode = node.querySelector('[data-bx-terminal-side]');
     const bookH = Math.max(220, cfg.height - 90);
     sideNode.innerHTML = '<div class="bx-terminal-side-box"><div style="display:flex;justify-content:space-between;font:700 11px sans-serif;margin-bottom:10px"><span>ORDER BOOK</span><span data-bx-terminal-spread>Spread —</span></div><canvas class="bx-terminal-book" style="--bx-book-h:' + bookH + 'px" data-bx-terminal-book></canvas></div>';
-    const chart=new Engine(chartNode,{symbol:cfg.symbol,interval:cfg.interval,height:cfg.height});
-    const bookCanvas=sideNode.querySelector('[data-bx-terminal-book]');
-    const bookCtx=bookCanvas.getContext('2d');
-    let book={bids:[],asks:[]};
-    const drawBook=()=>{
-      const w=Math.max(1,bookCanvas.clientWidth),h=Math.max(1,bookCanvas.clientHeight);
-      const dpr=Math.max(1,Math.min(3,root.devicePixelRatio||1));
-      bookCanvas.width=Math.round(w*dpr);bookCanvas.height=Math.round(h*dpr);
-      bookCtx.setTransform(dpr,0,0,dpr,0,0);bookCtx.clearRect(0,0,w,h);
-      const bids=book.bids.slice(0,14),asks=book.asks.slice(0,14);
-      const max=Math.max(1e-12,...bids.concat(asks).map(x=>x.amount));
-      const rowH=(h-8)/28;
-      const render=(rows,color)=>{
-        bookCtx.font=(w < 420 ? '9px sans-serif' : '10px sans-serif');bookCtx.textAlign='left';
-        rows.forEach((r,i)=>{
-          const y=4+i*rowH,bar=(w-12)*r.amount/max;
-          bookCtx.fillStyle=color;bookCtx.globalAlpha=.23;
-          bookCtx.fillRect(6,y,bar,rowH-1);bookCtx.globalAlpha=1;
-          bookCtx.fillStyle='#DCE5F3';
-          bookCtx.fillText(numberFormat(r.price,chart.options)+'  ·  '+numberFormat(r.amount,chart.options),8,y+rowH*.72);
+    const chart = new Engine(chartNode, { symbol: cfg.symbol, interval: cfg.interval, height: cfg.height });
+    const bookCanvas = sideNode.querySelector('[data-bx-terminal-book]');
+    const bookCtx = bookCanvas.getContext('2d');
+    let book = { bids: [], asks: [] };
+    const drawBook = () => {
+      const w = Math.max(1, bookCanvas.clientWidth), h = Math.max(1, bookCanvas.clientHeight);
+      const dpr = Math.max(1, Math.min(3, root.devicePixelRatio || 1));
+      bookCanvas.width = Math.round(w * dpr); bookCanvas.height = Math.round(h * dpr);
+      bookCtx.setTransform(dpr, 0, 0, dpr, 0, 0); bookCtx.clearRect(0, 0, w, h);
+      const bids = book.bids.slice(0, 14), asks = book.asks.slice(0, 14);
+      const max = Math.max(1e-12, ...bids.concat(asks).map(x => x.amount));
+      const rowH = (h - 8) / 28;
+      const render = (rows, color) => {
+        bookCtx.font = (w < 420 ? '9px sans-serif' : '10px sans-serif'); bookCtx.textAlign = 'left';
+        rows.forEach((r, i) => {
+          const y = 4 + i * rowH, bar = (w - 12) * r.amount / max;
+          bookCtx.fillStyle = color; bookCtx.globalAlpha = 0.23;
+          bookCtx.fillRect(6, y, bar, rowH - 1); bookCtx.globalAlpha = 1;
+          bookCtx.fillStyle = '#DCE5F3';
+          bookCtx.fillText(numberFormat(r.price, chart.options) + '  ·  ' + numberFormat(r.amount, chart.options), 8, y + rowH * 0.72);
         });
       };
-      render(asks,'#FF5576'); render(bids,'#00E6A0');
-      const bestBid=bids[0]&&bids[0].price;
-      const bestAsk=asks[0]&&asks[0].price;
-      const spread=bestBid&&bestAsk?bestAsk-bestBid:null;
-      sideNode.querySelector('[data-bx-terminal-spread]').textContent =
-        spread==null?'Spread —':'Spread '+numberFormat(spread,chart.options);
+      render(asks, '#FF5576'); render(bids, '#00E6A0');
+      const bestBid = bids[0] && bids[0].price;
+      const bestAsk = asks[0] && asks[0].price;
+      const spread = bestBid && bestAsk ? bestAsk - bestBid : null;
+      sideNode.querySelector('[data-bx-terminal-spread]').textContent = spread == null ? 'Spread —' : 'Spread ' + numberFormat(spread, chart.options);
     };
-    const metrics=createCasinoAnalytics(node.querySelector('[data-bx-terminal-metrics]'),[],{currency:cfg.currency||'USDT'});
-    const observer=typeof root.ResizeObserver==='function'?new root.ResizeObserver(drawBook):null;
-    if(observer)observer.observe(sideNode);
+    const metrics = createCasinoAnalytics(node.querySelector('[data-bx-terminal-metrics]'), [], { currency: cfg.currency || 'USDT' });
+    const observer = typeof root.ResizeObserver === 'function' ? new root.ResizeObserver(drawBook) : null;
+    if (observer) observer.observe(sideNode);
     return {
       chart,
-      setData(data){chart.setData(data);return this;},
-      setOrderBook(bids,asks){
-        const clean=rows=>(rows||[]).map(row=>({price:Number(Array.isArray(row)?row[0]:row.price),amount:Number(Array.isArray(row)?row[1]:row.amount)}))
-          .filter(row=>Number.isFinite(row.price)&&Number.isFinite(row.amount)&&row.price>0&&row.amount>=0)
-          .sort((a,b)=>a.price-b.price);
-        book={bids:clean(bids).sort((a,b)=>b.price-a.price),asks:clean(asks)};
-        drawBook();return this;
+      setData(data) { chart.setData(data); return this; },
+      setOrderBook(bids, asks) {
+        const clean = rows => (rows || []).map(row => ({ price: Number(Array.isArray(row) ? row[0] : row.price), amount: Number(Array.isArray(row) ? row[1] : row.amount) }))
+          .filter(row => Number.isFinite(row.price) && Number.isFinite(row.amount) && row.price > 0 && row.amount >= 0)
+          .sort((a, b) => a.price - b.price);
+        book = { bids: clean(bids).sort((a, b) => b.price - a.price), asks: clean(asks) };
+        drawBook(); return this;
       },
-      updateTrade(candle){chart.update(candle);return this;},
-      setMetrics(rounds){metrics.update(rounds);return this;},
-      destroy(){if(observer)observer.disconnect();chart.destroy();metrics.destroy();node.innerHTML='';}
+      updateTrade(candle) { chart.update(candle); return this; },
+      setMetrics(rounds) { metrics.update(rounds); return this; },
+      destroy() { if (observer) observer.disconnect(); chart.destroy(); metrics.destroy(); node.innerHTML = ''; }
     };
   }
 
   function createRiskManager(options) {
-    const cfg = Object.assign({
-      maxPositionSize: Infinity, maxExposure: Infinity, maxDailyLoss: Infinity,
-      maxOrderSize: Infinity, allowShort: false
-    }, options || {});
+    const cfg = Object.assign({ maxPositionSize: Infinity, maxExposure: Infinity, maxDailyLoss: Infinity, maxOrderSize: Infinity, allowShort: false }, options || {});
     let dayKey = null, dayStartEquity = null;
     function validate(order, account) {
       const side = String(order.side || '').toLowerCase();
@@ -2167,34 +2194,25 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       if (!Number.isFinite(price) || price <= 0) reasons.push('price must be positive');
       if (qty > cfg.maxOrderSize) reasons.push('order exceeds maxOrderSize');
       if (Math.abs(qty) > cfg.maxPositionSize) reasons.push('order exceeds maxPositionSize');
-      if (side === 'sell' && !cfg.allowShort && Number(account.positionQty || 0) <= 0) {
-        reasons.push('short selling disabled and no long position');
-      }
-      const addedExposure = qty * price;
-      if (exposure + addedExposure > cfg.maxExposure) reasons.push('order would exceed maxExposure');
-      if (Number.isFinite(equity) && dayStartEquity != null &&
-          dayStartEquity - equity >= cfg.maxDailyLoss) reasons.push('maxDailyLoss reached');
+      if (side === 'sell' && !cfg.allowShort && Number(account.positionQty || 0) <= 0) reasons.push('short selling disabled and no long position');
+      if (exposure + qty * price > cfg.maxExposure) reasons.push('order would exceed maxExposure');
+      if (Number.isFinite(equity) && dayStartEquity != null && dayStartEquity - equity >= cfg.maxDailyLoss) reasons.push('maxDailyLoss reached');
       return { allowed: reasons.length === 0, reasons };
     }
     function updateEquity(equity, timestamp) {
       const date = new Date(Number(timestamp || Date.now())).toISOString().slice(0, 10);
       if (date !== dayKey) { dayKey = date; dayStartEquity = Number(equity); }
-      return { day: dayKey, startEquity: dayStartEquity, equity: Number(equity),
-        dailyPnL: Number(equity) - Number(dayStartEquity) };
+      return { day: dayKey, startEquity: dayStartEquity, equity: Number(equity), dailyPnL: Number(equity) - Number(dayStartEquity) };
     }
     return { validate, updateEquity, limits: () => Object.assign({}, cfg) };
   }
 
   function createPaperTrader(options) {
-    const cfg = Object.assign({
-      initialBalance: 10000, feeRate: 0.001, slippage: 0,
-      currency: 'USDT', symbol: 'BX/USDT', allowShort: false, risk: {}
-    }, options || {});
+    const cfg = Object.assign({ initialBalance: 10000, feeRate: 0.001, slippage: 0, currency: 'USDT', symbol: 'BX/USDT', allowShort: false, risk: {} }, options || {});
     let cash = Number(cfg.initialBalance);
     if (!Number.isFinite(cash) || cash <= 0) throw new TypeError('initialBalance must be positive.');
     const risk = createRiskManager(Object.assign({}, cfg.risk, { allowShort: !!cfg.allowShort }));
-    let markPrice = null, positionQty = 0, avgEntry = 0, realizedPnL = 0;
-    let sequence = 0;
+    let markPrice = null, positionQty = 0, avgEntry = 0, realizedPnL = 0, sequence = 0;
     const orders = [], fills = [], listeners = new Set();
     const emit = (type, payload) => {
       const event = Object.assign({ type, timestamp: Date.now(), symbol: cfg.symbol }, payload || {});
@@ -2203,9 +2221,8 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     };
     const equity = () => cash + (positionQty * (markPrice || avgEntry));
     const snapshot = () => ({
-      symbol: cfg.symbol, currency: cfg.currency, cash, markPrice,
-      positionQty, averageEntry: avgEntry, realizedPnL,
-      unrealizedPnL: markPrice == null ? 0 : (markPrice - avgEntry) * positionQty,
+      symbol: cfg.symbol, currency: cfg.currency, cash, markPrice, positionQty, averageEntry: avgEntry,
+      realizedPnL, unrealizedPnL: markPrice == null ? 0 : (markPrice - avgEntry) * positionQty,
       equity: equity(), feesPaid: fills.reduce((sum, f) => sum + f.fee, 0),
       orders: orders.map(x => Object.assign({}, x)), fills: fills.map(x => Object.assign({}, x))
     });
@@ -2225,8 +2242,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       const limitPrice = order.price == null ? null : Number(order.price);
       if (!['market', 'limit'].includes(type)) throw new TypeError('type must be market or limit.');
       if (type === 'limit' && (!Number.isFinite(limitPrice) || limitPrice <= 0)) throw new TypeError('limit requires price.');
-      const record = { id: 'paper-' + (++sequence), side, type, quantity, price: limitPrice,
-        status: 'open', createdAt: Date.now(), symbol: cfg.symbol };
+      const record = { id: 'paper-' + (++sequence), side, type, quantity, price: limitPrice, status: 'open', createdAt: Date.now(), symbol: cfg.symbol };
       if (!['buy', 'sell'].includes(side) || !Number.isFinite(quantity) || quantity <= 0) {
         record.status = 'rejected'; record.reason = 'Invalid side or quantity';
         orders.push(record); emit('orderRejected', { order: Object.assign({}, record) });
@@ -2234,45 +2250,30 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       }
       orders.push(record); emit('orderCreated', { order: Object.assign({}, record) });
       if (type === 'market') {
-        if (markPrice == null) {
-          record.status = 'rejected'; record.reason = 'Set mark price first.';
-          emit('orderRejected', { order: Object.assign({}, record) });
-        } else execute(record, markPrice);
+        if (markPrice == null) { record.status = 'rejected'; record.reason = 'Set mark price first.'; emit('orderRejected', { order: Object.assign({}, record) }); }
+        else execute(record, markPrice);
       } else if (markPrice != null) matchLimits();
       return Object.assign({}, record);
     }
     function execute(order, referencePrice) {
-      if (order.status !== 'open') return false;
-      if (!Number.isFinite(Number(referencePrice)) || Number(referencePrice) <= 0) return false;
+      if (order.status !== 'open' || !Number.isFinite(Number(referencePrice)) || Number(referencePrice) <= 0) return false;
       const fillPrice = Number(referencePrice) * (order.side === 'buy' ? 1 + Number(cfg.slippage) : 1 - Number(cfg.slippage));
-      const account = { equity: equity(), positionQty, markPrice: Number(referencePrice) };
-      const check = risk.validate({ side: order.side, quantity: order.quantity, price: fillPrice }, account);
-      if (!check.allowed) {
-        order.status = 'rejected'; order.reason = check.reasons.join('; ');
-        emit('orderRejected', { order: Object.assign({}, order), reasons: check.reasons });
-        return false;
-      }
-      if (order.side === 'sell' && !cfg.allowShort && order.quantity > positionQty) {
-        order.status = 'rejected'; order.reason = 'Insufficient long position';
-        emit('orderRejected', { order: Object.assign({}, order) });
-        return false;
-      }
+      const check = risk.validate({ side: order.side, quantity: order.quantity, price: fillPrice }, { equity: equity(), positionQty, markPrice: Number(referencePrice) });
+      if (!check.allowed) { order.status = 'rejected'; order.reason = check.reasons.join('; '); emit('orderRejected', { order: Object.assign({}, order), reasons: check.reasons }); return false; }
+      if (order.side === 'sell' && !cfg.allowShort && order.quantity > positionQty) { order.status = 'rejected'; order.reason = 'Insufficient long position'; emit('orderRejected', { order: Object.assign({}, order) }); return false; }
       const signed = order.side === 'buy' ? order.quantity : -order.quantity;
       const fee = Math.abs(order.quantity * fillPrice) * Number(cfg.feeRate);
       const oldQty = positionQty, nextQty = oldQty + signed;
-      if (oldQty === 0 || Math.sign(oldQty) === Math.sign(signed)) {
-        avgEntry = (Math.abs(oldQty) * avgEntry + Math.abs(signed) * fillPrice) / Math.abs(nextQty);
-      } else {
+      if (oldQty === 0 || Math.sign(oldQty) === Math.sign(signed)) avgEntry = (Math.abs(oldQty) * avgEntry + Math.abs(signed) * fillPrice) / Math.abs(nextQty);
+      else {
         const closed = Math.min(Math.abs(oldQty), Math.abs(signed));
         realizedPnL += (fillPrice - avgEntry) * closed * Math.sign(oldQty);
         if (nextQty === 0) avgEntry = 0;
         else if (Math.sign(nextQty) !== Math.sign(oldQty)) avgEntry = fillPrice;
       }
       cash -= signed * fillPrice; cash -= fee; positionQty = nextQty;
-      order.status = 'filled'; order.filledAt = Date.now();
-      order.averageFillPrice = fillPrice; order.fee = fee;
-      const fill = { orderId: order.id, side: order.side, quantity: order.quantity,
-        price: fillPrice, fee, timestamp: Date.now(), realizedPnL };
+      order.status = 'filled'; order.filledAt = Date.now(); order.averageFillPrice = fillPrice; order.fee = fee;
+      const fill = { orderId: order.id, side: order.side, quantity: order.quantity, price: fillPrice, fee, timestamp: Date.now(), realizedPnL };
       fills.push(fill);
       risk.updateEquity(equity(), fill.timestamp);
       emit('fill', { order: Object.assign({}, order), fill: Object.assign({}, fill), account: snapshot() });
@@ -2281,8 +2282,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     function matchLimits() {
       orders.forEach(order => {
         if (order.status !== 'open' || order.type !== 'limit') return;
-        if ((order.side === 'buy' && markPrice <= order.price) ||
-            (order.side === 'sell' && markPrice >= order.price)) execute(order, order.price);
+        if ((order.side === 'buy' && markPrice <= order.price) || (order.side === 'sell' && markPrice >= order.price)) execute(order, order.price);
       });
     }
     function cancelOrder(id) {
@@ -2296,10 +2296,8 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       return placeOrder({ side: positionQty > 0 ? 'sell' : 'buy', quantity: Math.abs(positionQty), type: 'market' });
     }
     return {
-      setMarkPrice, placeOrder, cancelOrder, matchLimits, closePosition,
-      getAccount: snapshot,
-      getOrders: () => orders.map(x => Object.assign({}, x)),
-      getFills: () => fills.map(x => Object.assign({}, x)),
+      setMarkPrice, placeOrder, cancelOrder, matchLimits, closePosition, getAccount: snapshot,
+      getOrders: () => orders.map(x => Object.assign({}, x)), getFills: () => fills.map(x => Object.assign({}, x)),
       on: fn => { if (typeof fn !== 'function') throw new TypeError('listener must be a function'); listeners.add(fn); return () => listeners.delete(fn); },
       destroy: () => listeners.clear()
     };
@@ -2318,15 +2316,12 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       return this;
     }
     function evaluate(candle) {
-      const close = Number(candle.close), volume = Number(candle.volume || 0);
-      const previous = Number(candle.previousClose);
+      const close = Number(candle.close), volume = Number(candle.volume || 0), previous = Number(candle.previousClose);
       const fired = [];
       rules.forEach(rule => {
         if (!rule.enabled) return;
-        let value, threshold = Number(rule.value);
-        if (rule.type === 'volume') value = volume;
-        else if (rule.type === 'changePct') value = Number.isFinite(previous) && previous !== 0 ? (close - previous) / previous * 100 : NaN;
-        else value = close;
+        const threshold = Number(rule.value);
+        const value = rule.type === 'volume' ? volume : (rule.type === 'changePct' ? (Number.isFinite(previous) && previous !== 0 ? (close - previous) / previous * 100 : NaN) : close);
         if (!Number.isFinite(value) || !Number.isFinite(threshold)) return;
         const hit = rule.direction === 'above' ? value >= threshold : value <= threshold;
         const now = Date.now();
@@ -2340,12 +2335,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       });
       return fired;
     }
-    return {
-      add, remove: id => rules.delete(String(id)),
-      enable(id, enabled) { const rule = rules.get(String(id)); if (rule) rule.enabled = enabled !== false; return !!rule; },
-      evaluate, list: () => Array.from(rules.values()).map(x => Object.assign({}, x)),
-      clear: () => rules.clear()
-    };
+    return { add, remove: id => rules.delete(String(id)), enable(id, enabled) { const r = rules.get(String(id)); if (r) r.enabled = enabled !== false; return !!r; }, evaluate, list: () => Array.from(rules.values()).map(x => Object.assign({}, x)), clear: () => rules.clear() };
   }
 
   function createMarketAggregator(options) {
@@ -2353,12 +2343,9 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     const candles = []; let socket = null; let closed = false;
     function ingest(trade) {
       if (closed) throw new Error('Aggregator closed.');
-      const timeMs = trade.timestamp != null ? Number(trade.timestamp) :
-        trade.time != null ? Number(trade.time) * 1000 : Date.now();
-      const price = Number(trade.price);
-      const volume = Number(trade.volume != null ? trade.volume : trade.quantity);
-      if (!Number.isFinite(timeMs) || !Number.isFinite(price) || price <= 0 ||
-          !Number.isFinite(volume) || volume < 0) throw new TypeError('Invalid trade.');
+      const timeMs = trade.timestamp != null ? Number(trade.timestamp) : trade.time != null ? Number(trade.time) * 1000 : Date.now();
+      const price = Number(trade.price), volume = Number(trade.volume != null ? trade.volume : trade.quantity);
+      if (!Number.isFinite(timeMs) || !Number.isFinite(price) || price <= 0 || !Number.isFinite(volume) || volume < 0) throw new TypeError('Invalid trade.');
       const bucket = Math.floor(timeMs / (cfg.interval * 1000)) * cfg.interval;
       let candle = candles[candles.length - 1];
       if (!candle || candle.time !== bucket) {
@@ -2366,9 +2353,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
         candles.push(candle);
         if (candles.length > cfg.maxCandles) candles.shift();
       } else {
-        candle.high = Math.max(candle.high, price);
-        candle.low = Math.min(candle.low, price);
-        candle.close = price;
+        candle.high = Math.max(candle.high, price); candle.low = Math.min(candle.low, price); candle.close = price;
       }
       candle.volume += volume;
       const result = Object.assign({}, candle);
@@ -2376,18 +2361,14 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       return result;
     }
     return {
-      ingest,
-      getCandles: () => candles.map(c=>Object.assign({},c)),
+      ingest, getCandles: () => candles.map(c => Object.assign({}, c)),
       connect(url, mapTrade) {
         if (typeof root.WebSocket !== 'function') throw new Error('WebSocket not supported.');
         if (socket) socket.close();
         socket = new root.WebSocket(url);
         socket.onmessage = event => {
-          try {
-            const raw = JSON.parse(event.data);
-            const mapped = typeof mapTrade === 'function' ? mapTrade(raw) : raw;
-            if (mapped) (Array.isArray(mapped) ? mapped : [mapped]).forEach(ingest);
-          } catch (error) { if (typeof cfg.onError === 'function') cfg.onError(error); }
+          try { const raw = JSON.parse(event.data); const mapped = typeof mapTrade === 'function' ? mapTrade(raw) : raw; if (mapped) (Array.isArray(mapped) ? mapped : [mapped]).forEach(ingest); }
+          catch (error) { if (typeof cfg.onError === 'function') cfg.onError(error); }
         };
         return this;
       },
@@ -2396,75 +2377,45 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     };
   }
 
-  const pluginRegistry = {
-    indicators: Object.create(null),
-    strategies: Object.create(null),
-    plugins: Object.create(null)
-  };
+  const pluginRegistry = { indicators: Object.create(null), strategies: Object.create(null), plugins: Object.create(null) };
 
   function registerPlugin(plugin) {
-    if (!plugin || typeof plugin.name !== 'string' || !plugin.name.trim()) {
-      throw new TypeError('Plugin requires non-empty name.');
-    }
+    if (!plugin || typeof plugin.name !== 'string' || !plugin.name.trim()) throw new TypeError('Plugin requires non-empty name.');
     const name = plugin.name.trim();
     if (pluginRegistry.plugins[name]) throw new Error('Plugin already registered: ' + name);
     const addedIndicators = [], addedStrategies = [];
     Object.keys(plugin.indicators || {}).forEach(key => {
       if (typeof plugin.indicators[key] !== 'function') throw new TypeError('Indicator must be a function: ' + key);
       if (indicators[key] || pluginRegistry.indicators[key]) throw new Error('Indicator exists: ' + key);
-      pluginRegistry.indicators[key] = plugin.indicators[key];
-      indicators[key] = plugin.indicators[key];
-      addedIndicators.push(key);
+      pluginRegistry.indicators[key] = plugin.indicators[key]; indicators[key] = plugin.indicators[key]; addedIndicators.push(key);
     });
     Object.keys(plugin.strategies || {}).forEach(key => {
       if (typeof plugin.strategies[key] !== 'function') throw new TypeError('Strategy must be a function: ' + key);
       if (pluginRegistry.strategies[key]) throw new Error('Strategy exists: ' + key);
-      pluginRegistry.strategies[key] = plugin.strategies[key];
-      addedStrategies.push(key);
+      pluginRegistry.strategies[key] = plugin.strategies[key]; addedStrategies.push(key);
     });
     pluginRegistry.plugins[name] = { indicators: addedIndicators, strategies: addedStrategies };
-    return {
-      name,
-      unregister() {
-        addedIndicators.forEach(key => { delete indicators[key]; delete pluginRegistry.indicators[key]; });
-        addedStrategies.forEach(key => { delete pluginRegistry.strategies[key]; });
-        delete pluginRegistry.plugins[name];
-      }
-    };
+    return { name, unregister() { addedIndicators.forEach(k => { delete indicators[k]; delete pluginRegistry.indicators[k]; }); addedStrategies.forEach(k => { delete pluginRegistry.strategies[k]; }); delete pluginRegistry.plugins[name]; } };
   }
 
   function backtest(data, strategy, options) {
     if (!Array.isArray(data) || data.length < 2) throw new Error('Backtest requires at least two candles.');
-    const candles = data.map(normalize).sort((a,b)=>a.time-b.time);
-    if (typeof strategy === 'string') {
-      if (!pluginRegistry.strategies[strategy]) throw new Error('Unknown strategy: ' + strategy);
-      strategy = pluginRegistry.strategies[strategy];
-    }
+    const candles = data.map(normalize).sort((a, b) => a.time - b.time);
+    if (typeof strategy === 'string') { if (!pluginRegistry.strategies[strategy]) throw new Error('Unknown strategy: ' + strategy); strategy = pluginRegistry.strategies[strategy]; }
     if (typeof strategy !== 'function') throw new TypeError('Strategy must be a function.');
-    const cfg = Object.assign({
-      initialCapital: 10000, feeRate: 0.001, slippage: 0, positionSize: 1, allowShort: false
-    }, options || {});
-    if (!(cfg.initialCapital > 0) || cfg.feeRate < 0 || cfg.slippage < 0 ||
-        !(cfg.positionSize > 0 && cfg.positionSize <= 1)) {
-      throw new RangeError('Invalid backtest params.');
-    }
-    let cash = cfg.initialCapital, quantity = 0, entryPrice = 0, entryFee = 0;
-    const trades = [], equityCurve = [];
-    let peak = cfg.initialCapital, maxDrawdown = 0;
-    const history = [];
+    const cfg = Object.assign({ initialCapital: 10000, feeRate: 0.001, slippage: 0, positionSize: 1 }, options || {});
+    let cash = cfg.initialCapital, quantity = 0, entryPrice = 0, entryFee = 0, peak = cfg.initialCapital, maxDrawdown = 0;
+    const trades = [], equityCurve = [], history = [];
     const execute = (action, candle, index, size) => {
       const rawPrice = candle.close;
       if (action === 'buy' && quantity === 0) {
-        const price = rawPrice * (1 + cfg.slippage);
-        const budget = cash * Math.min(cfg.positionSize, size || cfg.positionSize);
-        const qty = budget / (price * (1 + cfg.feeRate));
+        const price = rawPrice * (1 + cfg.slippage), budget = cash * Math.min(cfg.positionSize, size || cfg.positionSize), qty = budget / (price * (1 + cfg.feeRate));
         if (!(qty > 0)) return;
         const notional = qty * price, fee = notional * cfg.feeRate;
         cash -= notional + fee; quantity = qty; entryPrice = price; entryFee = fee;
         trades.push({ side: 'buy', time: candle.time, price, quantity: qty, fee, index });
       } else if (action === 'sell' && quantity > 0) {
-        const price = rawPrice * (1 - cfg.slippage);
-        const notional = quantity * price, fee = notional * cfg.feeRate;
+        const price = rawPrice * (1 - cfg.slippage), notional = quantity * price, fee = notional * cfg.feeRate;
         cash += notional - fee;
         const pnl = (price - entryPrice) * quantity - fee - entryFee;
         trades.push({ side: 'sell', time: candle.time, price, quantity, fee, pnl, index });
@@ -2473,54 +2424,38 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     };
     candles.forEach((candle, index) => {
       const snapshot = Object.assign({}, candle);
-      const signal = strategy({
-        index, candle: snapshot, history: history.slice(),
-        position: { quantity, entryPrice }, cash, equity: cash + quantity * candle.close
-      });
+      const signal = strategy({ index, candle: snapshot, history: history.slice(), position: { quantity, entryPrice }, cash, equity: cash + quantity * candle.close });
       const action = typeof signal === 'string' ? signal : signal && signal.action;
       if (action === 'buy' || action === 'sell') execute(action, candle, index, signal && signal.size);
       history.push(snapshot);
       const equity = cash + quantity * candle.close;
       peak = Math.max(peak, equity);
-      const drawdown = peak > 0 ? (peak - equity) / peak : 0;
-      maxDrawdown = Math.max(maxDrawdown, drawdown);
+      maxDrawdown = Math.max(maxDrawdown, peak > 0 ? (peak - equity) / peak : 0);
       equityCurve.push({ time: candle.time, equity, cash, positionValue: quantity * candle.close });
     });
-    const last = candles[candles.length - 1];
-    if (quantity > 0) execute('sell', last, candles.length - 1);
-    const finalEquity = cash;
-    const closed = trades.filter(t => t.side === 'sell');
-    const wins = closed.filter(t => t.pnl > 0);
-    const losses = closed.filter(t => t.pnl < 0);
-    const grossProfit = wins.reduce((s,t)=>s+t.pnl,0);
-    const grossLoss = Math.abs(losses.reduce((s,t)=>s+t.pnl,0));
+    if (quantity > 0) execute('sell', candles[candles.length - 1], candles.length - 1);
+    const closed = trades.filter(t => t.side === 'sell'), wins = closed.filter(t => t.pnl > 0), losses = closed.filter(t => t.pnl < 0);
+    const grossProfit = wins.reduce((s, t) => s + t.pnl, 0), grossLoss = Math.abs(losses.reduce((s, t) => s + t.pnl, 0));
     const returns = [];
-    for (let i=1;i<equityCurve.length;i++) {
-      const prev=equityCurve[i-1].equity;
-      if(prev>0) returns.push((equityCurve[i].equity-prev)/prev);
-    }
-    const mean = returns.length ? returns.reduce((a,b)=>a+b,0)/returns.length : 0;
-    const variance = returns.length ? returns.reduce((a,b)=>a+(b-mean)**2,0)/returns.length : 0;
-    const std = Math.sqrt(variance);
+    for (let i = 1; i < equityCurve.length; i++) { const prev = equityCurve[i - 1].equity; if (prev > 0) returns.push((equityCurve[i].equity - prev) / prev); }
+    const mean = returns.length ? returns.reduce((a, b) => a + b, 0) / returns.length : 0;
+    const std = Math.sqrt(returns.length ? returns.reduce((a, b) => a + (b - mean) ** 2, 0) / returns.length : 0);
     return {
-      initialCapital: cfg.initialCapital, finalEquity,
-      netProfit: finalEquity - cfg.initialCapital,
-      returnPct: (finalEquity / cfg.initialCapital - 1) * 100,
-      maxDrawdownPct: maxDrawdown * 100,
-      totalTrades: closed.length,
-      winRatePct: closed.length ? wins.length / closed.length * 100 : 0,
+      initialCapital: cfg.initialCapital, finalEquity: cash, netProfit: cash - cfg.initialCapital,
+      returnPct: (cash / cfg.initialCapital - 1) * 100, maxDrawdownPct: maxDrawdown * 100,
+      totalTrades: closed.length, winRatePct: closed.length ? wins.length / closed.length * 100 : 0,
       profitFactor: grossLoss ? grossProfit / grossLoss : (grossProfit ? Infinity : 0),
-      sharpeLike: std ? mean / std * Math.sqrt(returns.length) : 0,
-      trades, equityCurve
+      sharpeLike: std ? mean / std * Math.sqrt(returns.length) : 0, trades, equityCurve
     };
   }
 
   /* =========================================================
-     V8.2 BRIDGE — REAL MARKET ONLY
+     V8.2.1 BRIDGE — REAL MARKET ONLY
   ========================================================= */
 
   const _instances = new Map();
   let _activeInstance = null;
+  let _listenersAttached = false;
 
   function resolveContainer(container) {
     if (typeof container === 'string') return root.document.getElementById(container);
@@ -2542,28 +2477,16 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
 
   function ensureInstance(container, opts = {}) {
     const el = resolveContainer(container);
-    if (!el) { root.console && root.console.error('[BXChart] container not found'); return null; }
+    if (!el) return null;
     if (_instances.has(el)) return _instances.get(el);
     const symbol = mapPairToSymbol(opts.pair || opts.symbol);
     const interval = normalizeTimeframe(opts.timeframe || opts.interval || '1m');
     const instance = new Engine(el, Object.assign({
-      symbol, interval,
-      theme: opts.theme || 'dark',
-      height: opts.height || 480,
-      tabletHeight: opts.tabletHeight || 390,
-      mobileHeight: opts.mobileHeight || 300,
-      minHeight: opts.minHeight || 220,
-      showHeader: opts.showHeader !== false,
-      showToolbar: opts.showToolbar !== false,
-      autoFit: true,
-      background: '#0A211B',
-      text: '#A4B8AE',
-      muted: '#71877C',
-      up: '#00D68F',
-      down: '#F05268',
-      accent: '#00D68F',
-      border: 'rgba(133,171,153,.15)',
-      grid: 'rgba(133,171,153,.05)',
+      symbol, interval, theme: opts.theme || 'dark',
+      height: opts.height || 480, tabletHeight: opts.tabletHeight || 390, mobileHeight: opts.mobileHeight || 300, minHeight: opts.minHeight || 220,
+      showHeader: opts.showHeader !== false, showToolbar: opts.showToolbar !== false, autoFit: true,
+      background: '#0A211B', text: '#A4B8AE', muted: '#71877C', up: '#00D68F', down: '#F05268', accent: '#00D68F',
+      border: 'rgba(133,171,153,.15)', grid: 'rgba(133,171,153,.05)',
       onReady: typeof opts.onReady === 'function' ? opts.onReady : null
     }, opts));
     _instances.set(el, instance);
@@ -2574,16 +2497,12 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
   function bridgeInit(options) {
     const opts = options || {};
     const el = resolveContainer(opts.container);
-    if (!el) { root.console && root.console.error('[BXChart] init: container missing'); return false; }
+    if (!el) return false;
     const instance = ensureInstance(el, opts);
     if (!instance) return false;
-
     try {
-      if (root.MARKET && Array.isArray(root.MARKET.candles) && root.MARKET.candles.length) {
-        bridgeSetData(root.MARKET.candles);
-      }
-    } catch (e) { root.console && root.console.warn('[BXChart] init: pull MARKET.candles failed', e); }
-
+      if (root.MARKET && Array.isArray(root.MARKET.candles) && root.MARKET.candles.length) bridgeSetData(root.MARKET.candles);
+    } catch (_) {}
     if (typeof opts.onReady === 'function') {
       const raf = root.requestAnimationFrame || (fn => root.setTimeout(fn, 16));
       raf(() => { if (!instance.destroyed) { try { opts.onReady(); } catch (_) {} } });
@@ -2593,39 +2512,23 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
 
   function bridgeSetData(candles) {
     const inst = _activeInstance || Array.from(_instances.values())[0];
-    if (!inst || inst.destroyed) return false;
-    if (!Array.isArray(candles)) {
-      root.console && root.console.warn('[BXChart] setData: candles not an array');
-      return false;
-    }
+    if (!inst || inst.destroyed || !Array.isArray(candles)) return false;
     const cleaned = [];
-    let rejected = 0;
-    candles.forEach((raw, i) => {
-      try { cleaned.push(normalize(raw)); }
-      catch (e) {
-        rejected++;
-        if (rejected <= 3 && root.console) root.console.warn('[BXChart] setData reject #' + i, raw, e.message);
-      }
-    });
-    root.console && root.console.info('[BXChart] setData:', {
-      received: candles.length, accepted: cleaned.length, rejected
-    });
+    for (let i = 0; i < candles.length; i++) {
+      try { cleaned.push(normalize(candles[i])); } catch (_) {}
+    }
     try {
       inst.setData(cleaned);
-      if (typeof inst._scheduleDraw === 'function') inst._scheduleDraw();
-      if (typeof inst.resize === 'function') inst.resize();
+      inst._scheduleDraw();
+      inst.resize();
       return cleaned.length > 0;
-    } catch (error) {
-      root.console && root.console.warn('[BXChart] setData failed', error);
-      return false;
-    }
+    } catch (_) { return false; }
   }
 
   function bridgeUpdate(candle) {
     const inst = _activeInstance || Array.from(_instances.values())[0];
     if (!inst || inst.destroyed) return false;
-    try { inst.update(candle); return true; }
-    catch (error) { root.console && root.console.warn('[BXChart] update failed', error); return false; }
+    try { inst.update(candle); return true; } catch (_) { return false; }
   }
 
   function bridgeSetPair(pair) {
@@ -2636,7 +2539,7 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       inst.setSymbol(symbol, undefined);
       dispatchDoc('bloxio:chart-symbol-change', { symbol });
       return true;
-    } catch (error) { root.console && root.console.warn('[BXChart] setPair failed', error); return false; }
+    } catch (_) { return false; }
   }
 
   function bridgeSetTimeframe(tf) {
@@ -2647,12 +2550,12 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       inst.setSymbol(undefined, interval);
       dispatchDoc('bloxio:chart-timeframe-change', { interval });
       return true;
-    } catch (error) { root.console && root.console.warn('[BXChart] setTimeframe failed', error); return false; }
+    } catch (_) { return false; }
   }
 
   function bridgeResize() {
     if (!_instances.size) return false;
-    _instances.forEach(inst => { try { inst.resize(); } catch (_) {} });
+    _instances.forEach(inst => { try { inst._scheduleResize(); } catch (_) {} });
     return true;
   }
 
@@ -2660,77 +2563,59 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
     _instances.forEach(inst => { try { inst.destroy(); } catch (_) {} });
     _instances.clear();
     _activeInstance = null;
-    root.console && root.console.info('[BXChart] destroyed');
     return true;
   }
 
   function bridgeGetState() {
     const inst = _activeInstance || Array.from(_instances.values())[0] || null;
-    if (!inst) return {
-      initialized: false, instances: 0, symbol: null, interval: null,
-      candleCount: 0, chartReady: false, fallback: false,
-      containerSize: { width: 0, height: 0 }, version: VERSION
-    };
+    if (!inst) return { initialized: false, instances: 0, symbol: null, interval: null, candleCount: 0, chartReady: false, fallback: false, containerSize: { width: 0, height: 0 }, version: VERSION };
     const el = inst.target;
     return {
-      initialized: !!inst._mounted,
-      instances: _instances.size,
-      symbol: inst.options.symbol,
-      interval: inst.options.interval,
-      candleCount: inst.data ? inst.data.length : 0,
-      chartReady: !!inst._mounted && inst.data.length > 0,
-      fallback: false,
-      containerSize: { width: el ? el.clientWidth : 0, height: el ? el.clientHeight : 0 },
-      version: VERSION
+      initialized: !!inst._mounted, instances: _instances.size, symbol: inst.options.symbol, interval: inst.options.interval,
+      candleCount: inst.data ? inst.data.length : 0, chartReady: !!inst._mounted && inst.data.length > 0, fallback: false,
+      containerSize: { width: el ? el.clientWidth : 0, height: el ? el.clientHeight : 0 }, version: VERSION
     };
   }
 
   function attachMarketListeners() {
-    if (typeof root.document === 'undefined') return;
+    if (_listenersAttached || typeof root.document === 'undefined') return;
+    _listenersAttached = true;
     const doc = root.document;
 
     doc.addEventListener('bloxio:market-price', event => {
       const detail = event.detail || {};
-      if (detail.price != null && Number.isFinite(Number(detail.price))) {
-        const inst = _activeInstance;
-        if (inst && !inst.destroyed) {
-          if (inst.priceNode) inst.priceNode.textContent = numberFormat(Number(detail.price), inst.options);
-          if (inst.changeNode && detail.change != null) {
-            const c = Number(detail.change);
-            inst.changeNode.textContent = (c >= 0 ? '+' : '') + c.toFixed(2) + '%';
-            inst.changeNode.classList.toggle('up', c >= 0);
-            inst.changeNode.classList.toggle('down', c < 0);
-          }
-        }
+      const inst = _activeInstance;
+      if (!inst || inst.destroyed || detail.price == null || !Number.isFinite(Number(detail.price))) return;
+      if (inst.priceNode) inst.priceNode.textContent = numberFormat(Number(detail.price), inst.options);
+      if (inst.changeNode && detail.change != null) {
+        const c = Number(detail.change);
+        inst.changeNode.textContent = (c >= 0 ? '+' : '') + c.toFixed(2) + '%';
+        inst.changeNode.classList.toggle('up', c >= 0);
+        inst.changeNode.classList.toggle('down', c < 0);
       }
     });
 
     doc.addEventListener('bloxio:market-pair-changed', event => {
-      const detail = event.detail || {};
-      if (detail.pair) bridgeSetPair(detail.pair);
+      if (event.detail?.pair) bridgeSetPair(event.detail.pair);
     });
 
     doc.addEventListener('bloxio:market-candles', event => {
-      const detail = event.detail || {};
-      root.console && root.console.info('[BXChart] market-candles:', detail.candles?.length, detail.pair, detail.timeframe);
-      if (Array.isArray(detail.candles)) bridgeSetData(detail.candles);
+      if (Array.isArray(event.detail?.candles)) bridgeSetData(event.detail.candles);
     });
 
     doc.addEventListener('bloxio:market-candle', event => {
-      const detail = event.detail || {};
-      const candle = detail.candle || detail.kline;
+      const candle = event.detail?.candle || event.detail?.kline;
       if (candle) bridgeUpdate(candle);
     });
 
     doc.addEventListener('bloxio:market-depth', event => {
-      const detail = event.detail || {};
       const inst = _activeInstance;
-      if (inst && !inst.destroyed && detail.asks && detail.bids) {
-        try { inst.setOrderBook(detail.bids, detail.asks); } catch (_) {}
+      if (inst && !inst.destroyed && event.detail?.asks && event.detail?.bids) {
+        try { inst.setOrderBook(event.detail.bids, event.detail.asks); } catch (_) {}
       }
     });
 
-    doc.addEventListener('bloxio:market-error', event => {
+    doc.addEventListener('bloxio:market-error', () => {
       const inst = _activeInstance;
       if (inst && !inst.destroyed) {
         inst._showNoData('Market data unavailable — Retry');
@@ -2738,10 +2623,6 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       }
     });
   }
-
-  /* =========================================================
-     PUBLIC API
-  ========================================================= */
 
   const api = {
     version: VERSION,
@@ -2751,42 +2632,23 @@ html.bx-chart-fullscreen-open,html.bx-chart-fullscreen-open body{overflow:hidden
       if (inst.target) { _instances.set(inst.target, inst); _activeInstance = inst; }
       return inst;
     },
-    createMulti,
-    createCasinoAnalytics,
-    createTerminal,
-    createDepthHeatmap,
-    createMarketAggregator,
-    createPaperTrader,
-    createRiskManager,
-    createAlertEngine,
-    backtest,
-    registerPlugin,
-    plugins: () => Object.keys(pluginRegistry.plugins),
-    defaults: () => Object.assign({}, DEFAULTS),
-    indicators,
+    createMulti, createCasinoAnalytics, createTerminal, createDepthHeatmap,
+    createMarketAggregator, createPaperTrader, createRiskManager, createAlertEngine,
+    backtest, registerPlugin, plugins: () => Object.keys(pluginRegistry.plugins),
+    defaults: () => Object.assign({}, DEFAULTS), indicators,
     calculate: (type, data, params) => {
       if (!indicators[type]) throw new TypeError('Unknown indicator: ' + type);
       return indicators[type](data.map(normalize), params || {});
     },
-    init: bridgeInit,
-    setData: bridgeSetData,
-    update: bridgeUpdate,
-    setPair: bridgeSetPair,
-    setTimeframe: bridgeSetTimeframe,
-    resize: bridgeResize,
-    destroy: bridgeDestroy,
-    getState: bridgeGetState,
-    normalizeCandle: normalize,
-    normalizePair: mapPairToSymbol,
-    normalizeTimeframe
+    init: bridgeInit, setData: bridgeSetData, update: bridgeUpdate,
+    setPair: bridgeSetPair, setTimeframe: bridgeSetTimeframe,
+    resize: bridgeResize, destroy: bridgeDestroy, getState: bridgeGetState,
+    normalizeCandle: normalize, normalizePair: mapPairToSymbol, normalizeTimeframe
   };
 
   if (typeof root.document !== 'undefined') {
-    if (root.document.readyState === 'loading') {
-      root.document.addEventListener('DOMContentLoaded', attachMarketListeners, { once: true });
-    } else {
-      attachMarketListeners();
-    }
+    if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', attachMarketListeners, { once: true });
+    else attachMarketListeners();
   }
 
   return api;
