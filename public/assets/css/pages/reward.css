@@ -50,6 +50,7 @@ body[data-page="reward"] .reward-eligibility::before {
   height: 100%;
   background-color: var(--bx-card-line);
   pointer-events: none;
+  z-index: 2;
 }
 
 /* --- Header --- */
@@ -89,11 +90,11 @@ body[data-page="reward"] .reward-live-status {
   font-weight: 600;
 }
 
-/* --- Promotional Economic Banner --- */
+/* --- Promotional Economic Banner (Horizontal Card + Crisp Media) --- */
 body[data-page="reward"] .reward-banner {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 440px) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
   padding: 16px 20px 16px 22px;
 }
@@ -101,8 +102,7 @@ body[data-page="reward"] .reward-banner {
 body[data-page="reward"] .reward-banner-copy {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  flex: 1 1 420px;
+  gap: 5px;
   min-width: 0;
 }
 
@@ -128,6 +128,24 @@ body[data-page="reward"] .reward-banner-copy p {
   font-size: 12.5px;
   line-height: 1.45;
   color: var(--bx-text-sub);
+}
+
+body[data-page="reward"] .reward-banner-media {
+  margin: 0;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: #061A17;
+}
+
+body[data-page="reward"] .reward-banner-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: -webkit-optimize-contrast;
 }
 
 body[data-page="reward"] .reward-banner-coins {
@@ -220,11 +238,11 @@ body[data-page="reward"] .reward-hero-art {
   z-index: 1;
   width: 100%;
   aspect-ratio: 16 / 9;
-  max-height: 175px;
+  max-height: 185px;
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  background-color: #03464F;
+  background-color: #061A17;
 }
 
 body[data-page="reward"] .reward-hero-art img {
@@ -234,7 +252,7 @@ body[data-page="reward"] .reward-hero-art img {
   display: block;
 }
 
-/* --- Claim Buttons (Weekly & Monthly Only, Matched to Auth Login/Register Sizing) --- */
+/* --- Claim Buttons --- */
 body[data-page="reward"] .reward-actions {
   display: flex;
   flex-direction: row;
@@ -539,6 +557,15 @@ body[data-page="reward"] .reward-note {
     gap: 14px;
   }
 
+  body[data-page="reward"] .reward-banner {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
+    gap: 14px;
+  }
+
+  body[data-page="reward"] .reward-banner-coins {
+    grid-column: 1 / -1;
+  }
+
   body[data-page="reward"] .reward-hero {
     grid-template-columns: minmax(0, 1.25fr) minmax(200px, 0.75fr);
     padding: 18px 18px 18px 20px;
@@ -563,16 +590,30 @@ body[data-page="reward"] .reward-note {
 /* --- All Phones / Compact Screens (<= 767px) --- */
 @media (max-width: 767px) {
   body[data-page="reward"] .reward-page {
-    padding: 16px 12px 68px;
+    padding: 14px 12px 72px;
     gap: 12px;
   }
 
   body[data-page="reward"] .reward-heading,
   body[data-page="reward"] .reward-banner {
+    display: flex;
     flex-direction: column;
     align-items: stretch;
     padding: 14px 14px 14px 16px;
     gap: 10px;
+  }
+
+  /* Horizontal crisp card slot on phones */
+  body[data-page="reward"] .reward-banner-media {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    min-height: 175px;
+    max-height: 230px;
+    border-radius: 10px;
+  }
+
+  body[data-page="reward"] .reward-banner-coins {
+    justify-content: flex-start;
   }
 
   body[data-page="reward"] .reward-hero {
@@ -582,7 +623,7 @@ body[data-page="reward"] .reward-note {
   }
 
   body[data-page="reward"] .reward-hero-art {
-    max-height: 140px;
+    max-height: 185px;
   }
 
   body[data-page="reward"] .reward-actions {
@@ -592,8 +633,8 @@ body[data-page="reward"] .reward-note {
   }
 
   body[data-page="reward"] .reward-btn {
-    height: 36px;
-    min-height: 36px;
+    height: 38px;
+    min-height: 38px;
     padding: 0 10px;
     font-size: 12.5px;
   }
@@ -656,6 +697,11 @@ body[data-page="reward"] .reward-note {
 
 /* --- Ultra-Compact Phones (<= 390px) --- */
 @media (max-width: 390px) {
+  body[data-page="reward"] .reward-banner-media {
+    min-height: 150px;
+    max-height: 190px;
+  }
+
   body[data-page="reward"] .reward-actions {
     grid-template-columns: 1fr;
   }
