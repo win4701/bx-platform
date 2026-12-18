@@ -12,19 +12,30 @@ if (!DATABASE_URL) {
   throw new Error("❌ Missing DATABASE_URL");
 }
 
+function parsePositiveInt(value, fallback) {
+  const parsed = Number.parseInt(String(value ?? ""), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
 const useSSL =
   process.env.DB_SSL === "true" ||
   process.env.NODE_ENV === "production";
 
 const rejectUnauthorized =
-  process.env.DB_SSL_REJECT_UNAUTHORIZED === "true";
+  process.env.DB_SSL_REJECT_UNAUTHORIZED !== "false";
+
+const statementTimeoutMs = parsePositiveInt(
+  process.env.DB_STATEMENT_TIMEOUT_MS,
+  15000
+);
 
 const pool = new Pool({
   connectionString: DATABASE_URL,
   ssl: useSSL ? { rejectUnauthorized } : false,
-  max: Number(process.env.DB_POOL_MAX) || 10,
-  idleTimeoutMillis: Number(process.env.DB_IDLE_TIMEOUT_MS) || 30000,
-  connectionTimeoutMillis: Number(process.env.DB_CONNECT_TIMEOUT_MS) || 10000
+  max: parsePositiveInt(process.env.DB_POOL_MAX, 10),
+  idleTimeoutMillis: parsePositiveInt(process.env.DB_IDLE_TIMEOUT_MS, 30000),
+  connectionTimeoutMillis: parsePositiveInt(process.env.DB_CONNECT_TIMEOUT_MS, 10000),
+  statement_timeout: statementTimeoutMs
 });
 
 pool.on("connect", () => {
@@ -54,6 +65,10 @@ async function query(text, params = []) {
 }
 
 async function transaction(callback) {
+  if (typeof callback !== "function") {
+    throw new TypeError("transaction callback must be a function");
+  }
+
   const client = await pool.connect();
 
   try {
@@ -64,7 +79,9 @@ async function transaction(callback) {
   } catch (err) {
     try {
       await client.query("ROLLBACK");
-    } catch (_) {}
+    } catch (rollbackErr) {
+      console.error("⚠️ PostgreSQL ROLLBACK failed:", rollbackErr.message);
+    }
     throw err;
   } finally {
     client.release();
@@ -80,9 +97,14 @@ async function health() {
   }
 }
 
+async function close() {
+  await pool.end();
+}
+
 module.exports = {
   pool,
   query,
   transaction,
-  health
+  health,
+  close
 };
