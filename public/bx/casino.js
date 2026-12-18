@@ -18,7 +18,7 @@ const BLOXIO_ICON = (() => {
 })();
 
 /* =========================================================
-   BLOXIO CASINO V4.1 — BC.GAME ALIGNED & RESILIENT
+   BLOXIO CASINO V4.2 — BC.GAME ALIGNED & LIVE-READY
    ========================================================= */
 
 "use strict";
@@ -36,12 +36,18 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const clamp = (value, min, max) => Math.min(Math.max(Number(value) || 0, min), max);
 const safeNumber = value => { const number = Number(value); return Number.isFinite(number) ? number : 0; };
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+const normalizeCurrency = code => String(code || "").trim().toUpperCase();
 
 const ALL_GAME_IDS = [
   "crash", "mines", "plinko", "tower-rush", "chicken-road", "dice",
   "limbo", "roulette", "wheel", "keno", "hilo", "blackjack",
   "baccarat", "coinflip", "airboss", "birds-party", "bananafarm", "fruitparty"
 ];
+
+const FALLBACK_COINS = ["BX", "XBC", "STR", "MEME", "EUBX", "XUSD", "DOGE", "SHIB"];
+const SUPPORTED_COINS = Array.isArray(CASINO_COINS) && CASINO_COINS.length
+  ? [...new Set(CASINO_COINS.map(normalizeCurrency).filter(Boolean))]
+  : [...FALLBACK_COINS];
 
 const STORAGE = { SETTINGS: "bloxio_casino_settings", STATE: "bloxio_casino_state" };
 const API = {
@@ -53,7 +59,7 @@ const API = {
   crashCashout: "/api/casino/crash/cashout"
 };
 
-export const VERSION = { name: "BLOXIO CASINO", version: "4.1.0", build: "ENTERPRISE-BC", release: "2026" };
+export const VERSION = { name: "BLOXIO CASINO", version: "4.2.0", build: "ENTERPRISE-BC-LIVE", release: "2026" };
 
 /* =========================================================
    2. EVENT BUS & STATE
@@ -81,16 +87,16 @@ export const BUS = new EventBus();
 export const STATE = {
   ready: false,
   booted: false,
-  version: "4.1.0",
-  currency: "BX",
+  version: "4.2.0",
+  currency: SUPPORTED_COINS.includes("BX") ? "BX" : SUPPORTED_COINS[0],
   online: false,
   activeGame: null,
   activeView: "lobby",
-  wallet: Object.fromEntries(CASINO_COINS.map(code => [code, 0])),
+  wallet: Object.fromEntries(SUPPORTED_COINS.map(code => [code, 0])),
   user: { id: null, username: null, vip: 0, level: 1, verified: false },
   casino: { onlinePlayers: 0, games: [], featured: [], jackpots: {}, leaderboard: [], tournaments: [], providers: [] },
   filters: { search: "", category: "all", provider: "all" },
-  feeds: { live: [], winners: [], bigWins: [] },
+  feeds: { live: [], winners: [], bigWins: [], mine: [] },
   analytics: { wagered: 0, won: 0, lost: 0, profit: 0, bets: 0, wins: 0, losses: 0 },
   runtime: { socket: false, pixi: false, audio: false, charts: false }
 };
@@ -99,7 +105,7 @@ export const Settings = {
   sound: true,
   music: false,
   animations: true,
-  currency: "BX",
+  currency: STATE.currency,
   theme: "dark",
   load() {
     try {
@@ -107,7 +113,8 @@ export const Settings = {
       this.sound = data.sound !== false;
       this.music = data.music === true;
       this.animations = data.animations !== false;
-      this.currency = CASINO_COINS.includes(data.currency) ? data.currency : "BX";
+      const code = normalizeCurrency(data.currency);
+      this.currency = SUPPORTED_COINS.includes(code) ? code : STATE.currency;
       this.theme = data.theme || "dark";
     } catch (error) { console.warn("[CASINO SETTINGS]", error); }
   },
@@ -132,27 +139,33 @@ export const Persistence = {
   loadState() {
     try {
       const data = JSON.parse(localStorage.getItem(STORAGE.STATE) || "{}");
-      if (data.currency && CASINO_COINS.includes(data.currency)) STATE.currency = data.currency;
+      const code = normalizeCurrency(data.currency);
+      if (code && SUPPORTED_COINS.includes(code)) STATE.currency = code;
       if (data.analytics && typeof data.analytics === "object") Object.assign(STATE.analytics, data.analytics);
     } catch (error) { console.warn("[CASINO STATE]", error); }
   }
 };
 
 export const Wallet = {
-  get(currency = STATE.currency) { return safeNumber(STATE.wallet[currency]); },
+  get(currency = STATE.currency) {
+    const code = normalizeCurrency(currency);
+    return safeNumber(STATE.wallet[code]);
+  },
   set(currency, value) {
-    if (!CASINO_COINS.includes(currency)) return false;
-    STATE.wallet[currency] = safeNumber(value);
+    const code = normalizeCurrency(currency);
+    if (!SUPPORTED_COINS.includes(code)) return false;
+    STATE.wallet[code] = safeNumber(value);
     BUS.emit("wallet:update", STATE.wallet);
     return true;
   },
   sync(balances = {}) {
-    for (const currency of CASINO_COINS) {
-      if (balances[currency] !== undefined) {
-        STATE.wallet[currency] = safeNumber(
-          typeof balances[currency] === "object" ? balances[currency].available : balances[currency]
-        );
-      }
+    if (!balances || typeof balances !== "object") return;
+    for (const [rawKey, rawVal] of Object.entries(balances)) {
+      const code = normalizeCurrency(rawKey);
+      if (!SUPPORTED_COINS.includes(code)) continue;
+      STATE.wallet[code] = safeNumber(
+        typeof rawVal === "object" && rawVal !== null ? (rawVal.available ?? rawVal.balance ?? rawVal.amount) : rawVal
+      );
     }
     BUS.emit("wallet:update", STATE.wallet);
   },
@@ -161,17 +174,25 @@ export const Wallet = {
 };
 
 export const Currency = {
-  supported: [...CASINO_COINS],
+  supported: [...SUPPORTED_COINS],
   set(currency) {
-    if (!this.supported.includes(currency)) return false;
-    STATE.currency = currency;
-    Settings.currency = currency;
+    const code = normalizeCurrency(currency);
+    if (!this.supported.includes(code)) return false;
+    STATE.currency = code;
+    Settings.currency = code;
     Settings.save();
-    BUS.emit("currency:change", currency);
+    BUS.emit("currency:change", code);
     return true;
   },
   get() { return STATE.currency; },
-  minBet(currency = STATE.currency) { return Number(MIN_BETS[currency]) || 0.1; }
+  minBet(currency = STATE.currency) {
+    const code = normalizeCurrency(currency);
+    const mapMin = Number(MIN_BETS?.[code]);
+    if (Number.isFinite(mapMin) && mapMin > 0) return mapMin;
+    if (code === "XBC") return 10;
+    if (code === "EUBX") return 0.2;
+    return 0.1;
+  }
 };
 
 export const Registry = {
@@ -239,16 +260,29 @@ export const CasinoAPI = {
   post(path, payload) { return this.request(path, { method: "POST", body: JSON.stringify(payload) }); },
   async play(payload) {
     const key = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const currency = normalizeCurrency(payload?.currency || Currency.get());
     return this.request(API.play, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Idempotency-Key": key },
-      body: JSON.stringify({ ...payload, currency: payload?.currency || Currency.get() })
+      body: JSON.stringify({ ...payload, currency })
     });
   },
-  async history() { return this.get(API.history); },
+  async history(params = {}) {
+    const query = new URLSearchParams();
+    if (params.game) query.set("game", params.game);
+    if (params.currency) query.set("currency", normalizeCurrency(params.currency));
+    const qs = query.toString();
+    return this.get(qs ? `${API.history}?${qs}` : API.history);
+  },
   async games() { return this.get(API.games); },
-  async crashJoin(payload) { return this.post(API.crashJoin, payload); },
-  async crashCashout(payload) { return this.post(API.crashCashout, payload); },
+  async crashJoin(payload) {
+    const currency = normalizeCurrency(payload?.currency || Currency.get());
+    return this.post(API.crashJoin, { ...payload, currency });
+  },
+  async crashCashout(payload = {}) {
+    const currency = normalizeCurrency(payload?.currency || Currency.get());
+    return this.post(API.crashCashout, { ...payload, currency });
+  },
   async verify(payload) { return this.post(API.verify, payload); }
 };
 
@@ -256,16 +290,24 @@ export const BetEngine = {
   pending: false,
   async place(amount, gameId = STATE.activeGame, extra = {}) {
     amount = safeNumber(amount);
+    const currency = normalizeCurrency(extra?.currency || STATE.currency);
     if (this.pending) throw new Error("A bet is already being processed.");
-    if (!gameId || amount < Currency.minBet()) throw new Error("Invalid game or bet amount.");
+    if (!gameId || amount < Currency.minBet(currency)) {
+      throw new Error(`Minimum bet for ${currency} is ${Currency.minBet(currency)}.`);
+    }
     this.pending = true;
-    BUS.emit("bet:pending", { amount, gameId });
+    BUS.emit("bet:pending", { amount, gameId, currency });
     try {
-      const result = await CasinoAPI.play({ game: gameId, bet: amount, data: { currency: STATE.currency, ...extra } });
+      const result = await CasinoAPI.play({
+        game: gameId,
+        bet: amount,
+        currency,
+        data: { currency, ...extra }
+      });
       if (result?.balance) Wallet.sync(result.balance);
       if (result?.wallet) Wallet.sync(result.wallet);
       if (result?.analytics) { Object.assign(STATE.analytics, result.analytics); Persistence.saveState(); }
-      BUS.emit("bet:confirmed", result);
+      BUS.emit("bet:confirmed", { ...result, currency, gameId });
       return result;
     } catch (error) {
       BUS.emit("bet:error", error);
@@ -280,10 +322,13 @@ export const CrashGame = {
   running: false,
   multiplier: 1,
   roundId: null,
-  async start(amount) {
+  currency: STATE.currency,
+  async start(amount, currency = STATE.currency) {
     if (this.running) throw new Error("Crash round already active.");
-    const result = await CasinoAPI.crashJoin({ bet: safeNumber(amount), autoCashout: null });
+    const coin = normalizeCurrency(currency);
+    const result = await CasinoAPI.crashJoin({ bet: safeNumber(amount), currency: coin, autoCashout: null });
     this.running = true;
+    this.currency = coin;
     this.multiplier = safeNumber(result?.multiplier) || 1;
     this.roundId = result?.roundId || result?.id || "server-managed";
     BUS.emit("crash:joined", result);
@@ -291,7 +336,7 @@ export const CrashGame = {
   },
   async cashout() {
     if (!this.running) throw new Error("No active Crash round.");
-    const result = await CasinoAPI.crashCashout({});
+    const result = await CasinoAPI.crashCashout({ currency: this.currency });
     this.running = false;
     BUS.emit("crash:cashout", result);
     return result;
@@ -360,6 +405,7 @@ export const DOM = {
   strBalance: $("#casinoSTRBalance"),
   eubxBalance: $("#casinoEUBXBalance"),
   xbcBalance: $("#casinoXBCBalance"),
+  dogeBalance: $("#casinoDOGEBalance"),
   gamesCount: $("#casinoGamesCount"),
   onlinePlayers: $("#casinoOnlineText"),
   volume: $("#casinoVolumeText"),
@@ -390,10 +436,10 @@ export const Templates = {
     return `<button class="casino-featured-card" type="button" data-game="${escapeHTML(game.id)}"><img loading="lazy" src="${escapeHTML(imgSrc)}" alt="${escapeHTML(game.name || "Featured game")}"><div><h4>${escapeHTML(game.name)}</h4><p>${escapeHTML(game.provider || "BLOXIO")}</p></div></button>`;
   },
   feed(row) {
-    return `<div class="feed-row"><span>${escapeHTML(row.user)}</span><span>${escapeHTML(row.game)}</span><strong>${escapeHTML(row.amount)} ${escapeHTML(row.currency || "BX")}</strong></div>`;
+    return `<div class="feed-row"><span>${escapeHTML(row.user)}</span><span>${escapeHTML(row.game)}</span><strong>${escapeHTML(row.amount)} ${escapeHTML(normalizeCurrency(row.currency) || "BX")}</strong></div>`;
   },
   winner(row) {
-    return `<div class="winner-row"><span>${escapeHTML(row.user)}</span><span>${escapeHTML(row.game)}</span><strong>${escapeHTML(row.amount)} ${escapeHTML(row.currency || "BX")}</strong></div>`;
+    return `<div class="winner-row"><span>${escapeHTML(row.user)}</span><span>${escapeHTML(row.game)}</span><strong>${escapeHTML(row.amount)} ${escapeHTML(normalizeCurrency(row.currency) || "BX")}</strong></div>`;
   },
   leaderboard(row) {
     return `<div class="leaderboard-row"><span>#${escapeHTML(row.rank)}</span><span>${escapeHTML(row.username)}</span><strong>${escapeHTML(row.profit)}</strong></div>`;
@@ -416,6 +462,7 @@ export const WalletUI = {
     if (DOM.strBalance) DOM.strBalance.textContent = Wallet.get("STR").toFixed(4);
     if (DOM.eubxBalance) DOM.eubxBalance.textContent = Wallet.get("EUBX").toFixed(4);
     if (DOM.xbcBalance) DOM.xbcBalance.textContent = Wallet.get("XBC").toFixed(2);
+    if (DOM.dogeBalance) DOM.dogeBalance.textContent = Wallet.get("DOGE").toFixed(4);
     const walletText = $("#casinoWalletText");
     if (walletText) walletText.textContent = `${Wallet.get()} ${STATE.currency}`;
   }
@@ -552,13 +599,31 @@ export const SocketEngine = {
     if (typeof ws.on === "function") {
       const events = {
         "casino:online": count => { STATE.casino.onlinePlayers = safeNumber(count); StatsUI.update(); },
-        "casino:feed": payload => { if (!payload) return; STATE.feeds.live.unshift(payload); STATE.feeds.live = STATE.feeds.live.slice(0, 50); FeedUI.render(); },
-        "casino:winner": payload => { if (!payload) return; STATE.feeds.winners.unshift(payload); STATE.feeds.winners = STATE.feeds.winners.slice(0, 50); WinnersUI.render(); },
-        "casino:bigwin": payload => { if (!payload) return; STATE.feeds.bigWins.unshift(payload); STATE.feeds.bigWins = STATE.feeds.bigWins.slice(0, 30); BUS.emit("bigwin:update", payload); },
+        "casino:feed": payload => {
+          if (!payload) return;
+          STATE.feeds.live.unshift(payload);
+          STATE.feeds.live = STATE.feeds.live.slice(0, 50);
+          FeedUI.render();
+          BUS.emit("feed:update", payload);
+        },
+        "casino:winner": payload => {
+          if (!payload) return;
+          STATE.feeds.winners.unshift(payload);
+          STATE.feeds.winners = STATE.feeds.winners.slice(0, 50);
+          WinnersUI.render();
+          BUS.emit("winner:update", payload);
+        },
+        "casino:bigwin": payload => {
+          if (!payload) return;
+          STATE.feeds.bigWins.unshift(payload);
+          STATE.feeds.bigWins = STATE.feeds.bigWins.slice(0, 30);
+          BUS.emit("bigwin:update", payload);
+        },
         "casino:leaderboard": rows => { if (!Array.isArray(rows)) return; STATE.casino.leaderboard = rows; LeaderboardUI.render(); },
         "casino:jackpot": payload => { if (!payload || typeof payload !== "object") return; Object.assign(STATE.casino.jackpots, payload); JackpotUI.update(); },
         "casino:tournaments": rows => { if (!Array.isArray(rows)) return; STATE.casino.tournaments = rows; TournamentUI.render(); },
-        "casino:rain": payload => BUS.emit("rain:update", payload)
+        "casino:rain": payload => BUS.emit("rain:update", payload),
+        "wallet:update": balances => { if (balances && typeof balances === "object") Wallet.sync(balances); }
       };
       Object.entries(events).forEach(([name, callback]) => {
         const cleanup = ws.on(name, callback);
@@ -594,8 +659,9 @@ export const TipsEngine = {
   open() { BUS.emit("tips:open"); },
   send(user, amount, currency = STATE.currency) {
     amount = safeNumber(amount);
+    const coin = normalizeCurrency(currency);
     if (!user || amount <= 0) throw new Error("Invalid tip details.");
-    return SocketEngine.emit("casino:tip", { user, amount, currency });
+    return SocketEngine.emit("casino:tip", { user, amount, currency: coin });
   }
 };
 
@@ -879,10 +945,10 @@ export const CasinoApp = {
       if (button.dataset.casinoBound) return;
       button.dataset.casinoBound = "1";
       button.addEventListener("click", () => {
-        const currency = button.dataset.currency;
+        const currency = normalizeCurrency(button.dataset.currency);
         if (!Currency.supported.includes(currency) || !Currency.set(currency)) return;
         $$(".casino-currency").forEach(item => {
-          const active = item.dataset.currency === currency;
+          const active = normalizeCurrency(item.dataset.currency) === currency;
           item.classList.toggle("active", active);
           item.setAttribute("aria-pressed", active ? "true" : "false");
         });
@@ -958,6 +1024,7 @@ const PREMIUM = {
   pixiApp: null,
   activeGame: null,
   busy: false,
+  unsubs: [],
   init() {
     this.injectResponsiveStyles();
     this.bindGlobalPolish();
@@ -1000,6 +1067,9 @@ const PREMIUM = {
       .bxp-visual-stage{position:relative;min-height:clamp(220px,38vh,420px);overflow:hidden;border-radius:12px;background:var(--chart-bg,#051411)}
       .bxp-chart-wrap{margin-top:14px;min-width:0}.bxp-chart{width:100%;min-height:220px;overflow:hidden;background:var(--chart-bg,#051411);border-radius:12px}
       .bxp-chart-canvas{display:block;width:100%;max-width:100%}
+      .bxp-currencies{display:flex;flex-wrap:wrap;gap:6px}
+      .bxp-currencies button{min-height:34px;padding:0 10px;border-radius:8px;border:1px solid rgba(212,175,55,.28);background:var(--bg-panel,#0E332B);color:var(--text-platinum,#F4F7F5);font-size:12px;cursor:pointer}
+      .bxp-currencies button.active{background:var(--gold-solid,#D4AF37);color:#061612;font-weight:700}
       .bxp-options select,.bxp-options input,.bxp-amount-row input{width:100%;min-height:44px;box-sizing:border-box}
       .bxp-play{width:100%;min-height:50px;touch-action:manipulation}
       .bxp-game-shell:fullscreen{width:100vw;height:100vh;overflow:auto;border-radius:0;background:var(--bg-base-deep,#04120E)}
@@ -1010,9 +1080,11 @@ const PREMIUM = {
   },
   exposeHealth() {
     window.BloxioCasinoPremium = {
-      version: "1.1.0",
+      version: "1.2.0",
+      currencies: Currency.supported,
       status: () => ({
         activeGame: this.activeGame,
+        currency: STATE.currency,
         chart: !!this.chart,
         pixi: !!this.pixiApp,
         gsap: !!window.gsap,
@@ -1026,6 +1098,9 @@ const PREMIUM = {
     const host = premium$("#casinoRuntime");
     if (!host) return;
     const meta = GAME_META[game.id] || { tagline: "Bloxio Original Game", mode: "Game", options: [["action", "Action", "select", ["play"]]] };
+    const coinButtons = Currency.supported.map(code =>
+      `<button type="button" data-bxp-currency="${premiumEsc(code)}" class="${STATE.currency === code ? "active" : ""}">${premiumEsc(code)}</button>`
+    ).join("");
     host.innerHTML = `
       <section class="bxp-game-shell" aria-label="${premiumEsc(game.name)} game">
         <header class="bxp-game-top">
@@ -1058,10 +1133,10 @@ const PREMIUM = {
           <aside class="bxp-control-card">
             <div class="bxp-control-title"><span>PLAY PANEL</span><strong>Place your bet</strong></div>
             <label class="bxp-field-label" for="bxpBetAmount">Bet amount</label>
-            <div class="bxp-amount-row"><input id="bxpBetAmount" type="number" inputmode="decimal" min="0" step="any" value="${STATE.currency === "XBC" ? "10" : "0.1"}"><b>${premiumEsc(STATE.currency)}</b></div>
+            <div class="bxp-amount-row"><input id="bxpBetAmount" type="number" inputmode="decimal" min="0" step="any" value="${premiumEsc(Currency.minBet(STATE.currency))}"><b>${premiumEsc(STATE.currency)}</b></div>
             <div class="bxp-quick-bets"><button type="button" data-bxp-add="0.5">½</button><button type="button" data-bxp-add="1">1×</button><button type="button" data-bxp-add="2">2×</button><button type="button" data-bxp-add="max">MAX</button></div>
             <div class="bxp-options" data-bxp-options></div>
-            <div class="bxp-control-foot"><span>Currency</span><div class="bxp-currencies"><button type="button" data-bxp-currency="BX" class="${STATE.currency === "BX" ? "active" : ""}">BX</button><button type="button" data-bxp-currency="XBC" class="${STATE.currency === "XBC" ? "active" : ""}">XBC</button></div></div>
+            <div class="bxp-control-foot"><span>Currency</span><div class="bxp-currencies">${coinButtons}</div></div>
             <button type="button" class="bxp-play" data-bxp-play>${game.id === "crash" ? "JOIN CRASH" : "PLACE BET"} <span>→</span></button>
             <p class="bxp-feedback" data-bxp-feedback role="status" aria-live="polite">Bets, outcomes and payouts must be confirmed by Bloxio servers.</p>
           </aside>
@@ -1071,12 +1146,25 @@ const PREMIUM = {
       element: premium$(".bxp-game-shell", host),
       button: premium$("[data-bxp-fullscreen]", host),
       lockLandscape: false,
-      onChange: () => requestAnimationFrame(() => this.chart?.refresh?.(game.id))
+      onChange: () => requestAnimationFrame(() => this.chart?.refresh?.(game.id, { currency: STATE.currency }))
     });
     this.renderOptions(meta.options || []);
     this.bindControls(game);
     this.mountPixi(game.id, premium$("[data-bxp-pixi]", host));
     this.mountChart(game.id, premium$("[data-bxp-chart]", host));
+    this.unsubs.push(
+      BUS.on("currency:change", code => {
+        if (!host.isConnected) return;
+        premium$$("[data-bxp-currency]", host).forEach(b => b.classList.toggle("active", normalizeCurrency(b.dataset.bxpCurrency) === code));
+        const amount = premium$("#bxpBetAmount", host);
+        const unit = premium$(".bxp-amount-row b", host);
+        const chip = premium$(".bxp-stage-chip", host);
+        if (amount) amount.value = String(Currency.minBet(code));
+        if (unit) unit.textContent = code;
+        if (chip) chip.textContent = code;
+        this.chart?.refresh?.(game.id, { currency: code });
+      })
+    );
     this.setStatus("UI ready · waiting for backend", "neutral");
   },
   renderOptions(options) {
@@ -1097,19 +1185,15 @@ const PREMIUM = {
       else premium$("#casinoGameView")?.classList.add("hidden");
     });
     premium$$("[data-bxp-currency]", host).forEach(btn => btn.addEventListener("click", () => {
-      Currency.set(btn.dataset.bxpCurrency);
-      premium$$("[data-bxp-currency]", host).forEach(b => b.classList.toggle("active", b === btn));
-      const amount = premium$("#bxpBetAmount", host);
-      if (amount) amount.value = btn.dataset.bxpCurrency === "XBC" ? "10" : "0.1";
-      const chip = premium$(".bxp-stage-chip", host);
-      if (chip) chip.textContent = btn.dataset.bxpCurrency;
+      const code = normalizeCurrency(btn.dataset.bxpCurrency);
+      Currency.set(code);
     }));
     premium$$("[data-bxp-add]", host).forEach(btn => btn.addEventListener("click", () => {
       const input = premium$("#bxpBetAmount", host);
       const current = premiumNumber(input.value);
-      const min = STATE.currency === "XBC" ? 10 : .1;
+      const min = Currency.minBet(STATE.currency);
       input.value = btn.dataset.bxpAdd === "max"
-        ? String(Math.max(0, premiumNumber(STATE.wallet?.[STATE.currency])))
+        ? String(Math.max(0, premiumNumber(Wallet.get(STATE.currency))))
         : String(Math.max(min, current * (premiumNumber(btn.dataset.bxpAdd) || 1)));
     }));
     premium$("[data-bxp-play]", host)?.addEventListener("click", () => this.play(game));
@@ -1118,8 +1202,9 @@ const PREMIUM = {
     if (this.busy) return;
     const host = premium$("#casinoRuntime");
     const amount = premiumNumber(premium$("#bxpBetAmount", host)?.value);
-    if (!Number.isFinite(amount) || amount < Currency.minBet()) {
-      this.feedback(`Minimum bet is ${Currency.minBet()} ${STATE.currency}.`, "error");
+    const minBet = Currency.minBet(STATE.currency);
+    if (!Number.isFinite(amount) || amount < minBet) {
+      this.feedback(`Minimum bet is ${minBet} ${STATE.currency}.`, "error");
       return;
     }
     const options = {};
@@ -1133,14 +1218,25 @@ const PREMIUM = {
     this.setStatus("Request in progress", "pending");
     try {
       const result = game.id === "crash"
-        ? (CrashGame.running ? await CrashGame.cashout() : await CrashGame.start(amount))
-        : await BetEngine.place(amount, game.id, { options, ...options });
-      const display = result?.multiplier != null ? `${premiumNumber(result.multiplier).toFixed(2)}×` :
-        result?.payout != null ? `${premiumNumber(result.payout).toFixed(4)} ${STATE.currency}` :
-        result?.result?.multiplier != null ? `${premiumNumber(result.result.multiplier).toFixed(2)}×` :
-        result?.status || "Round accepted";
+        ? (CrashGame.running ? await CrashGame.cashout() : await CrashGame.start(amount, STATE.currency))
+        : await BetEngine.place(amount, game.id, { currency: STATE.currency, options, ...options });
+      const multiplier = premiumNumber(result?.multiplier ?? result?.result?.multiplier);
+      const payout = result?.payout != null ? `${premiumNumber(result.payout).toFixed(4)} ${STATE.currency}` : null;
+      const display = multiplier > 0 ? `${multiplier.toFixed(2)}×` : (payout || result?.status || "Round accepted");
       const output = premium$("[data-bxp-result]", host);
       if (output) output.textContent = display;
+      const ts = new Date(result?.created_at || Date.now()).getTime();
+      if (Number.isFinite(ts) && ts > 0) {
+        CHART_ENGINE.ingest({
+          gameId: game.id,
+          roundId: String(result?.roundId ?? result?.id ?? `${game.id}-${ts}`),
+          timestamp: ts,
+          currency: normalizeCurrency(result?.currency || STATE.currency),
+          result: multiplier || (amount > 0 ? premiumNumber(result?.payout) / amount : 0),
+          metadata: { bet: amount, payout: premiumNumber(result?.payout), outcome: result?.result ?? null }
+        });
+        CHART_ENGINE.refresh(game.id, { currency: STATE.currency });
+      }
       this.feedback("The server accepted the request.", "success");
       this.setStatus("Server response received", "success");
       BUS.emit("premium:round", { gameId: game.id, result });
@@ -1176,7 +1272,7 @@ const PREMIUM = {
         height: 250, responsive: true, showVolume: true, currency: STATE.currency,
         theme: { background: "#051411", text: "#F4F7F5", grid: "rgba(140,163,157,.12)", accent: "#D4AF37" }
       });
-      const response = await CasinoAPI.history();
+      const response = await CasinoAPI.history({ game: gameId });
       const sessions = Array.isArray(response) ? response : (response?.sessions || []);
       const records = sessions
         .filter(row => row && row.game === gameId && row.created_at)
@@ -1187,21 +1283,26 @@ const PREMIUM = {
           const multiplier = premiumNumber(row.multiplier) || (bet > 0 ? payout / bet : 0);
           const timestamp = new Date(row.created_at).getTime();
           if (!Number.isFinite(timestamp) || timestamp <= 0) return null;
+          const rowCurrency = normalizeCurrency(row.currency || row.result?.currency || STATE.currency);
           return {
             gameId, roundId: String(row.id ?? `${gameId}-${timestamp}`), timestamp,
-            currency: null, result: multiplier, metadata: { bet, payout, outcome: row.result ?? null }
+            currency: rowCurrency, result: multiplier, metadata: { bet, payout, outcome: row.result ?? null }
           };
         }).filter(Boolean);
       if (records.length) {
         CHART_ENGINE.ingestMany(records);
         CHART_ENGINE.refresh(gameId, { currency: STATE.currency });
-        premium$("[data-bxp-chart-status]").textContent = `${records.length} saved rounds`;
+        const statusEl = premium$("[data-bxp-chart-status]");
+        if (statusEl) statusEl.textContent = `${records.length} saved rounds`;
       } else {
-        premium$("[data-bxp-chart-status]").textContent = "No saved rounds for this game yet";
+        const statusEl = premium$("[data-bxp-chart-status]");
+        if (statusEl) statusEl.textContent = "No saved rounds for this game yet";
       }
     } catch (error) {
-      premium$("[data-bxp-chart-status]").textContent =
-        error?.status === 401 ? "Sign in to view round history" : "Round history unavailable";
+      const statusEl = premium$("[data-bxp-chart-status]");
+      if (statusEl) {
+        statusEl.textContent = error?.status === 401 ? "Sign in to view round history" : "Round history unavailable";
+      }
     }
   },
   async mountPixi(gameId, node) {
@@ -1230,6 +1331,8 @@ const PREMIUM = {
     } catch (_) {}
   },
   cleanup() {
+    this.unsubs.forEach(fn => { try { fn(); } catch (_) {} });
+    this.unsubs = [];
     try { this.fullscreenController?.destroy(); } catch (_) {}
     this.fullscreenController = null;
     try { if (this.activeGame?.id) CHART_ENGINE.unmount(this.activeGame.id); } catch (_) {}
@@ -1250,24 +1353,85 @@ PREMIUM.init();
   const tabs = [...document.querySelectorAll("[data-bet-tab]")];
   const host = document.getElementById("casinoBetActivityRows");
   if (!tabs.length || !host) return;
-  const labels = {
+  const emptyMessages = {
     all: "Live bet data will appear here when the casino feed is connected.",
     mine: "Your settled and active bets will appear here after the authenticated history feed is connected.",
     high: "Verified high-roller activity will appear here when the trusted casino feed is connected."
   };
+  let activeTab = tabs.find(t => t.classList.contains("active"))?.dataset.betTab || "all";
+  let mineRows = [];
+
+  const renderRows = rows => {
+    host.replaceChildren();
+    if (!Array.isArray(rows) || !rows.length) {
+      const empty = document.createElement("div");
+      empty.className = "casino-bet-empty";
+      empty.textContent = emptyMessages[activeTab] || emptyMessages.all;
+      host.append(empty);
+      return;
+    }
+    rows.slice(0, 30).forEach(row => {
+      const el = document.createElement("div");
+      el.className = "casino-bet-row";
+      const coin = normalizeCurrency(row.currency) || STATE.currency;
+      const mult = Number(row.multiplier || 0);
+      el.innerHTML = `<span>${escapeHTML(row.user || row.username || "Player")}</span><span>${escapeHTML(row.game || "game")}</span><span>${escapeHTML(row.bet ?? row.amount ?? 0)} ${escapeHTML(coin)}</span><strong>${mult > 0 ? `${mult.toFixed(2)}×` : escapeHTML(row.payout ?? "—")}</strong>`;
+      host.append(el);
+    });
+  };
+
+  const refreshTab = async () => {
+    if (activeTab === "mine") {
+      if (!mineRows.length) {
+        try {
+          const resp = await CasinoAPI.history();
+          const sessions = Array.isArray(resp) ? resp : (resp?.sessions || []);
+          mineRows = sessions.map(s => ({
+            user: STATE.user?.username || "You",
+            game: s.game,
+            amount: s.bet,
+            payout: s.payout,
+            multiplier: s.multiplier,
+            currency: s.currency || STATE.currency
+          }));
+        } catch (_) {
+          mineRows = [];
+        }
+      }
+      renderRows(mineRows);
+      return;
+    }
+    if (activeTab === "high") {
+      renderRows(STATE.feeds.bigWins);
+      return;
+    }
+    renderRows(STATE.feeds.live);
+  };
+
   tabs.forEach(tab => tab.addEventListener("click", () => {
-    const selected = tab.dataset.betTab;
+    activeTab = tab.dataset.betTab || "all";
     tabs.forEach(item => {
       const active = item === tab;
       item.classList.toggle("active", active);
       item.setAttribute("aria-selected", String(active));
     });
-    host.replaceChildren();
-    const empty = document.createElement("div");
-    empty.className = "casino-bet-empty";
-    empty.textContent = labels[selected] || labels.all;
-    host.append(empty);
+    refreshTab();
   }));
+
+  BUS.on("feed:update", () => { if (activeTab === "all") refreshTab(); });
+  BUS.on("bigwin:update", () => { if (activeTab === "high") refreshTab(); });
+  BUS.on("premium:round", ({ gameId, result }) => {
+    mineRows.unshift({
+      user: STATE.user?.username || "You",
+      game: gameId,
+      amount: result?.bet ?? 0,
+      payout: result?.payout ?? 0,
+      multiplier: result?.multiplier ?? 0,
+      currency: result?.currency || STATE.currency
+    });
+    mineRows = mineRows.slice(0, 50);
+    if (activeTab === "mine") refreshTab();
+  });
 })();
 
 if (document.readyState === "loading") {
