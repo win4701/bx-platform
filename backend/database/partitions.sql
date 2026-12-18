@@ -1,21 +1,26 @@
 /*
- * OPTIONAL PARTITIONING NOTICE
+ * OPTIONAL PARTITIONING NOTICE — BXS / BLOXIO ENTERPRISE
  *
- * The canonical schema creates trades, wallet_transactions, audit_logs and
- * candles as ordinary PostgreSQL tables. PostgreSQL does not support changing
- * an existing ordinary table into a partitioned parent with
- * `ALTER TABLE ... PARTITION BY`.
+ * Baseline tables (trades, wallet_transactions, audit_logs, candles) are
+ * created as standard PostgreSQL tables. PostgreSQL does not support
+ * in-place conversion via `ALTER TABLE ... PARTITION BY`.
  *
- * This file intentionally performs no table conversion and creates no child
- * partitions. A production partition migration must be designed per table:
- * create a new partitioned parent with a compatible primary/unique key that
- * includes the partition key, copy data, recreate foreign keys/indexes/triggers,
- * validate row counts, then perform an atomic cutover. Do this in a maintenance
- * window after a backup. Do not run a generic conversion against live ledgers.
+ * Recommended partition keys & unique constraints for cutover:
+ *   - trades:              RANGE (created_at) — include created_at in unique keys
+ *   - wallet_transactions: RANGE (created_at) — preserve immutability triggers & tx_id uniqueness
+ *   - audit_logs:          RANGE (created_at) — include created_at in primary/unique keys
+ *   - candles:             RANGE (ts)         — include ts in (pair, timeframe, ts) unique key
+ *
+ * Cutover checklist (inside maintenance window after verified backup):
+ *   1. Create <table_name>_part (PARTITION BY RANGE) + default & period partitions.
+ *   2. Backfill historical rows in batches and verify row counts + ledger sums.
+ *   3. Recreate indexes, foreign keys, and triggers on the partitioned parent.
+ *   4. Acquire brief lock and atomically swap table names (RENAME) + update FKs.
+ *   5. Run ANALYZE on the partitioned parent and monitor pg_stat_activity.
  */
 
 DO $$
 BEGIN
-    RAISE NOTICE 'Partitioning is not enabled by this baseline schema; no changes applied.';
+    RAISE NOTICE 'BXS partitioning guard: no live table conversions or partition changes applied.';
 END;
 $$;
