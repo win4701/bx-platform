@@ -1,0 +1,10 @@
+{
+  "name": "@bxs/bx-mailer",
+  "version": "4.2.0",
+  "description": "BXS Network email delivery module",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test"
+  }
+}
