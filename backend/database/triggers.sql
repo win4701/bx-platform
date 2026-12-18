@@ -1,5 +1,5 @@
 /* =========================================================
-   BXS ENTERPRISE TRIGGERS
+   BXS ENTERPRISE TRIGGERS (HARDENED)
 ========================================================= */
 
 /* updated_at triggers for core tables are defined in schema.sql.
@@ -10,7 +10,10 @@
 ========================================================= */
 
 CREATE OR REPLACE FUNCTION create_audit_log()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
 DECLARE
     v_user_id BIGINT;
     v_old JSONB;
@@ -38,10 +41,12 @@ BEGIN
         END IF;
     END IF;
 
-    INSERT INTO audit_logs (user_id, action, meta, created_at)
+    INSERT INTO audit_logs (user_id, action, severity, service, meta, created_at)
     VALUES (
         v_user_id,
         TG_TABLE_NAME || '_' || TG_OP,
+        'info',
+        'db-trigger',
         jsonb_build_object('old', v_old, 'new', v_new),
         NOW()
     );
@@ -49,7 +54,7 @@ BEGIN
     IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 /* =========================================================
    WALLET TX AUDIT
@@ -121,29 +126,25 @@ EXECUTE FUNCTION create_audit_log();
 ========================================================= */
 
 CREATE OR REPLACE FUNCTION prevent_negative_balance()
-RETURNS TRIGGER AS $$
-
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
 BEGIN
-
     IF NEW.balance < 0 THEN
-
-        RAISE EXCEPTION
-        'negative_balance_not_allowed';
-
+        RAISE EXCEPTION 'negative_balance_not_allowed';
     END IF;
 
     IF NEW.locked < 0 THEN
+        RAISE EXCEPTION 'negative_locked_balance';
+    END IF;
 
-        RAISE EXCEPTION
-        'negative_locked_balance';
-
+    IF NEW.locked > NEW.balance THEN
+        RAISE EXCEPTION 'locked_exceeds_balance';
     END IF;
 
     RETURN NEW;
-
 END;
-
-$$ LANGUAGE plpgsql;
+$$;
 
 /* =========================================================
    BALANCE PROTECTION TRIGGER
@@ -163,22 +164,17 @@ EXECUTE FUNCTION prevent_negative_balance();
 ========================================================= */
 
 CREATE OR REPLACE FUNCTION validate_order_remaining()
-RETURNS TRIGGER AS $$
-
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
 BEGIN
-
-    IF NEW.remaining < 0 THEN
-
-        RAISE EXCEPTION
-        'invalid_remaining';
-
+    IF NEW.remaining < 0 OR NEW.remaining > NEW.amount THEN
+        RAISE EXCEPTION 'invalid_remaining';
     END IF;
 
     RETURN NEW;
-
 END;
-
-$$ LANGUAGE plpgsql;
+$$;
 
 /* =========================================================
    ORDER VALIDATION TRIGGER
@@ -198,7 +194,10 @@ EXECUTE FUNCTION validate_order_remaining();
 ========================================================= */
 
 CREATE OR REPLACE FUNCTION create_notification()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
 BEGIN
     IF NEW.user_id IS NOT NULL THEN
         INSERT INTO notifications (user_id, type, title, body, created_at)
@@ -212,7 +211,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 /* =========================================================
    PAYMENT NOTIFICATIONS
@@ -258,49 +257,34 @@ EXECUTE FUNCTION create_notification();
 ========================================================= */
 
 CREATE OR REPLACE FUNCTION detect_large_transaction()
-RETURNS TRIGGER AS $$
-
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
 BEGIN
-
     IF NEW.amount > 100000 THEN
-
         INSERT INTO fraud_events (
-
             user_id,
             risk_score,
             event_type,
             details,
             created_at
-
         )
-
         VALUES (
-
             NEW.user_id,
-
             90,
-
             'large_transaction',
-
             jsonb_build_object(
-
                 'amount', NEW.amount,
-
                 'asset', NEW.asset
-
             ),
-
             NOW()
-
         );
-
     END IF;
 
     RETURN NEW;
-
 END;
-
-$$ LANGUAGE plpgsql;
+$$;
 
 /* =========================================================
    FRAUD TRIGGER
@@ -320,32 +304,31 @@ EXECUTE FUNCTION detect_large_transaction();
 ========================================================= */
 
 CREATE OR REPLACE FUNCTION process_referral_reward()
-RETURNS TRIGGER AS $$
-
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
 DECLARE
-
     referrer BIGINT;
-
 BEGIN
+    IF NEW.user_id IS NULL OR NEW.amount IS NULL OR NEW.amount <= 0 THEN
+        RETURN NEW;
+    END IF;
 
     SELECT referred_by
     INTO referrer
     FROM users
     WHERE id = NEW.user_id;
 
-    IF referrer IS NOT NULL THEN
-
+    IF referrer IS NOT NULL AND referrer <> NEW.user_id THEN
         INSERT INTO referrals (referrer_id, referred_id, reward, status, created_at)
         VALUES (referrer, NEW.user_id, NEW.amount * 0.01, 'pending', NOW())
         ON CONFLICT (referred_id) DO NOTHING;
-
     END IF;
 
     RETURN NEW;
-
 END;
-
-$$ LANGUAGE plpgsql;
+$$;
 
 /* =========================================================
    REFERRAL TRIGGER
@@ -366,33 +349,25 @@ EXECUTE FUNCTION process_referral_reward();
 ========================================================= */
 
 CREATE OR REPLACE FUNCTION update_metrics()
-RETURNS TRIGGER AS $$
-
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
 BEGIN
-
     INSERT INTO system_metrics (
-
         metric,
         value,
         created_at
-
     )
-
     VALUES (
-
         TG_TABLE_NAME || '_count',
-
         1,
-
         NOW()
-
     );
 
     RETURN NEW;
-
 END;
-
-$$ LANGUAGE plpgsql;
+$$;
 
 /* =========================================================
    METRICS TRIGGERS
@@ -421,16 +396,13 @@ EXECUTE FUNCTION update_metrics();
 ========================================================= */
 
 CREATE OR REPLACE FUNCTION prevent_wallet_tx_delete()
-RETURNS TRIGGER AS $$
-
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
 BEGIN
-
-    RAISE EXCEPTION
-    'wallet_transactions_are_immutable';
-
+    RAISE EXCEPTION 'wallet_transactions_are_immutable';
 END;
-
-$$ LANGUAGE plpgsql;
+$$;
 
 /* =========================================================
    IMMUTABLE TRIGGER
@@ -450,19 +422,18 @@ EXECUTE FUNCTION prevent_wallet_tx_delete();
 ========================================================= */
 
 CREATE OR REPLACE FUNCTION track_login()
-RETURNS TRIGGER AS $$
-
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
 BEGIN
-
     UPDATE users
     SET last_login_at = NOW()
     WHERE id = NEW.user_id;
 
     RETURN NEW;
-
 END;
-
-$$ LANGUAGE plpgsql;
+$$;
 
 /* =========================================================
    LOGIN TRIGGER
