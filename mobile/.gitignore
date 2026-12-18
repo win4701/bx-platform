@@ -1,1 +1,9 @@
-node_modules\n.expo\ndist\nbuild\n*.jks\n*.keystore\n.env\n.env.*\n!.env.example\n
+node_modules
+.expo
+dist
+build
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example
