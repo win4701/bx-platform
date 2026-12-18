@@ -12,8 +12,23 @@ ALTER TABLE withdraw_requests
     ADD COLUMN IF NOT EXISTS rejected_reason TEXT;
 
 UPDATE withdraw_requests
-SET asset = COALESCE(asset, 'BX')
-WHERE asset IS NULL;
+SET asset = COALESCE(NULLIF(UPPER(TRIM(asset)), ''), 'BX')
+WHERE asset IS NULL OR TRIM(asset) = '';
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conname = 'chk_withdraw_risk_score_non_negative'
+          AND conrelid = 'withdraw_requests'::regclass
+    ) THEN
+        ALTER TABLE withdraw_requests
+            ADD CONSTRAINT chk_withdraw_risk_score_non_negative
+            CHECK (risk_score >= 0);
+    END IF;
+END;
+$$;
 
 CREATE INDEX IF NOT EXISTS idx_withdraw_asset_reconciled
     ON withdraw_requests (asset)
@@ -38,9 +53,11 @@ CREATE OR REPLACE FUNCTION fn_wallet_credit(
 )
 RETURNS VOID
 LANGUAGE plpgsql
+SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_asset VARCHAR(20);
+    v_reason TEXT;
 BEGIN
     IF p_user_id IS NULL OR p_user_id <= 0 THEN
         RAISE EXCEPTION 'invalid_user_id';
@@ -51,9 +68,11 @@ BEGIN
         RAISE EXCEPTION 'invalid_asset';
     END IF;
 
-    IF p_amount IS NULL OR p_amount <= 0 THEN
+    IF p_amount IS NULL OR NOT (p_amount > 0) THEN
         RAISE EXCEPTION 'invalid_amount';
     END IF;
+
+    v_reason := COALESCE(NULLIF(TRIM(p_reason), ''), 'system');
 
     INSERT INTO wallet_balances (user_id, asset, balance, locked)
     VALUES (p_user_id, v_asset, p_amount, 0)
@@ -68,7 +87,7 @@ BEGIN
         v_asset,
         p_amount,
         'credit',
-        COALESCE(NULLIF(TRIM(p_reason), ''), 'system'),
+        v_reason,
         NOW()
     );
 END;
@@ -82,9 +101,11 @@ CREATE OR REPLACE FUNCTION fn_wallet_debit(
 )
 RETURNS VOID
 LANGUAGE plpgsql
+SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_asset VARCHAR(20);
+    v_reason TEXT;
     v_balance NUMERIC;
     v_locked NUMERIC;
 BEGIN
@@ -97,9 +118,11 @@ BEGIN
         RAISE EXCEPTION 'invalid_asset';
     END IF;
 
-    IF p_amount IS NULL OR p_amount <= 0 THEN
+    IF p_amount IS NULL OR NOT (p_amount > 0) THEN
         RAISE EXCEPTION 'invalid_amount';
     END IF;
+
+    v_reason := COALESCE(NULLIF(TRIM(p_reason), ''), 'system');
 
     SELECT balance, locked
     INTO v_balance, v_locked
@@ -128,7 +151,7 @@ BEGIN
         v_asset,
         p_amount,
         'debit',
-        COALESCE(NULLIF(TRIM(p_reason), ''), 'system'),
+        v_reason,
         NOW()
     );
 END;
@@ -141,10 +164,15 @@ $$;
 CREATE OR REPLACE FUNCTION process_referral_reward()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_referrer BIGINT;
 BEGIN
+    IF NEW.user_id IS NULL OR NEW.amount IS NULL OR NOT (NEW.amount > 0) THEN
+        RETURN NEW;
+    END IF;
+
     SELECT referred_by
     INTO v_referrer
     FROM users
