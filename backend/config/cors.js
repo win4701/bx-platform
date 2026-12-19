@@ -1,35 +1,23 @@
-"use strict";
+const config = require('./index');
 
-/* =========================================================
-   BLOXIO CORS CONFIG
-========================================================= */
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
-const config = require("./index");
-
-function parseAllowedOrigins() {
-  const raw = String(config.app.corsOrigins || "").trim();
-  if (raw) {
-    return raw
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean);
-  }
-
-  if (config.app.env !== "production") {
-    return ["http://localhost:3000", "http://127.0.0.1:3000", config.app.url].filter(Boolean);
-  }
-
-  return [config.app.url].filter(Boolean);
-}
-
-const allowedOrigins = parseAllowedOrigins();
+const allowedOrigins = new Set(
+  String((config.app && config.app.corsOrigins) || process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+);
 
 function isOriginAllowed(origin) {
-  if (!origin) return true;
-  if (allowedOrigins.includes("*")) {
-    return config.app.env !== "production";
+  if (!origin || typeof origin !== 'string') return false;
+  const normalized = origin.trim();
+  if (!normalized || normalized === '*') return false;
+  if (allowedOrigins.has(normalized)) return true;
+  if (!IS_PRODUCTION && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(normalized)) {
+    return true;
   }
-  return allowedOrigins.includes(origin);
+  return false;
 }
 
 const corsOptions = {
@@ -37,20 +25,20 @@ const corsOptions = {
     if (isOriginAllowed(origin)) {
       return callback(null, true);
     }
-    const err = new Error("Not allowed by CORS");
+    const err = new Error('Not allowed by CORS');
     err.statusCode = 403;
     return callback(err);
   },
   credentials: true,
-  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: [
-    "Content-Type",
-    "Authorization",
-    "X-API-Key",
-    "X-Idempotency-Key",
-    "X-Request-Id"
+    'Content-Type',
+    'Authorization',
+    'X-API-Key',
+    'X-Idempotency-Key',
+    'X-Request-Id'
   ],
-  exposedHeaders: ["X-Request-Id", "X-RateLimit-Remaining"],
+  exposedHeaders: ['X-Request-Id', 'X-RateLimit-Remaining'],
   maxAge: 86400
 };
 
