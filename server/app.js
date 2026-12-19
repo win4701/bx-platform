@@ -107,6 +107,33 @@ app.get("/", (req, res) => {
 });
 
 // ---------------------------------------------------------
+const allowedOrigins = new Set(
+  (process.env.CORS_ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean)
+);
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin) {
+    if (!allowedOrigins.has(origin)) {
+      if (req.method === "OPTIONS") {
+        return res.status(403).end();
+      }
+      return res.status(403).json({ success: false, error: "CORS_ORIGIN_DENIED" });
+    }
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization,X-Requested-With");
+  }
+  if (req.method === "OPTIONS") {
+    return res.status(204).end();
+  }
+  return next();
+});
+
 // Health endpoint
 // Keep this lightweight; detailed health checks belong in
 // the monitoring module.

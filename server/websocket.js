@@ -1,3 +1,13 @@
+const allowedWsOrigins = new Set(
+  (process.env.CORS_ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean)
+);
+function isWsOriginAllowed(origin) {
+  return Boolean(origin) && allowedWsOrigins.has(origin);
+}
+
 
 "use strict";
 
