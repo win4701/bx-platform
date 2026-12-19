@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "BX Wallet",
+    "slug": "bx-wallet",
+    "version": "1.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "icon": "../../assets/images/logo.png",
+    "splash": {
+      "image": "../../assets/images/logo-light.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#03464F"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "network.bxs.wallet",
+      "requireFullScreen": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "network.bxs.wallet",
+      "adaptiveIcon": {
+        "foregroundImage": "../../assets/images/logo.png",
+        "backgroundColor": "#03464F"
+      }
+    },
+    "extra": {
+      "chainId": 1001,
+      "decimals": 12,
+      "buttonAccent": "#03464F",
+      "networkName": "BXS Network"
+    }
+  }
+}

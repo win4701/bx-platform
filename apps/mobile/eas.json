@@ -1,0 +1,51 @@
+{
+  "cli": {
+    "version": ">= 13.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "ios": {
+        "simulator": true
+      },
+      "env": {
+        "EXPO_PUBLIC_BXS_CHAIN_ID": "1001",
+        "EXPO_PUBLIC_BXS_DECIMALS": "12",
+        "EXPO_PUBLIC_BUTTON_ACCENT": "#03464F"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "ios": {
+        "simulator": false
+      },
+      "env": {
+        "EXPO_PUBLIC_BXS_CHAIN_ID": "1001",
+        "EXPO_PUBLIC_BXS_DECIMALS": "12",
+        "EXPO_PUBLIC_BUTTON_ACCENT": "#03464F"
+      }
+    },
+    "production": {
+      "autoIncrement": false,
+      "ios": {
+        "image": "latest"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_BXS_CHAIN_ID": "1001",
+        "EXPO_PUBLIC_BXS_DECIMALS": "12",
+        "EXPO_PUBLIC_BUTTON_ACCENT": "#03464F"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
