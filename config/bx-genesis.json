@@ -10,22 +10,22 @@
   "allocations": {
     "treasury": {
       "kind": "wallet",
-      "address": "bxTreasuryAddressExample01",
+      "address": "bx9f4a8c2d7e1b6035a9c4d2e8",
       "amount": "400000000"
     },
     "bridgeVault": {
       "kind": "contract",
-      "address": "xbBridgeVaultExample0001",
+      "address": "xb7c3e9a1f5d8246b0e3a7c1d9",
       "amount": "250000000"
     },
     "validators": {
       "kind": "wallet",
-      "address": "bxValidatorsPoolExample01",
+      "address": "bx4d8b2f6a0c9e3751d2f8a4c6",
       "amount": "200000000"
     },
     "ecosystem": {
       "kind": "wallet",
-      "address": "bxEcosystemReserveEx01",
+      "address": "bx1a6e4c8b2f9073d5e1b7a9c3",
       "amount": "150000000"
     }
   }
