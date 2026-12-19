@@ -5,6 +5,7 @@
   "scripts": {
     "verify:genesis": "node scripts/verify-bx-genesis.mjs config/bx-genesis.json config/bxs-assets.json",
     "test:coins": "node --test public/bx/data/coins.registry.test.mjs",
-    "test": "node --test public/bx/data/coins.registry.test.mjs bx-admin/tests/audit.test.js && npm run verify:genesis"
+    "test": "node --test public/bx/data/coins.registry.test.mjs bx-admin/tests/audit.test.js public/bx/ui/network-bindings.test.mjs && npm run verify:genesis",
+    "test:ui": "node --test public/bx/ui/network-bindings.test.mjs"
   }
 }
