@@ -1,0 +1,42 @@
+{
+  "chainId": 1001,
+  "defaultDecimals": 12,
+  "addressPrefix": "bx",
+  "contractPrefix": "xb",
+  "nativeAsset": {
+    "symbol": "BX",
+    "totalSupply": "1000000000",
+    "baseSupply": "1000000000000000000000"
+  },
+  "assets": [
+    {
+      "symbol": "EUBX",
+      "kind": "pegged",
+      "peg": "1 EUR",
+      "decimals": 12,
+      "totalSupply": "50000000000",
+      "baseSupply": "50000000000000000000000"
+    },
+    {
+      "symbol": "STR",
+      "kind": "meme",
+      "decimals": 12,
+      "totalSupply": "30000000000",
+      "baseSupply": "30000000000000000000000"
+    },
+    {
+      "symbol": "XBC",
+      "kind": "gaming_casino",
+      "decimals": 12,
+      "totalSupply": "20000000000",
+      "baseSupply": "20000000000000000000000"
+    },
+    {
+      "symbol": "Vy",
+      "kind": "ecosystem_vyvo",
+      "decimals": 12,
+      "totalSupply": "100000000000",
+      "baseSupply": "100000000000000000000000"
+    }
+  ]
+}
