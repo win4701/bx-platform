@@ -11,7 +11,8 @@
   "assets": [
     {
       "symbol": "EUBX",
-      "kind": "pegged",
+      "kind": "contract",
+      "address": "xbEUBXVaultAddress01",
       "peg": "1 EUR",
       "decimals": 12,
       "totalSupply": "50000000000",
@@ -19,21 +20,24 @@
     },
     {
       "symbol": "STR",
-      "kind": "meme",
+      "kind": "contract",
+      "address": "xbSTRMemeTokenAddr01",
       "decimals": 12,
       "totalSupply": "30000000000",
       "baseSupply": "30000000000000000000000"
     },
     {
       "symbol": "XBC",
-      "kind": "gaming_casino",
+      "kind": "contract",
+      "address": "xbXBC CasinoToken01",
       "decimals": 12,
       "totalSupply": "20000000000",
       "baseSupply": "20000000000000000000000"
     },
     {
       "symbol": "Vy",
-      "kind": "ecosystem_vyvo",
+      "kind": "wallet",
+      "address": "bxVyvoEcosystemPool01",
       "decimals": 12,
       "totalSupply": "100000000000",
       "baseSupply": "100000000000000000000000"
