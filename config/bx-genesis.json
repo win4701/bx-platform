@@ -1,0 +1,32 @@
+{
+  "symbol": "BX",
+  "name": "BXS Network",
+  "chainId": 1001,
+  "decimals": 12,
+  "totalSupply": "1000000000",
+  "baseSupply": "1000000000000000000000",
+  "addressPrefix": "bx",
+  "contractPrefix": "xb",
+  "allocations": {
+    "treasury": {
+      "kind": "wallet",
+      "address": "bxTreasuryAddressExample01",
+      "amount": "400000000"
+    },
+    "bridgeVault": {
+      "kind": "contract",
+      "address": "xbBridgeVaultExample0001",
+      "amount": "250000000"
+    },
+    "validators": {
+      "kind": "wallet",
+      "address": "bxValidatorsPoolExample01",
+      "amount": "200000000"
+    },
+    "ecosystem": {
+      "kind": "wallet",
+      "address": "bxEcosystemReserveEx01",
+      "amount": "150000000"
+    }
+  }
+}
