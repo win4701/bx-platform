@@ -1,13 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
-function formatVyBaseUnits(rawBalance, decimals = 12) {
-  const base = BigInt(rawBalance);
-  const scale = 10n ** BigInt(decimals);
-  const whole = base / scale;
-  const fraction = (base % scale).toString().padStart(decimals, '0').slice(0, 4);
-  return `${whole.toString()}.${fraction}`;
-}
+import { formatVyBaseUnits } from '../utils/formatVy.ts';
 
 test('formatVyBaseUnits formats 12-decimal BigInt balances cleanly', () => {
   assert.equal(formatVyBaseUnits('1000000000000'), '1.0000');
