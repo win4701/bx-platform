@@ -339,3 +339,66 @@ a:hover {
   border-radius: var(--radius-pill);
   vertical-align: middle;
 }
+
+/* === Diagnostic Translucent White Canvas (toggleable via body[data-debug="off"]) === */
+body:not([data-debug="off"]) {
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #0b191c !important;
+}
+body:not([data-debug="off"]) .bxs-module-header,
+body:not([data-debug="off"]) section,
+body:not([data-debug="off"]) .card,
+body:not([data-debug="off"]) .panel,
+body:not([data-debug="off"]) .stat-card,
+body:not([data-debug="off"]) .metric-card,
+body:not([data-debug="off"]) .kpi {
+  background: rgba(255, 255, 255, 0.72) !important;
+  color: #0b191c !important;
+  border-color: rgba(3, 70, 79, 0.28) !important;
+}
+body:not([data-debug="off"]) .bxs-mod-code,
+body:not([data-debug="off"]) .stat-value,
+body:not([data-debug="off"]) .metric-value,
+body:not([data-debug="off"]) .value {
+  color: #03464f !important;
+}
+
+/* === Fix RTL / LTR Bidi, Overflow, Tabs & Stats Stacking === */
+html[dir="rtl"] .bxs-module-main :is(h1, h2, h3, h4, p, label, input, select, textarea, th, td) {
+  unicode-bidi: plaintext !important;
+}
+.bxs-module-main :is(p, h1, h2, h3, h4, span, div) {
+  overflow-wrap: anywhere !important;
+}
+.bxs-module-main :is(ul, ol, .tabs, .nav-tabs, [role="tablist"]) {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  gap: 8px !important;
+  padding-bottom: 6px !important;
+  scrollbar-width: none !important;
+}
+.bxs-module-main :is(ul, ol, .tabs, .nav-tabs, [role="tablist"])::-webkit-scrollbar {
+  display: none !important;
+}
+.bxs-module-main :is(li, .tab, [role="tab"]) {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+
+/* Compact 2-col on phone, 3-col on iPad, 4-col on desktop */
+.bxs-module-main :is(.stats, .metrics, .kpi-grid, .cards-grid, .summary-grid, .overview-grid) {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+@media (min-width: 768px) {
+  .bxs-module-main :is(.stats, .metrics, .kpi-grid, .cards-grid, .summary-grid, .overview-grid) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+@media (min-width: 1024px) {
+  .bxs-module-main :is(.stats, .metrics, .kpi-grid, .cards-grid, .summary-grid, .overview-grid) {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
