@@ -1,0 +1,161 @@
+:root {
+  --bg: #021d21;
+  --surface: rgba(3, 70, 79, 0.28);
+  --surface-strong: rgba(3, 70, 79, 0.48);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-accent: rgba(34, 193, 195, 0.35);
+  --text: #eef6f7;
+  --muted: #8fb1b6;
+  --accent: #22c1c3;
+  --radius: 12px;
+}
+
+*, *::before, *::after { box-sizing: border-box !important; }
+
+html, body {
+  background: var(--bg) !important;
+  color: var(--text) !important;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1.5 !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* إخفاء روابط Skip to content الافتراضية المزعجة */
+a[href="#main"], a[href="#content"], a[href="#main-content"], .skip-link {
+  position: absolute !important;
+  left: -9999px !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+}
+
+/* الهيدر والشريط العلوي */
+header {
+  background: rgba(2, 29, 33, 0.92) !important;
+  backdrop-filter: blur(12px) !important;
+  border-bottom: 1px solid var(--border) !important;
+  padding: 14px 16px !important;
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 40 !important;
+}
+
+header h1, header h2 {
+  font-size: 1.18rem !important;
+  font-weight: 700 !important;
+  margin: 0 0 2px !important;
+  letter-spacing: -0.01em !important;
+  color: #fff !important;
+}
+
+header p, .subtitle {
+  font-size: 0.78rem !important;
+  color: var(--muted) !important;
+  margin: 0 !important;
+}
+
+/* تحويل القوائم المبعثرة إلى شريط تمرير أفقي أنيق */
+nav {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  gap: 8px !important;
+  padding: 12px 0 4px !important;
+  scrollbar-width: none !important;
+}
+nav::-webkit-scrollbar { display: none !important; }
+nav a, nav button {
+  flex: 0 0 auto !important;
+  font-size: 0.8rem !important;
+  font-weight: 500 !important;
+  color: var(--muted) !important;
+  background: transparent !important;
+  border: 1px solid var(--border) !important;
+  padding: 6px 12px !important;
+  border-radius: 999px !important;
+  text-decoration: none !important;
+  white-space: nowrap !important;
+}
+nav a:hover, nav a.active, nav button.active {
+  color: #fff !important;
+  background: var(--surface-strong) !important;
+  border-color: var(--border-accent) !important;
+}
+
+/* أزرار حديثة هادئة بدل السماوي الفاقع */
+button, .btn, a.btn {
+  background: var(--surface-strong) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border-accent) !important;
+  border-radius: 10px !important;
+  padding: 9px 15px !important;
+  font-size: 0.84rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  box-shadow: none !important;
+  transition: background 0.15s ease, border-color 0.15s ease !important;
+}
+button:hover, .btn:hover {
+  background: rgba(34, 193, 195, 0.16) !important;
+  border-color: var(--accent) !important;
+}
+
+/* الحاوية الرئيسية */
+main, .container, .wrapper {
+  max-width: 1120px !important;
+  margin: 0 auto !important;
+  padding: 18px 16px 40px !important;
+}
+
+/* البطاقات ولوحات القياس */
+section, .card, .panel, .stat-card, .metric-card, .kpi {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius) !important;
+  padding: 16px !important;
+  box-shadow: none !important;
+  margin-bottom: 14px !important;
+}
+
+/* شبكة مدمجة للبطاقات الرقمية بدل التكديس العمودي */
+.stats, .metrics, .kpi-grid, .cards-grid, .summary-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+@media (min-width: 768px) {
+  .stats, .metrics, .kpi-grid, .cards-grid, .summary-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+
+.stat-value, .metric-value, .value {
+  font-size: 1.35rem !important;
+  font-weight: 700 !important;
+  color: var(--accent) !important;
+}
+.stat-label, .metric-label, .label {
+  font-size: 0.76rem !important;
+  color: var(--muted) !important;
+}
+
+/* حقول الإدخال */
+input, select, textarea {
+  width: 100% !important;
+  background: rgba(1, 20, 23, 0.85) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  color: var(--text) !important;
+  padding: 10px 12px !important;
+  font-size: 0.88rem !important;
+  margin-bottom: 10px !important;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none !important;
+  border-color: var(--accent) !important;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
