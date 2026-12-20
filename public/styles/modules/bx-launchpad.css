@@ -1,0 +1,10 @@
+/* ==========================================================
+ * BXS Unified Module Stylesheet: bx-launchpad
+ * Base Design System: /styles/module-theme.css
+ * ========================================================== */
+@import url("/styles/module-theme.css");
+
+/* Service-specific overrides for bx-launchpad */
+body[data-module="bx-launchpad"] {
+  --module-id: "bx-launchpad";
+}

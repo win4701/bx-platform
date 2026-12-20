@@ -1,0 +1,10 @@
+/* ==========================================================
+ * BXS Unified Module Stylesheet: bx-deploy
+ * Base Design System: /styles/module-theme.css
+ * ========================================================== */
+@import url("/styles/module-theme.css");
+
+/* Service-specific overrides for bx-deploy */
+body[data-module="bx-deploy"] {
+  --module-id: "bx-deploy";
+}
