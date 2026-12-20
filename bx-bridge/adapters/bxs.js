@@ -24,8 +24,8 @@ class BXSAdapter extends Adapter {
             id: "bxs",
             name: "BXS Network",
             chainId: options.chainId ?? 1001,
-            rpc: options.rpc || "http://127.0.0.1:8545",
-            explorer: options.explorer || "http://127.0.0.1:8080"
+            rpc: options.rpc || process.env.BXS_RPC_URL || process.env.RPC_URL || "http://127.0.0.1:8545",
+            explorer: options.explorer || process.env.BXS_EXPLORER_URL || "http://127.0.0.1:8080"
         });
 
         this.client = options.client || null;
