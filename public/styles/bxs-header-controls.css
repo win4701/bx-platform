@@ -1,0 +1,192 @@
+:root {
+  --bxs-teal-dark: #022C32;
+  --bxs-teal-mid: #03464F;
+  --bxs-teal-surface: #065762;
+  --bxs-teal-btn: #0c6b6e;
+  --bxs-login-bg: #1e286b;
+  --bxs-register-bg: #c6f065;
+  --bxs-accent: #22C1C3;
+  --bxs-text: #F4F8F8;
+  --bxs-border: rgba(255, 255, 255, 0.18);
+}
+
+.bxs-header-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.bxs-circle-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--bxs-border);
+  background: var(--bxs-teal-btn);
+  color: var(--bxs-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+}
+
+.bxs-circle-btn.is-active,
+.bxs-circle-btn:hover {
+  border-color: var(--bxs-accent);
+  background: var(--bxs-teal-surface);
+}
+
+.bxs-circle-btn svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.bxs-pill-btn {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  font-size: 0.92rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.bxs-btn-login {
+  background: var(--bxs-login-bg);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.bxs-btn-register {
+  background: var(--bxs-register-bg);
+  color: #0b1c1f;
+}
+
+/* القائمة المنسدلة للغات الـ 9 متمركزة في المنتصف */
+.bxs-lang-menu {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(280px, calc(100vw - 32px));
+  max-height: 75vh;
+  overflow-y: auto;
+  background: rgba(11, 79, 86, 0.96);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 22px;
+  padding: 10px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  z-index: 9999;
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bxs-lang-menu.open {
+  display: flex;
+}
+
+.bxs-lang-item {
+  width: 100%;
+  min-height: 44px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.bxs-lang-item:hover,
+.bxs-lang-item[aria-selected="true"] {
+  background: rgba(34, 193, 195, 0.22);
+  color: #c6f065;
+}
+
+/* نافذة Login / Register */
+dialog.bxs-auth-dialog {
+  margin: auto;
+  width: min(400px, calc(100vw - 28px));
+  border: 1px solid var(--bxs-border);
+  border-radius: 18px;
+  background: var(--bxs-teal-mid);
+  color: var(--bxs-text);
+  padding: 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+dialog.bxs-auth-dialog::backdrop {
+  background: rgba(2, 44, 50, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.bxs-auth-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.bxs-auth-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.bxs-auth-field {
+  margin-bottom: 12px;
+}
+
+.bxs-auth-field label {
+  display: block;
+  font-size: 0.85rem;
+  margin-bottom: 5px;
+  color: #B8D2D5;
+}
+
+.bxs-auth-field input {
+  width: 100%;
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid var(--bxs-border);
+  background: var(--bxs-teal-dark);
+  color: #ffffff;
+  padding: 0 12px;
+  font-size: 0.95rem;
+}
+
+.bxs-auth-submit {
+  width: 100%;
+  height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: var(--bxs-register-bg);
+  color: #0b1c1f;
+  font-weight: 800;
+  font-size: 0.98rem;
+  cursor: pointer;
+}
+
+.bxs-auth-status {
+  margin-top: 10px;
+  font-size: 0.86rem;
+  color: var(--bxs-accent);
+  min-height: 1.2em;
+  text-align: center;
+}
