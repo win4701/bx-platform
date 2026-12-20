@@ -270,13 +270,12 @@ function createMiddleware(options = {}) {
 
 export { createMiddleware };
 export default createMiddleware;
-module.exports.createMiddleware = createMiddleware;
-module.exports.requestId = requestId;
-module.exports.requestLogger = requestLogger;
-module.exports.securityHeaders = securityHeaders;
-module.exports.requireJsonForWrites = requireJsonForWrites;
-module.exports.validateRequestBasics = validateRequestBasics;
-module.exports.asyncHandler = asyncHandler;
-module.exports.notFound = notFound;
-module.exports.errorHandler = errorHandler;
-module.exports.config = config;
+
+
+
+
+
+
+
+
+
