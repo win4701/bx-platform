@@ -1,0 +1,63 @@
+/* =====================================================================
+   BXS Unified Palette Override (from index_2.html)
+   تغيير الألوان فقط مع الحفاظ على جميع المقاسات والشبكات والوظائف
+   ===================================================================== */
+:root {
+  --bg-page: #022C32;
+  --bg-dark: #022C32;
+  --bg-primary: #03464F;
+  --bg-card: #065762;
+  --surface: #065762;
+  --surface-hover: #086875;
+  --bg-subtle: #03464F;
+  --border: rgba(255, 255, 255, 0.14);
+  --brand-blue: #22C1C3;
+  --brand-green: #22C1C3;
+  --accent: #22C1C3;
+  --accent-hover: #1AA5A7;
+  --text-primary: #F4F8F8;
+  --text-main: #F4F8F8;
+  --text-secondary: #B8D2D5;
+  --text-muted: #B8D2D5;
+  --hero-bg: #022C32;
+  --hero-accent: #03464F;
+}
+
+html, body {
+  background: linear-gradient(180deg, var(--bg-dark) 0%, var(--bg-primary) 55%, var(--bg-dark) 100%) !important;
+  color: var(--text-main) !important;
+}
+
+.navbar, header, footer, .footer {
+  background: rgba(2, 44, 50, 0.92) !important;
+  border-color: var(--border) !important;
+  color: var(--text-main) !important;
+}
+
+.card, .panel, .stat-card, .module-card, .wexb-box, .list-card {
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+  color: var(--text-main) !important;
+}
+
+.icon-box, .list-card-footer, .search-filter, .value-badge {
+  background: var(--bg-dark) !important;
+  border-color: var(--border) !important;
+  color: var(--accent) !important;
+}
+
+.search-bar {
+  background: var(--bg-dark) !important;
+  border: 1px solid var(--border) !important;
+}
+
+.search-input, input, select, textarea {
+  background: var(--bg-dark) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border) !important;
+}
+
+.search-btn, .btn-primary, .ad-cta {
+  background: var(--accent) !important;
+  color: var(--bg-dark) !important;
+}
