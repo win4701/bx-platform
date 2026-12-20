@@ -175,3 +175,78 @@ html, body {
 .eco-tooltip strong {
   color: var(--accent);
 }
+
+.eco-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.eco-metric-tabs,
+.eco-range-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.eco-chip-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-page);
+  color: var(--text-muted);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.eco-chip-btn.is-active,
+.eco-chip-btn:hover {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+  color: var(--text-main);
+}
+
+.eco-svg-frame {
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.eco-svg-frame svg {
+  width: 100%;
+  height: 170px;
+  display: block;
+}
+
+.eco-live-meta {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.eco-live-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.eco-live-dot::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}

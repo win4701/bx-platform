@@ -1,0 +1,252 @@
+/* =====================================================================
+   BXS Unified Palette Override (from index_2.html)
+   تغيير الألوان فقط مع الحفاظ على جميع المقاسات والشبكات والوظائف
+   ===================================================================== */
+:root {
+  --bg-page: #022C32;
+  --bg-dark: #022C32;
+  --bg-primary: #03464F;
+  --bg-card: #065762;
+  --surface: #065762;
+  --surface-hover: #086875;
+  --bg-subtle: #03464F;
+  --border: rgba(255, 255, 255, 0.14);
+  --brand-blue: #22C1C3;
+  --brand-green: #22C1C3;
+  --accent: #22C1C3;
+  --accent-hover: #1AA5A7;
+  --text-primary: #F4F8F8;
+  --text-main: #F4F8F8;
+  --text-secondary: #B8D2D5;
+  --text-muted: #B8D2D5;
+  --hero-bg: #022C32;
+  --hero-accent: #03464F;
+}
+
+html, body {
+  background: linear-gradient(180deg, var(--bg-dark) 0%, var(--bg-primary) 55%, var(--bg-dark) 100%) !important;
+  color: var(--text-main) !important;
+}
+
+.navbar, header, footer, .footer {
+  background: rgba(2, 44, 50, 0.92) !important;
+  border-color: var(--border) !important;
+  color: var(--text-main) !important;
+}
+
+.card, .panel, .stat-card, .module-card, .wexb-box, .list-card {
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+  color: var(--text-main) !important;
+}
+
+.icon-box, .list-card-footer, .search-filter, .value-badge {
+  background: var(--bg-dark) !important;
+  border-color: var(--border) !important;
+  color: var(--accent) !important;
+}
+
+.search-bar {
+  background: var(--bg-dark) !important;
+  border: 1px solid var(--border) !important;
+}
+
+.search-input, input, select, textarea {
+  background: var(--bg-dark) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border) !important;
+}
+
+.search-btn, .btn-primary, .ad-cta {
+  background: var(--accent) !important;
+  color: var(--bg-dark) !important;
+}
+
+/* توحيد أيقونات SVG داخل بطاقات وصفوف BxScan */
+.icon-box svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+  flex-shrink: 0;
+}
+.card:hover .icon-box,
+.list-row:hover .icon-box {
+  border-color: var(--accent) !important;
+  background: var(--surface-hover) !important;
+}
+
+/* تفعيل Ecosystem Activity Overview */
+.eco-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.eco-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.eco-range-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-page);
+  color: var(--text-muted);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.eco-range-btn.is-active,
+.eco-range-btn:hover {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+  color: var(--text-main);
+}
+
+.eco-chart-wrap {
+  position: relative;
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.eco-bars {
+  display: grid;
+  grid-template-columns: repeat(var(--eco-cols, 14), minmax(0, 1fr));
+  align-items: end;
+  gap: 6px;
+  height: 148px;
+}
+
+.eco-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  gap: 6px;
+}
+
+.eco-bar {
+  width: 100%;
+  min-height: 10px;
+  border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(180deg, var(--accent) 0%, #0b7a85 100%);
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.eco-bar:hover,
+.eco-bar:focus-visible {
+  filter: brightness(1.18);
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.eco-bar-lbl {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.eco-tooltip {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.eco-tooltip strong {
+  color: var(--accent);
+}
+
+.eco-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.eco-metric-tabs,
+.eco-range-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.eco-chip-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-page);
+  color: var(--text-muted);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.eco-chip-btn.is-active,
+.eco-chip-btn:hover {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+  color: var(--text-main);
+}
+
+.eco-svg-frame {
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.eco-svg-frame svg {
+  width: 100%;
+  height: 170px;
+  display: block;
+}
+
+.eco-live-meta {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.eco-live-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.eco-live-dot::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
