@@ -268,7 +268,8 @@ function createMiddleware(options = {}) {
   };
 }
 
-module.exports = createMiddleware;
+export { createMiddleware };
+export default createMiddleware;
 module.exports.createMiddleware = createMiddleware;
 module.exports.requestId = requestId;
 module.exports.requestLogger = requestLogger;
