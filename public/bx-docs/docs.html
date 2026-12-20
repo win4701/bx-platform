@@ -1,28 +1,23 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
-
-<meta charset="UTF-8">
-<meta
-name="viewport"
-content="width=device-width, initial-scale=1.0"
->
-
-<title>BX Docs</title>
-
-<meta
-name="description"
-content="Official Documentation Portal For BXS Network And BX Chain"
->
-
-
-
-  
-  
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BX Docs | BXS Network</title>
   <link rel="stylesheet" href="/styles/modules/bx-docs.css" />
 </head>
 <body data-module="bx-docs">
+  <header class="bxs-module-header">
+    <div class="bxs-module-header-inner">
+      <div>
+        <h1 data-mod-title>مركز التوثيق <span class="bxs-mod-code">bx-docs</span></h1>
+        <p data-mod-sub>الأدلة التقنية، الإصدارات ومواصفات API</p>
+      </div>
+      <a class="btn" href="/index.html" data-mod-home>البوابة الرئيسية</a>
+    </div>
+  </header>
 
+  <main id="main" class="bxs-module-main">
 <header class="docs-header">
 
 <div class="docs-brand">
@@ -587,7 +582,29 @@ Powered By BXS Network
 <script src="../core/rtl.js"></script>
 
 <script src="docs.js"></script>
+  </main>
 
   <script src="/js/bxs-nav.js" defer></script>
+  <script>
+    (() => {
+      const META_MOD = {"en":"BX Docs","ar":"مركز التوثيق","subEn":"Architecture guides, releases & API specs","subAr":"الأدلة التقنية، الإصدارات ومواصفات API"};
+      const syncMeta = () => {
+        const lang = (window.BXS_I18N && window.BXS_I18N.getLang()) || document.documentElement.lang || "ar";
+        const isEn = lang === "en";
+        const titleEl = document.querySelector("[data-mod-title]");
+        const subEl = document.querySelector("[data-mod-sub]");
+        const homeEl = document.querySelector("[data-mod-home]");
+        if (titleEl) titleEl.firstChild.textContent = (isEn ? META_MOD.en : META_MOD.ar) + " ";
+        if (subEl) subEl.textContent = isEn ? META_MOD.subEn : META_MOD.subAr;
+        if (homeEl) homeEl.textContent = isEn ? "Portal Home" : "البوابة الرئيسية";
+      };
+      window.addEventListener("bxs:langchange", syncMeta);
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", syncMeta);
+      } else {
+        syncMeta();
+      }
+    })();
+  </script>
 </body>
-  </html>
+</html>

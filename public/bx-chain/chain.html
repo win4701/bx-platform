@@ -1,50 +1,24 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta
-    name="description"
-    content="BXS Network blockchain explorer — blocks, transactions, validators, network status and chain analytics."
-  >
-  <meta name="theme-color" content="#0b1020">
-  <title>BXS Network — Blockchain Explorer</title>
-
-  
-
-  <script defer src="api.js"></script>
-  <script defer src="constants.js"></script>
-  <script defer src="helpers.js"></script>
-  <script defer src="events.js"></script>
-  <script defer src="config.js"></script>
-  <script defer src="storage.js"></script>
-  <script defer src="state.js"></script>
-  <script defer src="validation.js"></script>
-  <script defer src="blockchain.js"></script>
-  <script defer src="block.js"></script>
-  <script defer src="transaction.js"></script>
-  <script defer src="mempool.js"></script>
-  <script defer src="validator.js"></script>
-  <script defer src="consensus.js"></script>
-  <script defer src="genesis.js"></script>
-  <script defer src="network.js"></script>
-  <script defer src="synchronization.js"></script>
-  <script defer src="fork.js"></script>
-  <script defer src="checkpoint.js"></script>
-  <script defer src="statistics.js"></script>
-  <script defer src="analytics.js"></script>
-  <script defer src="notification.js"></script>
-  <script defer src="router.js"></script>
-  <script defer src="index.js"></script>
-  <script defer src="chain.js"></script>
-  
-  
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BX Chain | BXS Network</title>
   <link rel="stylesheet" href="/styles/modules/bx-chain.css" />
 </head>
-
 <body data-module="bx-chain">
-  <div class="chain-app" data-bx-chain>
+  <header class="bxs-module-header">
+    <div class="bxs-module-header-inner">
+      <div>
+        <h1 data-mod-title>الشبكة والإجماع <span class="bxs-mod-code">bx-chain</span></h1>
+        <p data-mod-sub>الكتل، الإجماع، الذاكرة المؤقتة ونقاط التفتيش</p>
+      </div>
+      <a class="btn" href="/index.html" data-mod-home>البوابة الرئيسية</a>
+    </div>
+  </header>
+
+  <main id="main" class="bxs-module-main">
+<div class="chain-app" data-bx-chain>
     <header class="chain-header">
       <a class="chain-brand" href="#overview" aria-label="BXS Network home">
         <span class="chain-brand-mark" aria-hidden="true">B</span>
@@ -632,6 +606,29 @@
       <span>Last refresh: <time data-chain-value="ui.lastUpdated">—</time></span>
     </footer>
   </div>
+  </main>
+
   <script src="/js/bxs-nav.js" defer></script>
+  <script>
+    (() => {
+      const META_MOD = {"en":"BX Chain","ar":"الشبكة والإجماع","subEn":"Blocks, consensus, mempool & checkpoints","subAr":"الكتل، الإجماع، الذاكرة المؤقتة ونقاط التفتيش"};
+      const syncMeta = () => {
+        const lang = (window.BXS_I18N && window.BXS_I18N.getLang()) || document.documentElement.lang || "ar";
+        const isEn = lang === "en";
+        const titleEl = document.querySelector("[data-mod-title]");
+        const subEl = document.querySelector("[data-mod-sub]");
+        const homeEl = document.querySelector("[data-mod-home]");
+        if (titleEl) titleEl.firstChild.textContent = (isEn ? META_MOD.en : META_MOD.ar) + " ";
+        if (subEl) subEl.textContent = isEn ? META_MOD.subEn : META_MOD.subAr;
+        if (homeEl) homeEl.textContent = isEn ? "Portal Home" : "البوابة الرئيسية";
+      };
+      window.addEventListener("bxs:langchange", syncMeta);
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", syncMeta);
+      } else {
+        syncMeta();
+      }
+    })();
+  </script>
 </body>
 </html>

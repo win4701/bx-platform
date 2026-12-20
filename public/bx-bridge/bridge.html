@@ -1,25 +1,23 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
-
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>BX Bridge</title>
-
-<meta
-name="description"
-content="BX Bridge - Secure Cross Chain Infrastructure For BX Ecosystem"
->
-
-
-
-  
-  
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BX Bridge | BXS Network</title>
   <link rel="stylesheet" href="/styles/modules/bx-bridge.css" />
 </head>
 <body data-module="bx-bridge">
+  <header class="bxs-module-header">
+    <div class="bxs-module-header-inner">
+      <div>
+        <h1 data-mod-title>الجسر العابر للسلاسل <span class="bxs-mod-code">bx-bridge</span></h1>
+        <p data-mod-sub>التحويل بين الشبكات والتحقق عبر إثباتات Merkle</p>
+      </div>
+      <a class="btn" href="/index.html" data-mod-home>البوابة الرئيسية</a>
+    </div>
+  </header>
 
+  <main id="main" class="bxs-module-main">
 <header class="bridge-header">
 
 <div class="bridge-brand">
@@ -611,7 +609,29 @@ Powered By BXS Network
 <script src="../core/rtl.js"></script>
 
 <script src="bridge.js"></script>
+  </main>
 
   <script src="/js/bxs-nav.js" defer></script>
+  <script>
+    (() => {
+      const META_MOD = {"en":"BX Bridge","ar":"الجسر العابر للسلاسل","subEn":"Multi-chain routing & Merkle proof verification","subAr":"التحويل بين الشبكات والتحقق عبر إثباتات Merkle"};
+      const syncMeta = () => {
+        const lang = (window.BXS_I18N && window.BXS_I18N.getLang()) || document.documentElement.lang || "ar";
+        const isEn = lang === "en";
+        const titleEl = document.querySelector("[data-mod-title]");
+        const subEl = document.querySelector("[data-mod-sub]");
+        const homeEl = document.querySelector("[data-mod-home]");
+        if (titleEl) titleEl.firstChild.textContent = (isEn ? META_MOD.en : META_MOD.ar) + " ";
+        if (subEl) subEl.textContent = isEn ? META_MOD.subEn : META_MOD.subAr;
+        if (homeEl) homeEl.textContent = isEn ? "Portal Home" : "البوابة الرئيسية";
+      };
+      window.addEventListener("bxs:langchange", syncMeta);
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", syncMeta);
+      } else {
+        syncMeta();
+      }
+    })();
+  </script>
 </body>
-  </html>
+</html>

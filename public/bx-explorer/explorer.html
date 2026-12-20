@@ -1,34 +1,24 @@
-
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <meta
-        name="description"
-        content="BX Explorer - BXS Network Blockchain Explorer"
-    >
-
-    <meta name="theme-color" content="#101827">
-    <meta name="color-scheme" content="dark">
-
-    <title>BX Explorer | BXS Network</title>
-
-    
-
-  
-  
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BX Explorer | BXS Network</title>
   <link rel="stylesheet" href="/styles/modules/bx-explorer.css" />
 </head>
-
 <body data-module="bx-explorer">
+  <header class="bxs-module-header">
+    <div class="bxs-module-header-inner">
+      <div>
+        <h1 data-mod-title>مستكشف الكتل <span class="bxs-mod-code">bx-explorer</span></h1>
+        <p data-mod-sub>متابعة الكتل والمعاملات والمحافظ والمدققين</p>
+      </div>
+      <a class="btn" href="/index.html" data-mod-home>البوابة الرئيسية</a>
+    </div>
+  </header>
 
-    <a class="skip-link" href="#main-content">
-        Skip to content
-    </a>
-
-    <header class="explorer-header">
+  <main id="main" class="bxs-module-main">
+<header class="explorer-header">
 
         <div class="explorer-brand">
 
@@ -683,7 +673,29 @@
     <script src="../core/rtl.js" defer></script>
 
     <script src="explorer.js" defer></script>
+  </main>
 
   <script src="/js/bxs-nav.js" defer></script>
+  <script>
+    (() => {
+      const META_MOD = {"en":"BX Explorer","ar":"مستكشف الكتل","subEn":"Live blocks, transactions, wallets & validators","subAr":"متابعة الكتل والمعاملات والمحافظ والمدققين"};
+      const syncMeta = () => {
+        const lang = (window.BXS_I18N && window.BXS_I18N.getLang()) || document.documentElement.lang || "ar";
+        const isEn = lang === "en";
+        const titleEl = document.querySelector("[data-mod-title]");
+        const subEl = document.querySelector("[data-mod-sub]");
+        const homeEl = document.querySelector("[data-mod-home]");
+        if (titleEl) titleEl.firstChild.textContent = (isEn ? META_MOD.en : META_MOD.ar) + " ";
+        if (subEl) subEl.textContent = isEn ? META_MOD.subEn : META_MOD.subAr;
+        if (homeEl) homeEl.textContent = isEn ? "Portal Home" : "البوابة الرئيسية";
+      };
+      window.addEventListener("bxs:langchange", syncMeta);
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", syncMeta);
+      } else {
+        syncMeta();
+      }
+    })();
+  </script>
 </body>
 </html>
