@@ -140,8 +140,8 @@
       langBtn.setAttribute("aria-expanded", "false");
       langBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="8" rx="2"/><path d="M5.5 9.5 7 6l1.5 3.5M5.8 8.4h2.4"/><circle cx="17" cy="17" r="4"/><path d="M15.6 18.4 17 15.3l1.4 3.1M16 17.5h2"/><path d="M14 7h4l-1.5 2.5"/></svg>`;
 
-      const loginBtn = document.createElement("button");
-      loginBtn.type = "button";
+      const loginBtn = document.createElement("a");
+      loginBtn.href = "/auth.html";
       loginBtn.id = "bxsLoginBtn";
       loginBtn.className = "bxs-pill-btn bxs-btn-login";
       loginBtn.textContent = "Login";
@@ -170,29 +170,6 @@
       });
       document.body.appendChild(menu);
 
-      const dialog = document.createElement("dialog");
-      dialog.id = "bxsAuthDialog";
-      dialog.className = "bxs-auth-dialog";
-      dialog.innerHTML = `
-        <form id="bxsAuthForm" method="dialog">
-          <div class="bxs-auth-head">
-            <h2 id="bxsAuthTitle">Login</h2>
-            <button type="button" class="bxs-circle-btn" id="bxsAuthClose" aria-label="Close">×</button>
-          </div>
-          <div class="bxs-auth-field">
-            <label for="bxsAuthEmail">Email</label>
-            <input id="bxsAuthEmail" type="email" required placeholder="user@bxs.network" />
-          </div>
-          <div class="bxs-auth-field">
-            <label for="bxsAuthPass">Password</label>
-            <input id="bxsAuthPass" type="password" required placeholder="••••••••" />
-          </div>
-          <button type="submit" class="bxs-auth-submit" id="bxsAuthSubmit">Continue</button>
-          <div class="bxs-auth-status" id="bxsAuthStatus"></div>
-        </form>
-      `;
-      document.body.appendChild(dialog);
-
       menuBtn.addEventListener("click", () => {
         const navLinks = document.getElementById("navLinks") || document.querySelector(".nav-links");
         if (navLinks) navLinks.classList.toggle("open");
@@ -213,25 +190,9 @@
         }
       });
 
-      loginBtn.addEventListener("click", () => {
-        document.getElementById("bxsAuthTitle").textContent = loginBtn.textContent || "Login";
-        document.getElementById("bxsAuthStatus").textContent = "";
-        dialog.showModal();
-      });
       document.getElementById("bxsAuthClose").addEventListener("click", () => dialog.close());
 
-      document.getElementById("bxsAuthForm").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const status = document.getElementById("bxsAuthStatus");
-        const email = document.getElementById("bxsAuthEmail").value.trim();
-        const password = document.getElementById("bxsAuthPass").value;
-        try {
-          const res = await fetch("/api/auth/login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, password })
-          });
-          if (!res.ok) throw new Error("auth_failed");
+      if (!res.ok) throw new Error("auth_failed");
           status.textContent = "OK";
           setTimeout(() => dialog.close(), 600);
         } catch (_) {
