@@ -1,40 +1,67 @@
 {
-  "search": "Adresse / Tx / Block suchen...",
+  "pageTitle": "BXS Network — Einheitliches Portal",
+  "heroTitle": "Einheitliches Portal für BXS Network & BxScan",
+  "search": "Dienste / Blöcke / Wallets / Adressen suchen...",
+  "searchBtn": "Suchen",
   "login": "Login",
-  "register": "Registrieren",
-  "nav": {
-    "portal": "Portal",
-    "explorer": "Explorer",
-    "wallet": "Wallet",
-    "validator": "Validator",
-    "chain": "Chain",
-    "bridge": "Bridge",
-    "governance": "Governance",
-    "launchpad": "Launchpad",
-    "identity": "Identität",
-    "deploy": "Deploy",
-    "docs": "Docs"
+  "open": "Öffnen",
+  "viewAll": "Alle anzeigen",
+  "viewDetails": "Details anzeigen",
+  "sponsored": "Gesponsert · BXS Network",
+  "adCopy": "Wechseln Sie zwischen Explorer, Wallet, Validator, Bridge und Governance mit einheitlichem Raster.",
+  "adCta": "BxScan öffnen",
+  "secTitle": "Übersicht der Ökosystem-Aktivität",
+  "footer": "BxScan · Einheitliches Designsystem für BXS Network",
+  "kpis": {
+    "Core Modules": [
+      "Kernmodule",
+      "Einheitliche Dienste"
+    ],
+    "Bridge Adapters": [
+      "Bridge-Adapter",
+      "Cross-Chain-Netzwerke"
+    ],
+    "Consensus": [
+      "Konsens",
+      "Konsens & Validatoren"
+    ],
+    "WEXB Engine": [
+      "WEXB-Engine",
+      "Institutionelle Abwicklung"
+    ]
   },
-  "labels": {
-    "BX Price": "BX-Kurs",
-    "BX Market Cap": "BX-Marktkapitalisierung",
-    "Transactions": "Transaktionen",
-    "Med Gas Price": "Mittlerer Gaspreis",
-    "Total Balance": "Gesamtguthaben",
-    "Accounts": "Konten",
-    "Transfers": "Transfers",
-    "Security": "Sicherheit",
-    "Status": "Status",
-    "Total Stake": "Gesamteinsatz",
-    "Blocks": "Blöcke",
-    "Rewards": "Belohnungen",
-    "Latest Blocks": "Neueste Blöcke",
-    "Latest Transactions": "Neueste Transaktionen",
-    "Recent Transactions": "Aktuelle Transaktionen",
-    "Produced Blocks": "Erzeugte Blöcke",
-    "Top Delegators": "Top-Delegierer",
-    "Wallet Accounts": "Wallet-Konten",
+  "lists": {
     "Core Services": "Kerndienste",
-    "Network & Governance": "Netzwerk & Governance"
+    "Network & Governance": "Netzwerk & Governance",
+    "BX Explorer": [
+      "BX Explorer",
+      "Blöcke & Transaktionen",
+      "BxScan"
+    ],
+    "BX Wallet": [
+      "BX Wallet",
+      "Konten & Guthaben",
+      "Assets"
+    ],
+    "BX Validator": [
+      "BX Validator",
+      "Knoten & Belohnungen",
+      "POS"
+    ],
+    "BX Chain": [
+      "BX Chain",
+      "Konsens & Checkpoints",
+      "Kern"
+    ],
+    "BX Bridge": [
+      "BX Bridge",
+      "21 Netzwerke",
+      "Merkle"
+    ],
+    "BX Governance": [
+      "BX Governance",
+      "Anträge & Treasury",
+      "DAO"
+    ]
   }
 }

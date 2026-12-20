@@ -407,3 +407,16 @@ a:hover { text-decoration: underline; }
   font-size: 0.84rem;
   text-align: center;
 }
+
+a.value-badge,
+button.value-badge {
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+a.value-badge:hover,
+button.value-badge:hover {
+  background: var(--brand-blue) !important;
+  color: var(--bg-page) !important;
+  transform: translateY(-1px);
+}

@@ -1,40 +1,67 @@
 {
-  "search": "Rechercher adresse / tx / bloc...",
+  "pageTitle": "BXS Network — Portail unifié",
+  "heroTitle": "Portail unifié BXS Network et BxScan",
+  "search": "Rechercher services / blocs / portefeuilles / adresses...",
+  "searchBtn": "Rechercher",
   "login": "Connexion",
-  "register": "Inscription",
-  "nav": {
-    "portal": "Portail",
-    "explorer": "Explorateur",
-    "wallet": "Portefeuille",
-    "validator": "Validateur",
-    "chain": "Chaîne",
-    "bridge": "Pont",
-    "governance": "Gouvernance",
-    "launchpad": "Launchpad",
-    "identity": "Identité",
-    "deploy": "Déploiement",
-    "docs": "Docs"
+  "open": "Ouvrir",
+  "viewAll": "Voir tout",
+  "viewDetails": "Voir les détails",
+  "sponsored": "Sponsorisé · Réseau BXS",
+  "adCopy": "Passez directement entre Explorateur, Portefeuille, Validateur, Pont et Gouvernance.",
+  "adCta": "Ouvrir BxScan",
+  "secTitle": "Aperçu de l’activité de l’écosystème",
+  "footer": "BxScan · Système de design unifié pour BXS Network",
+  "kpis": {
+    "Core Modules": [
+      "Modules principaux",
+      "Services publics unifiés"
+    ],
+    "Bridge Adapters": [
+      "Adaptateurs de pont",
+      "Réseaux inter-chaînes"
+    ],
+    "Consensus": [
+      "Consensus",
+      "Consensus et validateurs"
+    ],
+    "WEXB Engine": [
+      "Moteur WEXB",
+      "Moteur de règlement institutionnel"
+    ]
   },
-  "labels": {
-    "BX Price": "Prix BX",
-    "BX Market Cap": "Cap. boursière BX",
-    "Transactions": "Transactions",
-    "Med Gas Price": "Prix moyen du gaz",
-    "Total Balance": "Solde total",
-    "Accounts": "Comptes",
-    "Transfers": "Transferts",
-    "Security": "Sécurité",
-    "Status": "Statut",
-    "Total Stake": "Mise totale",
-    "Blocks": "Blocs",
-    "Rewards": "Récompenses",
-    "Latest Blocks": "Derniers blocs",
-    "Latest Transactions": "Dernières transactions",
-    "Recent Transactions": "Transactions récentes",
-    "Produced Blocks": "Blocs produits",
-    "Top Delegators": "Principaux délégants",
-    "Wallet Accounts": "Comptes du portefeuille",
+  "lists": {
     "Core Services": "Services principaux",
-    "Network & Governance": "Réseau et gouvernance"
+    "Network & Governance": "Réseau et gouvernance",
+    "BX Explorer": [
+      "Explorateur BX",
+      "Blocs et transactions",
+      "BxScan"
+    ],
+    "BX Wallet": [
+      "Portefeuille BX",
+      "Comptes et soldes",
+      "Actifs"
+    ],
+    "BX Validator": [
+      "Validateur BX",
+      "Nœuds et récompenses",
+      "POS"
+    ],
+    "BX Chain": [
+      "Chaîne BX",
+      "Consensus et checkpoints",
+      "Cœur"
+    ],
+    "BX Bridge": [
+      "Pont BX",
+      "21 réseaux connectés",
+      "Merkle"
+    ],
+    "BX Governance": [
+      "Gouvernance BX",
+      "Propositions et trésorerie",
+      "DAO"
+    ]
   }
 }

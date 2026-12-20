@@ -1,40 +1,67 @@
 {
-  "search": "Поиск адреса / tx / блока...",
+  "pageTitle": "BXS Network — Единый портал",
+  "heroTitle": "Единый портал BXS Network и BxScan",
+  "search": "Поиск сервисов / блоков / кошельков / адресов...",
+  "searchBtn": "Найти",
   "login": "Войти",
-  "register": "Регистрация",
-  "nav": {
-    "portal": "Портал",
-    "explorer": "Обозреватель",
-    "wallet": "Кошелёк",
-    "validator": "Валидатор",
-    "chain": "Сеть",
-    "bridge": "Мост",
-    "governance": "Управление",
-    "launchpad": "Лаунчпад",
-    "identity": "ID",
-    "deploy": "Деплой",
-    "docs": "Документы"
+  "open": "Открыть",
+  "viewAll": "Смотреть все",
+  "viewDetails": "Подробнее",
+  "sponsored": "Спонсор · Сеть BXS",
+  "adCopy": "Переходите между обозревателем, кошельком, валидатором, мостом и управлением без смещения сетки.",
+  "adCta": "Открыть BxScan",
+  "secTitle": "Обзор активности экосистемы",
+  "footer": "BxScan · Единая дизайн-система BXS Network",
+  "kpis": {
+    "Core Modules": [
+      "Базовые модули",
+      "Единые сервисы"
+    ],
+    "Bridge Adapters": [
+      "Адаптеры моста",
+      "Межсетевые узлы"
+    ],
+    "Consensus": [
+      "Консенсус",
+      "Консенсус и валидаторы"
+    ],
+    "WEXB Engine": [
+      "Движок WEXB",
+      "Институциональный расчёт"
+    ]
   },
-  "labels": {
-    "BX Price": "Цена BX",
-    "BX Market Cap": "Капитализация BX",
-    "Transactions": "Транзакции",
-    "Med Gas Price": "Средняя цена газа",
-    "Total Balance": "Общий баланс",
-    "Accounts": "Аккаунты",
-    "Transfers": "Переводы",
-    "Security": "Безопасность",
-    "Status": "Статус",
-    "Total Stake": "Общий стейк",
-    "Blocks": "Блоки",
-    "Rewards": "Награды",
-    "Latest Blocks": "Последние блоки",
-    "Latest Transactions": "Последние транзакции",
-    "Recent Transactions": "Недавние транзакции",
-    "Produced Blocks": "Созданные блоки",
-    "Top Delegators": "Топ делегаторов",
-    "Wallet Accounts": "Счета кошелька",
+  "lists": {
     "Core Services": "Основные сервисы",
-    "Network & Governance": "Сеть и управление"
+    "Network & Governance": "Сеть и управление",
+    "BX Explorer": [
+      "BX Обозреватель",
+      "Блоки и транзакции",
+      "BxScan"
+    ],
+    "BX Wallet": [
+      "BX Кошелёк",
+      "Счета и балансы",
+      "Активы"
+    ],
+    "BX Validator": [
+      "BX Валидатор",
+      "Узлы и награды",
+      "POS"
+    ],
+    "BX Chain": [
+      "BX Сеть",
+      "Консенсус и чекпоинты",
+      "Ядро"
+    ],
+    "BX Bridge": [
+      "BX Мост",
+      "21 сеть",
+      "Merkle"
+    ],
+    "BX Governance": [
+      "BX Управление",
+      "Предложения и казна",
+      "DAO"
+    ]
   }
 }

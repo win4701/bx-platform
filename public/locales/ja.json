@@ -1,40 +1,67 @@
 {
-  "search": "アドレス / TX / ブロックを検索...",
+  "pageTitle": "BXS Network — 統合ポータル",
+  "heroTitle": "BXS Network & BxScan 統合ポータル",
+  "search": "サービス / ブロック / ウォレット / アドレスを検索...",
+  "searchBtn": "検索",
   "login": "ログイン",
-  "register": "登録",
-  "nav": {
-    "portal": "ポータル",
-    "explorer": "エクスプローラー",
-    "wallet": "ウォレット",
-    "validator": "バリデーター",
-    "chain": "チェーン",
-    "bridge": "ブリッジ",
-    "governance": "ガバナンス",
-    "launchpad": "ローンチパッド",
-    "identity": "ID",
-    "deploy": "デプロイ",
-    "docs": "ドキュメント"
+  "open": "開く",
+  "viewAll": "すべて表示",
+  "viewDetails": "詳細を見る",
+  "sponsored": "提供 · BXS Network",
+  "adCopy": "エクスプローラー、ウォレット、バリデーター、ブリッジ、ガバナンスを統一レイアウトで移動。",
+  "adCta": "BxScan を開く",
+  "secTitle": "エコシステム活動概要",
+  "footer": "BxScan · BXS Network 統合デザインシステム",
+  "kpis": {
+    "Core Modules": [
+      "コアモジュール",
+      "統合パブリックサービス"
+    ],
+    "Bridge Adapters": [
+      "ブリッジアダプター",
+      "クロスチェーン網"
+    ],
+    "Consensus": [
+      "コンセンサス",
+      "合意形成と検証ノード"
+    ],
+    "WEXB Engine": [
+      "WEXB エンジン",
+      "機関決済エンジン"
+    ]
   },
-  "labels": {
-    "BX Price": "BX 価格",
-    "BX Market Cap": "BX 時価総額",
-    "Transactions": "トランザクション",
-    "Med Gas Price": "平均ガス代",
-    "Total Balance": "合計残高",
-    "Accounts": "アカウント",
-    "Transfers": "送金",
-    "Security": "セキュリティ",
-    "Status": "ステータス",
-    "Total Stake": "総ステーク",
-    "Blocks": "ブロック",
-    "Rewards": "報酬",
-    "Latest Blocks": "最新ブロック",
-    "Latest Transactions": "最新トランザクション",
-    "Recent Transactions": "最近の取引",
-    "Produced Blocks": "生成ブロック",
-    "Top Delegators": "主要委任者",
-    "Wallet Accounts": "ウォレット口座",
+  "lists": {
     "Core Services": "コアサービス",
-    "Network & Governance": "ネットワークとガバナンス"
+    "Network & Governance": "ネットワークとガバナンス",
+    "BX Explorer": [
+      "BX エクスプローラー",
+      "ブロックと取引",
+      "BxScan"
+    ],
+    "BX Wallet": [
+      "BX ウォレット",
+      "口座と残高",
+      "資産"
+    ],
+    "BX Validator": [
+      "BX バリデーター",
+      "ノードと報酬",
+      "POS"
+    ],
+    "BX Chain": [
+      "BX チェーン",
+      "合意形成とチェックポイント",
+      "中核"
+    ],
+    "BX Bridge": [
+      "BX ブリッジ",
+      "21ネットワーク対応",
+      "Merkle"
+    ],
+    "BX Governance": [
+      "BX ガバナンス",
+      "提案とトレジャリー",
+      "DAO"
+    ]
   }
 }
