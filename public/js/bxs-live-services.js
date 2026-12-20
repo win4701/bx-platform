@@ -84,3 +84,40 @@
     setInterval(refreshAll, 15000);
   }
 })();
+
+
+function mountCoreModuleBxIcon() {
+  const cards = document.querySelectorAll(".primary-card, .module-card, .card");
+  cards.forEach((card) => {
+    const title = (card.textContent || "").toLowerCase();
+    if (!title.includes("core modules")) return;
+    const boxes = card.querySelectorAll(".icon-box, .module-icon, .card-icon, [data-icon]");
+    boxes.forEach((box) => {
+      const txt = (box.textContent || "").trim().toUpperCase();
+      if (txt === "BX" || box.querySelector("svg") === null) {
+        const img = document.createElement("img");
+        img.src = "/assets/tokens/bx.svg?v=20261220c";
+        img.alt = "BX";
+        img.className = "bxs-token-img";
+        img.style.width = "28px";
+        img.style.height = "28px";
+        img.style.borderRadius = "50%";
+        img.style.objectFit = "cover";
+        img.style.display = "block";
+        img.onerror = () => {
+          img.remove();
+          box.textContent = "BX";
+        };
+        box.innerHTML = "";
+        box.appendChild(img);
+      }
+    });
+  });
+}
+
+;(() => {
+  const run = () => mountCoreModuleBxIcon();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run);
+  else run();
+  setTimeout(run, 400);
+})();
