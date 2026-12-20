@@ -251,3 +251,15 @@
     syncLiveServices();
   }
 })();
+
+
+function hydrateTokenIcons() {
+  if (!window.BXS_TOKENS) return;
+  document.querySelectorAll("[data-token]").forEach((el) => {
+    const sym = el.getAttribute("data-token");
+    el.innerHTML = "";
+    el.appendChild(window.BXS_TOKENS.img(sym, sym));
+  });
+}
+
+;(() => { const run = () => hydrateTokenIcons(); if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run(); })();
