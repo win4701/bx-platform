@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BX Governance | BXS Network</title>
+  <link rel="stylesheet" href="/styles/modules/bx-governance.css" />
+</head>
+<body data-module="bx-governance">
+  <header class="bxs-module-header">
+    <div class="bxs-module-header-inner">
+      <div>
+        <h1 data-mod-title>الحوكمة والخزينة <span class="bxs-mod-code">bx-governance</span></h1>
+        <p data-mod-sub>المقترحات، التصويت، التفويض وأصول الخزينة</p>
+      </div>
+      <a class="btn" href="/index.html" data-mod-home>البوابة الرئيسية</a>
+    </div>
+  </header>
+
+  <main id="main" class="bxs-module-main">
+<!-- ==========================================
+         ACCESSIBILITY
+    =========================================== -->
+
+    
+
+    <!-- ==========================================
+         HEADER
+    =========================================== -->
+
+    <header class="governance-header">
+
+        <div class="governance-brand">
+
+            <h1>BX Governance</h1>
+
+            <span>
+                BX DAO Governance Hub
+            </span>
+
+        </div>
+
+        <nav
+            class="governance-nav"
+            aria-label="Governance navigation"
+        >
+
+            <a href="#overview">
+                Overview
+            </a>
+
+            <a href="#proposals">
+                Proposals
+            </a>
+
+            <a href="#voting">
+                Voting
+            </a>
+
+            <a href="#treasury">
+                Treasury
+            </a>
+
+            <a href="#delegates">
+                Delegates
+            </a>
+
+            <a href="#activity">
+                Activity
+            </a>
+
+        </nav>
+
+        <div class="governance-actions">
+
+            <button
+                id="newProposalBtn"
+                type="button"
+            >
+                New Proposal
+            </button>
+
+            <button
+                id="refreshGovernanceBtn"
+                type="button"
+                aria-label="Refresh governance data"
+            >
+                Refresh
+            </button>
+
+        </div>
+
+    </header>
+
+    <!-- ==========================================
+         MAIN
+    =========================================== -->
+
+    <main
+        id="main-content"
+        class="governance-main"
+    >
+
+        <!-- ======================================
+             HERO
+        ======================================= -->
+
+        <section
+            class="governance-hero"
+            aria-labelledby="governance-title"
+        >
+
+            <div class="hero-content">
+
+                <h2 id="governance-title">
+                    BX Governance
+                </h2>
+
+                <p>
+                    Manage proposals, voting, treasury decisions,
+                    community governance and decentralized ecosystem
+                    management across BX Chain.
+                </p>
+
+            </div>
+
+            <div
+                class="hero-stats"
+                aria-label="Governance highlights"
+            >
+
+                <div class="hero-card">
+
+                    <span>
+                        Active Votes
+                    </span>
+
+                    <h3
+                        id="activeVotes"
+                        aria-live="polite"
+                    >
+                        0
+                    </h3>
+
+                </div>
+
+                <div class="hero-card">
+
+                    <span>
+                        DAO Members
+                    </span>
+
+                    <h3
+                        id="daoMembers"
+                        aria-live="polite"
+                    >
+                        0
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ======================================
+             OVERVIEW
+        ======================================= -->
+
+        <section
+            id="overview"
+            class="stats-grid"
+            aria-label="Governance overview"
+        >
+
+            <div class="stat-card">
+
+                <span>Proposals</span>
+
+                <h3
+                    id="proposalCount"
+                    aria-live="polite"
+                >
+                    0
+                </h3>
+
+            </div>
+
+            <div class="stat-card">
+
+                <span>Votes</span>
+
+                <h3
+                    id="voteCount"
+                    aria-live="polite"
+                >
+                    0
+                </h3>
+
+            </div>
+
+            <div class="stat-card">
+
+                <span>Delegates</span>
+
+                <h3
+                    id="delegateCount"
+                    aria-live="polite"
+                >
+                    0
+                </h3>
+
+            </div>
+
+            <div class="stat-card">
+
+                <span>Treasury</span>
+
+                <h3
+                    id="treasuryBalance"
+                    aria-live="polite"
+                >
+                    0 BX
+                </h3>
+
+            </div>
+
+            <div class="stat-card">
+
+                <span>Participation</span>
+
+                <h3
+                    id="participationRate"
+                    aria-live="polite"
+                >
+                    0%
+                </h3>
+
+            </div>
+
+            <div class="stat-card">
+
+                <span>Status</span>
+
+                <h3
+                    id="governanceStatus"
+                    role="status"
+                    aria-live="polite"
+                >
+                    ONLINE
+                </h3>
+
+            </div>
+
+        </section>
+
+        <!-- ======================================
+             PROPOSAL CREATION
+        ======================================= -->
+
+        <section
+            id="proposals"
+            class="panel"
+            aria-labelledby="proposal-form-title"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="proposal-form-title">
+                    Create Proposal
+                </h2>
+
+            </div>
+
+            <form
+                id="proposalForm"
+                autocomplete="off"
+            >
+
+                <div class="form-group">
+
+                    <label for="proposalTitle">
+                        Proposal Title
+                    </label>
+
+                    <input
+                        type="text"
+                        id="proposalTitle"
+                        name="title"
+                        placeholder="Proposal Title"
+                        maxlength="200"
+                        required
+                    >
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="proposalType">
+                        Proposal Type
+                    </label>
+
+                    <select
+                        id="proposalType"
+                        name="type"
+                        required
+                    >
+
+                        <option value="Treasury">
+                            Treasury
+                        </option>
+
+                        <option value="Protocol">
+                            Protocol
+                        </option>
+
+                        <option value="Validator">
+                            Validator
+                        </option>
+
+                        <option value="Token">
+                            Token
+                        </option>
+
+                        <option value="Governance">
+                            Governance
+                        </option>
+
+                    </select>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="proposalDescription">
+                        Proposal Description
+                    </label>
+
+                    <textarea
+                        id="proposalDescription"
+                        name="description"
+                        placeholder="Proposal Description"
+                        rows="5"
+                        maxlength="10000"
+                    ></textarea>
+
+                </div>
+
+                <button type="submit">
+                    Submit Proposal
+                </button>
+
+            </form>
+
+        </section>
+
+        <!-- ======================================
+             ACTIVE PROPOSALS
+        ======================================= -->
+
+        <section
+            class="panel"
+            aria-labelledby="active-proposals-title"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="active-proposals-title">
+                    Active Proposals
+                </h2>
+
+            </div>
+
+            <div class="table-container">
+
+                <table>
+
+                    <caption class="sr-only">
+                        Active governance proposals
+                    </caption>
+
+                    <thead>
+
+                        <tr>
+
+                            <th scope="col">
+                                ID
+                            </th>
+
+                            <th scope="col">
+                                Title
+                            </th>
+
+                            <th scope="col">
+                                Type
+                            </th>
+
+                            <th scope="col">
+                                Votes
+                            </th>
+
+                            <th scope="col">
+                                Status
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody id="proposalTable">
+
+                        <!-- Populated by governance.js -->
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        <!-- ======================================
+             VOTING CENTER
+        ======================================= -->
+
+        <section
+            id="voting"
+            class="panel"
+            aria-labelledby="voting-title"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="voting-title">
+                    Voting Center
+                </h2>
+
+            </div>
+
+            <div class="table-container">
+
+                <table>
+
+                    <caption class="sr-only">
+                        Proposal voting results
+                    </caption>
+
+                    <thead>
+
+                        <tr>
+
+                            <th scope="col">
+                                Proposal
+                            </th>
+
+                            <th scope="col">
+                                For
+                            </th>
+
+                            <th scope="col">
+                                Against
+                            </th>
+
+                            <th scope="col">
+                                Result
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody id="votingTable">
+
+                        <!-- Populated by governance.js -->
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        <!-- ======================================
+             TREASURY
+        ======================================= -->
+
+        <section
+            id="treasury"
+            class="panel"
+            aria-labelledby="treasury-title"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="treasury-title">
+                    DAO Treasury
+                </h2>
+
+            </div>
+
+            <div class="info-grid">
+
+                <div class="info-card">
+
+                    <label>
+                        Balance
+                    </label>
+
+                    <p
+                        id="daoTreasuryBalance"
+                        aria-live="polite"
+                    >
+                        0 BX
+                    </p>
+
+                </div>
+
+                <div class="info-card">
+
+                    <label>
+                        Revenue
+                    </label>
+
+                    <p
+                        id="daoRevenue"
+                        aria-live="polite"
+                    >
+                        0 BX
+                    </p>
+
+                </div>
+
+                <div class="info-card">
+
+                    <label>
+                        Expenses
+                    </label>
+
+                    <p
+                        id="daoExpenses"
+                        aria-live="polite"
+                    >
+                        0 BX
+                    </p>
+
+                </div>
+
+                <div class="info-card">
+
+                    <label>
+                        Treasury Status
+                    </label>
+
+                    <p>
+                        Active
+                    </p>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ======================================
+             DELEGATES
+        ======================================= -->
+
+        <section
+            id="delegates"
+            class="panel"
+            aria-labelledby="delegates-title"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="delegates-title">
+                    Delegates
+                </h2>
+
+            </div>
+
+            <div class="table-container">
+
+                <table>
+
+                    <caption class="sr-only">
+                        Governance delegates and voting power
+                    </caption>
+
+                    <thead>
+
+                        <tr>
+
+                            <th scope="col">
+                                Delegate
+                            </th>
+
+                            <th scope="col">
+                                Voting Power
+                            </th>
+
+                            <th scope="col">
+                                Votes
+                            </th>
+
+                            <th scope="col">
+                                Status
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody id="delegateTable">
+
+                        <!-- Populated by governance.js -->
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        <!-- ======================================
+             ANALYTICS
+        ======================================= -->
+
+        <section
+            class="panel"
+            aria-labelledby="analytics-title"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="analytics-title">
+                    Governance Analytics
+                </h2>
+
+            </div>
+
+            <div class="info-grid">
+
+                <div class="info-card">
+
+                    <label>
+                        Total Members
+                    </label>
+
+                    <p
+                        id="totalMembers"
+                        aria-live="polite"
+                    >
+                        0
+                    </p>
+
+                </div>
+
+                <div class="info-card">
+
+                    <label>
+                        Executed
+                    </label>
+
+                    <p
+                        id="executedProposals"
+                        aria-live="polite"
+                    >
+                        0
+                    </p>
+
+                </div>
+
+                <div class="info-card">
+
+                    <label>
+                        Rejected
+                    </label>
+
+                    <p
+                        id="rejectedProposals"
+                        aria-live="polite"
+                    >
+                        0
+                    </p>
+
+                </div>
+
+                <div class="info-card">
+
+                    <label>
+                        Success Rate
+                    </label>
+
+                    <p
+                        id="successRate"
+                        aria-live="polite"
+                    >
+                        0%
+                    </p>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ======================================
+             ACTIVITY
+        ======================================= -->
+
+        <section
+            id="activity"
+            class="panel"
+            aria-labelledby="activity-title"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="activity-title">
+                    Governance Activity
+                </h2>
+
+            </div>
+
+            <div
+                id="governanceLogs"
+                class="governance-logs"
+                role="log"
+                aria-live="polite"
+                aria-relevant="additions"
+                aria-label="Governance activity log"
+            >
+
+                <div class="log-item">
+                    Governance Ready
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- ==========================================
+         FOOTER
+    =========================================== -->
+
+    <footer class="governance-footer">
+
+        <div>
+            BX Governance
+        </div>
+
+        <div>
+            BX DAO
+        </div>
+
+        <div>
+            Community Voting
+        </div>
+
+        <div>
+            Powered By BXS Network
+        </div>
+
+    </footer>
+
+    <!-- ==========================================
+         CORE SCRIPTS
+    =========================================== -->
+
+    <script src="../core/app.js" defer></script>
+
+    <script src="../core/language.js" defer></script>
+
+    <script src="../core/translator.js" defer></script>
+
+    <script src="../core/rtl.js" defer></script>
+
+    <!-- ==========================================
+         GOVERNANCE APPLICATION
+    =========================================== -->
+
+    <script src="governance.js" defer></script>
+  </main>
+
+  <script src="/js/bxs-nav.js" defer></script>
+  <script>
+    (() => {
+      const META_MOD = {"en":"BX Governance","ar":"الحوكمة والخزينة","subEn":"Proposals, voting, delegation & treasury","subAr":"المقترحات، التصويت، التفويض وأصول الخزينة"};
+      const syncMeta = () => {
+        const lang = (window.BXS_I18N && window.BXS_I18N.getLang()) || document.documentElement.lang || "ar";
+        const isEn = lang === "en";
+        const titleEl = document.querySelector("[data-mod-title]");
+        const subEl = document.querySelector("[data-mod-sub]");
+        const homeEl = document.querySelector("[data-mod-home]");
+        if (titleEl) titleEl.firstChild.textContent = (isEn ? META_MOD.en : META_MOD.ar) + " ";
+        if (subEl) subEl.textContent = isEn ? META_MOD.subEn : META_MOD.subAr;
+        if (homeEl) homeEl.textContent = isEn ? "Portal Home" : "البوابة الرئيسية";
+      };
+      window.addEventListener("bxs:langchange", syncMeta);
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", syncMeta);
+      } else {
+        syncMeta();
+      }
+    })();
+  </script>
+</body>
+</html>

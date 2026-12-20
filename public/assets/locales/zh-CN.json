@@ -1,0 +1,67 @@
+{
+  "pageTitle": "BXS Network — 统一门户",
+  "heroTitle": "BXS Network 与 BxScan 统一门户",
+  "search": "搜索服务 / 区块 / 钱包 / 地址...",
+  "searchBtn": "搜索",
+  "login": "登录",
+  "open": "打开",
+  "viewAll": "查看全部",
+  "viewDetails": "查看详情",
+  "sponsored": "赞助 · BXS 网络",
+  "adCopy": "以统一尺寸在浏览器、钱包、验证节点、跨链桥与治理之间无缝切换。",
+  "adCta": "打开 BxScan",
+  "secTitle": "生态活跃度总览",
+  "footer": "BxScan · BXS Network 统一设计系统",
+  "kpis": {
+    "Core Modules": [
+      "核心模块",
+      "统一公共服务"
+    ],
+    "Bridge Adapters": [
+      "跨链适配器",
+      "跨链网络"
+    ],
+    "Consensus": [
+      "共识机制",
+      "共识与验证节点"
+    ],
+    "WEXB Engine": [
+      "WEXB 引擎",
+      "机构清算引擎"
+    ]
+  },
+  "lists": {
+    "Core Services": "核心服务",
+    "Network & Governance": "网络与治理",
+    "BX Explorer": [
+      "BX 浏览器",
+      "区块与交易",
+      "BxScan"
+    ],
+    "BX Wallet": [
+      "BX 钱包",
+      "账户与余额",
+      "资产"
+    ],
+    "BX Validator": [
+      "BX 验证节点",
+      "节点与奖励",
+      "POS"
+    ],
+    "BX Chain": [
+      "BX 主链",
+      "共识与检查点",
+      "核心"
+    ],
+    "BX Bridge": [
+      "BX 跨链桥",
+      "21 条跨链网络",
+      "Merkle"
+    ],
+    "BX Governance": [
+      "BX 治理",
+      "提案与金库",
+      "DAO"
+    ]
+  }
+}

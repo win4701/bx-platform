@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BX Identity | BXS Network</title>
+  <link rel="stylesheet" href="/styles/modules/bx-identity.css" />
+</head>
+<body data-module="bx-identity">
+  <header class="bxs-module-header">
+    <div class="bxs-module-header-inner">
+      <div>
+        <h1 data-mod-title>الهوية الرقمية <span class="bxs-mod-code">bx-identity</span></h1>
+        <p data-mod-sub>المعرفات اللامركزية، الشهادات والصلاحيات</p>
+      </div>
+      <a class="btn" href="/index.html" data-mod-home>البوابة الرئيسية</a>
+    </div>
+  </header>
+
+  <main id="main" class="bxs-module-main">
+<header class="identity-header">
+    <div class="identity-brand">
+      <h1>BX Identity</h1>
+      <span>Decentralized Identity Layer</span>
+    </div>
+
+    <nav class="identity-nav" aria-label="Main navigation">
+      <a href="#overview">Overview</a>
+      <a href="#identity">Identity</a>
+      <a href="#verification">Verification</a>
+      <a href="#credentials">Credentials</a>
+      <a href="#domains">Domains</a>
+      <a href="#activity">Activity</a>
+    </nav>
+
+    <div class="identity-actions">
+      <button
+        id="createIdentityBtn"
+        type="button"
+      >
+        Create Identity
+      </button>
+
+      <button
+        id="refreshIdentityBtn"
+        type="button"
+      >
+        Refresh
+      </button>
+    </div>
+  </header>
+
+  <main id="main-content" class="identity-main">
+    <section class="identity-hero" aria-labelledby="hero-title">
+      <div class="hero-content">
+        <h2 id="hero-title">BX Digital Identity</h2>
+
+        <p>
+          Create decentralized identities for users,
+          organizations, projects, DAOs, validators,
+          applications and enterprises across BX Chain.
+
+          Your BX Identity becomes a universal profile
+          for the entire BXS Network ecosystem.
+        </p>
+      </div>
+
+      <div class="hero-cards" aria-label="Identity summary">
+        <div class="hero-card">
+          <span>Identities</span>
+          <h3 id="totalIdentities">0</h3>
+        </div>
+
+        <div class="hero-card">
+          <span>Verified</span>
+          <h3 id="verifiedIdentities">0</h3>
+        </div>
+
+        <div class="hero-card">
+          <span>Domains</span>
+          <h3 id="registeredDomains">0</h3>
+        </div>
+      </div>
+    </section>
+
+    <section
+      id="overview"
+      class="stats-grid"
+      aria-label="Identity overview statistics"
+    >
+      <div class="stat-card">
+        <span>Users</span>
+        <h3 id="userCount">0</h3>
+      </div>
+
+      <div class="stat-card">
+        <span>Organizations</span>
+        <h3 id="organizationCount">0</h3>
+      </div>
+
+      <div class="stat-card">
+        <span>Projects</span>
+        <h3 id="projectCount">0</h3>
+      </div>
+
+      <div class="stat-card">
+        <span>Domains</span>
+        <h3 id="domainCount">0</h3>
+      </div>
+
+      <div class="stat-card">
+        <span>Credentials</span>
+        <h3 id="credentialCount">0</h3>
+      </div>
+
+      <div class="stat-card">
+        <span>Status</span>
+        <h3 id="identityStatus">ONLINE</h3>
+      </div>
+    </section>
+
+    <section
+      id="identity"
+      class="panel"
+      aria-labelledby="identity-title"
+    >
+      <div class="panel-header">
+        <h2 id="identity-title">Create BX Identity</h2>
+      </div>
+
+      <form id="identityForm">
+        <div class="form-group">
+          <label for="identityName">Identity Name</label>
+          <input
+            type="text"
+            id="identityName"
+            name="identityName"
+            placeholder="Identity Name"
+            autocomplete="organization"
+            maxlength="120"
+            required
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="identityUsername">Username</label>
+          <input
+            type="text"
+            id="identityUsername"
+            name="identityUsername"
+            placeholder="Username"
+            autocomplete="username"
+            maxlength="64"
+            required
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="identityType">Identity Type</label>
+          <select id="identityType" name="identityType">
+            <option value="User">User</option>
+            <option value="Project">Project</option>
+            <option value="Organization">Organization</option>
+            <option value="DAO">DAO</option>
+            <option value="Validator">Validator</option>
+            <option value="Enterprise">Enterprise</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="identityBio">Identity Description</label>
+          <textarea
+            id="identityBio"
+            name="identityBio"
+            placeholder="Identity Description"
+            maxlength="600"
+          ></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="identityWebsite">Website</label>
+          <input
+            type="url"
+            id="identityWebsite"
+            name="identityWebsite"
+            placeholder="https://example.com"
+            autocomplete="url"
+          >
+        </div>
+
+        <button type="submit">
+          Create Identity
+        </button>
+      </form>
+    </section>
+
+    <section
+      id="verification"
+      class="panel"
+      aria-labelledby="verification-title"
+    >
+      <div class="panel-header">
+        <h2 id="verification-title">Identity Verification</h2>
+      </div>
+
+      <div class="table-container">
+        <table>
+          <caption class="sr-only">
+            Identity verification records
+          </caption>
+
+          <thead>
+            <tr>
+              <th scope="col">Identity</th>
+              <th scope="col">Type</th>
+              <th scope="col">Verification</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+
+          <tbody id="verificationTable">
+            <tr>
+              <td colspan="4">No verification records available.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section
+      id="credentials"
+      class="panel"
+      aria-labelledby="credentials-title"
+    >
+      <div class="panel-header">
+        <h2 id="credentials-title">Digital Credentials</h2>
+      </div>
+
+      <div class="table-container">
+        <table>
+          <caption class="sr-only">
+            Digital credential records
+          </caption>
+
+          <thead>
+            <tr>
+              <th scope="col">Credential</th>
+              <th scope="col">Owner</th>
+              <th scope="col">Issued</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+
+          <tbody id="credentialTable">
+            <tr>
+              <td colspan="4">No credentials available.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section
+      id="domains"
+      class="panel"
+      aria-labelledby="domains-title"
+    >
+      <div class="panel-header">
+        <h2 id="domains-title">BX Domains</h2>
+      </div>
+
+      <form id="domainForm">
+        <div class="form-group">
+          <label for="domainName">Domain Name</label>
+          <input
+            type="text"
+            id="domainName"
+            name="domainName"
+            placeholder="example.bx"
+            maxlength="253"
+            required
+          >
+        </div>
+
+        <button type="submit">
+          Register Domain
+        </button>
+      </form>
+
+      <div class="table-container">
+        <table>
+          <caption class="sr-only">
+            Registered BX domains
+          </caption>
+
+          <thead>
+            <tr>
+              <th scope="col">Domain</th>
+              <th scope="col">Owner</th>
+              <th scope="col">Expires</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+
+          <tbody id="domainTable">
+            <tr>
+              <td colspan="4">No domains registered.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section
+      class="panel"
+      aria-labelledby="analytics-title"
+    >
+      <div class="panel-header">
+        <h2 id="analytics-title">Identity Analytics</h2>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-card">
+          <label for="activeIdentities">Active Identities</label>
+          <p id="activeIdentities">0</p>
+        </div>
+
+        <div class="info-card">
+          <label for="verifiedProfiles">Verified Profiles</label>
+          <p id="verifiedProfiles">0</p>
+        </div>
+
+        <div class="info-card">
+          <label for="analyticsDomains">Registered Domains</label>
+          <p id="analyticsDomains">0</p>
+        </div>
+
+        <div class="info-card">
+          <span>Network Trust Score</span>
+          <p>98%</p>
+        </div>
+      </div>
+    </section>
+
+    <section
+      id="activity"
+      class="panel"
+      aria-labelledby="activity-title"
+    >
+      <div class="panel-header">
+        <h2 id="activity-title">Identity Activity</h2>
+      </div>
+
+      <div
+        id="identityLogs"
+        class="identity-logs"
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+      >
+        <div class="log-item">
+          BX Identity Initialized
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="identity-footer">
+    <div>BX Identity</div>
+    <div>BX Chain</div>
+    <div>Digital Identity Layer</div>
+    <div>Powered By BXS Network</div>
+  </footer>
+
+  <script src="../core/app.js"></script>
+  <script src="../core/language.js"></script>
+  <script src="../core/translator.js"></script>
+  <script src="../core/rtl.js"></script>
+  <script src="identity.js"></script>
+  </main>
+
+  <script src="/js/bxs-nav.js" defer></script>
+  <script>
+    (() => {
+      const META_MOD = {"en":"BX Identity","ar":"الهوية الرقمية","subEn":"DIDs, credentials, permissions & profiles","subAr":"المعرفات اللامركزية، الشهادات والصلاحيات"};
+      const syncMeta = () => {
+        const lang = (window.BXS_I18N && window.BXS_I18N.getLang()) || document.documentElement.lang || "ar";
+        const isEn = lang === "en";
+        const titleEl = document.querySelector("[data-mod-title]");
+        const subEl = document.querySelector("[data-mod-sub]");
+        const homeEl = document.querySelector("[data-mod-home]");
+        if (titleEl) titleEl.firstChild.textContent = (isEn ? META_MOD.en : META_MOD.ar) + " ";
+        if (subEl) subEl.textContent = isEn ? META_MOD.subEn : META_MOD.subAr;
+        if (homeEl) homeEl.textContent = isEn ? "Portal Home" : "البوابة الرئيسية";
+      };
+      window.addEventListener("bxs:langchange", syncMeta);
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", syncMeta);
+      } else {
+        syncMeta();
+      }
+    })();
+  </script>
+</body>
+</html>

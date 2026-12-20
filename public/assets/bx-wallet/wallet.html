@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BX Wallet — المحفظة الرقمية | BxScan</title>
+  <link rel="stylesheet" href="/styles/bxscan-tokens.css" />
+  <link rel="stylesheet" href="/styles/bxscan-palette.css" />
+  <link rel="stylesheet" href="/styles/bxs-header-controls.css" />
+  <link rel="stylesheet" href="/assets/styles/bxscan-tokens.css" />
+  <link rel="stylesheet" href="/assets/styles/bxscan-palette.css" />
+  <link rel="stylesheet" href="/assets/styles/bxs-header-controls.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a class="brand" href="/index.html">
+        <span class="brand-mark" aria-hidden="true">BX</span>
+        <span>BxScan</span>
+      </a>
+      <nav aria-label="التنقل الرئيسي">
+        <ul class="nav-links" id="navLinks">
+          <li><a href="/index.html">البوابة</a></li>
+          <li><a href="/bx-explorer/explorer.html">المستكشف</a></li>
+          <li><a href="/bx-wallet/wallet.html">المحفظة</a></li>
+          <li><a href="/bx-validator/validator.html">المدقق</a></li>
+          <li><a href="/bx-chain/chain.html">الشبكة</a></li>
+          <li><a href="/bx-bridge/bridge.html">الجسر</a></li>
+          <li><a href="/bx-governance/governance.html">الحوكمة</a></li>
+          <li><a href="/bx-launchpad/launchpad.html">الإطلاق</a></li>
+          <li><a href="/bx-identity/identity.html">الهوية</a></li>
+          <li><a href="/bx-deploy/deploy.html">النشر</a></li>
+          <li><a href="/bx-docs/docs.html">التوثيق</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container">
+      <h1 class="hero-title">محفظة BX الرقمية لإدارة الأصول والتحويلات</h1>
+      <form class="search-bar" role="search" onsubmit="return false;">
+        <input class="search-input" type="search" placeholder="ابحث بعنوان المحفظة / تجزئة المعاملة / الرمز..." aria-label="ابحث بعنوان المحفظة / تجزئة المعاملة / الرمز..." />
+        <button class="search-btn" type="submit">بحث</button>
+      </form>
+    </div>
+  </section>
+
+  <main class="container main-content">
+    <section class="primary-grid" aria-label="المؤشرات الأساسية">
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">BX</div>
+        <div class="primary-meta">
+          <p class="primary-label">Total Balance</p>
+          <p class="primary-value">12,480 BX <span class="delta-positive">+3.2%</span></p>
+          <p class="primary-sub">الرصيد الإجمالي للحساب النشط</p>
+        </div>
+      </article>
+
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">◎</div>
+        <div class="primary-meta">
+          <p class="primary-label">Accounts</p>
+          <p class="primary-value">3 <span class="delta-positive">Active</span></p>
+          <p class="primary-sub">المحافظ المرتبطة بالجهاز</p>
+        </div>
+      </article>
+
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">⇄</div>
+        <div class="primary-meta">
+          <p class="primary-label">Transfers</p>
+          <p class="primary-value">184 <span class="delta-positive">99.9%</span></p>
+          <p class="primary-sub">المعاملات المؤكدة</p>
+        </div>
+      </article>
+
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">🔐</div>
+        <div class="primary-meta">
+          <p class="primary-label">Security</p>
+          <p class="primary-value">Hardware <span class="delta-positive">Ready</span></p>
+          <p class="primary-sub">حالة التوقيع والعزل</p>
+        </div>
+      </article>
+    </section>
+
+    <section class="secondary-grid" aria-label="الرسوم البيانية والإعلانات">
+      <article class="card secondary-card">
+        <h2 class="card-title-sm">Wallet Balance & Activity History</h2>
+        <div class="chart-placeholder">
+          <div class="chart-bar" style="height:48%"></div>
+          <div class="chart-bar" style="height:64%"></div>
+          <div class="chart-bar" style="height:56%"></div>
+          <div class="chart-bar" style="height:78%"></div>
+          <div class="chart-bar" style="height:70%"></div>
+          <div class="chart-bar" style="height:86%"></div>
+          <div class="chart-bar" style="height:72%"></div>
+          <div class="chart-bar" style="height:92%"></div>
+        </div>
+      </article>
+      <aside class="card secondary-card ad-card">
+        <div>
+          <h2 class="card-title-sm">Sponsored · BXS Network</h2>
+          <p class="ad-copy">تحقق من العنوان والشبكة قبل إرسال الأصول أو توقيع المعاملات.</p>
+        </div>
+        <a class="ad-cta" href="/bx-bridge/bridge.html">تحويل عبر الجسر</a>
+      </aside>
+    </section>
+
+    <section class="tertiary-grid" aria-label="القوائم التفصيلية">
+      <article class="card list-card">
+        <div class="list-card-header"><h2>Recent Transactions</h2></div>
+        <div class="list-rows">
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">Tx</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">0x8f4c...9a12</a>
+                <span class="row-secondary">منذ دقيقتين</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Sent to 0x31a9...4f21</span>
+              <span class="row-secondary">Confirmed</span>
+            </div>
+            <span class="value-badge">-250 BX</span>
+          </div>
+
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">Tx</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">0x2b7e...4c80</a>
+                <span class="row-secondary">منذ 12 دقيقة</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Received from Validator</span>
+              <span class="row-secondary">Reward</span>
+            </div>
+            <span class="value-badge">+42 BX</span>
+          </div>
+
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">Tx</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">0x91ad...7f05</a>
+                <span class="row-secondary">منذ ساعة</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Bridge Fee</span>
+              <span class="row-secondary">BX Chain</span>
+            </div>
+            <span class="value-badge">-0.00166 BX</span>
+          </div>
+        </div>
+        <a class="list-card-footer" href="/bx-explorer/explorer.html">عرض الكل ←</a>
+      </article>
+
+      <article class="card list-card">
+        <div class="list-card-header"><h2>Wallet Accounts</h2></div>
+        <div class="list-rows">
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">A1</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">Main Vault</a>
+                <span class="row-secondary">bx1a90...4e11</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Primary Account</span>
+              <span class="row-secondary">Default</span>
+            </div>
+            <span class="value-badge">10,000 BX</span>
+          </div>
+
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">A2</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">Bridge Account</a>
+                <span class="row-secondary">bx1c44...9d02</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Cross-Chain</span>
+              <span class="row-secondary">Active</span>
+            </div>
+            <span class="value-badge">2,100 BX</span>
+          </div>
+
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">A3</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">Gas Reserve</a>
+                <span class="row-secondary">bx1e71...2b88</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Fee Buffer</span>
+              <span class="row-secondary">Ready</span>
+            </div>
+            <span class="value-badge">380 BX</span>
+          </div>
+        </div>
+        <a class="list-card-footer" href="/bx-docs/docs.html">عرض التفاصيل ←</a>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">BxScan · نظام تصميم موحد لجميع خدمات BXS Network</div>
+  </footer>
+
+  <script>
+    const t = document.getElementById("navToggle");
+    const l = document.getElementById("navLinks");
+    t?.addEventListener("click", () => {
+      const open = l.classList.toggle("open");
+      t.setAttribute("aria-expanded", String(open));
+    });
+  </script>
+  <script src="/js/bxs-header-controls.js" defer></script>
+  <script src="/js/bxs-icons.js" defer></script>
+  <script src="/js/bxs-i18n-fix.js" defer></script>
+  <script src="/assets/js/bxs-header-controls.js" defer></script>
+  <script src="/assets/js/bxs-icons.js" defer></script>
+  <script src="/assets/js/bxs-i18n-fix.js" defer></script>
+</body>
+</html>

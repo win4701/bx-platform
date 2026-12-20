@@ -1,0 +1,67 @@
+{
+  "pageTitle": "BXS Network — Unified Portal",
+  "heroTitle": "BXS Network & BxScan Unified Portal",
+  "search": "Search services / blocks / wallets / addresses...",
+  "searchBtn": "Search",
+  "login": "Login",
+  "open": "Open",
+  "viewAll": "View All",
+  "viewDetails": "View Details",
+  "sponsored": "Sponsored · BXS Network",
+  "adCopy": "Switch seamlessly between Explorer, Wallet, Validator, Bridge, and Governance with uniform sizing.",
+  "adCta": "Open BxScan",
+  "secTitle": "Ecosystem Activity Overview",
+  "footer": "BxScan · Unified Design System for BXS Network",
+  "kpis": {
+    "Core Modules": [
+      "Core Modules",
+      "Unified public services"
+    ],
+    "Bridge Adapters": [
+      "Bridge Adapters",
+      "Cross-chain networks"
+    ],
+    "Consensus": [
+      "Consensus",
+      "Consensus & validators"
+    ],
+    "WEXB Engine": [
+      "WEXB Engine",
+      "Institutional settlement engine"
+    ]
+  },
+  "lists": {
+    "Core Services": "Core Services",
+    "Network & Governance": "Network & Governance",
+    "BX Explorer": [
+      "BX Explorer",
+      "Blocks & transactions",
+      "BxScan"
+    ],
+    "BX Wallet": [
+      "BX Wallet",
+      "Wallets & balances",
+      "Assets"
+    ],
+    "BX Validator": [
+      "BX Validator",
+      "Nodes & rewards",
+      "POS"
+    ],
+    "BX Chain": [
+      "BX Chain",
+      "Consensus & checkpoints",
+      "Core"
+    ],
+    "BX Bridge": [
+      "BX Bridge",
+      "21 cross-chain networks",
+      "Merkle"
+    ],
+    "BX Governance": [
+      "BX Governance",
+      "Proposals & treasury",
+      "DAO"
+    ]
+  }
+}

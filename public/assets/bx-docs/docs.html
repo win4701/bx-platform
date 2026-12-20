@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BX Docs — مركز التوثيق | BxScan</title>
+  <link rel="stylesheet" href="/styles/bxscan-tokens.css" />
+  <link rel="stylesheet" href="/styles/bxscan-palette.css" />
+  <link rel="stylesheet" href="/styles/bxs-header-controls.css" />
+  <link rel="stylesheet" href="/assets/styles/bxscan-tokens.css" />
+  <link rel="stylesheet" href="/assets/styles/bxscan-palette.css" />
+  <link rel="stylesheet" href="/assets/styles/bxs-header-controls.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a class="brand" href="/bx-explorer/explorer.html">
+        <span class="brand-mark" aria-hidden="true">BX</span>
+        <span>BxScan</span>
+      </a>
+      <nav aria-label="التنقل الرئيسي">
+        <ul class="nav-links" id="navLinks">
+          <li><a href="/bx-explorer/explorer.html">المستكشف</a></li>
+          <li><a href="/bx-chain/chain.html">الشبكة</a></li>
+          <li><a href="/bx-bridge/bridge.html">الجسر</a></li>
+          <li><a href="/bx-governance/governance.html">الحوكمة</a></li>
+          <li><a href="/bx-launchpad/launchpad.html">الإطلاق</a></li>
+          <li><a href="/bx-identity/identity.html">الهوية</a></li>
+          <li><a href="/bx-deploy/deploy.html">النشر</a></li>
+          <li><a href="/bx-docs/docs.html">التوثيق</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container">
+      <h1 class="hero-title">التوثيق التقني ومواصفات API ومعايير BX</h1>
+      <form class="search-bar" role="search" onsubmit="return false;">
+        <input class="search-input" type="search" placeholder="ابحث في الأدلة / نقاط API / معايير العقود..." aria-label="ابحث في الأدلة / نقاط API / معايير العقود..." />
+        <button class="search-btn" type="submit">بحث</button>
+      </form>
+    </div>
+  </section>
+
+  <main class="container main-content">
+    <section class="primary-grid" aria-label="المؤشرات الأساسية">
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">Doc</div>
+        <div class="primary-meta">
+          <p class="primary-label">Guides</p>
+          <p class="primary-value">64 <span class="delta-positive">v4.2</span></p>
+          <p class="primary-sub">أدلة المطورين والعمليات</p>
+        </div>
+      </article>
+
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">API</div>
+        <div class="primary-meta">
+          <p class="primary-label">Endpoints</p>
+          <p class="primary-value">48 <span class="delta-positive">REST/RPC</span></p>
+          <p class="primary-sub">واجهات البرمجة الموثقة</p>
+        </div>
+      </article>
+
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">SDK</div>
+        <div class="primary-meta">
+          <p class="primary-label">Packages</p>
+          <p class="primary-value">6 <span class="delta-positive">TS/JS</span></p>
+          <p class="primary-sub">مكتبات التكامل الرسمية</p>
+        </div>
+      </article>
+
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">✓</div>
+        <div class="primary-meta">
+          <p class="primary-label">Standards</p>
+          <p class="primary-value">BX-12 <span class="delta-positive">Audited</span></p>
+          <p class="primary-sub">معايير الأصول والهوية</p>
+        </div>
+      </article>
+    </section>
+
+    <section class="secondary-grid" aria-label="الرسوم البيانية والإعلانات">
+      <article class="card secondary-card">
+        <h2 class="card-title-sm">Documentation Coverage & Updates</h2>
+        <div class="chart-placeholder">
+          <div class="chart-bar" style="height:48%"></div>
+          <div class="chart-bar" style="height:64%"></div>
+          <div class="chart-bar" style="height:56%"></div>
+          <div class="chart-bar" style="height:78%"></div>
+          <div class="chart-bar" style="height:70%"></div>
+          <div class="chart-bar" style="height:86%"></div>
+          <div class="chart-bar" style="height:72%"></div>
+          <div class="chart-bar" style="height:92%"></div>
+        </div>
+      </article>
+      <aside class="card secondary-card ad-card">
+        <div>
+          <h2 class="card-title-sm">Sponsored · BXS Network</h2>
+          <p class="ad-copy">اطّلع على مواصفات ISO 20022 وواجهات الجسر قبل بدء التكامل.</p>
+        </div>
+        <a class="ad-cta" href="/bx-bridge/bridge.html">مواصفات الجسر</a>
+      </aside>
+    </section>
+
+    <section class="tertiary-grid" aria-label="القوائم التفصيلية">
+      <article class="card list-card">
+        <div class="list-card-header"><h2>Core Guides</h2></div>
+        <div class="list-rows">
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">G1</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">Quickstart & RPC</a>
+                <span class="row-secondary">محدّث اليوم</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Node Connection & Auth</span>
+              <span class="row-secondary">EN / AR</span>
+            </div>
+            <span class="value-badge">v4.2</span>
+          </div>
+
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">G2</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">BX-12 Token Spec</a>
+                <span class="row-secondary">محدّث منذ 3 أيام</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Mint, Burn & Allowances</span>
+              <span class="row-secondary">Contracts</span>
+            </div>
+            <span class="value-badge">Active</span>
+          </div>
+
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">G3</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">Bridge Proof API</a>
+                <span class="row-secondary">محدّث منذ أسبوع</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Merkle Verification</span>
+              <span class="row-secondary">Security</span>
+            </div>
+            <span class="value-badge">Stable</span>
+          </div>
+        </div>
+        <a class="list-card-footer" href="/bx-explorer/explorer.html">عرض الكل ←</a>
+      </article>
+
+      <article class="card list-card">
+        <div class="list-card-header"><h2>API Endpoints</h2></div>
+        <div class="list-rows">
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">GET</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">/api/chain/status</a>
+                <span class="row-secondary">200 JSON</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Height, TPS & Peers</span>
+              <span class="row-secondary">Public</span>
+            </div>
+            <span class="value-badge">Live</span>
+          </div>
+
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">POST</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">/api/bridge/quote</a>
+                <span class="row-secondary">200 JSON</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Fee & Route Estimate</span>
+              <span class="row-secondary">21 Chains</span>
+            </div>
+            <span class="value-badge">Live</span>
+          </div>
+
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">GET</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">/api/governance/dao</a>
+                <span class="row-secondary">200 JSON</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Proposals & Treasury</span>
+              <span class="row-secondary">Read-Only</span>
+            </div>
+            <span class="value-badge">Live</span>
+          </div>
+        </div>
+        <a class="list-card-footer" href="/bx-docs/docs.html">عرض التفاصيل ←</a>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">BxScan · نظام تصميم موحد لجميع خدمات BXS Network</div>
+  </footer>
+
+  <script>
+    const t = document.getElementById("navToggle");
+    const l = document.getElementById("navLinks");
+    t?.addEventListener("click", () => {
+      const open = l.classList.toggle("open");
+      t.setAttribute("aria-expanded", String(open));
+    });
+  </script>
+  <script src="/js/bxs-header-controls.js" defer></script>
+  <script src="/js/bxs-icons.js" defer></script>
+  <script src="/js/bxs-i18n-fix.js" defer></script>
+  <script src="/assets/js/bxs-header-controls.js" defer></script>
+  <script src="/assets/js/bxs-icons.js" defer></script>
+  <script src="/assets/js/bxs-i18n-fix.js" defer></script>
+</body>
+</html>

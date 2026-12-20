@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BX Deploy | BXS Network</title>
+  <link rel="stylesheet" href="/styles/modules/bx-deploy.css" />
+</head>
+<body data-module="bx-deploy">
+  <header class="bxs-module-header">
+    <div class="bxs-module-header-inner">
+      <div>
+        <h1 data-mod-title>أدوات النشر <span class="bxs-mod-code">bx-deploy</span></h1>
+        <p data-mod-sub>البيئات، العُقد، النسخ الاحتياطي والنشر السحابي</p>
+      </div>
+      <a class="btn" href="/index.html" data-mod-home>البوابة الرئيسية</a>
+    </div>
+  </header>
+
+  <main id="main" class="bxs-module-main">
+<header class="deploy-header">
+
+<div class="deploy-brand">
+
+<h1>BX Deploy</h1>
+
+<span>
+One Deploy. One Ecosystem.
+</span>
+
+</div>
+
+<nav class="deploy-nav">
+
+<a href="#dashboard">Dashboard</a>
+<a href="#token">Token</a>
+<a href="#contract">Contract</a>
+<a href="#dao">DAO</a>
+<a href="#project">Project</a>
+<a href="#launchpad">Launchpad</a>
+
+</nav>
+
+<div class="deploy-actions">
+
+<button id="refreshDeployBtn">
+Refresh
+</button>
+
+</div>
+
+</header>
+
+<main class="deploy-main">
+
+<section class="deploy-hero">
+
+<div class="hero-content">
+
+<h2>
+Deploy Complete Ecosystem
+</h2>
+
+<p>
+Create Token, Contract, DAO, Treasury,
+Project Profile and Launchpad Profile
+in a single deployment process.
+</p>
+
+</div>
+
+<div class="hero-status">
+
+<div class="status-card">
+
+<span>
+Deploy Fee
+</span>
+
+<h3>
+25 BX
+</h3>
+
+</div>
+
+<div class="status-card">
+
+<span>
+Standard
+</span>
+
+<h3>
+BX12
+</h3>
+
+</div>
+
+</div>
+
+</section>
+
+<section
+id="dashboard"
+class="stats-grid"
+>
+
+<div class="stat-card">
+
+<span>Total Deployments</span>
+
+<h3 id="deployCount">
+0
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>Projects</span>
+
+<h3 id="projectCount">
+0
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>Tokens</span>
+
+<h3 id="tokenCount">
+0
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>DAOs</span>
+
+<h3 id="daoCount">
+0
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>Contracts</span>
+
+<h3 id="contractCount">
+0
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>Status</span>
+
+<h3 id="deployStatus">
+READY
+</h3>
+
+</div>
+
+</section>
+
+<section
+id="project"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Project Information
+</h2>
+
+</div>
+
+<form id="projectForm">
+
+<input
+type="text"
+id="projectName"
+placeholder="Project Name"
+required
+>
+
+<input
+type="text"
+id="projectSymbol"
+placeholder="Project Symbol"
+required
+>
+
+<select id="projectCategory">
+
+<option>Ecosystem</option>
+<option>AI</option>
+<option>Game</option>
+<option>Meme</option>
+<option>DeFi</option>
+<option>NFT</option>
+<option>Infrastructure</option>
+<option>Social</option>
+
+</select>
+
+<textarea
+id="projectDescription"
+maxlength="600"
+placeholder="Project Description"
+></textarea>
+
+<input
+type="url"
+id="website"
+placeholder="Website"
+>
+
+<input
+type="url"
+id="telegram"
+placeholder="Telegram"
+>
+
+<input
+type="url"
+id="twitter"
+placeholder="Twitter"
+>
+
+<input
+type="url"
+id="youtube"
+placeholder="YouTube"
+>
+
+<input
+type="file"
+id="projectLogo"
+accept="image/*"
+>
+
+</form>
+
+</section>
+
+<section
+id="token"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Token Configuration
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+
+<label>Name</label>
+
+<input
+type="text"
+id="tokenName"
+placeholder="Token Name"
+>
+
+</div>
+
+<div class="info-card">
+
+<label>Symbol</label>
+
+<input
+type="text"
+id="tokenSymbol"
+placeholder="TOKEN"
+>
+
+</div>
+
+<div class="info-card">
+
+<label>Supply</label>
+
+<input
+type="number"
+id="tokenSupply"
+placeholder="1000000"
+>
+
+</div>
+
+<div class="info-card">
+
+<label>Decimals</label>
+
+<input
+type="number"
+id="tokenDecimals"
+value="12"
+>
+
+</div>
+
+</div>
+
+</section>
+
+<section
+id="contract"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Contract Configuration
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+
+<label>Contract Address</label>
+
+<p id="contractAddress">
+xb........................................
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>Contract Type</label>
+
+<p>
+BX12
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>Burn Enabled</label>
+
+<p>
+YES
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>Transfer Enabled</label>
+
+<p>
+YES
+</p>
+
+</div>
+
+</div>
+
+</section>
+
+<section
+id="dao"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+DAO Configuration
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+
+<label>DAO Address</label>
+
+<p>
+bxd........................................
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>Voting Enabled</label>
+
+<p>
+YES
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>Treasury Enabled</label>
+
+<p>
+YES
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>Governance</label>
+
+<p>
+ACTIVE
+</p>
+
+</div>
+
+</div>
+
+</section>
+
+<section
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Treasury Configuration
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+
+<label>Treasury Address</label>
+
+<p>
+bxt........................................
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>Initial Balance</label>
+
+<p>
+0 BX
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>DAO Controlled</label>
+
+<p>
+YES
+</p>
+
+</div>
+
+</div>
+
+</section>
+
+<section
+id="launchpad"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Launchpad Profile
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>Raise Target</label>
+<input type="number">
+</div>
+
+<div class="info-card">
+<label>Listing Price</label>
+<input type="number">
+</div>
+
+<div class="info-card">
+<label>Liquidity Lock</label>
+<input type="number">
+</div>
+
+<div class="info-card">
+<label>Launch Date</label>
+<input type="date">
+</div>
+
+</div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Deploy Summary
+</h2>
+
+</div>
+
+<div class="summary-grid">
+
+<div class="summary-card">
+Token
+</div>
+
+<div class="summary-card">
+Contract
+</div>
+
+<div class="summary-card">
+DAO
+</div>
+
+<div class="summary-card">
+Treasury
+</div>
+
+<div class="summary-card">
+Project Profile
+</div>
+
+<div class="summary-card">
+Launchpad Profile
+</div>
+
+</div>
+
+<button
+id="deployButton"
+class="deploy-button"
+>
+
+Deploy Ecosystem
+
+</button>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Recent Deployments
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>ID</th>
+<th>Project</th>
+<th>Category</th>
+<th>Status</th>
+<th>Date</th>
+</tr>
+
+</thead>
+
+<tbody id="deploymentsTable"></tbody>
+
+</table>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Deploy Activity
+</h2>
+
+</div>
+
+<div
+id="deployLogs"
+class="deploy-logs"
+>
+
+<div class="log-item">
+Deploy Studio Ready
+</div>
+
+</div>
+
+</section>
+
+</main>
+
+<footer class="deploy-footer">
+
+<div>
+BX Deploy
+</div>
+
+<div>
+BX Chain
+</div>
+
+<div>
+BX12 Standard
+</div>
+
+<div>
+One Deploy. One Ecosystem.
+</div>
+
+</footer>
+
+<script src="../core/app.js"></script>
+<script src="../core/language.js"></script>
+<script src="../core/translator.js"></script>
+<script src="../core/rtl.js"></script>
+
+<script src="deploy.js"></script>
+  </main>
+
+  <script src="/js/bxs-nav.js" defer></script>
+  <script>
+    (() => {
+      const META_MOD = {"en":"BX Deploy","ar":"أدوات النشر","subEn":"Environments, nodes, backups & cloud targets","subAr":"البيئات، العُقد، النسخ الاحتياطي والنشر السحابي"};
+      const syncMeta = () => {
+        const lang = (window.BXS_I18N && window.BXS_I18N.getLang()) || document.documentElement.lang || "ar";
+        const isEn = lang === "en";
+        const titleEl = document.querySelector("[data-mod-title]");
+        const subEl = document.querySelector("[data-mod-sub]");
+        const homeEl = document.querySelector("[data-mod-home]");
+        if (titleEl) titleEl.firstChild.textContent = (isEn ? META_MOD.en : META_MOD.ar) + " ";
+        if (subEl) subEl.textContent = isEn ? META_MOD.subEn : META_MOD.subAr;
+        if (homeEl) homeEl.textContent = isEn ? "Portal Home" : "البوابة الرئيسية";
+      };
+      window.addEventListener("bxs:langchange", syncMeta);
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", syncMeta);
+      } else {
+        syncMeta();
+      }
+    })();
+  </script>
+</body>
+</html>
