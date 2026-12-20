@@ -60,3 +60,11 @@
     applyIcons();
   }
 })();
+
+window.BXS_TOKENS = {
+  url(symbol) {
+    const s = String(symbol || "bx").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const map = { bx: "bx", btc: "btc", bitcoin: "btc", eth: "eth", ethereum: "eth", usdt: "usdt", tether: "usdt", bnb: "bnb", wexb: "wexb" };
+    return "/assets/tokens/" + (map[s] || "bx") + ".svg";
+  }
+};

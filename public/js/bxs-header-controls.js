@@ -159,7 +159,14 @@
         item.type = "button";
         item.className = "bxs-lang-item";
         item.dataset.code = l.code;
-        item.textContent = l.code;
+        const flag = document.createElement("img");
+        flag.className = "bxs-lang-flag";
+        flag.alt = "";
+        flag.loading = "lazy";
+        flag.src = `/assets/flags/${l.htmlLang === "zh-CN" ? "zh" : l.htmlLang}.svg`;
+        const codeSpan = document.createElement("span");
+        codeSpan.textContent = l.code;
+        item.append(flag, codeSpan);
         item.addEventListener("click", () => {
           applyLang(l.code);
           menu.classList.remove("open");

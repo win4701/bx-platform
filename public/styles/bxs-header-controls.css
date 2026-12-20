@@ -204,3 +204,21 @@ dialog.bxs-auth-dialog::backdrop {
   padding: 0 18px;
   border-radius: 14px;
 }
+
+.bxs-lang-item {
+  gap: 10px;
+}
+.bxs-lang-flag {
+  width: 22px;
+  height: 15px;
+  border-radius: 3px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  flex-shrink: 0;
+}
+.bxs-token-img {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: block;
+}
