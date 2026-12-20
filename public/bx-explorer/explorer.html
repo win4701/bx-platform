@@ -3,700 +3,819 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BX Explorer | BXS Network</title>
-  <link rel="stylesheet" href="/styles/modules/bx-explorer.css" />
-  <link rel="stylesheet" href="/styles/module-theme.css" />
+  <title>BxScan — مستكشف شبكة BX Chain</title>
+  <style>
+    /* =====================================================================
+       نظام التصميم الموحد (Design Tokens) — مستوحى من BscScan
+       توحيد جميع المقاسات والألوان والمسافات في مكان واحد
+       ===================================================================== */
+    :root {
+      --card-radius: 16px;
+      --card-padding: 16px;
+      --card-gap: 16px;
+      --row-height: 72px;        /* توحيد ارتفاع صفوف البلوكات والمعاملات */
+      --icon-size: 40px;         /* توحيد أيقونات البطاقات والصفوف */
+      --badge-height: 26px;      /* توحيد شارات القيم مثل 0.00166 BX */
+      --header-height: 56px;
+      --search-height: 48px;
+      --container-max: 1280px;
+
+      /* لوحة ألوان BscScan الهادئة وعالية التباين */
+      --bg-page: #f5f7fa;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --border: #e5e9ef;
+      --brand-blue: #0784c3;
+      --brand-green: #00a878;
+      --text-primary: #1e2329;
+      --text-secondary: #5b6670;
+      --hero-bg: #111b2e;
+      --hero-accent: #1d3557;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: var(--brand-blue);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--container-max);
+      margin: 0 auto;
+      padding: 0 var(--card-gap);
+    }
+
+    /* =====================================================================
+       شريط التنقل المتجاوب (Navbar) بارتفاع موحد 56px + قائمة جوال
+       ===================================================================== */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      height: var(--header-height);
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+    }
+
+    .navbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      height: 100%;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-primary);
+      font-weight: 800;
+      font-size: 1.1rem;
+      text-decoration: none;
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: var(--brand-blue);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.9rem;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .nav-links a {
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .nav-links a:hover,
+    .nav-links a.active {
+      color: var(--brand-blue);
+      text-decoration: none;
+    }
+
+    .nav-toggle {
+      display: none;
+      width: 40px;
+      height: 40px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 1.25rem;
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @media (max-width: 767px) {
+      .nav-toggle {
+        display: inline-flex;
+      }
+      .nav-links {
+        display: none;
+        position: absolute;
+        top: var(--header-height);
+        inset-inline: 0;
+        background: var(--bg-card);
+        border-bottom: 1px solid var(--border);
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 12px var(--card-gap) 16px;
+        gap: 12px;
+        box-shadow: 0 12px 24px rgba(17, 27, 46, 0.08);
+      }
+      .nav-links.open {
+        display: flex;
+      }
+    }
+
+    /* =====================================================================
+       قسم Hero + شريط بحث موحد الارتفاع (48px)
+       ===================================================================== */
+    .hero {
+      background: linear-gradient(135deg, var(--hero-bg) 0%, var(--hero-accent) 100%);
+      color: #ffffff;
+      padding: 36px 0 64px;
+    }
+
+    .hero-title {
+      margin: 0 0 14px;
+      font-size: clamp(1.25rem, 2.5vw, 1.6rem);
+      font-weight: 700;
+    }
+
+    .search-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: 780px;
+      height: var(--search-height);
+      background: var(--bg-card);
+      border-radius: 12px;
+      padding: 4px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+    }
+
+    .search-filter {
+      height: 100%;
+      border: none;
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      border-radius: 8px;
+      padding: 0 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      border: none;
+      outline: none;
+      padding: 0 10px;
+      font-size: 0.92rem;
+      color: var(--text-primary);
+      background: transparent;
+      unicode-bidi: plaintext;
+    }
+
+    .search-btn {
+      height: 100%;
+      min-width: 44px;
+      border: none;
+      border-radius: 8px;
+      background: var(--brand-blue);
+      color: #ffffff;
+      font-size: 0.92rem;
+      font-weight: 600;
+      padding: 0 16px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 767px) {
+      .search-filter {
+        display: none;
+      }
+      .hero {
+        padding: 28px 0 52px;
+      }
+    }
+
+    /* المحتوى الرئيسي متداخل قليلاً مع الـ Hero مثل BscScan */
+    .main-content {
+      margin-top: -36px;
+      padding-bottom: 48px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--card-gap);
+    }
+
+    /* قاعدة مشتركة لكل البطاقات لضمان توحيد الحواف والخلفية والحدود */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--card-radius);
+      padding: var(--card-padding);
+      box-shadow: 0 2px 6px rgba(17, 27, 46, 0.03);
+    }
+
+    /* =====================================================================
+       المستوى 1: البطاقات الأساسية (Primary Cards)
+       - شبكة 2 أعمدة على الديسكتوب وعمود 1 على الموبايل
+       - min-height موحد + line-clamp لمنع اختلاف الارتفاعات بسبب طول النص
+       ===================================================================== */
+    .primary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--card-gap);
+    }
+
+    .primary-card {
+      min-height: 92px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .icon-box {
+      width: var(--icon-size);
+      height: var(--icon-size);
+      flex: 0 0 var(--icon-size);
+      border-radius: 12px;
+      background: var(--bg-subtle);
+      color: var(--brand-blue);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .primary-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .primary-label {
+      margin: 0 0 2px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .primary-value {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      line-height: 1.3;
+    }
+
+    .delta-positive {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--brand-green);
+    }
+
+    .primary-sub {
+      margin: 2px 0 0;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    @media (max-width: 767px) {
+      .primary-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* =====================================================================
+       المستوى 2: البطاقات الفرعية (Secondary Cards)
+       - الرسم البياني لتاريخ المعاملات + بطاقة الإعلانات/الخدمة المموّلة
+       - ارتفاع موحد (min-height: 180px) على الديسكتوب لضمان المحاذاة الكاملة
+       ===================================================================== */
+    .secondary-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      gap: var(--card-gap);
+    }
+
+    .secondary-card {
+      min-height: 180px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .card-title-sm {
+      margin: 0 0 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .chart-placeholder {
+      flex: 1;
+      min-height: 112px;
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      padding-top: 12px;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .chart-bar {
+      flex: 1;
+      background: rgba(7, 132, 195, 0.18);
+      border-top: 3px solid var(--brand-blue);
+      border-radius: 6px 6px 0 0;
+    }
+
+    .ad-card {
+      background: linear-gradient(135deg, #0784c3 0%, #055a87 100%);
+      color: #ffffff;
+      border: none;
+    }
+
+    .ad-card .card-title-sm {
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    .ad-copy {
+      margin: 0 0 12px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .ad-cta {
+      align-self: flex-start;
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 8px;
+      background: #ffffff;
+      color: var(--brand-blue);
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    @media (max-width: 767px) {
+      .secondary-grid {
+        grid-template-columns: 1fr;
+      }
+      .ad-card {
+        min-height: 140px;
+      }
+    }
+
+    /* =====================================================================
+       المستوى 3: البطاقات الثانوية / القوائم (Tertiary Cards / List Cards)
+       - Latest Blocks و Latest Transactions
+       - كل صف بارتفاع موحد (--row-height: 72px) و3 أعمدة متطابقة:
+         (رقم+وقت | تفاصيل | شارة قيمة BX موحدة --badge-height: 26px)
+       ===================================================================== */
+    .tertiary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--card-gap);
+    }
+
+    .list-card {
+      padding: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .list-card-header {
+      padding: var(--card-padding);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .list-card-header h2 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .list-rows {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .list-row {
+      height: var(--row-height);
+      padding: 0 var(--card-padding);
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: minmax(120px, 1.15fr) minmax(0, 1.4fr) auto;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .list-row:last-child {
+      border-bottom: none;
+    }
+
+    .row-col-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .row-text {
+      min-width: 0;
+    }
+
+    .row-primary {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--brand-blue);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      unicode-bidi: plaintext;
+    }
+
+    .row-secondary {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      unicode-bidi: plaintext;
+    }
+
+    .row-col-details {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .value-badge {
+      height: var(--badge-height);
+      padding: 0 10px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 0.76rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }
+
+    .list-card-footer {
+      padding: 12px var(--card-padding);
+      background: var(--bg-subtle);
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    @media (max-width: 767px) {
+      .tertiary-grid {
+        grid-template-columns: 1fr;
+      }
+      .list-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+      /* إخفاء العمود الأوسط غير الضروري على الشاشات الصغيرة للحفاظ على تناسق 72px */
+      .row-col-details {
+        display: none;
+      }
+    }
+
+    .footer {
+      border-top: 1px solid var(--border);
+      background: var(--bg-card);
+      padding: 20px 0;
+      color: var(--text-secondary);
+      font-size: 0.84rem;
+      text-align: center;
+    }
+  </style>
 </head>
-<body data-module="bx-explorer">
-  <header class="bxs-module-header">
-    <div class="bxs-module-header-inner">
-      <div>
-        <h1 data-mod-title>مستكشف الكتل <span class="bxs-mod-code">bx-explorer</span></h1>
-        <p data-mod-sub>متابعة الكتل والمعاملات والمحافظ والمدققين</p>
-      </div>
-      <a class="btn" href="/index.html" data-mod-home>البوابة الرئيسية</a>
+<body>
+
+  <!-- شريط التنقل المتجاوب -->
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a class="brand" href="/index.html" aria-label="BxScan Home">
+        <span class="brand-mark" aria-hidden="true">BX</span>
+        <span>BxScan</span>
+      </a>
+
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="فتح القائمة" aria-expanded="false">
+        ☰
+      </button>
+
+      <nav aria-label="التنقل الرئيسي">
+        <ul class="nav-links" id="navLinks">
+          <li><a class="active" href="#">الرئيسية</a></li>
+          <li><a href="#blocks">الكتل</a></li>
+          <li><a href="#transactions">المعاملات</a></li>
+          <li><a href="/bx-bridge/bridge.html">الجسر</a></li>
+          <li><a href="/bx-governance/governance.html">الحوكمة</a></li>
+          <li><a href="/bx-docs/docs.html">التوثيق</a></li>
+        </ul>
+      </nav>
     </div>
   </header>
 
-  <main id="main" class="bxs-module-main">
-<header class="explorer-header">
+  <!-- قسم Hero مع شريط بحث موحد الارتفاع -->
+  <section class="hero">
+    <div class="container">
+      <h1 class="hero-title">مستكشف شبكة BX Smart Chain</h1>
+      <form class="search-bar" role="search" onsubmit="return false;">
+        <select class="search-filter" aria-label="تصفية البحث">
+          <option value="all">الكل</option>
+          <option value="address">العنوان</option>
+          <option value="tx">المعاملة</option>
+          <option value="block">الكتلة</option>
+        </select>
+        <input
+          class="search-input"
+          type="search"
+          placeholder="ابحث بالعنوان / تجزئة المعاملة / رقم الكتلة / العقد..."
+          aria-label="ابحث في شبكة BX"
+        />
+        <button class="search-btn" type="submit">بحث</button>
+      </form>
+    </div>
+  </section>
 
-        <div class="explorer-brand">
+  <!-- المحتوى الرئيسي: ثلاث مستويات موحدة من البطاقات -->
+  <main class="container main-content">
 
-            <h1>BX Explorer</h1>
+    <!-- 1) البطاقات الأساسية (Primary Cards) -->
+    <section class="primary-grid" aria-label="مؤشرات الشبكة الأساسية">
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">BX</div>
+        <div class="primary-meta">
+          <p class="primary-label">BX Price</p>
+          <p class="primary-value">$0.842 <span class="delta-positive">(+2.45%)</span></p>
+          <p class="primary-sub">0.000012 BTC</p>
+        </div>
+      </article>
 
-            <span>
-                Explore BX Chain
-            </span>
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">◎</div>
+        <div class="primary-meta">
+          <p class="primary-label">BX Market Cap</p>
+          <p class="primary-value">$421,000,000</p>
+          <p class="primary-sub">500M BX Circulating</p>
+        </div>
+      </article>
 
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">⇄</div>
+        <div class="primary-meta">
+          <p class="primary-label">Transactions</p>
+          <p class="primary-value">128.45 M</p>
+          <p class="primary-sub">42.8 TPS · آخر تحديث الآن</p>
+        </div>
+      </article>
+
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">⛽</div>
+        <div class="primary-meta">
+          <p class="primary-label">Med Gas Price</p>
+          <p class="primary-value">1.2 Gwei <span class="delta-positive">(~$0.001)</span></p>
+          <p class="primary-sub">متوسط زمن الكتلة: 3 ثوانٍ</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- 2) البطاقات الفرعية (Secondary Cards) -->
+    <section class="secondary-grid" aria-label="سجل المعاملات والإعلانات">
+      <article class="card secondary-card">
+        <h2 class="card-title-sm">BX Chain Transaction History (14 Days)</h2>
+        <div class="chart-placeholder" aria-label="رسم بياني لسجل المعاملات">
+          <div class="chart-bar" style="height: 45%"></div>
+          <div class="chart-bar" style="height: 60%"></div>
+          <div class="chart-bar" style="height: 52%"></div>
+          <div class="chart-bar" style="height: 75%"></div>
+          <div class="chart-bar" style="height: 68%"></div>
+          <div class="chart-bar" style="height: 82%"></div>
+          <div class="chart-bar" style="height: 64%"></div>
+          <div class="chart-bar" style="height: 90%"></div>
+          <div class="chart-bar" style="height: 78%"></div>
+          <div class="chart-bar" style="height: 86%"></div>
+        </div>
+      </article>
+
+      <aside class="card secondary-card ad-card" aria-label="إعلان منظومة BX">
+        <div>
+          <h2 class="card-title-sm">Sponsored · BX Ecosystem</h2>
+          <p class="ad-copy">حوّل أصولك عبر 21 شبكة مختلفة بأمان عالٍ ورسوم منخفضة مع BX Bridge.</p>
+        </div>
+        <a class="ad-cta" href="/bx-bridge/bridge.html">افتح الجسر</a>
+      </aside>
+    </section>
+
+    <!-- 3) البطاقات الثانوية / القوائم (Tertiary Cards / List Cards) -->
+    <section class="tertiary-grid" aria-label="أحدث الكتل والمعاملات">
+
+      <!-- Latest Blocks -->
+      <article class="card list-card" id="blocks">
+        <div class="list-card-header">
+          <h2>Latest Blocks</h2>
         </div>
 
-        <nav
-            class="explorer-nav"
-            aria-label="Main navigation"
-        >
+        <div class="list-rows">
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">Bk</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">45892104</a>
+                <span class="row-secondary">منذ 3 ثوانٍ</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Validator <a href="#">BXS-Node-01</a></span>
+              <span class="row-secondary">142 معاملات في 3 ثوانٍ</span>
+            </div>
+            <span class="value-badge">0.00166 BX</span>
+          </div>
 
-            <a href="#dashboard">Dashboard</a>
-            <a href="#blocks">Blocks</a>
-            <a href="#transactions">Transactions</a>
-            <a href="#wallets">Wallets</a>
-            <a href="#contracts">Contracts</a>
-            <a href="#projects">Projects</a>
-            <a href="#validators">Validators</a>
-            <a href="#assets">Assets</a>
-            <a href="#governance">DAO</a>
-            <a href="#treasury">Treasury</a>
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">Bk</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">45892103</a>
+                <span class="row-secondary">منذ 6 ثوانٍ</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Validator <a href="#">BXS-Node-07</a></span>
+              <span class="row-secondary">98 معاملات في 3 ثوانٍ</span>
+            </div>
+            <span class="value-badge">0.00124 BX</span>
+          </div>
 
-        </nav>
-
-        <div class="explorer-actions">
-
-            <span
-                id="lastUpdated"
-                aria-live="polite"
-            >
-                Not updated
-            </span>
-
-            <button
-                id="refreshBtn"
-                type="button"
-                aria-label="Refresh explorer data"
-            >
-                Refresh
-            </button>
-
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">Bk</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">45892102</a>
+                <span class="row-secondary">منذ 9 ثوانٍ</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Validator <a href="#">BXS-Node-03</a></span>
+              <span class="row-secondary">210 معاملات في 3 ثوانٍ</span>
+            </div>
+            <span class="value-badge">0.00215 BX</span>
+          </div>
         </div>
 
-    </header>
+        <a class="list-card-footer" href="#">عرض جميع الكتل ←</a>
+      </article>
 
-    <main
-        id="main-content"
-        class="explorer-main"
-    >
+      <!-- Latest Transactions -->
+      <article class="card list-card" id="transactions">
+        <div class="list-card-header">
+          <h2>Latest Transactions</h2>
+        </div>
 
-        <!-- SEARCH -->
-
-        <section
-            class="hero"
-            aria-labelledby="hero-title"
-        >
-
-            <div class="hero-content">
-
-                <h2 id="hero-title">
-                    BX Chain Explorer
-                </h2>
-
-                <p>
-                    Search blocks, transactions, wallets,
-                    contracts, validators, DAOs, projects
-                    and ecosystem assets.
-                </p>
-
+        <div class="list-rows">
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">Tx</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">0x8f4c...9a12</a>
+                <span class="row-secondary">منذ 4 ثوانٍ</span>
+              </div>
             </div>
-
-            <form
-                id="globalSearchForm"
-                class="search-container"
-                role="search"
-            >
-
-                <label
-                    class="visually-hidden"
-                    for="globalSearch"
-                >
-                    Search BX Chain
-                </label>
-
-                <input
-                    type="search"
-                    id="globalSearch"
-                    name="query"
-                    placeholder="Search block, transaction, wallet, contract..."
-                    autocomplete="off"
-                    maxlength="256"
-                    required
-                >
-
-                <button
-                    id="searchBtn"
-                    type="submit"
-                >
-                    Search
-                </button>
-
-            </form>
-
-            <div
-                id="searchResults"
-                aria-live="polite"
-                aria-atomic="true"
-            ></div>
-
-        </section>
-
-        <!-- DASHBOARD -->
-
-        <section
-            id="dashboard"
-            class="stats-grid"
-            aria-label="Network statistics"
-        >
-
-            <div class="stat-card">
-                <span>Latest Block</span>
-                <h3 id="latestBlock">0</h3>
+            <div class="row-col-details">
+              <span class="row-secondary">From <a href="#">0x31a9...4f21</a></span>
+              <span class="row-secondary">To <a href="#">0x9b10...e841</a></span>
             </div>
+            <span class="value-badge">1.45 BX</span>
+          </div>
 
-            <div class="stat-card">
-                <span>Total Transactions</span>
-                <h3 id="totalTransactions">0</h3>
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">Tx</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">0x2b7e...4c80</a>
+                <span class="row-secondary">منذ 7 ثوانٍ</span>
+              </div>
             </div>
-
-            <div class="stat-card">
-                <span>Wallets</span>
-                <h3 id="walletCount">0</h3>
+            <div class="row-col-details">
+              <span class="row-secondary">From <a href="#">0x77d2...10ab</a></span>
+              <span class="row-secondary">To <a href="#">0x1e40...9c32</a></span>
             </div>
+            <span class="value-badge">0.00166 BX</span>
+          </div>
 
-            <div class="stat-card">
-                <span>Contracts</span>
-                <h3 id="contractCount">0</h3>
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">Tx</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">0x91ad...7f05</a>
+                <span class="row-secondary">منذ 11 ثانية</span>
+              </div>
             </div>
-
-            <div class="stat-card">
-                <span>Projects</span>
-                <h3 id="projectCount">0</h3>
+            <div class="row-col-details">
+              <span class="row-secondary">From <a href="#">0x44f8...b219</a></span>
+              <span class="row-secondary">To <a href="#">0x80c5...3d44</a></span>
             </div>
+            <span class="value-badge">12.00 BX</span>
+          </div>
+        </div>
 
-            <div class="stat-card">
-                <span>Validators</span>
-                <h3 id="validatorCount">0</h3>
-            </div>
+        <a class="list-card-footer" href="#">عرض جميع المعاملات ←</a>
+      </article>
 
-        </section>
-
-        <!-- NETWORK OVERVIEW -->
-
-        <section
-            class="panel"
-            aria-labelledby="network-heading"
-        >
-
-            <div class="panel-header">
-                <h2 id="network-heading">
-                    Network Overview
-                </h2>
-            </div>
-
-            <div class="info-grid">
-
-                <div class="info-card">
-                    <label>Network</label>
-                    <p id="networkName">BX Chain</p>
-                </div>
-
-                <div class="info-card">
-                    <label>Status</label>
-                    <p
-                        id="networkStatus"
-                        role="status"
-                        aria-live="polite"
-                    >
-                        UNKNOWN
-                    </p>
-                </div>
-
-                <div class="info-card">
-                    <label>TPS</label>
-                    <p id="networkTPS">0</p>
-                </div>
-
-                <div class="info-card">
-                    <label>Supply</label>
-                    <p id="networkSupply">
-                        Not available
-                    </p>
-                </div>
-
-                <div class="info-card">
-                    <label>Decimals</label>
-                    <p id="networkDecimals">
-                        Not available
-                    </p>
-                </div>
-
-                <div class="info-card">
-                    <label>Standard</label>
-                    <p id="networkStandard">
-                        BX12
-                    </p>
-                </div>
-
-            </div>
-
-        </section>
-
-        <!-- BLOCKS -->
-
-        <section
-            id="blocks"
-            class="panel"
-            aria-labelledby="blocks-heading"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="blocks-heading">
-                    Latest Blocks
-                </h2>
-
-            </div>
-
-            <div class="table-container">
-
-                <table>
-
-                    <thead>
-                        <tr>
-                            <th scope="col">Height</th>
-                            <th scope="col">Hash</th>
-                            <th scope="col">Validator</th>
-                            <th scope="col">TX</th>
-                            <th scope="col">Time</th>
-                        </tr>
-                    </thead>
-
-                    <tbody id="blocksTable">
-                        <tr>
-                            <td colspan="5">
-                                Waiting for blockchain data...
-                            </td>
-                        </tr>
-                    </tbody>
-
-                </table>
-
-            </div>
-
-        </section>
-
-        <!-- TRANSACTIONS -->
-
-        <section
-            id="transactions"
-            class="panel"
-            aria-labelledby="transactions-heading"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="transactions-heading">
-                    Latest Transactions
-                </h2>
-
-            </div>
-
-            <div class="table-container">
-
-                <table>
-
-                    <thead>
-                        <tr>
-                            <th scope="col">Hash</th>
-                            <th scope="col">From</th>
-                            <th scope="col">To</th>
-                            <th scope="col">Amount</th>
-                            <th scope="col">Fee</th>
-                        </tr>
-                    </thead>
-
-                    <tbody id="transactionsTable">
-                        <tr>
-                            <td colspan="5">
-                                Waiting for transaction data...
-                            </td>
-                        </tr>
-                    </tbody>
-
-                </table>
-
-            </div>
-
-        </section>
-
-        <!-- WALLETS -->
-
-        <section
-            id="wallets"
-            class="panel"
-            aria-labelledby="wallets-heading"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="wallets-heading">
-                    Wallet Registry
-                </h2>
-
-            </div>
-
-            <div class="table-container">
-
-                <table>
-
-                    <thead>
-                        <tr>
-                            <th scope="col">Address</th>
-                            <th scope="col">Balance</th>
-                            <th scope="col">Transactions</th>
-                            <th scope="col">Status</th>
-                        </tr>
-                    </thead>
-
-                    <tbody id="walletTable">
-                        <tr>
-                            <td colspan="4">
-                                Waiting for wallet data...
-                            </td>
-                        </tr>
-                    </tbody>
-
-                </table>
-
-            </div>
-
-        </section>
-
-        <!-- CONTRACTS -->
-
-        <section
-            id="contracts"
-            class="panel"
-            aria-labelledby="contracts-heading"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="contracts-heading">
-                    Contract Registry
-                </h2>
-
-            </div>
-
-            <div class="table-container">
-
-                <table>
-
-                    <thead>
-                        <tr>
-                            <th scope="col">Contract</th>
-                            <th scope="col">Name</th>
-                            <th scope="col">Type</th>
-                            <th scope="col">Status</th>
-                        </tr>
-                    </thead>
-
-                    <tbody id="contractTable">
-                        <tr>
-                            <td colspan="4">
-                                Waiting for contract data...
-                            </td>
-                        </tr>
-                    </tbody>
-
-                </table>
-
-            </div>
-
-        </section>
-
-        <!-- PROJECTS -->
-
-        <section
-            id="projects"
-            class="panel"
-            aria-labelledby="projects-heading"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="projects-heading">
-                    Project Registry
-                </h2>
-
-            </div>
-
-            <div class="table-container">
-
-                <table>
-
-                    <thead>
-                        <tr>
-                            <th scope="col">ID</th>
-                            <th scope="col">Name</th>
-                            <th scope="col">Category</th>
-                            <th scope="col">Status</th>
-                        </tr>
-                    </thead>
-
-                    <tbody id="projectTable">
-                        <tr>
-                            <td colspan="4">
-                                Waiting for project data...
-                            </td>
-                        </tr>
-                    </tbody>
-
-                </table>
-
-            </div>
-
-        </section>
-
-        <!-- ASSETS -->
-
-        <section
-            id="assets"
-            class="panel"
-            aria-labelledby="assets-heading"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="assets-heading">
-                    Asset Registry
-                </h2>
-
-            </div>
-
-            <div class="table-container">
-
-                <table>
-
-                    <thead>
-                        <tr>
-                            <th scope="col">Asset ID</th>
-                            <th scope="col">Symbol</th>
-                            <th scope="col">Supply</th>
-                            <th scope="col">Owner</th>
-                        </tr>
-                    </thead>
-
-                    <tbody id="assetTable">
-                        <tr>
-                            <td colspan="4">
-                                Waiting for asset data...
-                            </td>
-                        </tr>
-                    </tbody>
-
-                </table>
-
-            </div>
-
-        </section>
-
-        <!-- GOVERNANCE -->
-
-        <section
-            id="governance"
-            class="panel"
-            aria-labelledby="governance-heading"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="governance-heading">
-                    DAO Registry
-                </h2>
-
-            </div>
-
-            <div class="table-container">
-
-                <table>
-
-                    <thead>
-                        <tr>
-                            <th scope="col">DAO ID</th>
-                            <th scope="col">Name</th>
-                            <th scope="col">Members</th>
-                            <th scope="col">Status</th>
-                        </tr>
-                    </thead>
-
-                    <tbody id="daoTable">
-                        <tr>
-                            <td colspan="4">
-                                Waiting for DAO data...
-                            </td>
-                        </tr>
-                    </tbody>
-
-                </table>
-
-            </div>
-
-        </section>
-
-        <!-- VALIDATORS -->
-
-        <section
-            id="validators"
-            class="panel"
-            aria-labelledby="validators-heading"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="validators-heading">
-                    Validators
-                </h2>
-
-            </div>
-
-            <div class="table-container">
-
-                <table>
-
-                    <thead>
-                        <tr>
-                            <th scope="col">Validator</th>
-                            <th scope="col">Stake</th>
-                            <th scope="col">Blocks</th>
-                            <th scope="col">Uptime</th>
-                        </tr>
-                    </thead>
-
-                    <tbody id="validatorTable">
-                        <tr>
-                            <td colspan="4">
-                                Waiting for validator data...
-                            </td>
-                        </tr>
-                    </tbody>
-
-                </table>
-
-            </div>
-
-        </section>
-
-        <!-- TREASURY -->
-
-        <section
-            id="treasury"
-            class="panel"
-            aria-labelledby="treasury-heading"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="treasury-heading">
-                    Treasury
-                </h2>
-
-            </div>
-
-            <div class="info-grid">
-
-                <div class="info-card">
-                    <label>Address</label>
-                    <p id="treasuryAddress">
-                        Not available
-                    </p>
-                </div>
-
-                <div class="info-card">
-                    <label>Balance</label>
-                    <p id="treasuryBalance">
-                        Not available
-                    </p>
-                </div>
-
-                <div class="info-card">
-                    <label>Actions</label>
-                    <p id="treasuryActions">0</p>
-                </div>
-
-            </div>
-
-        </section>
-
-        <!-- LOGS -->
-
-        <section
-            class="panel"
-            aria-labelledby="logs-heading"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="logs-heading">
-                    Explorer Logs
-                </h2>
-
-            </div>
-
-            <div
-                id="explorerLogs"
-                class="explorer-logs"
-                role="log"
-                aria-live="polite"
-                aria-relevant="additions text"
-            >
-
-                <div class="log-item">
-                    BX Explorer Ready
-                </div>
-
-            </div>
-
-        </section>
-
-    </main>
-
-    <footer class="explorer-footer">
-
-        <div>BX Explorer</div>
-        <div>BX Chain</div>
-        <div>BX12 Standard</div>
-        <div>Powered By BXS Network</div>
-
-    </footer>
-
-    <!-- Existing application scripts -->
-
-    <script src="../core/app.js" defer></script>
-    <script src="../core/language.js" defer></script>
-    <script src="../core/translator.js" defer></script>
-    <script src="../core/rtl.js" defer></script>
-
-    <script src="explorer.js" defer></script>
+    </section>
   </main>
 
-  <script src="/js/bxs-nav.js" defer></script>
+  <footer class="footer">
+    <div class="container">
+      BxScan · مستكشف منظومة BXS Network — نظام تصميم موحد ومتجاوب
+    </div>
+  </footer>
+
   <script>
-    (() => {
-      const META_MOD = {"en":"BX Explorer","ar":"مستكشف الكتل","subEn":"Live blocks, transactions, wallets & validators","subAr":"متابعة الكتل والمعاملات والمحافظ والمدققين"};
-      const syncMeta = () => {
-        const lang = (window.BXS_I18N && window.BXS_I18N.getLang()) || document.documentElement.lang || "ar";
-        const isEn = lang === "en";
-        const titleEl = document.querySelector("[data-mod-title]");
-        const subEl = document.querySelector("[data-mod-sub]");
-        const homeEl = document.querySelector("[data-mod-home]");
-        if (titleEl) titleEl.firstChild.textContent = (isEn ? META_MOD.en : META_MOD.ar) + " ";
-        if (subEl) subEl.textContent = isEn ? META_MOD.subEn : META_MOD.subAr;
-        if (homeEl) homeEl.textContent = isEn ? "Portal Home" : "البوابة الرئيسية";
-      };
-      window.addEventListener("bxs:langchange", syncMeta);
-      if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", syncMeta);
-      } else {
-        syncMeta();
-      }
-    })();
+    const navToggle = document.getElementById("navToggle");
+    const navLinks = document.getElementById("navLinks");
+    navToggle?.addEventListener("click", () => {
+      const open = navLinks.classList.toggle("open");
+      navToggle.setAttribute("aria-expanded", String(open));
+    });
   </script>
 </body>
 </html>
