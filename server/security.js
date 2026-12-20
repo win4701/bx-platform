@@ -1,11 +1,6 @@
-import { createRequire } from "module";
-const require = createRequire(import.meta.url);
-
-"use strict";
-
 /**
  * BXS Network — Security Layer
- * Version 3
+ * Version 4.2.0 (ESM)
  *
  * Responsibilities:
  * - Security headers
@@ -19,31 +14,13 @@ const require = createRequire(import.meta.url);
  * Authorization belongs in permissions.js.
  */
 
-const crypto = require("crypto");
+import crypto from "node:crypto";
 
 const NODE_ENV = process.env.NODE_ENV || "development";
 const IS_PRODUCTION = NODE_ENV === "production";
 
-const config = {
-  allowedOrigins: parseOrigins(process.env.CORS_ORIGINS || ""),
-  allowNoOrigin: process.env.CORS_ALLOW_NO_ORIGIN === "true",
-  allowCredentials: process.env.CORS_ALLOW_CREDENTIALS !== "false",
-  maxRequestBytes: parsePositiveInteger(
-    process.env.SECURITY_MAX_REQUEST_BYTES,
-    1024 * 1024
-  ),
-  maxUrlLength: parsePositiveInteger(
-    process.env.SECURITY_MAX_URL_LENGTH,
-    8192
-  ),
-  enableCSP: process.env.SECURITY_CSP !== "false",
-  trustProxy: process.env.TRUST_PROXY === "true",
-};
-
-const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-
 function parseOrigins(value) {
-  return value
+  return String(value || "")
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean)
@@ -102,11 +79,29 @@ function normalizeOrigin(origin) {
   }
 }
 
+const config = Object.freeze({
+  allowedOrigins: parseOrigins(process.env.CORS_ORIGINS || ""),
+  allowNoOrigin: process.env.CORS_ALLOW_NO_ORIGIN === "true",
+  allowCredentials: process.env.CORS_ALLOW_CREDENTIALS !== "false",
+  maxRequestBytes: parsePositiveInteger(
+    process.env.SECURITY_MAX_REQUEST_BYTES,
+    1024 * 1024
+  ),
+  maxUrlLength: parsePositiveInteger(
+    process.env.SECURITY_MAX_URL_LENGTH,
+    8192
+  ),
+  enableCSP: process.env.SECURITY_CSP !== "false",
+  trustProxy: process.env.TRUST_PROXY === "true",
+});
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
 // ---------------------------------------------------------
 // Security headers
 // ---------------------------------------------------------
 
-function securityHeaders(req, res, next) {
+export function securityHeaders(req, res, next) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -121,8 +116,6 @@ function securityHeaders(req, res, next) {
   }
 
   if (config.enableCSP) {
-    // API-oriented baseline. Configure a separate policy for pages
-    // that legitimately load scripts, styles, or images.
     res.setHeader(
       "Content-Security-Policy",
       "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
@@ -136,23 +129,17 @@ function securityHeaders(req, res, next) {
 // CORS
 // ---------------------------------------------------------
 
-function cors(req, res, next) {
-  const originHeader = req.get("Origin");
+export function cors(req, res, next) {
+  const originHeader = req.get?.("Origin") ?? req.headers?.origin;
 
   if (!originHeader) {
     if (config.allowNoOrigin) return next();
-
-    // Non-browser clients may not send Origin. Continue here;
-    // authentication and authorization must still protect routes.
     return next();
   }
 
   const origin = normalizeOrigin(originHeader);
 
-  if (
-    !origin ||
-    !config.allowedOrigins.includes(origin)
-  ) {
+  if (!origin || !config.allowedOrigins.includes(origin)) {
     return res.status(403).json({
       success: false,
       error: {
@@ -191,19 +178,12 @@ function cors(req, res, next) {
 
 // ---------------------------------------------------------
 // Origin validation for state-changing browser requests
-//
-// This is not a replacement for CSRF tokens when cookie-based
-// authentication is used.
 // ---------------------------------------------------------
 
-function validateOrigin(req, res, next) {
+export function validateOrigin(req, res, next) {
   if (SAFE_METHODS.has(req.method)) return next();
 
-  const originHeader = req.get("Origin");
-
-  // Non-browser API clients commonly omit Origin. They must still
-  // authenticate normally. Cookie-based browser sessions should
-  // additionally use a CSRF token.
+  const originHeader = req.get?.("Origin") ?? req.headers?.origin;
   if (!originHeader) return next();
 
   const origin = normalizeOrigin(originHeader);
@@ -224,12 +204,11 @@ function validateOrigin(req, res, next) {
 
 // ---------------------------------------------------------
 // Request limits
-// Place before body parsers if enforcing Content-Length.
-// Body parser limits must also be configured in app.js.
 // ---------------------------------------------------------
 
-function requestLimits(req, res, next) {
-  if (req.originalUrl.length > config.maxUrlLength) {
+export function requestLimits(req, res, next) {
+  const rawUrl = req.originalUrl || req.url || "";
+  if (rawUrl.length > config.maxUrlLength) {
     return res.status(414).json({
       success: false,
       error: {
@@ -240,7 +219,7 @@ function requestLimits(req, res, next) {
     });
   }
 
-  const rawLength = req.headers["content-length"];
+  const rawLength = req.headers?.["content-length"];
 
   if (rawLength !== undefined) {
     const length = Number(rawLength);
@@ -268,10 +247,10 @@ function requestLimits(req, res, next) {
 // Content-type enforcement for API write requests
 // ---------------------------------------------------------
 
-function enforceContentType(req, res, next) {
+export function enforceContentType(req, res, next) {
   if (SAFE_METHODS.has(req.method)) return next();
 
-  const contentType = req.get("Content-Type");
+  const contentType = req.get?.("Content-Type") ?? req.headers?.["content-type"];
 
   if (!contentType) {
     return res.status(415).json({
@@ -285,10 +264,10 @@ function enforceContentType(req, res, next) {
   }
 
   const accepted =
-    req.is("application/json") ||
-    req.is("application/*+json") ||
-    req.is("application/x-www-form-urlencoded") ||
-    req.is("multipart/form-data");
+    req.is?.("application/json") ||
+    req.is?.("application/*+json") ||
+    req.is?.("application/x-www-form-urlencoded") ||
+    req.is?.("multipart/form-data");
 
   if (!accepted) {
     return res.status(415).json({
@@ -306,14 +285,13 @@ function enforceContentType(req, res, next) {
 
 // ---------------------------------------------------------
 // Cookie options
-// Use secure cookies for session identifiers only.
-// Never place private keys or recovery phrases in cookies.
 // ---------------------------------------------------------
 
-function getCookieOptions(overrides = {}) {
+export function getCookieOptions(overrides = {}) {
   if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) {
     throw new TypeError("Cookie options must be an object");
   }
+
   const options = {
     httpOnly: true,
     secure: IS_PRODUCTION,
@@ -321,7 +299,7 @@ function getCookieOptions(overrides = {}) {
     path: "/",
     ...overrides,
   };
-  // Session cookies must never become script-readable.
+
   options.httpOnly = true;
   if (IS_PRODUCTION) options.secure = true;
   if (!["strict", "lax", "none"].includes(options.sameSite)) {
@@ -334,11 +312,10 @@ function getCookieOptions(overrides = {}) {
 }
 
 // ---------------------------------------------------------
-// Constant-time comparison for fixed-length secret values
-// Both values must be supplied by trusted server-side code.
+// Constant-time comparison
 // ---------------------------------------------------------
 
-function timingSafeEqual(left, right) {
+export function timingSafeEqual(left, right) {
   if (typeof left !== "string" || typeof right !== "string") {
     return false;
   }
@@ -357,20 +334,15 @@ function timingSafeEqual(left, right) {
 // Middleware factory
 // ---------------------------------------------------------
 
-function createSecurityMiddleware(options = {}) {
-  const stack = [
-    requestLimits,
-    securityHeaders,
-  ];
+export function createSecurityMiddleware(options = {}) {
+  const stack = [requestLimits, securityHeaders];
 
   if (options.cors !== false) {
     stack.push(cors);
   }
-
   if (options.validateOrigin === true) {
     stack.push(validateOrigin);
   }
-
   if (options.enforceContentType === true) {
     stack.push(enforceContentType);
   }
@@ -382,7 +354,6 @@ function createSecurityMiddleware(options = {}) {
       if (error) return next(error);
 
       const handler = stack[index++];
-
       if (!handler) return next();
 
       try {
@@ -400,7 +371,7 @@ function createSecurityMiddleware(options = {}) {
 // Runtime configuration
 // ---------------------------------------------------------
 
-function getConfig() {
+export function getConfig() {
   return {
     environment: NODE_ENV,
     allowedOrigins: [...config.allowedOrigins],
@@ -412,8 +383,10 @@ function getConfig() {
   };
 }
 
-module.exports = {
-  version: "4.2.0",
+export const version = "4.2.0";
+
+const securityModule = {
+  version,
   createSecurityMiddleware,
   securityHeaders,
   cors,
@@ -424,3 +397,5 @@ module.exports = {
   timingSafeEqual,
   getConfig,
 };
+
+export default securityModule;
