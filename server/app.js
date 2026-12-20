@@ -235,3 +235,5 @@ module.exports.app = app;
 
 const bxsNetworkRoutes = require("./routes/bxs-network");
 app.use("/api", bxsNetworkRoutes);
+const bxsHealthRoutes = require("./routes/bxs-health");
+app.use("/api", bxsHealthRoutes);
