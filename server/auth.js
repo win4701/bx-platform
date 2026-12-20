@@ -1,14 +1,9 @@
-import { createRequire } from "module";
-const require = createRequire(import.meta.url);
-
-"use strict";
-
 /**
  * BXS Network — Authentication
- * Version 4.2.0
+ * Version 4.2.0 (ESM)
  *
  * Requires:
- *   npm install jsonwebtoken
+ *   jsonwebtoken
  *
  * Configure:
  *   JWT_SECRET=<long-random-secret>
@@ -16,15 +11,15 @@ const require = createRequire(import.meta.url);
  * Integrate user lookup with the existing database/users module.
  */
 
-const jwt = require("jsonwebtoken");
+import jwt from "jsonwebtoken";
 
-const config = {
+export const config = Object.freeze({
   issuer: process.env.JWT_ISSUER || "bxs-network",
   audience: process.env.JWT_AUDIENCE || "bxs-api",
   algorithms: ["HS256"],
   accessTokenTtl: process.env.JWT_ACCESS_TTL || "15m",
   clockTolerance: 5,
-};
+});
 
 function getSecret() {
   const secret = process.env.JWT_SECRET;
@@ -38,22 +33,17 @@ function getSecret() {
   return secret;
 }
 
-function extractToken(req) {
-  const authorization = req.get("authorization");
+export function extractToken(req) {
+  const authorization =
+    req.get?.("authorization") ?? req.headers?.authorization;
 
   if (!authorization) return null;
 
-  const match = authorization.match(/^Bearer\s+(\S+)$/i);
+  const match = String(authorization).match(/^Bearer\s+(\S+)$/i);
   return match ? match[1] : null;
 }
 
-function authenticationError(
-  res,
-  status,
-  code,
-  message,
-  requestId
-) {
+function authenticationError(res, status, code, message, requestId) {
   return res.status(status).json({
     success: false,
     error: { code, message },
@@ -63,11 +53,9 @@ function authenticationError(
 
 // ---------------------------------------------------------
 // Token generation
-// Call after validating credentials against the user store.
-// Never generate a token from unverified client-supplied roles.
 // ---------------------------------------------------------
 
-function signAccessToken(user, options = {}) {
+export function signAccessToken(user, options = {}) {
   if (!user || user.id === undefined || user.id === null) {
     throw new TypeError("A valid user with an id is required.");
   }
@@ -76,7 +64,6 @@ function signAccessToken(user, options = {}) {
     sub: String(user.id),
   };
 
-  // Include only server-verified, non-sensitive claims.
   if (typeof user.role === "string") {
     payload.role = user.role;
   }
@@ -100,7 +87,7 @@ function signAccessToken(user, options = {}) {
 // Verify token
 // ---------------------------------------------------------
 
-function verifyAccessToken(token) {
+export function verifyAccessToken(token) {
   return jwt.verify(token, getSecret(), {
     algorithms: config.algorithms,
     issuer: config.issuer,
@@ -111,14 +98,11 @@ function verifyAccessToken(token) {
 
 // ---------------------------------------------------------
 // Authentication middleware
-//
-// Optional user lookup:
-//   auth.initialize({ findUserById: async (id) => user })
 // ---------------------------------------------------------
 
 let findUserById = null;
 
-function initialize(options = {}) {
+export function initialize(options = {}) {
   if (options.findUserById !== undefined) {
     if (
       options.findUserById !== null &&
@@ -130,10 +114,10 @@ function initialize(options = {}) {
     findUserById = options.findUserById;
   }
 
-  return module.exports;
+  return authModule;
 }
 
-async function authenticate(req, res, next) {
+export async function authenticate(req, res, next) {
   const token = extractToken(req);
 
   if (!token) {
@@ -157,8 +141,6 @@ async function authenticate(req, res, next) {
         : [],
     };
 
-    // Recommended: load the current user to detect disabled accounts
-    // and avoid relying exclusively on stale token claims.
     if (findUserById) {
       const currentUser = await findUserById(claims.sub);
 
@@ -183,7 +165,7 @@ async function authenticate(req, res, next) {
 
     return next();
   } catch (error) {
-    if (error.name === "TokenExpiredError") {
+    if (error?.name === "TokenExpiredError") {
       return authenticationError(
         res,
         401,
@@ -194,8 +176,8 @@ async function authenticate(req, res, next) {
     }
 
     if (
-      error.name === "JsonWebTokenError" ||
-      error.name === "NotBeforeError"
+      error?.name === "JsonWebTokenError" ||
+      error?.name === "NotBeforeError"
     ) {
       return authenticationError(
         res,
@@ -210,16 +192,9 @@ async function authenticate(req, res, next) {
   }
 }
 
-// ---------------------------------------------------------
-// Optional authentication
-// Allows anonymous requests, but validates supplied tokens.
-// ---------------------------------------------------------
-
-async function optionalAuthenticate(req, res, next) {
+export async function optionalAuthenticate(req, res, next) {
   const token = extractToken(req);
-
   if (!token) return next();
-
   return authenticate(req, res, next);
 }
 
@@ -227,7 +202,7 @@ async function optionalAuthenticate(req, res, next) {
 // Authorization helpers
 // ---------------------------------------------------------
 
-function requireRole(...allowedRoles) {
+export function requireRole(...allowedRoles) {
   return function roleMiddleware(req, res, next) {
     if (!req.user) {
       return authenticationError(
@@ -253,7 +228,7 @@ function requireRole(...allowedRoles) {
   };
 }
 
-function requirePermission(...requiredPermissions) {
+export function requirePermission(...requiredPermissions) {
   return function permissionMiddleware(req, res, next) {
     if (!req.user) {
       return authenticationError(
@@ -287,7 +262,7 @@ function requirePermission(...requiredPermissions) {
   };
 }
 
-function requireSelfOrRole(paramName = "userId", ...allowedRoles) {
+export function requireSelfOrRole(paramName = "userId", ...allowedRoles) {
   return function selfOrRoleMiddleware(req, res, next) {
     if (!req.user) {
       return authenticationError(
@@ -299,13 +274,10 @@ function requireSelfOrRole(paramName = "userId", ...allowedRoles) {
       );
     }
 
-    const targetId = String(req.params[paramName] ?? "");
+    const targetId = String(req.params?.[paramName] ?? "");
     const currentId = String(req.user.id ?? req.user._id ?? "");
 
-    if (
-      targetId === currentId ||
-      allowedRoles.includes(req.user.role)
-    ) {
+    if (targetId === currentId || allowedRoles.includes(req.user.role)) {
       return next();
     }
 
@@ -319,7 +291,7 @@ function requireSelfOrRole(paramName = "userId", ...allowedRoles) {
   };
 }
 
-module.exports = {
+const authModule = {
   initialize,
   authenticate,
   optionalAuthenticate,
@@ -331,3 +303,5 @@ module.exports = {
   extractToken,
   config,
 };
+
+export default authModule;
