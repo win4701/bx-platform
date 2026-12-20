@@ -109,8 +109,6 @@
     const loginBtn = document.getElementById("bxsLoginBtn");
     const regBtn = document.getElementById("bxsRegisterBtn");
     if (loginBtn) loginBtn.textContent = (dict && dict.login) || cfg.login;
-    if (regBtn) regBtn.textContent = (dict && dict.register) || cfg.register;
-
     const emailLbl = document.querySelector('label[for="bxsAuthEmail"]');
     const passLbl = document.querySelector('label[for="bxsAuthPass"]');
     const submitBtn = document.getElementById("bxsAuthSubmit");
@@ -156,13 +154,10 @@
     loginBtn.className = "bxs-pill-btn bxs-btn-login";
     loginBtn.textContent = "Login";
 
-    const regBtn = document.createElement("button");
-    regBtn.type = "button";
-    regBtn.id = "bxsRegisterBtn";
-    regBtn.className = "bxs-pill-btn bxs-btn-register";
-    regBtn.textContent = "Register";
+    const legacyToggle = document.querySelector("header .nav-toggle, header #navToggle");
+    if (legacyToggle) legacyToggle.remove();
 
-    wrap.append(menuBtn, langBtn, loginBtn, regBtn);
+    wrap.append(menuBtn, langBtn, loginBtn);
     header.appendChild(wrap);
 
     const menu = document.createElement("div");
@@ -235,7 +230,6 @@
       dialog.showModal();
     };
     loginBtn.addEventListener("click", () => openAuth("login"));
-    regBtn.addEventListener("click", () => openAuth("register"));
     document.getElementById("bxsAuthClose").addEventListener("click", () => dialog.close());
 
     document.getElementById("bxsAuthForm").addEventListener("submit", async (e) => {

@@ -190,3 +190,17 @@ dialog.bxs-auth-dialog::backdrop {
   min-height: 1.2em;
   text-align: center;
 }
+
+/* إخفاء زر القائمة القديم المكرر وزر Register من الهيدر */
+.nav-toggle,
+#navToggle,
+#bxsRegisterBtn,
+.bxs-btn-register {
+  display: none !important;
+}
+
+.bxs-btn-login {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 14px;
+}
