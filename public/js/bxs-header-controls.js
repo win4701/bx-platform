@@ -1,15 +1,27 @@
 (() => {
   const LANGS = [
-    { code: "EN", dir: "ltr", htmlLang: "en" },
-    { code: "AR", dir: "rtl", htmlLang: "ar" },
-    { code: "FR", dir: "ltr", htmlLang: "fr" },
-    { code: "ES", dir: "ltr", htmlLang: "es" },
-    { code: "DE", dir: "ltr", htmlLang: "de" },
-    { code: "ZH", dir: "ltr", htmlLang: "zh-CN" },
-    { code: "RU", dir: "ltr", htmlLang: "ru" },
-    { code: "JA", dir: "ltr", htmlLang: "ja" },
-    { code: "HI", dir: "ltr", htmlLang: "hi" }
+    { code: "EN", dir: "ltr", htmlLang: "en", flag: "en" },
+    { code: "AR", dir: "rtl", htmlLang: "ar", flag: "ar" },
+    { code: "FR", dir: "ltr", htmlLang: "fr", flag: "fr" },
+    { code: "ES", dir: "ltr", htmlLang: "es", flag: "es" },
+    { code: "DE", dir: "ltr", htmlLang: "de", flag: "de" },
+    { code: "ZH", dir: "ltr", htmlLang: "zh-CN", flag: "zh" },
+    { code: "RU", dir: "ltr", htmlLang: "ru", flag: "ru" },
+    { code: "JA", dir: "ltr", htmlLang: "ja", flag: "ja" },
+    { code: "HI", dir: "ltr", htmlLang: "hi", flag: "hi" }
   ];
+
+  const LOGIN_LABELS = {
+    en: "Login",
+    ar: "تسجيل الدخول",
+    fr: "Connexion",
+    es: "Iniciar sesión",
+    de: "Login",
+    "zh-CN": "登录",
+    ru: "Войти",
+    ja: "ログイン",
+    hi: "लॉगिन"
+  };
 
   const STORAGE_KEY = "bxs_lang";
   const localeCache = new Map();
@@ -31,10 +43,14 @@
     }
   }
 
-  function applyTranslations(dict) {
+  function applyTranslations(dict, htmlLang) {
+    const loginBtn = document.getElementById("bxsLoginBtn");
+    if (loginBtn) {
+      loginBtn.textContent = (dict && dict.login) || LOGIN_LABELS[htmlLang] || "Login";
+    }
     if (!dict) return;
-    if (dict.pageTitle) document.title = dict.pageTitle;
 
+    if (dict.pageTitle) document.title = dict.pageTitle;
     const heroTitle = document.querySelector(".hero-title");
     if (heroTitle && dict.heroTitle) heroTitle.textContent = dict.heroTitle;
 
@@ -44,9 +60,6 @@
     document.querySelectorAll(".search-btn").forEach((el) => {
       if (dict.searchBtn) el.textContent = dict.searchBtn;
     });
-
-    const loginBtn = document.getElementById("bxsLoginBtn");
-    if (loginBtn && dict.login) loginBtn.textContent = dict.login;
 
     const secTitle = document.querySelector(".secondary-card .card-title-sm");
     if (secTitle && dict.secTitle) secTitle.textContent = dict.secTitle;
@@ -63,7 +76,6 @@
     const footer = document.querySelector(".footer .container");
     if (footer && dict.footer) footer.textContent = dict.footer;
 
-    // KPI cards
     document.querySelectorAll(".primary-card").forEach((card) => {
       const key = card.dataset.kpiKey;
       const entry = key && dict.kpis && dict.kpis[key];
@@ -74,7 +86,6 @@
       if (sub) sub.textContent = entry[1];
     });
 
-    // List cards & rows
     document.querySelectorAll(".list-card").forEach((card) => {
       const key = card.dataset.listKey;
       const h2 = card.querySelector(".list-card-header h2");
@@ -90,8 +101,7 @@
       const badgeEl = row.querySelector(".value-badge");
       if (titleEl) titleEl.textContent = entry[0];
       if (subEl) subEl.textContent = entry[1];
-      if (badgeEl && badgeEl.tagName !== "A") badgeEl.textContent = dict.open || entry[2];
-      if (badgeEl && badgeEl.tagName === "A") badgeEl.textContent = dict.open || "Open";
+      if (badgeEl) badgeEl.textContent = dict.open || "Open";
     });
 
     const footers = document.querySelectorAll(".list-card-footer");
@@ -110,16 +120,15 @@
     });
 
     const dict = await loadLocale(cfg.htmlLang);
-    applyTranslations(dict);
+    applyTranslations(dict, cfg.htmlLang);
     window.BXS_I18N = { current: cfg.code, setLang: applyLang };
   }
 
   function ensureControls() {
-    const header = document.querySelector("header .container, header .nav, header .navbar-inner, header");
+    const header = document.querySelector("header .navbar-inner, header .container, header .nav, header");
     if (!header) return;
 
-    const legacyToggle = document.querySelector("header .nav-toggle, header #navToggle");
-    if (legacyToggle) legacyToggle.remove();
+    document.querySelectorAll("header .nav-toggle, header #navToggle").forEach((el) => el.remove());
 
     if (!document.getElementById("bxsControls")) {
       const wrap = document.createElement("div");
@@ -130,7 +139,7 @@
       menuBtn.type = "button";
       menuBtn.className = "bxs-circle-btn";
       menuBtn.setAttribute("aria-label", "Navigation menu");
-      menuBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="16" y2="12"/><line x1="4" y1="17" x2="12" y2="17"/></svg>`;
+      menuBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="16" y2="12"/><line x1="4" y1="17" x2="12" y2="17"/></svg>';
 
       const langBtn = document.createElement("button");
       langBtn.type = "button";
@@ -138,15 +147,15 @@
       langBtn.className = "bxs-circle-btn";
       langBtn.setAttribute("aria-label", "Select language");
       langBtn.setAttribute("aria-expanded", "false");
-      langBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="8" rx="2"/><path d="M5.5 9.5 7 6l1.5 3.5M5.8 8.4h2.4"/><circle cx="17" cy="17" r="4"/><path d="M15.6 18.4 17 15.3l1.4 3.1M16 17.5h2"/><path d="M14 7h4l-1.5 2.5"/></svg>`;
+      langBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="8" rx="2"/><path d="M5.5 9.5 7 6l1.5 3.5M5.8 8.4h2.4"/><circle cx="17" cy="17" r="4"/><path d="M15.6 18.4 17 15.3l1.4 3.1M16 17.5h2"/><path d="M14 7h4l-1.5 2.5"/></svg>';
 
-      const loginBtn = document.createElement("a");
-      loginBtn.href = "/auth.html";
-      loginBtn.id = "bxsLoginBtn";
-      loginBtn.className = "bxs-pill-btn bxs-btn-login";
-      loginBtn.textContent = "Login";
+      const loginLink = document.createElement("a");
+      loginLink.href = "/auth.html";
+      loginLink.id = "bxsLoginBtn";
+      loginLink.className = "bxs-pill-btn bxs-btn-login";
+      loginLink.textContent = "Login";
 
-      wrap.append(menuBtn, langBtn, loginBtn);
+      wrap.append(menuBtn, langBtn, loginLink);
       header.appendChild(wrap);
 
       const menu = document.createElement("div");
@@ -159,14 +168,17 @@
         item.type = "button";
         item.className = "bxs-lang-item";
         item.dataset.code = l.code;
+
         const flag = document.createElement("img");
         flag.className = "bxs-lang-flag";
         flag.alt = "";
         flag.loading = "lazy";
-        flag.src = `/assets/flags/${l.htmlLang === "zh-CN" ? "zh" : l.htmlLang}.svg`;
-        const codeSpan = document.createElement("span");
-        codeSpan.textContent = l.code;
-        item.append(flag, codeSpan);
+        flag.src = `/assets/flags/${l.flag}.svg`;
+
+        const label = document.createElement("span");
+        label.textContent = l.code;
+
+        item.append(flag, label);
         item.addEventListener("click", () => {
           applyLang(l.code);
           menu.classList.remove("open");
@@ -194,16 +206,6 @@
           menu.classList.remove("open");
           langBtn.classList.remove("is-active");
           langBtn.setAttribute("aria-expanded", "false");
-        }
-      });
-
-      document.getElementById("bxsAuthClose").addEventListener("click", () => dialog.close());
-
-      if (!res.ok) throw new Error("auth_failed");
-          status.textContent = "OK";
-          setTimeout(() => dialog.close(), 600);
-        } catch (_) {
-          status.textContent = "Auth API endpoint pending (/api/auth/login)";
         }
       });
     }
