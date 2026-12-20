@@ -1,0 +1,634 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta
+    name="description"
+    content="BXS Network blockchain explorer — blocks, transactions, validators, network status and chain analytics."
+  >
+  <meta name="theme-color" content="#0b1020">
+  <title>BXS Network — Blockchain Explorer</title>
+
+  <link rel="stylesheet" href="chain.css">
+
+  <script defer src="api.js"></script>
+  <script defer src="constants.js"></script>
+  <script defer src="helpers.js"></script>
+  <script defer src="events.js"></script>
+  <script defer src="config.js"></script>
+  <script defer src="storage.js"></script>
+  <script defer src="state.js"></script>
+  <script defer src="validation.js"></script>
+  <script defer src="blockchain.js"></script>
+  <script defer src="block.js"></script>
+  <script defer src="transaction.js"></script>
+  <script defer src="mempool.js"></script>
+  <script defer src="validator.js"></script>
+  <script defer src="consensus.js"></script>
+  <script defer src="genesis.js"></script>
+  <script defer src="network.js"></script>
+  <script defer src="synchronization.js"></script>
+  <script defer src="fork.js"></script>
+  <script defer src="checkpoint.js"></script>
+  <script defer src="statistics.js"></script>
+  <script defer src="analytics.js"></script>
+  <script defer src="notification.js"></script>
+  <script defer src="router.js"></script>
+  <script defer src="index.js"></script>
+  <script defer src="chain.js"></script>
+  <link rel="stylesheet" href="/bxs-responsive-override.css" />
+</head>
+
+<body>
+  <div class="chain-app" data-bx-chain>
+    <header class="chain-header">
+      <a class="chain-brand" href="#overview" aria-label="BXS Network home">
+        <span class="chain-brand-mark" aria-hidden="true">B</span>
+        <span class="chain-brand-copy">
+          <strong>BXS Network</strong>
+          <small>BLOCKCHAIN EXPLORER</small>
+        </span>
+      </a>
+
+      <div class="chain-header-status">
+        <span class="chain-status-dot" aria-hidden="true"></span>
+        <span data-chain-status aria-live="polite">Connecting</span>
+      </div>
+
+      <div class="chain-header-actions">
+        <button
+          type="button"
+          class="chain-button chain-button-secondary"
+          data-chain-refresh
+        >
+          <span aria-hidden="true">↻</span>
+          Refresh
+        </button>
+      </div>
+    </header>
+
+    <main class="chain-main">
+      <section class="chain-page-heading" id="overview">
+        <div>
+          <p class="chain-eyebrow">NETWORK OVERVIEW</p>
+          <h1>Blockchain Explorer</h1>
+          <p class="chain-subtitle">
+            Explore the BXS blockchain in real time.
+          </p>
+        </div>
+
+        <div class="chain-network-badge">
+          <span class="chain-status-dot" aria-hidden="true"></span>
+          <span data-chain-network-name>Main Network</span>
+        </div>
+      </section>
+
+      <div
+        class="chain-alert chain-alert-error"
+        data-chain-error
+        role="alert"
+        hidden
+      ></div>
+
+      <div
+        class="chain-loading"
+        data-chain-loading
+        role="status"
+        hidden
+      >
+        <span class="chain-spinner" aria-hidden="true"></span>
+        <span>Loading blockchain data…</span>
+      </div>
+
+      <section class="chain-metrics-grid" aria-label="Blockchain metrics">
+        <article class="chain-card chain-metric-card">
+          <div class="chain-card-heading">
+            <span class="chain-metric-label">Block Height</span>
+            <span class="chain-metric-icon" aria-hidden="true">▤</span>
+          </div>
+          <strong class="chain-metric-value" data-chain-value="blockchain.height">—</strong>
+          <span class="chain-metric-footnote">Latest block height</span>
+        </article>
+
+        <article class="chain-card chain-metric-card">
+          <div class="chain-card-heading">
+            <span class="chain-metric-label">Transactions</span>
+            <span class="chain-metric-icon" aria-hidden="true">⇄</span>
+          </div>
+          <strong class="chain-metric-value" data-chain-value="blockchain.transactionCount">—</strong>
+          <span class="chain-metric-footnote">Total transactions</span>
+        </article>
+
+        <article class="chain-card chain-metric-card">
+          <div class="chain-card-heading">
+            <span class="chain-metric-label">Validators</span>
+            <span class="chain-metric-icon" aria-hidden="true">◈</span>
+          </div>
+          <strong class="chain-metric-value" data-chain-value="blockchain.validatorCount">—</strong>
+          <span class="chain-metric-footnote">Registered validators</span>
+        </article>
+
+        <article class="chain-card chain-metric-card">
+          <div class="chain-card-heading">
+            <span class="chain-metric-label">Mempool</span>
+            <span class="chain-metric-icon" aria-hidden="true">▦</span>
+          </div>
+          <strong class="chain-metric-value" data-chain-value="mempool.size">—</strong>
+          <span class="chain-metric-footnote">Pending transactions</span>
+        </article>
+      </section>
+
+      <nav class="chain-tabs" aria-label="Explorer sections">
+        <button
+          type="button"
+          class="chain-tab active"
+          data-chain-tab="overview"
+          aria-selected="true"
+        >
+          Overview
+        </button>
+        <button
+          type="button"
+          class="chain-tab"
+          data-chain-tab="blocks"
+          aria-selected="false"
+        >
+          Blocks
+        </button>
+        <button
+          type="button"
+          class="chain-tab"
+          data-chain-tab="transactions"
+          aria-selected="false"
+        >
+          Transactions
+        </button>
+        <button
+          type="button"
+          class="chain-tab"
+          data-chain-tab="validators"
+          aria-selected="false"
+        >
+          Validators
+        </button>
+        <button
+          type="button"
+          class="chain-tab"
+          data-chain-tab="network"
+          aria-selected="false"
+        >
+          Network
+        </button>
+        <button
+          type="button"
+          class="chain-tab"
+          data-chain-tab="analytics"
+          aria-selected="false"
+        >
+          Analytics
+        </button>
+      </nav>
+
+      <section
+        class="chain-panel active"
+        data-chain-panel="overview"
+        aria-label="Overview"
+      >
+        <div class="chain-content-grid">
+          <article class="chain-card chain-content-card">
+            <div class="chain-section-heading">
+              <div>
+                <h2>Latest Blocks</h2>
+                <p>Recently produced blocks</p>
+              </div>
+              <button
+                type="button"
+                class="chain-text-button"
+                data-chain-tab="blocks"
+              >
+                View all
+              </button>
+            </div>
+
+            <div class="chain-table-wrapper">
+              <table class="chain-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Height</th>
+                    <th scope="col">Block Hash</th>
+                    <th scope="col">Transactions</th>
+                    <th scope="col">Timestamp</th>
+                  </tr>
+                </thead>
+                <tbody data-chain-list="blocks">
+                  <tr>
+                    <td colspan="4" class="chain-empty">
+                      Waiting for block data…
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="chain-card chain-content-card">
+            <div class="chain-section-heading">
+              <div>
+                <h2>Latest Transactions</h2>
+                <p>Recent blockchain activity</p>
+              </div>
+              <button
+                type="button"
+                class="chain-text-button"
+                data-chain-tab="transactions"
+              >
+                View all
+              </button>
+            </div>
+
+            <div class="chain-table-wrapper">
+              <table class="chain-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Transaction</th>
+                    <th scope="col">From</th>
+                    <th scope="col">Value</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody data-chain-list="transactions">
+                  <tr>
+                    <td colspan="4" class="chain-empty">
+                      Waiting for transaction data…
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+
+        <div class="chain-content-grid chain-content-grid-secondary">
+          <article class="chain-card chain-content-card">
+            <div class="chain-section-heading">
+              <div>
+                <h2>Consensus</h2>
+                <p>Current consensus information</p>
+              </div>
+            </div>
+
+            <dl class="chain-detail-list">
+              <div>
+                <dt>Algorithm</dt>
+                <dd data-chain-value="consensus.algorithm">—</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd data-chain-value="consensus.status">—</dd>
+              </div>
+              <div>
+                <dt>Consensus Height</dt>
+                <dd data-chain-value="consensus.height">—</dd>
+              </div>
+              <div>
+                <dt>Current Round</dt>
+                <dd data-chain-value="consensus.round">—</dd>
+              </div>
+            </dl>
+          </article>
+
+          <article class="chain-card chain-content-card">
+            <div class="chain-section-heading">
+              <div>
+                <h2>Synchronization</h2>
+                <p>Node synchronization progress</p>
+              </div>
+            </div>
+
+            <div class="chain-sync-summary">
+              <strong data-chain-value="synchronization.progress">—</strong>
+              <span>Synchronization progress</span>
+            </div>
+
+            <div
+              class="chain-progress-track"
+              role="progressbar"
+              aria-label="Synchronization progress"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              data-chain-progress="synchronization"
+            >
+              <span></span>
+            </div>
+
+            <dl class="chain-detail-list">
+              <div>
+                <dt>Local Height</dt>
+                <dd data-chain-value="synchronization.localHeight">—</dd>
+              </div>
+              <div>
+                <dt>Network Height</dt>
+                <dd data-chain-value="synchronization.networkHeight">—</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd data-chain-value="synchronization.status">—</dd>
+              </div>
+            </dl>
+          </article>
+        </div>
+      </section>
+
+      <section
+        class="chain-panel"
+        data-chain-panel="blocks"
+        aria-label="Blocks"
+        hidden
+      >
+        <article class="chain-card chain-content-card">
+          <div class="chain-section-heading">
+            <div>
+              <h2>Blocks</h2>
+              <p>Browse recently produced blocks</p>
+            </div>
+          </div>
+
+          <div class="chain-table-wrapper">
+            <table class="chain-table">
+              <thead>
+                <tr>
+                  <th scope="col">Height</th>
+                  <th scope="col">Hash</th>
+                  <th scope="col">Transactions</th>
+                  <th scope="col">Validator</th>
+                  <th scope="col">Timestamp</th>
+                </tr>
+              </thead>
+              <tbody data-chain-list="all-blocks">
+                <tr>
+                  <td colspan="5" class="chain-empty">
+                    Block data will appear here.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section
+        class="chain-panel"
+        data-chain-panel="transactions"
+        aria-label="Transactions"
+        hidden
+      >
+        <article class="chain-card chain-content-card">
+          <div class="chain-section-heading">
+            <div>
+              <h2>Transactions</h2>
+              <p>Recent transactions and confirmation status</p>
+            </div>
+          </div>
+
+          <div class="chain-table-wrapper">
+            <table class="chain-table">
+              <thead>
+                <tr>
+                  <th scope="col">Transaction Hash</th>
+                  <th scope="col">From</th>
+                  <th scope="col">To</th>
+                  <th scope="col">Value</th>
+                  <th scope="col">Block</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody data-chain-list="all-transactions">
+                <tr>
+                  <td colspan="6" class="chain-empty">
+                    Transaction data will appear here.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="chain-card chain-content-card">
+          <div class="chain-section-heading">
+            <div>
+              <h2>Mempool</h2>
+              <p>Transactions awaiting processing</p>
+            </div>
+          </div>
+
+          <div class="chain-table-wrapper">
+            <table class="chain-table">
+              <thead>
+                <tr>
+                  <th scope="col">Transaction Hash</th>
+                  <th scope="col">From</th>
+                  <th scope="col">To</th>
+                  <th scope="col">Value</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody data-chain-list="mempool">
+                <tr>
+                  <td colspan="5" class="chain-empty">
+                    Mempool data will appear here.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section
+        class="chain-panel"
+        data-chain-panel="validators"
+        aria-label="Validators"
+        hidden
+      >
+        <article class="chain-card chain-content-card">
+          <div class="chain-section-heading">
+            <div>
+              <h2>Validators</h2>
+              <p>Network validator status</p>
+            </div>
+          </div>
+
+          <div class="chain-table-wrapper">
+            <table class="chain-table">
+              <thead>
+                <tr>
+                  <th scope="col">Address</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Voting Power</th>
+                  <th scope="col">Blocks Produced</th>
+                </tr>
+              </thead>
+              <tbody data-chain-list="validators">
+                <tr>
+                  <td colspan="4" class="chain-empty">
+                    Validator data will appear here.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section
+        class="chain-panel"
+        data-chain-panel="network"
+        aria-label="Network"
+        hidden
+      >
+        <div class="chain-content-grid">
+          <article class="chain-card chain-content-card">
+            <div class="chain-section-heading">
+              <div>
+                <h2>Network Status</h2>
+                <p>Connectivity and peer information</p>
+              </div>
+            </div>
+
+            <dl class="chain-detail-list">
+              <div>
+                <dt>Network</dt>
+                <dd data-chain-value="network.name">—</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd data-chain-value="network.status">—</dd>
+              </div>
+              <div>
+                <dt>Connected Peers</dt>
+                <dd data-chain-value="network.peerCount">—</dd>
+              </div>
+              <div>
+                <dt>Chain ID</dt>
+                <dd data-chain-value="blockchain.chainId">—</dd>
+              </div>
+            </dl>
+          </article>
+
+          <article class="chain-card chain-content-card">
+            <div class="chain-section-heading">
+              <div>
+                <h2>Peer Connections</h2>
+                <p>Known network peers</p>
+              </div>
+            </div>
+
+            <div class="chain-table-wrapper">
+              <table class="chain-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Peer</th>
+                    <th scope="col">Address</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody data-chain-list="peers">
+                  <tr>
+                    <td colspan="3" class="chain-empty">
+                      Peer data will appear here.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section
+        class="chain-panel"
+        data-chain-panel="analytics"
+        aria-label="Analytics"
+        hidden
+      >
+        <div class="chain-content-grid">
+          <article class="chain-card chain-content-card">
+            <div class="chain-section-heading">
+              <div>
+                <h2>Chain Statistics</h2>
+                <p>Blockchain activity metrics</p>
+              </div>
+            </div>
+
+            <dl class="chain-detail-list">
+              <div>
+                <dt>Total Blocks</dt>
+                <dd data-chain-value="statistics.blockCount">—</dd>
+              </div>
+              <div>
+                <dt>Total Transactions</dt>
+                <dd data-chain-value="statistics.transactionCount">—</dd>
+              </div>
+              <div>
+                <dt>Average Block Time</dt>
+                <dd data-chain-value="statistics.averageBlockTime">—</dd>
+              </div>
+              <div>
+                <dt>Transactions per Second</dt>
+                <dd data-chain-value="statistics.transactionsPerSecond">—</dd>
+              </div>
+            </dl>
+          </article>
+
+          <article class="chain-card chain-content-card">
+            <div class="chain-section-heading">
+              <div>
+                <h2>Analytics Summary</h2>
+                <p>Available network analytics</p>
+              </div>
+            </div>
+
+            <dl class="chain-detail-list">
+              <div>
+                <dt>Network Growth</dt>
+                <dd data-chain-value="analytics.networkGrowth">—</dd>
+              </div>
+              <div>
+                <dt>Activity</dt>
+                <dd data-chain-value="analytics.activity">—</dd>
+              </div>
+              <div>
+                <dt>Last Updated</dt>
+                <dd data-chain-value="analytics.lastUpdated">—</dd>
+              </div>
+            </dl>
+          </article>
+        </div>
+      </section>
+
+      <section class="chain-card chain-content-card chain-notifications">
+        <div class="chain-section-heading">
+          <div>
+            <h2>Notifications</h2>
+            <p>Recent chain events and alerts</p>
+          </div>
+          <span class="chain-notification-count" data-chain-value="notifications.unreadCount">0 unread</span>
+        </div>
+
+        <ul class="chain-notification-list" data-chain-list="notifications">
+          <li class="chain-empty">No notifications loaded.</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="chain-footer">
+      <span>BXS Network Explorer</span>
+      <span>Version 3.0.0</span>
+      <span>Last refresh: <time data-chain-value="ui.lastUpdated">—</time></span>
+    </footer>
+  </div>
+</body>
+</html>
