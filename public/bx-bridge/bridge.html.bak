@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BX Bridge | BXS Network</title>
+  <link rel="stylesheet" href="/styles/modules/bx-bridge.css" />
+  <link rel="stylesheet" href="/styles/module-theme.css" />
+</head>
+<body data-module="bx-bridge">
+  <header class="bxs-module-header">
+    <div class="bxs-module-header-inner">
+      <div>
+        <h1 data-mod-title>الجسر العابر للسلاسل <span class="bxs-mod-code">bx-bridge</span></h1>
+        <p data-mod-sub>التحويل بين الشبكات والتحقق عبر إثباتات Merkle</p>
+      </div>
+      <a class="btn" href="/index.html" data-mod-home>البوابة الرئيسية</a>
+    </div>
+  </header>
+
+  <main id="main" class="bxs-module-main">
+<header class="bridge-header">
+
+<div class="bridge-brand">
+
+<h1>BX Bridge</h1>
+
+<span>
+Secure • Fast • Decentralized
+</span>
+
+</div>
+
+<nav class="bridge-nav">
+
+<a href="#overview">Overview</a>
+<a href="#bridge-transfer">Transfer</a>
+<a href="#liquidity">Liquidity</a>
+<a href="#routes">Routes</a>
+<a href="#validators">Validators</a>
+<a href="#history">History</a>
+
+</nav>
+
+<div class="bridge-actions">
+
+<button id="connectWalletBtn">
+Connect Wallet
+</button>
+
+<button id="refreshBridgeBtn">
+Refresh
+</button>
+
+</div>
+
+</header>
+
+<main class="bridge-main">
+
+<section class="bridge-hero">
+
+<div class="hero-content">
+
+<h2>
+BX Global Bridge
+</h2>
+
+<p>
+
+Bridge BX assets across multiple blockchains using
+decentralized validators and secure liquidity pools.
+Transfer tokens between BX Chain, Ethereum,
+BNB Chain, Polygon, Arbitrum, Optimism,
+Avalanche and Solana.
+
+</p>
+
+</div>
+
+<div class="hero-cards">
+
+<div class="hero-card">
+
+<span>
+TVL
+</span>
+
+<h3 id="bridgeTVL">
+0 BX
+</h3>
+
+</div>
+
+<div class="hero-card">
+
+<span>
+24H Volume
+</span>
+
+<h3 id="dailyVolume">
+0 BX
+</h3>
+
+</div>
+
+<div class="hero-card">
+
+<span>
+Transfers
+</span>
+
+<h3 id="transferCount">
+0
+</h3>
+
+</div>
+
+</div>
+
+</section>
+
+<section
+id="overview"
+class="stats-grid"
+>
+
+<div class="stat-card">
+<span>Supported Chains</span>
+<h3 id="supportedChains">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Bridge Assets</span>
+<h3 id="assetCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Validators</span>
+<h3 id="validatorCount">0</h3>
+</div>
+
+<div class="stat-card">
+<span>Success Rate</span>
+<h3 id="successRate">0%</h3>
+</div>
+
+<div class="stat-card">
+<span>Average Fee</span>
+<h3 id="averageFee">0 BX</h3>
+</div>
+
+<div class="stat-card">
+<span>Status</span>
+<h3 id="bridgeStatus">ONLINE</h3>
+</div>
+
+</section>
+
+<section
+id="bridge-transfer"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Bridge Transfer
+</h2>
+
+</div>
+
+<form id="bridgeForm">
+
+<div class="bridge-grid">
+
+<div>
+
+<label>
+Source Chain
+</label>
+
+<select id="sourceChain">
+
+<option>BX Chain</option>
+<option>Ethereum</option>
+<option>BNB Chain</option>
+<option>Polygon</option>
+<option>Arbitrum</option>
+<option>Optimism</option>
+<option>Avalanche</option>
+<option>Solana</option>
+
+</select>
+
+</div>
+
+<div>
+
+<label>
+Destination Chain
+</label>
+
+<select id="destinationChain">
+
+<option>Ethereum</option>
+<option>BNB Chain</option>
+<option>Polygon</option>
+<option>Arbitrum</option>
+<option>Optimism</option>
+<option>Avalanche</option>
+<option>Solana</option>
+<option>BX Chain</option>
+
+</select>
+
+</div>
+
+<div>
+
+<label>
+Asset
+</label>
+
+<select id="assetSelect">
+
+<option>BX</option>
+<option>USDT</option>
+<option>USDC</option>
+<option>ETH</option>
+<option>BNB</option>
+
+</select>
+
+</div>
+
+<div>
+
+<label>
+Amount
+</label>
+
+<input
+type="number"
+id="bridgeAmount"
+placeholder="Amount"
+required
+>
+
+</div>
+
+</div>
+
+<input
+type="text"
+id="destinationAddress"
+placeholder="Destination Address"
+required
+>
+
+<div class="bridge-summary">
+
+<div class="summary-card">
+
+<label>
+Estimated Fee
+</label>
+
+<p id="estimatedFee">
+0.15 BX
+</p>
+
+</div>
+
+<div class="summary-card">
+
+<label>
+Estimated Time
+</label>
+
+<p id="estimatedTime">
+30 Seconds
+</p>
+
+</div>
+
+<div class="summary-card">
+
+<label>
+Received
+</label>
+
+<p id="estimatedReceive">
+0 BX
+</p>
+
+</div>
+
+</div>
+
+<button
+type="submit"
+class="bridge-button"
+>
+
+Bridge Assets
+
+</button>
+
+</form>
+
+</section>
+
+<section
+id="liquidity"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Liquidity Pools
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Pool</th>
+<th>Liquidity</th>
+<th>APR</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="liquidityTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="routes"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Bridge Routes
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Route</th>
+<th>Asset</th>
+<th>Fee</th>
+<th>Time</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="routesTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="validators"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Bridge Validators
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Validator</th>
+<th>Stake</th>
+<th>Uptime</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="validatorsTable"></tbody>
+
+</table>
+
+</section>
+
+<section
+id="history"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Transfer History
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Hash</th>
+<th>Route</th>
+<th>Amount</th>
+<th>Fee</th>
+<th>Status</th>
+<th>Time</th>
+</tr>
+
+</thead>
+
+<tbody id="historyTable"></tbody>
+
+</table>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Supported Assets
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Asset</th>
+<th>Network</th>
+<th>Liquidity</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="assetsTable"></tbody>
+
+</table>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Bridge Analytics
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+
+<label>
+Total Value Locked
+</label>
+
+<p id="analyticsTVL">
+0 BX
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>
+Daily Volume
+</label>
+
+<p id="analyticsVolume">
+0 BX
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>
+Completed Transfers
+</label>
+
+<p id="completedTransfers">
+0
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>
+Pending Transfers
+</label>
+
+<p id="pendingTransfers">
+0
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>
+Failed Transfers
+</label>
+
+<p id="failedTransfers">
+0
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>
+Security Level
+</label>
+
+<p>
+Enterprise
+</p>
+
+</div>
+
+</div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Bridge Activity
+</h2>
+
+</div>
+
+<div
+id="bridgeLogs"
+class="bridge-logs"
+>
+
+<div class="log-item">
+BX Bridge Initialized
+</div>
+
+</div>
+
+</section>
+
+</main>
+
+<footer class="bridge-footer">
+
+<div>
+BX Bridge
+</div>
+
+<div>
+BX Chain
+</div>
+
+<div>
+Cross Chain Infrastructure
+</div>
+
+<div>
+Powered By BXS Network
+</div>
+
+</footer>
+
+<script src="../core/app.js"></script>
+<script src="../core/language.js"></script>
+<script src="../core/translator.js"></script>
+<script src="../core/rtl.js"></script>
+
+<script src="bridge.js"></script>
+  </main>
+
+  <script src="/js/bxs-nav.js" defer></script>
+  <script>
+    (() => {
+      const META_MOD = {"en":"BX Bridge","ar":"الجسر العابر للسلاسل","subEn":"Multi-chain routing & Merkle proof verification","subAr":"التحويل بين الشبكات والتحقق عبر إثباتات Merkle"};
+      const syncMeta = () => {
+        const lang = (window.BXS_I18N && window.BXS_I18N.getLang()) || document.documentElement.lang || "ar";
+        const isEn = lang === "en";
+        const titleEl = document.querySelector("[data-mod-title]");
+        const subEl = document.querySelector("[data-mod-sub]");
+        const homeEl = document.querySelector("[data-mod-home]");
+        if (titleEl) titleEl.firstChild.textContent = (isEn ? META_MOD.en : META_MOD.ar) + " ";
+        if (subEl) subEl.textContent = isEn ? META_MOD.subEn : META_MOD.subAr;
+        if (homeEl) homeEl.textContent = isEn ? "Portal Home" : "البوابة الرئيسية";
+      };
+      window.addEventListener("bxs:langchange", syncMeta);
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", syncMeta);
+      } else {
+        syncMeta();
+      }
+    })();
+  </script>
+</body>
+</html>

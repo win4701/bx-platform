@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BX Launchpad | BXS Network</title>
+  <link rel="stylesheet" href="/styles/modules/bx-launchpad.css" />
+  <link rel="stylesheet" href="/styles/module-theme.css" />
+</head>
+<body data-module="bx-launchpad">
+  <header class="bxs-module-header">
+    <div class="bxs-module-header-inner">
+      <div>
+        <h1 data-mod-title>منصة الإطلاق <span class="bxs-mod-code">bx-launchpad</span></h1>
+        <p data-mod-sub>الجولات، القوائم البيضاء، التخصيص والاستحقاق</p>
+      </div>
+      <a class="btn" href="/index.html" data-mod-home>البوابة الرئيسية</a>
+    </div>
+  </header>
+
+  <main id="main" class="bxs-module-main">
+<!-- HEADER -->
+
+    <header class="launchpad-header">
+
+        <div class="launchpad-brand">
+
+            <h1>BX Launchpad</h1>
+
+            <span>
+                Fund. Launch. Scale.
+            </span>
+
+        </div>
+
+        <nav
+            class="launchpad-nav"
+            aria-label="Main navigation"
+        >
+
+            <a href="#overview">Overview</a>
+
+            <a href="#projects">Projects</a>
+
+            <a href="#invest">Invest</a>
+
+            <a href="#launches">Launches</a>
+
+            <a href="#portfolio">Portfolio</a>
+
+            <a href="#activity">Activity</a>
+
+        </nav>
+
+        <div class="launchpad-actions">
+
+            <button
+                id="refreshLaunchpadBtn"
+                type="button"
+            >
+                Refresh
+            </button>
+
+        </div>
+
+    </header>
+
+    <!-- MAIN -->
+
+    <main class="launchpad-main">
+
+        <!-- HERO -->
+
+        <section
+            class="launchpad-hero"
+            aria-labelledby="heroTitle"
+        >
+
+            <div class="hero-content">
+
+                <h2 id="heroTitle">
+                    BX Launchpad
+                </h2>
+
+                <p>
+                    Discover, invest and launch projects on BX Chain.
+                    Access ecosystem launches, token sales, governance fundraising
+                    and startup financing from one platform.
+                </p>
+
+            </div>
+
+            <div class="hero-stats">
+
+                <div class="hero-card">
+
+                    <span>Total Raised</span>
+
+                    <h3 id="totalRaised">
+                        0 BX
+                    </h3>
+
+                </div>
+
+                <div class="hero-card">
+
+                    <span>Active Launches</span>
+
+                    <h3 id="activeLaunches">
+                        0
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- OVERVIEW -->
+
+        <section
+            id="overview"
+            class="stats-grid"
+            aria-label="Launchpad overview"
+        >
+
+            <div class="stat-card">
+
+                <span>Projects</span>
+
+                <h3 id="projectCount">0</h3>
+
+            </div>
+
+            <div class="stat-card">
+
+                <span>Investors</span>
+
+                <h3 id="investorCount">0</h3>
+
+            </div>
+
+            <div class="stat-card">
+
+                <span>Launches</span>
+
+                <h3 id="launchCount">0</h3>
+
+            </div>
+
+            <div class="stat-card">
+
+                <span>Raised</span>
+
+                <h3 id="raisedAmount">0 BX</h3>
+
+            </div>
+
+            <div class="stat-card">
+
+                <span>Success Rate</span>
+
+                <h3 id="successRate">0%</h3>
+
+            </div>
+
+            <div class="stat-card">
+
+                <span>Status</span>
+
+                <h3 id="launchpadStatus">ONLINE</h3>
+
+            </div>
+
+        </section>
+
+        <!-- PROJECTS -->
+
+        <section
+            id="projects"
+            class="panel"
+            aria-labelledby="projectsTitle"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="projectsTitle">
+                    Featured Projects
+                </h2>
+
+            </div>
+
+            <div
+                id="projectGrid"
+                class="project-grid"
+                aria-live="polite"
+            ></div>
+
+        </section>
+
+        <!-- CATEGORIES -->
+
+        <section
+            class="panel"
+            aria-labelledby="categoriesTitle"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="categoriesTitle">
+                    Launch Categories
+                </h2>
+
+            </div>
+
+            <div class="categories-grid">
+
+                <div class="category-card">Ecosystem</div>
+
+                <div class="category-card">AI</div>
+
+                <div class="category-card">Game</div>
+
+                <div class="category-card">Meme</div>
+
+                <div class="category-card">DeFi</div>
+
+                <div class="category-card">Infrastructure</div>
+
+                <div class="category-card">NFT</div>
+
+                <div class="category-card">Social</div>
+
+            </div>
+
+        </section>
+
+        <!-- INVESTMENT FORM -->
+
+        <section
+            id="invest"
+            class="panel"
+            aria-labelledby="investTitle"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="investTitle">
+                    Invest In Project
+                </h2>
+
+            </div>
+
+            <form id="investForm">
+
+                <label for="projectSelect">
+                    Select Project
+                </label>
+
+                <select
+                    id="projectSelect"
+                    name="projectSelect"
+                    required
+                >
+
+                    <option value="">
+                        Select Project
+                    </option>
+
+                </select>
+
+                <label for="investAmount">
+                    Investment Amount (BX)
+                </label>
+
+                <input
+                    type="number"
+                    id="investAmount"
+                    name="investAmount"
+                    placeholder="Amount BX"
+                    min="1"
+                    step="any"
+                    required
+                >
+
+                <button type="submit">
+                    Invest BX
+                </button>
+
+            </form>
+
+        </section>
+
+        <!-- ACTIVE LAUNCHES -->
+
+        <section
+            id="launches"
+            class="panel"
+            aria-labelledby="launchesTitle"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="launchesTitle">
+                    Active Launches
+                </h2>
+
+            </div>
+
+            <div class="table-wrapper">
+
+                <table>
+
+                    <thead>
+
+                        <tr>
+
+                            <th scope="col">Project</th>
+
+                            <th scope="col">Category</th>
+
+                            <th scope="col">Raised</th>
+
+                            <th scope="col">Target</th>
+
+                            <th scope="col">Progress</th>
+
+                            <th scope="col">Status</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody id="launchesTable"></tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        <!-- UPCOMING LAUNCHES -->
+
+        <section
+            class="panel"
+            aria-labelledby="upcomingTitle"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="upcomingTitle">
+                    Upcoming Launches
+                </h2>
+
+            </div>
+
+            <div class="table-wrapper">
+
+                <table>
+
+                    <thead>
+
+                        <tr>
+
+                            <th scope="col">Project</th>
+
+                            <th scope="col">Date</th>
+
+                            <th scope="col">Category</th>
+
+                            <th scope="col">Target</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody id="upcomingTable"></tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        <!-- PORTFOLIO -->
+
+        <section
+            id="portfolio"
+            class="panel"
+            aria-labelledby="portfolioTitle"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="portfolioTitle">
+                    Investment Portfolio
+                </h2>
+
+            </div>
+
+            <div class="table-wrapper">
+
+                <table>
+
+                    <thead>
+
+                        <tr>
+
+                            <th scope="col">Project</th>
+
+                            <th scope="col">Invested</th>
+
+                            <th scope="col">Allocation</th>
+
+                            <th scope="col">Status</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody id="portfolioTable"></tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        <!-- STATISTICS -->
+
+        <section
+            class="panel"
+            aria-labelledby="statisticsTitle"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="statisticsTitle">
+                    Launchpad Statistics
+                </h2>
+
+            </div>
+
+            <div class="info-grid">
+
+                <div class="info-card">
+
+                    <label>Completed Launches</label>
+
+                    <p id="completedLaunches">0</p>
+
+                </div>
+
+                <div class="info-card">
+
+                    <label>Total Investors</label>
+
+                    <p id="totalInvestors">0</p>
+
+                </div>
+
+                <div class="info-card">
+
+                    <label>Total Projects</label>
+
+                    <p id="totalProjects">0</p>
+
+                </div>
+
+                <div class="info-card">
+
+                    <label>Total Volume</label>
+
+                    <p id="totalVolume">0 BX</p>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ACTIVITY -->
+
+        <section
+            id="activity"
+            class="panel"
+            aria-labelledby="activityTitle"
+        >
+
+            <div class="panel-header">
+
+                <h2 id="activityTitle">
+                    Launchpad Activity
+                </h2>
+
+            </div>
+
+            <div
+                id="launchpadLogs"
+                class="launchpad-logs"
+                aria-live="polite"
+            >
+
+                <div class="log-item">
+                    Launchpad Ready
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+
+    <footer class="launchpad-footer">
+
+        <div>
+            BX Launchpad
+        </div>
+
+        <div>
+            BX Chain
+        </div>
+
+        <div>
+            Startup Funding
+        </div>
+
+        <div>
+            Powered By BXS Network
+        </div>
+
+    </footer>
+
+    <!-- APPLICATION SCRIPTS -->
+
+    <script src="api.js"></script>
+
+    <script src="launchpad.js"></script>
+  </main>
+
+  <script src="/js/bxs-nav.js" defer></script>
+  <script>
+    (() => {
+      const META_MOD = {"en":"BX Launchpad","ar":"منصة الإطلاق","subEn":"Token sales, whitelists, allocations & vesting","subAr":"الجولات، القوائم البيضاء، التخصيص والاستحقاق"};
+      const syncMeta = () => {
+        const lang = (window.BXS_I18N && window.BXS_I18N.getLang()) || document.documentElement.lang || "ar";
+        const isEn = lang === "en";
+        const titleEl = document.querySelector("[data-mod-title]");
+        const subEl = document.querySelector("[data-mod-sub]");
+        const homeEl = document.querySelector("[data-mod-home]");
+        if (titleEl) titleEl.firstChild.textContent = (isEn ? META_MOD.en : META_MOD.ar) + " ";
+        if (subEl) subEl.textContent = isEn ? META_MOD.subEn : META_MOD.subAr;
+        if (homeEl) homeEl.textContent = isEn ? "Portal Home" : "البوابة الرئيسية";
+      };
+      window.addEventListener("bxs:langchange", syncMeta);
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", syncMeta);
+      } else {
+        syncMeta();
+      }
+    })();
+  </script>
+</body>
+</html>

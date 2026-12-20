@@ -3,564 +3,220 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BX Launchpad | BXS Network</title>
-  <link rel="stylesheet" href="/styles/modules/bx-launchpad.css" />
-  <link rel="stylesheet" href="/styles/module-theme.css" />
+  <title>BX Launchpad — منصة الإطلاق | BxScan</title>
+  <link rel="stylesheet" href="/styles/bxscan-tokens.css" />
 </head>
-<body data-module="bx-launchpad">
-  <header class="bxs-module-header">
-    <div class="bxs-module-header-inner">
-      <div>
-        <h1 data-mod-title>منصة الإطلاق <span class="bxs-mod-code">bx-launchpad</span></h1>
-        <p data-mod-sub>الجولات، القوائم البيضاء، التخصيص والاستحقاق</p>
-      </div>
-      <a class="btn" href="/index.html" data-mod-home>البوابة الرئيسية</a>
+<body>
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a class="brand" href="/bx-explorer/explorer.html">
+        <span class="brand-mark" aria-hidden="true">BX</span>
+        <span>BxScan</span>
+      </a>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="فتح القائمة" aria-expanded="false">☰</button>
+      <nav aria-label="التنقل الرئيسي">
+        <ul class="nav-links" id="navLinks">
+          <li><a href="/bx-explorer/explorer.html">المستكشف</a></li>
+          <li><a href="/bx-chain/chain.html">الشبكة</a></li>
+          <li><a href="/bx-bridge/bridge.html">الجسر</a></li>
+          <li><a href="/bx-governance/governance.html">الحوكمة</a></li>
+          <li><a href="/bx-launchpad/launchpad.html">الإطلاق</a></li>
+          <li><a href="/bx-identity/identity.html">الهوية</a></li>
+          <li><a href="/bx-deploy/deploy.html">النشر</a></li>
+          <li><a href="/bx-docs/docs.html">التوثيق</a></li>
+        </ul>
+      </nav>
     </div>
   </header>
 
-  <main id="main" class="bxs-module-main">
-<!-- HEADER -->
+  <section class="hero">
+    <div class="container">
+      <h1 class="hero-title">منصة إطلاق المشاريع والاكتتابات على BX Chain</h1>
+      <form class="search-bar" role="search" onsubmit="return false;">
+        <input class="search-input" type="search" placeholder="ابحث باسم المشروع / فئة الإطلاق / جدول الاستحقاق..." aria-label="ابحث باسم المشروع / فئة الإطلاق / جدول الاستحقاق..." />
+        <button class="search-btn" type="submit">بحث</button>
+      </form>
+    </div>
+  </section>
 
-    <header class="launchpad-header">
-
-        <div class="launchpad-brand">
-
-            <h1>BX Launchpad</h1>
-
-            <span>
-                Fund. Launch. Scale.
-            </span>
-
+  <main class="container main-content">
+    <section class="primary-grid" aria-label="المؤشرات الأساسية">
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">🚀</div>
+        <div class="primary-meta">
+          <p class="primary-label">Total Raised</p>
+          <p class="primary-value">$19.4M <span class="delta-positive">+12.3%</span></p>
+          <p class="primary-sub">إجمالي التمويل المحقق</p>
         </div>
+      </article>
 
-        <nav
-            class="launchpad-nav"
-            aria-label="Main navigation"
-        >
-
-            <a href="#overview">Overview</a>
-
-            <a href="#projects">Projects</a>
-
-            <a href="#invest">Invest</a>
-
-            <a href="#launches">Launches</a>
-
-            <a href="#portfolio">Portfolio</a>
-
-            <a href="#activity">Activity</a>
-
-        </nav>
-
-        <div class="launchpad-actions">
-
-            <button
-                id="refreshLaunchpadBtn"
-                type="button"
-            >
-                Refresh
-            </button>
-
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">◈</div>
+        <div class="primary-meta">
+          <p class="primary-label">Active Sales</p>
+          <p class="primary-value">4 <span class="delta-positive">Live</span></p>
+          <p class="primary-sub">جولات مفتوحة حالياً</p>
         </div>
-
-    </header>
-
-    <!-- MAIN -->
-
-    <main class="launchpad-main">
-
-        <!-- HERO -->
-
-        <section
-            class="launchpad-hero"
-            aria-labelledby="heroTitle"
-        >
-
-            <div class="hero-content">
-
-                <h2 id="heroTitle">
-                    BX Launchpad
-                </h2>
-
-                <p>
-                    Discover, invest and launch projects on BX Chain.
-                    Access ecosystem launches, token sales, governance fundraising
-                    and startup financing from one platform.
-                </p>
-
-            </div>
-
-            <div class="hero-stats">
-
-                <div class="hero-card">
-
-                    <span>Total Raised</span>
-
-                    <h3 id="totalRaised">
-                        0 BX
-                    </h3>
-
-                </div>
-
-                <div class="hero-card">
-
-                    <span>Active Launches</span>
-
-                    <h3 id="activeLaunches">
-                        0
-                    </h3>
-
-                </div>
-
-            </div>
-
-        </section>
-
-        <!-- OVERVIEW -->
-
-        <section
-            id="overview"
-            class="stats-grid"
-            aria-label="Launchpad overview"
-        >
-
-            <div class="stat-card">
-
-                <span>Projects</span>
-
-                <h3 id="projectCount">0</h3>
-
-            </div>
-
-            <div class="stat-card">
-
-                <span>Investors</span>
-
-                <h3 id="investorCount">0</h3>
-
-            </div>
-
-            <div class="stat-card">
-
-                <span>Launches</span>
-
-                <h3 id="launchCount">0</h3>
-
-            </div>
-
-            <div class="stat-card">
-
-                <span>Raised</span>
-
-                <h3 id="raisedAmount">0 BX</h3>
-
-            </div>
-
-            <div class="stat-card">
-
-                <span>Success Rate</span>
-
-                <h3 id="successRate">0%</h3>
-
-            </div>
-
-            <div class="stat-card">
-
-                <span>Status</span>
-
-                <h3 id="launchpadStatus">ONLINE</h3>
-
-            </div>
-
-        </section>
-
-        <!-- PROJECTS -->
-
-        <section
-            id="projects"
-            class="panel"
-            aria-labelledby="projectsTitle"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="projectsTitle">
-                    Featured Projects
-                </h2>
-
-            </div>
-
-            <div
-                id="projectGrid"
-                class="project-grid"
-                aria-live="polite"
-            ></div>
-
-        </section>
-
-        <!-- CATEGORIES -->
-
-        <section
-            class="panel"
-            aria-labelledby="categoriesTitle"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="categoriesTitle">
-                    Launch Categories
-                </h2>
-
-            </div>
-
-            <div class="categories-grid">
-
-                <div class="category-card">Ecosystem</div>
-
-                <div class="category-card">AI</div>
-
-                <div class="category-card">Game</div>
-
-                <div class="category-card">Meme</div>
-
-                <div class="category-card">DeFi</div>
-
-                <div class="category-card">Infrastructure</div>
-
-                <div class="category-card">NFT</div>
-
-                <div class="category-card">Social</div>
-
-            </div>
-
-        </section>
-
-        <!-- INVESTMENT FORM -->
-
-        <section
-            id="invest"
-            class="panel"
-            aria-labelledby="investTitle"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="investTitle">
-                    Invest In Project
-                </h2>
-
-            </div>
-
-            <form id="investForm">
-
-                <label for="projectSelect">
-                    Select Project
-                </label>
-
-                <select
-                    id="projectSelect"
-                    name="projectSelect"
-                    required
-                >
-
-                    <option value="">
-                        Select Project
-                    </option>
-
-                </select>
-
-                <label for="investAmount">
-                    Investment Amount (BX)
-                </label>
-
-                <input
-                    type="number"
-                    id="investAmount"
-                    name="investAmount"
-                    placeholder="Amount BX"
-                    min="1"
-                    step="any"
-                    required
-                >
-
-                <button type="submit">
-                    Invest BX
-                </button>
-
-            </form>
-
-        </section>
-
-        <!-- ACTIVE LAUNCHES -->
-
-        <section
-            id="launches"
-            class="panel"
-            aria-labelledby="launchesTitle"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="launchesTitle">
-                    Active Launches
-                </h2>
-
-            </div>
-
-            <div class="table-wrapper">
-
-                <table>
-
-                    <thead>
-
-                        <tr>
-
-                            <th scope="col">Project</th>
-
-                            <th scope="col">Category</th>
-
-                            <th scope="col">Raised</th>
-
-                            <th scope="col">Target</th>
-
-                            <th scope="col">Progress</th>
-
-                            <th scope="col">Status</th>
-
-                        </tr>
-
-                    </thead>
-
-                    <tbody id="launchesTable"></tbody>
-
-                </table>
-
-            </div>
-
-        </section>
-
-        <!-- UPCOMING LAUNCHES -->
-
-        <section
-            class="panel"
-            aria-labelledby="upcomingTitle"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="upcomingTitle">
-                    Upcoming Launches
-                </h2>
-
-            </div>
-
-            <div class="table-wrapper">
-
-                <table>
-
-                    <thead>
-
-                        <tr>
-
-                            <th scope="col">Project</th>
-
-                            <th scope="col">Date</th>
-
-                            <th scope="col">Category</th>
-
-                            <th scope="col">Target</th>
-
-                        </tr>
-
-                    </thead>
-
-                    <tbody id="upcomingTable"></tbody>
-
-                </table>
-
-            </div>
-
-        </section>
-
-        <!-- PORTFOLIO -->
-
-        <section
-            id="portfolio"
-            class="panel"
-            aria-labelledby="portfolioTitle"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="portfolioTitle">
-                    Investment Portfolio
-                </h2>
-
-            </div>
-
-            <div class="table-wrapper">
-
-                <table>
-
-                    <thead>
-
-                        <tr>
-
-                            <th scope="col">Project</th>
-
-                            <th scope="col">Invested</th>
-
-                            <th scope="col">Allocation</th>
-
-                            <th scope="col">Status</th>
-
-                        </tr>
-
-                    </thead>
-
-                    <tbody id="portfolioTable"></tbody>
-
-                </table>
-
-            </div>
-
-        </section>
-
-        <!-- STATISTICS -->
-
-        <section
-            class="panel"
-            aria-labelledby="statisticsTitle"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="statisticsTitle">
-                    Launchpad Statistics
-                </h2>
-
-            </div>
-
-            <div class="info-grid">
-
-                <div class="info-card">
-
-                    <label>Completed Launches</label>
-
-                    <p id="completedLaunches">0</p>
-
-                </div>
-
-                <div class="info-card">
-
-                    <label>Total Investors</label>
-
-                    <p id="totalInvestors">0</p>
-
-                </div>
-
-                <div class="info-card">
-
-                    <label>Total Projects</label>
-
-                    <p id="totalProjects">0</p>
-
-                </div>
-
-                <div class="info-card">
-
-                    <label>Total Volume</label>
-
-                    <p id="totalVolume">0 BX</p>
-
-                </div>
-
-            </div>
-
-        </section>
-
-        <!-- ACTIVITY -->
-
-        <section
-            id="activity"
-            class="panel"
-            aria-labelledby="activityTitle"
-        >
-
-            <div class="panel-header">
-
-                <h2 id="activityTitle">
-                    Launchpad Activity
-                </h2>
-
-            </div>
-
-            <div
-                id="launchpadLogs"
-                class="launchpad-logs"
-                aria-live="polite"
-            >
-
-                <div class="log-item">
-                    Launchpad Ready
-                </div>
-
-            </div>
-
-        </section>
-
-    </main>
-
-    <!-- FOOTER -->
-
-    <footer class="launchpad-footer">
-
+      </article>
+
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">👥</div>
+        <div class="primary-meta">
+          <p class="primary-label">Participants</p>
+          <p class="primary-value">29,140 <span class="delta-positive">KYC OK</span></p>
+          <p class="primary-sub">المستثمرون المؤهلون</p>
+        </div>
+      </article>
+
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">✓</div>
+        <div class="primary-meta">
+          <p class="primary-label">Success Rate</p>
+          <p class="primary-value">94.5% <span class="delta-positive">Verified</span></p>
+          <p class="primary-sub">معدل اكتمال الجولات</p>
+        </div>
+      </article>
+    </section>
+
+    <section class="secondary-grid" aria-label="الرسوم البيانية والإعلانات">
+      <article class="card secondary-card">
+        <h2 class="card-title-sm">Launchpad Allocation Volume</h2>
+        <div class="chart-placeholder">
+          <div class="chart-bar" style="height:48%"></div>
+          <div class="chart-bar" style="height:64%"></div>
+          <div class="chart-bar" style="height:56%"></div>
+          <div class="chart-bar" style="height:78%"></div>
+          <div class="chart-bar" style="height:70%"></div>
+          <div class="chart-bar" style="height:86%"></div>
+          <div class="chart-bar" style="height:72%"></div>
+          <div class="chart-bar" style="height:92%"></div>
+        </div>
+      </article>
+      <aside class="card secondary-card ad-card">
         <div>
-            BX Launchpad
+          <h2 class="card-title-sm">Sponsored · BXS Network</h2>
+          <p class="ad-copy">تحقق من جداول الاستحقاق (Vesting) والقوائم البيضاء قبل المشاركة.</p>
         </div>
+        <a class="ad-cta" href="/bx-identity/identity.html">تحقق الهوية</a>
+      </aside>
+    </section>
 
-        <div>
-            BX Chain
+    <section class="tertiary-grid" aria-label="القوائم التفصيلية">
+      <article class="card list-card">
+        <div class="list-card-header"><h2>Featured Launches</h2></div>
+        <div class="list-rows">
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">L1</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">NovaPay IDO</a>
+                <span class="row-secondary">متبقي 14 ساعة</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Raised 82% of Target</span>
+              <span class="row-secondary">DeFi · Whitelist</span>
+            </div>
+            <span class="value-badge">2.4M BX</span>
+          </div>
+
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">L2</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">GridAI Sale</a>
+                <span class="row-secondary">ينطلق غداً</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Target 1.5M BX</span>
+              <span class="row-secondary">Infrastructure</span>
+            </div>
+            <span class="value-badge">Upcoming</span>
+          </div>
+
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">L3</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">VaultX</a>
+                <span class="row-secondary">مكتمل</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Raised 100% of Target</span>
+              <span class="row-secondary">Security</span>
+            </div>
+            <span class="value-badge">Claimable</span>
+          </div>
         </div>
+        <a class="list-card-footer" href="/bx-explorer/explorer.html">عرض الكل ←</a>
+      </article>
 
-        <div>
-            Startup Funding
+      <article class="card list-card">
+        <div class="list-card-header"><h2>Vesting Schedules</h2></div>
+        <div class="list-rows">
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">Vs</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">NovaPay Tranche 1</a>
+                <span class="row-secondary">25% unlocked</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Cliff 30d</span>
+              <span class="row-secondary">Auto-Claim</span>
+            </div>
+            <span class="value-badge">Open</span>
+          </div>
+
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">Vs</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">VaultX Tranche 2</a>
+                <span class="row-secondary">50% unlocked</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Monthly Linear</span>
+              <span class="row-secondary">Verified</span>
+            </div>
+            <span class="value-badge">Active</span>
+          </div>
+
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">Vs</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">MeshDAO Tranche 3</a>
+                <span class="row-secondary">75% unlocked</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Final Batch</span>
+              <span class="row-secondary">Completed</span>
+            </div>
+            <span class="value-badge">Done</span>
+          </div>
         </div>
-
-        <div>
-            Powered By BXS Network
-        </div>
-
-    </footer>
-
-    <!-- APPLICATION SCRIPTS -->
-
-    <script src="api.js"></script>
-
-    <script src="launchpad.js"></script>
+        <a class="list-card-footer" href="/bx-docs/docs.html">عرض التفاصيل ←</a>
+      </article>
+    </section>
   </main>
 
-  <script src="/js/bxs-nav.js" defer></script>
+  <footer class="footer">
+    <div class="container">BxScan · نظام تصميم موحد لجميع خدمات BXS Network</div>
+  </footer>
+
   <script>
-    (() => {
-      const META_MOD = {"en":"BX Launchpad","ar":"منصة الإطلاق","subEn":"Token sales, whitelists, allocations & vesting","subAr":"الجولات، القوائم البيضاء، التخصيص والاستحقاق"};
-      const syncMeta = () => {
-        const lang = (window.BXS_I18N && window.BXS_I18N.getLang()) || document.documentElement.lang || "ar";
-        const isEn = lang === "en";
-        const titleEl = document.querySelector("[data-mod-title]");
-        const subEl = document.querySelector("[data-mod-sub]");
-        const homeEl = document.querySelector("[data-mod-home]");
-        if (titleEl) titleEl.firstChild.textContent = (isEn ? META_MOD.en : META_MOD.ar) + " ";
-        if (subEl) subEl.textContent = isEn ? META_MOD.subEn : META_MOD.subAr;
-        if (homeEl) homeEl.textContent = isEn ? "Portal Home" : "البوابة الرئيسية";
-      };
-      window.addEventListener("bxs:langchange", syncMeta);
-      if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", syncMeta);
-      } else {
-        syncMeta();
-      }
-    })();
+    const t = document.getElementById("navToggle");
+    const l = document.getElementById("navLinks");
+    t?.addEventListener("click", () => {
+      const open = l.classList.toggle("open");
+      t.setAttribute("aria-expanded", String(open));
+    });
   </script>
 </body>
 </html>

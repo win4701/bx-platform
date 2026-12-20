@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BX Docs | BXS Network</title>
+  <link rel="stylesheet" href="/styles/modules/bx-docs.css" />
+  <link rel="stylesheet" href="/styles/module-theme.css" />
+</head>
+<body data-module="bx-docs">
+  <header class="bxs-module-header">
+    <div class="bxs-module-header-inner">
+      <div>
+        <h1 data-mod-title>مركز التوثيق <span class="bxs-mod-code">bx-docs</span></h1>
+        <p data-mod-sub>الأدلة التقنية، الإصدارات ومواصفات API</p>
+      </div>
+      <a class="btn" href="/index.html" data-mod-home>البوابة الرئيسية</a>
+    </div>
+  </header>
+
+  <main id="main" class="bxs-module-main">
+<header class="docs-header">
+
+<div class="docs-brand">
+
+<h1>
+BX Docs
+</h1>
+
+<span>
+Official BXS Network Documentation
+</span>
+
+</div>
+
+<nav class="docs-nav">
+
+<a href="#overview">
+Overview
+</a>
+
+<a href="#guides">
+Guides
+</a>
+
+<a href="#api">
+API
+</a>
+
+<a href="#sdk">
+SDK
+</a>
+
+<a href="#contracts">
+Contracts
+</a>
+
+<a href="#resources">
+Resources
+</a>
+
+</nav>
+
+<div class="docs-actions">
+
+<button id="searchDocsBtn">
+Search
+</button>
+
+<button id="refreshDocsBtn">
+Refresh
+</button>
+
+</div>
+
+</header>
+
+<main class="docs-main">
+
+<section class="docs-hero">
+
+<div class="hero-content">
+
+<h2>
+BX Chain Documentation
+</h2>
+
+<p>
+
+Official developer portal for BX Chain,
+BXS Network, BX Wallet, BX Explorer,
+BX Bridge, BX Governance, BX Identity,
+BX SDK and BX Launchpad.
+
+Build decentralized applications,
+deploy assets and integrate BX
+ecosystem services.
+
+</p>
+
+</div>
+
+<div class="hero-cards">
+
+<div class="hero-card">
+
+<span>
+Documents
+</span>
+
+<h3 id="documentCount">
+0
+</h3>
+
+</div>
+
+<div class="hero-card">
+
+<span>
+Guides
+</span>
+
+<h3 id="guideCount">
+0
+</h3>
+
+</div>
+
+<div class="hero-card">
+
+<span>
+API Endpoints
+</span>
+
+<h3 id="apiCount">
+0
+</h3>
+
+</div>
+
+</div>
+
+</section>
+
+<section
+id="overview"
+class="stats-grid"
+>
+
+<div class="stat-card">
+
+<span>
+SDK
+</span>
+
+<h3>
+BX SDK
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>
+Network
+</span>
+
+<h3>
+BX Mainnet
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>
+Consensus
+</span>
+
+<h3>
+BX-POS
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>
+Explorer
+</span>
+
+<h3>
+Online
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>
+Bridge
+</span>
+
+<h3>
+Active
+</h3>
+
+</div>
+
+<div class="stat-card">
+
+<span>
+Status
+</span>
+
+<h3 id="docsStatus">
+ONLINE
+</h3>
+
+</div>
+
+</section>
+
+<section
+id="guides"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Developer Guides
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Guide</th>
+<th>Category</th>
+<th>Version</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody id="guidesTable">
+
+<tr>
+<td>Getting Started</td>
+<td>Developer</td>
+<td>1.0</td>
+<td>Published</td>
+</tr>
+
+<tr>
+<td>BX Wallet Integration</td>
+<td>Wallet</td>
+<td>1.0</td>
+<td>Published</td>
+</tr>
+
+<tr>
+<td>Deploy Token</td>
+<td>Deploy</td>
+<td>1.0</td>
+<td>Published</td>
+</tr>
+
+<tr>
+<td>Deploy DAO</td>
+<td>Governance</td>
+<td>1.0</td>
+<td>Published</td>
+</tr>
+
+<tr>
+<td>Bridge Assets</td>
+<td>Bridge</td>
+<td>1.0</td>
+<td>Published</td>
+</tr>
+
+</tbody>
+
+</table>
+
+</section>
+
+<section
+id="api"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+API Reference
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Endpoint</th>
+<th>Method</th>
+<th>Description</th>
+</tr>
+
+</thead>
+
+<tbody>
+
+<tr>
+<td>/wallet</td>
+<td>GET</td>
+<td>Wallet Information</td>
+</tr>
+
+<tr>
+<td>/token</td>
+<td>GET</td>
+<td>Token Information</td>
+</tr>
+
+<tr>
+<td>/deploy/token</td>
+<td>POST</td>
+<td>Create Token</td>
+</tr>
+
+<tr>
+<td>/dao</td>
+<td>POST</td>
+<td>Create DAO</td>
+</tr>
+
+<tr>
+<td>/bridge</td>
+<td>POST</td>
+<td>Bridge Transfer</td>
+</tr>
+
+<tr>
+<td>/identity</td>
+<td>POST</td>
+<td>Create Identity</td>
+</tr>
+
+</tbody>
+
+</table>
+
+</section>
+
+<section
+id="sdk"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+BX SDK
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+
+<label>
+Install
+</label>
+
+<p>
+npm install bx-sdk
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>
+Version
+</label>
+
+<p>
+1.0.0
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>
+Language
+</label>
+
+<p>
+JavaScript
+</p>
+
+</div>
+
+<div class="info-card">
+
+<label>
+Compatibility
+</label>
+
+<p>
+Browser + Node.js
+</p>
+
+</div>
+
+</div>
+
+</section>
+
+<section
+id="contracts"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Smart Contracts
+</h2>
+
+</div>
+
+<table>
+
+<thead>
+
+<tr>
+<th>Standard</th>
+<th>Description</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody>
+
+<tr>
+<td>BX-12</td>
+<td>Fungible Token Standard</td>
+<td>Active</td>
+</tr>
+
+<tr>
+<td>BX-NFT</td>
+<td>NFT Standard</td>
+<td>Active</td>
+</tr>
+
+<tr>
+<td>BX-DAO</td>
+<td>Governance Standard</td>
+<td>Active</td>
+</tr>
+
+<tr>
+<td>BX-ID</td>
+<td>Identity Standard</td>
+<td>Active</td>
+</tr>
+
+</tbody>
+
+</table>
+
+</section>
+
+<section
+id="resources"
+class="panel"
+>
+
+<div class="panel-header">
+
+<h2>
+Resources
+</h2>
+
+</div>
+
+<div class="info-grid">
+
+<div class="info-card">
+<label>Whitepaper</label>
+<p>BX Whitepaper</p>
+</div>
+
+<div class="info-card">
+<label>Explorer</label>
+<p>BX Explorer</p>
+</div>
+
+<div class="info-card">
+<label>Github</label>
+<p>BXS Network</p>
+</div>
+
+<div class="info-card">
+<label>Community</label>
+<p>BX DAO</p>
+</div>
+
+<div class="info-card">
+<label>Launchpad</label>
+<p>BX Launchpad</p>
+</div>
+
+<div class="info-card">
+<label>Bridge</label>
+<p>BX Bridge</p>
+</div>
+
+</div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+
+<h2>
+Documentation Activity
+</h2>
+
+</div>
+
+<div
+id="docsLogs"
+class="docs-logs"
+>
+
+<div class="log-item">
+BX Docs Loaded
+</div>
+
+</div>
+
+</section>
+
+</main>
+
+<footer class="docs-footer">
+
+<div>
+BX Docs
+</div>
+
+<div>
+BX Chain
+</div>
+
+<div>
+Developer Portal
+</div>
+
+<div>
+Powered By BXS Network
+</div>
+
+</footer>
+
+<script src="../core/app.js"></script>
+<script src="../core/language.js"></script>
+<script src="../core/translator.js"></script>
+<script src="../core/rtl.js"></script>
+
+<script src="docs.js"></script>
+  </main>
+
+  <script src="/js/bxs-nav.js" defer></script>
+  <script>
+    (() => {
+      const META_MOD = {"en":"BX Docs","ar":"مركز التوثيق","subEn":"Architecture guides, releases & API specs","subAr":"الأدلة التقنية، الإصدارات ومواصفات API"};
+      const syncMeta = () => {
+        const lang = (window.BXS_I18N && window.BXS_I18N.getLang()) || document.documentElement.lang || "ar";
+        const isEn = lang === "en";
+        const titleEl = document.querySelector("[data-mod-title]");
+        const subEl = document.querySelector("[data-mod-sub]");
+        const homeEl = document.querySelector("[data-mod-home]");
+        if (titleEl) titleEl.firstChild.textContent = (isEn ? META_MOD.en : META_MOD.ar) + " ";
+        if (subEl) subEl.textContent = isEn ? META_MOD.subEn : META_MOD.subAr;
+        if (homeEl) homeEl.textContent = isEn ? "Portal Home" : "البوابة الرئيسية";
+      };
+      window.addEventListener("bxs:langchange", syncMeta);
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", syncMeta);
+      } else {
+        syncMeta();
+      }
+    })();
+  </script>
+</body>
+</html>
