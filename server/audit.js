@@ -1,14 +1,14 @@
-import { createRequire } from "module";
-const require = createRequire(import.meta.url);
+/**
+ * BXS Network — Audit Layer
+ * Version 4.2.0 (ESM)
+ */
 
-"use strict";
-
-const crypto = require("crypto");
+import crypto from "node:crypto";
 
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
 
-const SENSITIVE_KEYS = [
+const SENSITIVE_KEYS = Object.freeze([
   "password",
   "token",
   "accesstoken",
@@ -20,12 +20,12 @@ const SENSITIVE_KEYS = [
   "apikey",
   "mnemonic",
   "seedphrase",
-];
+]);
 
 let auditStore = null;
 let logger = null;
 
-function initialize(options = {}) {
+export function initialize(options = {}) {
   auditStore = options.auditStore || options.store || null;
   logger = options.logger || console;
 
@@ -33,10 +33,10 @@ function initialize(options = {}) {
     throw new Error("audit.js requires an auditStore implementation");
   }
 
-  return module.exports;
+  return auditModule;
 }
 
-function redact(value, depth = 0) {
+export function redact(value, depth = 0) {
   if (depth > 10) return "[MAX_DEPTH]";
 
   if (value === null || value === undefined) {
@@ -51,7 +51,6 @@ function redact(value, depth = 0) {
     if (typeof value === "string" && value.length > 5000) {
       return `${value.slice(0, 5000)}...[TRUNCATED]`;
     }
-
     return value;
   }
 
@@ -70,22 +69,29 @@ function redact(value, depth = 0) {
   const result = {};
 
   for (const [key, item] of Object.entries(value)) {
-    const normalizedKey = key
-      .replace(/[-_\s]/g, "")
-      .toLowerCase();
-
+    const normalizedKey = key.replace(/[-_\s]/g, "").toLowerCase();
     const sensitive = SENSITIVE_KEYS.some((secret) =>
-      normalizedKey.includes(
-        secret.replace(/[-_\s]/g, "").toLowerCase()
-      )
+      normalizedKey.includes(secret)
     );
 
-    result[key] = sensitive
-      ? "[REDACTED]"
-      : redact(item, depth + 1);
+    result[key] = sensitive ? "[REDACTED]" : redact(item, depth + 1);
   }
 
   return result;
+}
+
+function normalizeOutcome(outcome) {
+  const allowed = new Set(["success", "failure", "denied", "unknown"]);
+
+  if (outcome === undefined || outcome === null) {
+    return "success";
+  }
+
+  if (!allowed.has(outcome)) {
+    throw new TypeError(`Invalid audit outcome: ${outcome}`);
+  }
+
+  return outcome;
 }
 
 function normalizeEvent(input = {}) {
@@ -123,37 +129,14 @@ function normalizeEvent(input = {}) {
   };
 }
 
-function normalizeOutcome(outcome) {
-  const allowed = new Set([
-    "success",
-    "failure",
-    "denied",
-    "unknown",
-  ]);
-
-  if (outcome === undefined || outcome === null) {
-    return "success";
-  }
-
-  if (!allowed.has(outcome)) {
-    throw new TypeError(
-      `Invalid audit outcome: ${outcome}`
-    );
-  }
-
-  return outcome;
-}
-
-function getStoreMethod(...names) {
-  if (!auditStore) {
-    throw new Error(
-      "Audit store is not initialized. Call initialize() first."
-    );
+function getStoreMethod(store, ...names) {
+  if (!store) {
+    throw new Error("Audit store is not initialized. Call initialize() first.");
   }
 
   for (const name of names) {
-    if (typeof auditStore[name] === "function") {
-      return auditStore[name].bind(auditStore);
+    if (typeof store[name] === "function") {
+      return store[name].bind(store);
     }
   }
 
@@ -162,21 +145,14 @@ function getStoreMethod(...names) {
 
 /**
  * Write one audit event to the configured persistent store.
- *
- * Supported store methods:
- * - create(event)
- * - insert(event)
- * - append(event)
+ * Supported store methods: create(), insert(), append()
  */
-async function record(input) {
+export async function record(input) {
   const event = normalizeEvent(input);
-
-  const save = getStoreMethod("create", "insert", "append");
+  const save = getStoreMethod(auditStore, "create", "insert", "append");
 
   if (!save) {
-    throw new Error(
-      "auditStore must implement create(), insert(), or append()"
-    );
+    throw new Error("auditStore must implement create(), insert(), or append()");
   }
 
   try {
@@ -198,33 +174,38 @@ async function record(input) {
         error: error.message,
       });
     }
-
-    // Do not silently swallow audit persistence failures.
     throw error;
   }
 }
 
+export const log = record;
+
+function parseDate(value, fieldName) {
+  if (value === undefined || value === null || value === "") {
+    return undefined;
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new TypeError(`Invalid ${fieldName} date`);
+  }
+
+  return date;
+}
+
 /**
  * Search audit events.
- *
- * Supported store methods:
- * - list(filters)
- * - search(filters)
+ * Supported store methods: list(), search()
  */
-async function list(options = {}) {
-  const search = getStoreMethod("list", "search");
+export async function list(options = {}) {
+  const search = getStoreMethod(auditStore, "list", "search");
 
   if (!search) {
-    throw new Error(
-      "auditStore must implement list() or search()"
-    );
+    throw new Error("auditStore must implement list() or search()");
   }
 
   const limit = Math.min(
-    Math.max(
-      Number.parseInt(options.limit, 10) || DEFAULT_PAGE_SIZE,
-      1
-    ),
+    Math.max(Number.parseInt(options.limit, 10) || DEFAULT_PAGE_SIZE, 1),
     MAX_PAGE_SIZE
   );
 
@@ -236,18 +217,11 @@ async function list(options = {}) {
     outcome: options.outcome || undefined,
     from: parseDate(options.from, "from"),
     to: parseDate(options.to, "to"),
-    cursor:
-      typeof options.cursor === "string"
-        ? options.cursor
-        : undefined,
+    cursor: typeof options.cursor === "string" ? options.cursor : undefined,
     limit,
   };
 
-  if (
-    filters.from &&
-    filters.to &&
-    filters.from > filters.to
-  ) {
+  if (filters.from && filters.to && filters.from > filters.to) {
     throw new TypeError("'from' must not be after 'to'");
   }
 
@@ -255,7 +229,7 @@ async function list(options = {}) {
 
   if (Array.isArray(result)) {
     return {
-      items: result.map(redact),
+      items: result.map((item) => redact(item)),
       nextCursor: null,
       limit,
     };
@@ -263,33 +237,17 @@ async function list(options = {}) {
 
   return {
     items: Array.isArray(result?.items)
-      ? result.items.map(redact)
+      ? result.items.map((item) => redact(item))
       : [],
     nextCursor: result?.nextCursor || null,
     limit,
   };
 }
 
-function parseDate(value, fieldName) {
-  if (value === undefined || value === null || value === "") {
-    return undefined;
-  }
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    throw new TypeError(`Invalid ${fieldName} date`);
-  }
-
-  return date;
-}
-
 /**
  * Express middleware for logging security-relevant events.
- * Authentication middleware should run before this middleware
- * if actorId is expected to be populated.
  */
-function auditMiddleware(options = {}) {
+export function auditMiddleware(options = {}) {
   return (req, res, next) => {
     const startedAt = Date.now();
 
@@ -311,7 +269,7 @@ function auditMiddleware(options = {}) {
         resource: "http",
         resourceId: req.id || null,
         outcome,
-        requestId: req.id || req.headers["x-request-id"] || null,
+        requestId: req.id || req.headers?.["x-request-id"] || null,
         ip: options.includeIp ? req.ip : null,
         userAgent: req.get?.("user-agent") || null,
         details: {
@@ -322,9 +280,7 @@ function auditMiddleware(options = {}) {
         },
       }).catch((error) => {
         if (logger && typeof logger.error === "function") {
-          logger.error("Audit middleware failed", {
-            error: error.message,
-          });
+          logger.error("Audit middleware failed", { error: error.message });
         }
       });
     });
@@ -333,17 +289,13 @@ function auditMiddleware(options = {}) {
   };
 }
 
-function createAuditLogger(options = {}) {
+export function createAuditLogger(options = {}) {
   let localStore = options.auditStore || options.store || null;
   const localLogger = options.logger || console;
 
   return {
     initialize: (nextOptions = {}) => {
-      localStore =
-        nextOptions.auditStore ||
-        nextOptions.store ||
-        localStore;
-
+      localStore = nextOptions.auditStore || nextOptions.store || localStore;
       if (!localStore) {
         throw new Error("An auditStore implementation is required");
       }
@@ -355,19 +307,16 @@ function createAuditLogger(options = {}) {
       }
 
       const normalized = normalizeEvent(event);
-      const save =
-        localStore.create ||
-        localStore.insert ||
-        localStore.append;
+      const save = getStoreMethod(localStore, "create", "insert", "append");
 
-      if (typeof save !== "function") {
+      if (!save) {
         throw new Error(
           "Audit store must implement create(), insert(), or append()"
         );
       }
 
       try {
-        await save.call(localStore, normalized);
+        await save(normalized);
 
         if (typeof localLogger.info === "function") {
           localLogger.info("Audit event recorded", {
@@ -379,23 +328,22 @@ function createAuditLogger(options = {}) {
         return normalized;
       } catch (error) {
         if (typeof localLogger.error === "function") {
-          localLogger.error("Audit persistence failed", {
-            error: error.message,
-          });
+          localLogger.error("Audit persistence failed", { error: error.message });
         }
-
         throw error;
       }
     },
   };
 }
 
-module.exports = {
+const auditModule = {
   initialize,
   record,
-  log: record,
+  log,
   list,
   auditMiddleware,
   createAuditLogger,
   redact,
 };
+
+export default auditModule;
