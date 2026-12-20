@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BX Validator — عقد المدققين | BxScan</title>
+  <link rel="stylesheet" href="/styles/bxscan-tokens.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a class="brand" href="/index.html">
+        <span class="brand-mark" aria-hidden="true">BX</span>
+        <span>BxScan</span>
+      </a>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="فتح القائمة" aria-expanded="false">☰</button>
+      <nav aria-label="التنقل الرئيسي">
+        <ul class="nav-links" id="navLinks">
+          <li><a href="/index.html">البوابة</a></li>
+          <li><a href="/bx-explorer/explorer.html">المستكشف</a></li>
+          <li><a href="/bx-wallet/wallet.html">المحفظة</a></li>
+          <li><a href="/bx-validator/validator.html">المدقق</a></li>
+          <li><a href="/bx-chain/chain.html">الشبكة</a></li>
+          <li><a href="/bx-bridge/bridge.html">الجسر</a></li>
+          <li><a href="/bx-governance/governance.html">الحوكمة</a></li>
+          <li><a href="/bx-launchpad/launchpad.html">الإطلاق</a></li>
+          <li><a href="/bx-identity/identity.html">الهوية</a></li>
+          <li><a href="/bx-deploy/deploy.html">النشر</a></li>
+          <li><a href="/bx-docs/docs.html">التوثيق</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container">
+      <h1 class="hero-title">إدارة عُقد التحقق والمراهنة والمكافآت على BX Chain</h1>
+      <form class="search-bar" role="search" onsubmit="return false;">
+        <input class="search-input" type="search" placeholder="ابحث بعنوان المدقق / رقم الكتلة / المفوّض..." aria-label="ابحث بعنوان المدقق / رقم الكتلة / المفوّض..." />
+        <button class="search-btn" type="submit">بحث</button>
+      </form>
+    </div>
+  </section>
+
+  <main class="container main-content">
+    <section class="primary-grid" aria-label="المؤشرات الأساسية">
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">V</div>
+        <div class="primary-meta">
+          <p class="primary-label">Status</p>
+          <p class="primary-value">ONLINE <span class="delta-positive">99.98%</span></p>
+          <p class="primary-sub">حالة عقدة الإجماع</p>
+        </div>
+      </article>
+
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">◈</div>
+        <div class="primary-meta">
+          <p class="primary-label">Total Stake</p>
+          <p class="primary-value">2.40M BX <span class="delta-positive">Rank #1</span></p>
+          <p class="primary-sub">إجمالي الحصص المرهونة</p>
+        </div>
+      </article>
+
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">Bk</div>
+        <div class="primary-meta">
+          <p class="primary-label">Blocks</p>
+          <p class="primary-value">18,920 <span class="delta-positive">+3s</span></p>
+          <p class="primary-sub">الكتل المنتجة بنجاح</p>
+        </div>
+      </article>
+
+      <article class="card primary-card">
+        <div class="icon-box" aria-hidden="true">🎁</div>
+        <div class="primary-meta">
+          <p class="primary-label">Rewards</p>
+          <p class="primary-value">4,120 BX <span class="delta-positive">Claimable</span></p>
+          <p class="primary-sub">المكافآت المتاحة للمطالبة</p>
+        </div>
+      </article>
+    </section>
+
+    <section class="secondary-grid" aria-label="الرسوم البيانية والإعلانات">
+      <article class="card secondary-card">
+        <h2 class="card-title-sm">Validator Uptime & Block Production</h2>
+        <div class="chart-placeholder">
+          <div class="chart-bar" style="height:48%"></div>
+          <div class="chart-bar" style="height:64%"></div>
+          <div class="chart-bar" style="height:56%"></div>
+          <div class="chart-bar" style="height:78%"></div>
+          <div class="chart-bar" style="height:70%"></div>
+          <div class="chart-bar" style="height:86%"></div>
+          <div class="chart-bar" style="height:72%"></div>
+          <div class="chart-bar" style="height:92%"></div>
+        </div>
+      </article>
+      <aside class="card secondary-card ad-card">
+        <div>
+          <h2 class="card-title-sm">Sponsored · BXS Network</h2>
+          <p class="ad-copy">راقب زمن الاستجابة ونسبة التزامن لتجنب عقوبات الخمول (Slashing).</p>
+        </div>
+        <a class="ad-cta" href="/bx-chain/chain.html">مراقبة الشبكة</a>
+      </aside>
+    </section>
+
+    <section class="tertiary-grid" aria-label="القوائم التفصيلية">
+      <article class="card list-card">
+        <div class="list-card-header"><h2>Produced Blocks</h2></div>
+        <div class="list-rows">
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">Bk</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">45892104</a>
+                <span class="row-secondary">منذ 3 ثوانٍ</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">142 TX · Finalized</span>
+              <span class="row-secondary">BX-POS</span>
+            </div>
+            <span class="value-badge">0.00166 BX</span>
+          </div>
+
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">Bk</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">45892091</a>
+                <span class="row-secondary">منذ 42 ثانية</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">116 TX · Finalized</span>
+              <span class="row-secondary">BX-POS</span>
+            </div>
+            <span class="value-badge">0.00141 BX</span>
+          </div>
+
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">Bk</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">45892077</a>
+                <span class="row-secondary">منذ دقيقتين</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">164 TX · Finalized</span>
+              <span class="row-secondary">BX-POS</span>
+            </div>
+            <span class="value-badge">0.00192 BX</span>
+          </div>
+        </div>
+        <a class="list-card-footer" href="/bx-explorer/explorer.html">عرض الكل ←</a>
+      </article>
+
+      <article class="card list-card">
+        <div class="list-card-header"><h2>Top Delegators</h2></div>
+        <div class="list-rows">
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">D1</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">bx1d04...77c1</a>
+                <span class="row-secondary">Share 34%</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Locked 90d</span>
+              <span class="row-secondary">Auto-Compound</span>
+            </div>
+            <span class="value-badge">816K BX</span>
+          </div>
+
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">D2</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">bx1f88...12a9</a>
+                <span class="row-secondary">Share 22%</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Locked 30d</span>
+              <span class="row-secondary">Active</span>
+            </div>
+            <span class="value-badge">528K BX</span>
+          </div>
+
+          <div class="list-row">
+            <div class="row-col-main">
+              <div class="icon-box" aria-hidden="true">D3</div>
+              <div class="row-text">
+                <a class="row-primary" href="#">bx1b20...55e4</a>
+                <span class="row-secondary">Share 15%</span>
+              </div>
+            </div>
+            <div class="row-col-details">
+              <span class="row-secondary">Flexible</span>
+              <span class="row-secondary">Active</span>
+            </div>
+            <span class="value-badge">360K BX</span>
+          </div>
+        </div>
+        <a class="list-card-footer" href="/bx-docs/docs.html">عرض التفاصيل ←</a>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">BxScan · نظام تصميم موحد لجميع خدمات BXS Network</div>
+  </footer>
+
+  <script>
+    const t = document.getElementById("navToggle");
+    const l = document.getElementById("navLinks");
+    t?.addEventListener("click", () => {
+      const open = l.classList.toggle("open");
+      t.setAttribute("aria-expanded", String(open));
+    });
+  </script>
+</body>
+</html>
