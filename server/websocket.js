@@ -1,3 +1,5 @@
+import { createRequire } from "module";
+const require = createRequire(import.meta.url);
 const allowedWsOrigins = new Set(
   (process.env.CORS_ALLOWED_ORIGINS || "")
     .split(",")
