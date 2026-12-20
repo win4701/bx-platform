@@ -1,28 +1,64 @@
+/* =====================================================================
+   BXS Unified Minimal Design System
+   1) Minimal calm palette (#03464F base, single restrained accent)
+   2) Standardized spacing, inputs, outputs, buttons & cards
+   3) Responsive grid strictly aligned for Phone / iPad / Desktop
+   ===================================================================== */
 :root {
-  --bg: #021d21;
-  --surface: rgba(3, 70, 79, 0.28);
-  --surface-strong: rgba(3, 70, 79, 0.48);
-  --border: rgba(255, 255, 255, 0.08);
-  --border-accent: rgba(34, 193, 195, 0.35);
-  --text: #eef6f7;
-  --muted: #8fb1b6;
+  /* Palette — minimal, high-contrast, zero visual noise */
+  --bg-page: #021c20;
+  --bg-surface: #032d33;
+  --bg-elevated: #03464f;
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(34, 193, 195, 0.35);
+
+  --text-primary: #eef6f7;
+  --text-secondary: #9ab9be;
   --accent: #22c1c3;
-  --radius: 12px;
+  --accent-muted: rgba(34, 193, 195, 0.14);
+
+  /* Unified Spacing Scale (4px base) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* Unified Sizing & Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-pill: 999px;
+  --control-h: 42px;
+  --container-max: 1180px;
+
+  /* Typography Scale */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 0.95rem;
+  --text-lg: 1.15rem;
+  --text-xl: clamp(1.25rem, 2.2vw, 1.65rem);
 }
 
-*, *::before, *::after { box-sizing: border-box !important; }
+*, *::before, *::after {
+  box-sizing: border-box !important;
+}
 
 html, body {
-  background: var(--bg) !important;
-  color: var(--text) !important;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important;
   margin: 0 !important;
   padding: 0 !important;
-  line-height: 1.5 !important;
+  background: var(--bg-page) !important;
+  color: var(--text-primary) !important;
+  font-family: var(--font-sans) !important;
+  font-size: 16px !important;
+  line-height: 1.55 !important;
+  overflow-x: hidden !important;
   -webkit-font-smoothing: antialiased;
 }
 
-/* إخفاء روابط Skip to content الافتراضية المزعجة */
+/* Remove raw browser skip links */
 a[href="#main"], a[href="#content"], a[href="#main-content"], .skip-link {
   position: absolute !important;
   left: -9999px !important;
@@ -31,224 +67,249 @@ a[href="#main"], a[href="#content"], a[href="#main-content"], .skip-link {
   overflow: hidden !important;
 }
 
-/* الهيدر والشريط العلوي */
-header {
-  background: rgba(2, 29, 33, 0.92) !important;
-  backdrop-filter: blur(12px) !important;
-  border-bottom: 1px solid var(--border) !important;
-  padding: 14px 16px !important;
-  position: sticky !important;
-  top: 0 !important;
-  z-index: 40 !important;
-}
-
-header h1, header h2 {
-  font-size: 1.18rem !important;
-  font-weight: 700 !important;
-  margin: 0 0 2px !important;
-  letter-spacing: -0.01em !important;
-  color: #fff !important;
-}
-
-header p, .subtitle {
-  font-size: 0.78rem !important;
-  color: var(--muted) !important;
-  margin: 0 !important;
-}
-
-/* تحويل القوائم المبعثرة إلى شريط تمرير أفقي أنيق */
-nav {
-  display: flex !important;
-  flex-wrap: nowrap !important;
-  overflow-x: auto !important;
-  gap: 8px !important;
-  padding: 12px 0 4px !important;
-  scrollbar-width: none !important;
-}
-nav::-webkit-scrollbar { display: none !important; }
-nav a, nav button {
-  flex: 0 0 auto !important;
-  font-size: 0.8rem !important;
-  font-weight: 500 !important;
-  color: var(--muted) !important;
-  background: transparent !important;
-  border: 1px solid var(--border) !important;
-  padding: 6px 12px !important;
-  border-radius: 999px !important;
-  text-decoration: none !important;
-  white-space: nowrap !important;
-}
-nav a:hover, nav a.active, nav button.active {
-  color: #fff !important;
-  background: var(--surface-strong) !important;
-  border-color: var(--border-accent) !important;
-}
-
-/* أزرار حديثة هادئة بدل السماوي الفاقع */
-button, .btn, a.btn {
-  background: var(--surface-strong) !important;
-  color: var(--text) !important;
-  border: 1px solid var(--border-accent) !important;
-  border-radius: 10px !important;
-  padding: 9px 15px !important;
-  font-size: 0.84rem !important;
-  font-weight: 600 !important;
-  cursor: pointer !important;
-  box-shadow: none !important;
-  transition: background 0.15s ease, border-color 0.15s ease !important;
-}
-button:hover, .btn:hover {
-  background: rgba(34, 193, 195, 0.16) !important;
-  border-color: var(--accent) !important;
-}
-
-/* الحاوية الرئيسية */
-main, .container, .wrapper {
-  max-width: 1120px !important;
+/* Unified Page Container: Phone / iPad / Desktop */
+main, .container, .wrapper, .content {
+  width: 100% !important;
+  max-width: var(--container-max) !important;
   margin: 0 auto !important;
-  padding: 18px 16px 40px !important;
+  padding: var(--sp-4) var(--sp-4) var(--sp-8) !important;
+}
+@media (min-width: 768px) {
+  main, .container, .wrapper, .content {
+    padding: var(--sp-6) var(--sp-6) var(--sp-8) !important;
+  }
 }
 
-/* البطاقات ولوحات القياس */
+/* Unified Header */
+header {
+  background: rgba(2, 28, 32, 0.92) !important;
+  backdrop-filter: blur(12px) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  padding: var(--sp-3) var(--sp-4) !important;
+}
+header h1, header h2 {
+  margin: 0 !important;
+  font-size: var(--text-lg) !important;
+  font-weight: 700 !important;
+  color: var(--text-primary) !important;
+}
+header p, .subtitle {
+  margin: 2px 0 0 !important;
+  font-size: var(--text-xs) !important;
+  color: var(--text-secondary) !important;
+}
+
+/* Unified Cards & Output Panels */
 section, .card, .panel, .stat-card, .metric-card, .kpi {
-  background: var(--surface) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: var(--radius) !important;
-  padding: 16px !important;
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: var(--radius-md) !important;
+  padding: var(--sp-4) !important;
+  margin: 0 0 var(--sp-4) !important;
   box-shadow: none !important;
-  margin-bottom: 14px !important;
 }
 
-/* شبكة مدمجة للبطاقات الرقمية بدل التكديس العمودي */
+/* Strict Responsive KPI / Grid System:
+   Phone (<640px): 2 columns | iPad (640–1023px): 2–3 | Desktop (1024px+): 4 */
 .stats, .metrics, .kpi-grid, .cards-grid, .summary-grid {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 10px !important;
+  gap: var(--sp-3) !important;
 }
 @media (min-width: 768px) {
+  .stats, .metrics, .kpi-grid, .cards-grid, .summary-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: var(--sp-4) !important;
+  }
+}
+@media (min-width: 1024px) {
   .stats, .metrics, .kpi-grid, .cards-grid, .summary-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   }
 }
 
 .stat-value, .metric-value, .value {
-  font-size: 1.35rem !important;
+  font-size: var(--text-xl) !important;
   font-weight: 700 !important;
-  color: var(--accent) !important;
+  color: var(--text-primary) !important;
+  line-height: 1.2 !important;
 }
 .stat-label, .metric-label, .label {
-  font-size: 0.76rem !important;
-  color: var(--muted) !important;
+  font-size: var(--text-xs) !important;
+  color: var(--text-secondary) !important;
+  margin-top: var(--sp-1) !important;
 }
 
-/* حقول الإدخال */
+/* Unified Form Inputs */
+label {
+  display: block !important;
+  font-size: var(--text-xs) !important;
+  font-weight: 600 !important;
+  color: var(--text-secondary) !important;
+  margin-bottom: var(--sp-1) !important;
+}
 input, select, textarea {
   width: 100% !important;
-  background: rgba(1, 20, 23, 0.85) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 10px !important;
-  color: var(--text) !important;
-  padding: 10px 12px !important;
-  font-size: 0.88rem !important;
-  margin-bottom: 10px !important;
+  min-height: var(--control-h) !important;
+  background: var(--bg-page) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: var(--radius-sm) !important;
+  color: var(--text-primary) !important;
+  font-family: var(--font-sans) !important;
+  font-size: var(--text-sm) !important;
+  padding: 0 var(--sp-3) !important;
+  margin-bottom: var(--sp-3) !important;
+}
+textarea {
+  min-height: 88px !important;
+  padding: var(--sp-3) !important;
 }
 input:focus, select:focus, textarea:focus {
   outline: none !important;
   border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px var(--accent-muted) !important;
 }
 
-a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
+/* Unified Buttons */
+button, .btn, a.btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: var(--control-h) !important;
+  padding: 0 var(--sp-4) !important;
+  background: var(--bg-elevated) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: var(--radius-sm) !important;
+  font-size: var(--text-sm) !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  cursor: pointer !important;
+  box-shadow: none !important;
+  transition: background 0.15s ease, border-color 0.15s ease !important;
+}
+button:hover, .btn:hover, a.btn:hover {
+  background: var(--accent-muted) !important;
+  border-color: var(--accent) !important;
+}
 
-/* === Unified Dropdown Nav & Language Switcher (Bloxio-style) === */
+/* Unified Tables (Outputs) — Scrollable on Phone */
+table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  display: block !important;
+  overflow-x: auto !important;
+  font-size: var(--text-sm) !important;
+}
+th, td {
+  padding: var(--sp-3) !important;
+  text-align: start !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  white-space: nowrap !important;
+}
+th {
+  color: var(--text-secondary) !important;
+  font-weight: 600 !important;
+  font-size: var(--text-xs) !important;
+}
+
+/* Clean Unified Links */
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+/* === Unified Dropdown Nav & Language Switcher === */
 #bxs-global-nav {
   position: sticky;
   top: 0;
   z-index: 80;
-  background: rgba(1, 22, 26, 0.94);
+  background: rgba(2, 28, 32, 0.96);
   backdrop-filter: blur(14px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 8px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding: var(--sp-2) var(--sp-4);
 }
 .bxs-bar-inner {
-  max-width: 1120px;
+  max-width: var(--container-max);
   margin: 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--sp-2);
 }
 .bxs-bar-brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-weight: 800;
-  font-size: 0.95rem;
-  color: #fff !important;
+  gap: var(--sp-2);
+  font-weight: 700;
+  font-size: var(--text-sm);
+  color: var(--text-primary) !important;
   text-decoration: none !important;
 }
 .bxs-bar-mark {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   display: grid;
   place-items: center;
-  font-size: 0.78rem;
-  color: #22c1c3;
-  background: rgba(34, 193, 195, 0.14);
-  border: 1px solid rgba(34, 193, 195, 0.35);
+  font-size: var(--text-xs);
+  color: var(--accent);
+  background: var(--accent-muted);
+  border: 1px solid var(--border-strong);
 }
 .bxs-bar-menus {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .bxs-dd { position: relative; }
 .bxs-dd-btn {
+  min-height: 34px !important;
+  padding: 0 var(--sp-3) !important;
   background: transparent !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  color: #c9dfe2 !important;
-  padding: 6px 10px !important;
-  border-radius: 8px !important;
-  font-size: 0.78rem !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: var(--radius-sm) !important;
+  color: var(--text-secondary) !important;
+  font-size: var(--text-xs) !important;
   font-weight: 600 !important;
-  cursor: pointer !important;
   white-space: nowrap !important;
 }
 .bxs-dd-btn:hover, .bxs-dd.open .bxs-dd-btn {
-  border-color: rgba(34, 193, 195, 0.45) !important;
-  color: #fff !important;
-  background: rgba(3, 70, 79, 0.5) !important;
+  color: var(--text-primary) !important;
+  background: var(--bg-elevated) !important;
+  border-color: var(--border-strong) !important;
 }
 .bxs-dd-panel {
   position: absolute;
   top: calc(100% + 6px);
   inset-inline-start: 0;
   min-width: 190px;
-  background: #02242a;
-  border: 1px solid rgba(34, 193, 195, 0.32);
-  border-radius: 10px;
-  padding: 5px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--sp-1);
   display: none;
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
   z-index: 100;
 }
 .bxs-dd.open .bxs-dd-panel { display: block; }
 .bxs-lang-panel { min-width: 120px; inset-inline-start: auto; inset-inline-end: 0; }
 .bxs-dd-panel a, .bxs-dd-panel button {
-  display: block !important;
+  display: flex !important;
+  justify-content: flex-start !important;
+  min-height: 36px !important;
   width: 100% !important;
-  text-align: start !important;
-  padding: 8px 10px !important;
-  border-radius: 7px !important;
+  padding: 0 var(--sp-3) !important;
   background: transparent !important;
   border: none !important;
-  color: #eaf5f6 !important;
-  font-size: 0.82rem !important;
-  text-decoration: none !important;
-  cursor: pointer !important;
+  border-radius: var(--radius-sm) !important;
+  color: var(--text-primary) !important;
+  font-size: var(--text-xs) !important;
 }
 .bxs-dd-panel a:hover, .bxs-dd-panel button:hover {
-  background: rgba(34, 193, 195, 0.14) !important;
-  color: #22c1c3 !important;
+  background: var(--accent-muted) !important;
+  color: var(--accent) !important;
 }
