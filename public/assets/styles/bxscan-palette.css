@@ -250,3 +250,54 @@ html, body {
   border-radius: 50%;
   background: var(--accent);
 }
+
+/* BXS Token Strip & Icon Containers */
+.bxs-tokens-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 6px 2px 12px;
+  margin-bottom: 12px;
+  scrollbar-width: thin;
+}
+
+.bxs-token-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface-card, #06444c);
+  border: 1px solid var(--border, rgba(34, 193, 195, 0.28));
+  color: var(--text-main, #f4f8f8);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.bxs-token-pill.is-gas-ref {
+  border-color: #22c1c3;
+  box-shadow: 0 0 0 1px rgba(34, 193, 195, 0.25);
+}
+
+.bxs-token-badge {
+  font-size: 0.68rem;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(34, 193, 195, 0.16);
+  color: #7ce8e8;
+}
+
+.bxs-token-img,
+.icon-box img.bxs-token-img,
+.token-icon img.bxs-token-img {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
