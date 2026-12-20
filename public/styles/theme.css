@@ -328,3 +328,75 @@ footer {
   .funding-layout { grid-template-columns: 1fr; }
   .nav-links { display: none; }
 }
+
+/* === Bloxio-style Dropdown Navigation === */
+.dd-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.dd-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dd-trigger:hover, .dd-wrap.open .dd-trigger {
+  color: #fff;
+  background: var(--surface);
+  border-color: var(--border);
+}
+.dd-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-start: 0;
+  min-width: 220px;
+  background: rgba(2, 34, 39, 0.97);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  display: none;
+  z-index: 90;
+}
+.dd-wrap.open .dd-menu { display: block; }
+.dd-menu a, .dd-menu button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: start;
+  background: transparent;
+  border: none;
+  color: var(--text-main);
+  font-size: 0.86rem;
+  padding: 9px 11px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.dd-menu a:hover, .dd-menu button:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.dd-menu .dd-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.dd-lang-menu {
+  min-width: 140px;
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+@media (max-width: 920px) {
+  .nav-links { display: flex; gap: 6px; }
+  .nav-links .dd-desktop-only { display: none; }
+}

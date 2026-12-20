@@ -159,3 +159,96 @@ input:focus, select:focus, textarea:focus {
 
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
+
+/* === Unified Dropdown Nav & Language Switcher (Bloxio-style) === */
+#bxs-global-nav {
+  position: sticky;
+  top: 0;
+  z-index: 80;
+  background: rgba(1, 22, 26, 0.94);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 8px 14px;
+}
+.bxs-bar-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bxs-bar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: #fff !important;
+  text-decoration: none !important;
+}
+.bxs-bar-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  color: #22c1c3;
+  background: rgba(34, 193, 195, 0.14);
+  border: 1px solid rgba(34, 193, 195, 0.35);
+}
+.bxs-bar-menus {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bxs-dd { position: relative; }
+.bxs-dd-btn {
+  background: transparent !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: #c9dfe2 !important;
+  padding: 6px 10px !important;
+  border-radius: 8px !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+}
+.bxs-dd-btn:hover, .bxs-dd.open .bxs-dd-btn {
+  border-color: rgba(34, 193, 195, 0.45) !important;
+  color: #fff !important;
+  background: rgba(3, 70, 79, 0.5) !important;
+}
+.bxs-dd-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline-start: 0;
+  min-width: 190px;
+  background: #02242a;
+  border: 1px solid rgba(34, 193, 195, 0.32);
+  border-radius: 10px;
+  padding: 5px;
+  display: none;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+  z-index: 100;
+}
+.bxs-dd.open .bxs-dd-panel { display: block; }
+.bxs-lang-panel { min-width: 120px; inset-inline-start: auto; inset-inline-end: 0; }
+.bxs-dd-panel a, .bxs-dd-panel button {
+  display: block !important;
+  width: 100% !important;
+  text-align: start !important;
+  padding: 8px 10px !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  border: none !important;
+  color: #eaf5f6 !important;
+  font-size: 0.82rem !important;
+  text-decoration: none !important;
+  cursor: pointer !important;
+}
+.bxs-dd-panel a:hover, .bxs-dd-panel button:hover {
+  background: rgba(34, 193, 195, 0.14) !important;
+  color: #22c1c3 !important;
+}
