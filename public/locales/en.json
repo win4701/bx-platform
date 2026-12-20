@@ -1,0 +1,40 @@
+{
+  "search": "Search address / tx / block...",
+  "login": "Login",
+  "register": "Register",
+  "nav": {
+    "portal": "Portal",
+    "explorer": "Explorer",
+    "wallet": "Wallet",
+    "validator": "Validator",
+    "chain": "Chain",
+    "bridge": "Bridge",
+    "governance": "Governance",
+    "launchpad": "Launchpad",
+    "identity": "Identity",
+    "deploy": "Deploy",
+    "docs": "Docs"
+  },
+  "labels": {
+    "BX Price": "BX Price",
+    "BX Market Cap": "BX Market Cap",
+    "Transactions": "Transactions",
+    "Med Gas Price": "Med Gas Price",
+    "Total Balance": "Total Balance",
+    "Accounts": "Accounts",
+    "Transfers": "Transfers",
+    "Security": "Security",
+    "Status": "Status",
+    "Total Stake": "Total Stake",
+    "Blocks": "Blocks",
+    "Rewards": "Rewards",
+    "Latest Blocks": "Latest Blocks",
+    "Latest Transactions": "Latest Transactions",
+    "Recent Transactions": "Recent Transactions",
+    "Produced Blocks": "Produced Blocks",
+    "Top Delegators": "Top Delegators",
+    "Wallet Accounts": "Wallet Accounts",
+    "Core Services": "Core Services",
+    "Network & Governance": "Network & Governance"
+  }
+}

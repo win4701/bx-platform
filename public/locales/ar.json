@@ -1,0 +1,40 @@
+{
+  "search": "ابحث بالعنوان / المعاملة / الكتلة...",
+  "login": "تسجيل الدخول",
+  "register": "إنشاء حساب",
+  "nav": {
+    "portal": "البوابة",
+    "explorer": "المستكشف",
+    "wallet": "المحفظة",
+    "validator": "المدقق",
+    "chain": "الشبكة",
+    "bridge": "الجسر",
+    "governance": "الحوكمة",
+    "launchpad": "الإطلاق",
+    "identity": "الهوية",
+    "deploy": "النشر",
+    "docs": "التوثيق"
+  },
+  "labels": {
+    "BX Price": "سعر BX",
+    "BX Market Cap": "القيمة السوقية لـ BX",
+    "Transactions": "المعاملات",
+    "Med Gas Price": "متوسط سعر الغاز",
+    "Total Balance": "الرصيد الإجمالي",
+    "Accounts": "الحسابات",
+    "Transfers": "التحويلات",
+    "Security": "الأمان",
+    "Status": "الحالة",
+    "Total Stake": "إجمالي الحصص",
+    "Blocks": "الكتل",
+    "Rewards": "المكافآت",
+    "Latest Blocks": "أحدث الكتل",
+    "Latest Transactions": "أحدث المعاملات",
+    "Recent Transactions": "المعاملات الأخيرة",
+    "Produced Blocks": "الكتل المنتجة",
+    "Top Delegators": "أبرز المفوّضين",
+    "Wallet Accounts": "حسابات المحفظة",
+    "Core Services": "الخدمات الأساسية",
+    "Network & Governance": "الشبكة والحوكمة"
+  }
+}

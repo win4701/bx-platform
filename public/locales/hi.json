@@ -1,0 +1,40 @@
+{
+  "search": "पता / लेनदेन / ब्लॉक खोजें...",
+  "login": "लॉगिन",
+  "register": "पंजीकरण",
+  "nav": {
+    "portal": "पोर्टल",
+    "explorer": "एक्सप्लोरर",
+    "wallet": "वॉलेट",
+    "validator": "वैलिडेटर",
+    "chain": "चेन",
+    "bridge": "ब्रिज",
+    "governance": "गवर्नेंस",
+    "launchpad": "लॉन्चपैड",
+    "identity": "पहचान",
+    "deploy": "डिप्लॉय",
+    "docs": "दस्तावेज़"
+  },
+  "labels": {
+    "BX Price": "BX मूल्य",
+    "BX Market Cap": "BX मार्केट कैप",
+    "Transactions": "लेनदेन",
+    "Med Gas Price": "औसत गैस शुल्क",
+    "Total Balance": "कुल शेष",
+    "Accounts": "खाते",
+    "Transfers": "ट्रांसफ़र",
+    "Security": "सुरक्षा",
+    "Status": "स्थिति",
+    "Total Stake": "कुल स्टेक",
+    "Blocks": "ब्लॉक",
+    "Rewards": "रिवॉर्ड्स",
+    "Latest Blocks": "नवीनतम ब्लॉक",
+    "Latest Transactions": "नवीनतम लेनदेन",
+    "Recent Transactions": "हाल के लेनदेन",
+    "Produced Blocks": "उत्पादित ब्लॉक",
+    "Top Delegators": "शीर्ष डेलिगेटर्स",
+    "Wallet Accounts": "वॉलेट खाते",
+    "Core Services": "मुख्य सेवाएं",
+    "Network & Governance": "नेटवर्क और गवर्नेंस"
+  }
+}

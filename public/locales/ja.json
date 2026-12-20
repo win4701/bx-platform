@@ -1,0 +1,40 @@
+{
+  "search": "アドレス / TX / ブロックを検索...",
+  "login": "ログイン",
+  "register": "登録",
+  "nav": {
+    "portal": "ポータル",
+    "explorer": "エクスプローラー",
+    "wallet": "ウォレット",
+    "validator": "バリデーター",
+    "chain": "チェーン",
+    "bridge": "ブリッジ",
+    "governance": "ガバナンス",
+    "launchpad": "ローンチパッド",
+    "identity": "ID",
+    "deploy": "デプロイ",
+    "docs": "ドキュメント"
+  },
+  "labels": {
+    "BX Price": "BX 価格",
+    "BX Market Cap": "BX 時価総額",
+    "Transactions": "トランザクション",
+    "Med Gas Price": "平均ガス代",
+    "Total Balance": "合計残高",
+    "Accounts": "アカウント",
+    "Transfers": "送金",
+    "Security": "セキュリティ",
+    "Status": "ステータス",
+    "Total Stake": "総ステーク",
+    "Blocks": "ブロック",
+    "Rewards": "報酬",
+    "Latest Blocks": "最新ブロック",
+    "Latest Transactions": "最新トランザクション",
+    "Recent Transactions": "最近の取引",
+    "Produced Blocks": "生成ブロック",
+    "Top Delegators": "主要委任者",
+    "Wallet Accounts": "ウォレット口座",
+    "Core Services": "コアサービス",
+    "Network & Governance": "ネットワークとガバナンス"
+  }
+}

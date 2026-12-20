@@ -1,35 +1,129 @@
 (() => {
   const LANGS = [
-    { code: "EN", dir: "ltr", htmlLang: "en", search: "Search address / tx / block...", login: "Login", register: "Register", signIn: "Sign in", email: "Email", pass: "Password" },
-    { code: "AR", dir: "rtl", htmlLang: "ar", search: "ابحث بالعنوان / المعاملة / الكتلة...", login: "تسجيل الدخول", register: "إنشاء حساب", signIn: "دخول", email: "البريد الإلكتروني", pass: "كلمة المرور" },
-    { code: "FR", dir: "ltr", htmlLang: "fr", search: "Rechercher adresse / tx / bloc...", login: "Connexion", register: "Inscription", signIn: "Se connecter", email: "E-mail", pass: "Mot de passe" },
-    { code: "ES", dir: "ltr", htmlLang: "es", search: "Buscar dirección / tx / bloque...", login: "Iniciar sesión", register: "Registrarse", signIn: "Entrar", email: "Correo", pass: "Contraseña" },
-    { code: "DE", dir: "ltr", htmlLang: "de", search: "Adresse / Tx / Block suchen...", login: "Login", register: "Registrieren", signIn: "Anmelden", email: "E-Mail", pass: "Passwort" },
-    { code: "ZH", dir: "ltr", htmlLang: "zh-CN", search: "搜索地址 / 交易 / 区块...", login: "登录", register: "注册", signIn: "立即登录", email: "邮箱", pass: "密码" },
-    { code: "RU", dir: "ltr", htmlLang: "ru", search: "Поиск адреса / tx / блока...", login: "Войти", register: "Регистрация", signIn: "Войти", email: "Эл. почта", pass: "Пароль" },
-    { code: "JA", dir: "ltr", htmlLang: "ja", search: "アドレス / TX / ブロックを検索...", login: "ログイン", register: "登録", signIn: "サインイン", email: "メール", pass: "パスワード" },
-    { code: "HI", dir: "ltr", htmlLang: "hi", search: "पता / लेनदेन / ब्लॉक खोजें...", login: "लॉगिन", register: "पंजीकरण", signIn: "साइन इन करें", email: "ईमेल", pass: "पासवर्ड" }
+    { code: "EN", dir: "ltr", htmlLang: "en", search: "Search address / tx / block...", login: "Login", register: "Register", email: "Email", pass: "Password", submit: "Continue" },
+    { code: "AR", dir: "rtl", htmlLang: "ar", search: "ابحث بالعنوان / المعاملة / الكتلة...", login: "تسجيل الدخول", register: "إنشاء حساب", email: "البريد الإلكتروني", pass: "كلمة المرور", submit: "متابعة" },
+    { code: "FR", dir: "ltr", htmlLang: "fr", search: "Rechercher adresse / tx / bloc...", login: "Connexion", register: "Inscription", email: "E-mail", pass: "Mot de passe", submit: "Continuer" },
+    { code: "ES", dir: "ltr", htmlLang: "es", search: "Buscar dirección / tx / bloque...", login: "Iniciar sesión", register: "Registrarse", email: "Correo", pass: "Contraseña", submit: "Continuar" },
+    { code: "DE", dir: "ltr", htmlLang: "de", search: "Adresse / Tx / Block suchen...", login: "Login", register: "Registrieren", email: "E-Mail", pass: "Passwort", submit: "Weiter" },
+    { code: "ZH", dir: "ltr", htmlLang: "zh-CN", search: "搜索地址 / 交易 / 区块...", login: "登录", register: "注册", email: "邮箱", pass: "密码", submit: "继续" },
+    { code: "RU", dir: "ltr", htmlLang: "ru", search: "Поиск адреса / tx / блока...", login: "Войти", register: "Регистрация", email: "Эл. почта", pass: "Пароль", submit: "Продолжить" },
+    { code: "JA", dir: "ltr", htmlLang: "ja", search: "アドレス / TX / ブロックを検索...", login: "ログイン", register: "登録", email: "メール", pass: "パスワード", submit: "続行" },
+    { code: "HI", dir: "ltr", htmlLang: "hi", search: "पता / लेनदेन / ब्लॉक खोजें...", login: "लॉगिन", register: "पंजीकरण", email: "ईमेल", pass: "पासवर्ड", submit: "जारी रखें" }
   ];
 
   const STORAGE_KEY = "bxs_lang";
+  const originals = new WeakMap();
+  const localeCache = new Map();
 
-  function applyLang(code) {
-    const cfg = LANGS.find((l) => l.code === code) || LANGS[0];
+  const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "CODE", "PRE", "TEXTAREA", "SVG"]);
+
+  function getByCode(code) {
+    return LANGS.find((l) => l.code === code) || LANGS[0];
+  }
+
+  async function loadLocale(htmlLang) {
+    if (localeCache.has(htmlLang)) return localeCache.get(htmlLang);
+    try {
+      const res = await fetch(`/locales/${htmlLang}.json`, { cache: "no-store" });
+      if (!res.ok) throw new Error("missing");
+      const json = await res.json();
+      localeCache.set(htmlLang, json);
+      return json;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function translateTextNodes(dict) {
+    const labels = (dict && dict.labels) || {};
+    const navMap = (dict && dict.nav) || {};
+    const reverseNav = {};
+    for (const [key, val] of Object.entries(navMap)) {
+      reverseNav[key.toLowerCase()] = val;
+    }
+
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const pending = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!parent || SKIP_TAGS.has(parent.tagName) || parent.closest("#bxsLangMenu, #bxsAuthDialog")) continue;
+      const raw = node.nodeValue;
+      if (!raw || !raw.trim()) continue;
+      if (!originals.has(node)) originals.set(node, raw);
+      const base = originals.get(node);
+      const trimmed = base.trim();
+
+      if (labels[trimmed]) {
+        node.nodeValue = base.replace(trimmed, labels[trimmed]);
+      } else if (parent.closest(".nav-links")) {
+        const href = (parent.getAttribute("href") || "").toLowerCase();
+        const match = Object.keys(reverseNav).find((k) => href.includes(k));
+        if (match) node.nodeValue = base.replace(trimmed, reverseNav[match]);
+      } else if (dict && dict._runtimeMap && dict._runtimeMap[trimmed]) {
+        node.nodeValue = base.replace(trimmed, dict._runtimeMap[trimmed]);
+      } else {
+        pending.push({ node, base, trimmed });
+      }
+    }
+    return pending;
+  }
+
+  async function tryRemoteTranslate(pending, targetLang) {
+    if (!pending.length || targetLang === "en") return;
+    const unique = [...new Set(pending.map((p) => p.trimmed))].slice(0, 40);
+    try {
+      const res = await fetch("/api/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target: targetLang, texts: unique })
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const map = data && data.translations;
+      if (!map || typeof map !== "object") return;
+      const dict = localeCache.get(targetLang) || {};
+      dict._runtimeMap = Object.assign({}, dict._runtimeMap || {}, map);
+      localeCache.set(targetLang, dict);
+      for (const item of pending) {
+        if (map[item.trimmed]) {
+          item.node.nodeValue = item.base.replace(item.trimmed, map[item.trimmed]);
+        }
+      }
+    } catch (_) {}
+  }
+
+  async function applyLang(code) {
+    const cfg = getByCode(code);
     document.documentElement.lang = cfg.htmlLang;
     document.documentElement.dir = cfg.dir;
     try { localStorage.setItem(STORAGE_KEY, cfg.code); } catch (_) {}
 
+    const dict = await loadLocale(cfg.htmlLang);
+    const searchPlaceholder = (dict && dict.search) || cfg.search;
+
     document.querySelectorAll(".search-input").forEach((el) => {
-      el.setAttribute("placeholder", cfg.search);
+      el.setAttribute("placeholder", searchPlaceholder);
     });
+
     const loginBtn = document.getElementById("bxsLoginBtn");
     const regBtn = document.getElementById("bxsRegisterBtn");
-    if (loginBtn) loginBtn.textContent = cfg.login;
-    if (regBtn) regBtn.textContent = cfg.register;
+    if (loginBtn) loginBtn.textContent = (dict && dict.login) || cfg.login;
+    if (regBtn) regBtn.textContent = (dict && dict.register) || cfg.register;
+
+    const emailLbl = document.querySelector('label[for="bxsAuthEmail"]');
+    const passLbl = document.querySelector('label[for="bxsAuthPass"]');
+    const submitBtn = document.getElementById("bxsAuthSubmit");
+    if (emailLbl) emailLbl.textContent = cfg.email;
+    if (passLbl) passLbl.textContent = cfg.pass;
+    if (submitBtn) submitBtn.textContent = cfg.submit;
 
     document.querySelectorAll(".bxs-lang-item").forEach((btn) => {
       btn.setAttribute("aria-selected", String(btn.dataset.code === cfg.code));
     });
+
+    const pending = translateTextNodes(dict);
+    await tryRemoteTranslate(pending, cfg.htmlLang);
 
     window.BXS_I18N = { current: cfg.code, setLang: applyLang };
   }

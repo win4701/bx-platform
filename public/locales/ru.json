@@ -1,0 +1,40 @@
+{
+  "search": "Поиск адреса / tx / блока...",
+  "login": "Войти",
+  "register": "Регистрация",
+  "nav": {
+    "portal": "Портал",
+    "explorer": "Обозреватель",
+    "wallet": "Кошелёк",
+    "validator": "Валидатор",
+    "chain": "Сеть",
+    "bridge": "Мост",
+    "governance": "Управление",
+    "launchpad": "Лаунчпад",
+    "identity": "ID",
+    "deploy": "Деплой",
+    "docs": "Документы"
+  },
+  "labels": {
+    "BX Price": "Цена BX",
+    "BX Market Cap": "Капитализация BX",
+    "Transactions": "Транзакции",
+    "Med Gas Price": "Средняя цена газа",
+    "Total Balance": "Общий баланс",
+    "Accounts": "Аккаунты",
+    "Transfers": "Переводы",
+    "Security": "Безопасность",
+    "Status": "Статус",
+    "Total Stake": "Общий стейк",
+    "Blocks": "Блоки",
+    "Rewards": "Награды",
+    "Latest Blocks": "Последние блоки",
+    "Latest Transactions": "Последние транзакции",
+    "Recent Transactions": "Недавние транзакции",
+    "Produced Blocks": "Созданные блоки",
+    "Top Delegators": "Топ делегаторов",
+    "Wallet Accounts": "Счета кошелька",
+    "Core Services": "Основные сервисы",
+    "Network & Governance": "Сеть и управление"
+  }
+}
