@@ -232,3 +232,6 @@ app.use((err, req, res, next) => {
 
 module.exports = app;
 module.exports.app = app;
+
+const bxsNetworkRoutes = require("./routes/bxs-network");
+app.use("/api", bxsNetworkRoutes);
