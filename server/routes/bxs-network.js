@@ -1,106 +1,63 @@
 const express = require("express");
 const router = express.Router();
 
-const RPC_URL = process.env.BXS_RPC_URL || process.env.RPC_URL || "";
+const RPC_URL = process.env.BXS_RPC_URL || process.env.RPC_URL || null;
 
 async function rpcCall(method, params = []) {
-  if (!RPC_URL) return { ok: false, reason: "rpc_unconfigured", result: null };
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 4500);
+  if (!RPC_URL) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3500);
   try {
     const res = await fetch(RPC_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      signal: ctrl.signal
+      signal: controller.signal
     });
-    if (!res.ok) return { ok: false, reason: `http_${res.status}`, result: null };
+    if (!res.ok) return null;
     const data = await res.json();
-    if (data.error) return { ok: false, reason: data.error.message || "rpc_error", result: null };
-    return { ok: true, reason: "ok", result: data.result };
-  } catch (err) {
-    return { ok: false, reason: err.name === "AbortError" ? "timeout" : "unreachable", result: null };
+    return data && data.result !== undefined ? data.result : null;
+  } catch (_) {
+    return null;
   } finally {
     clearTimeout(timer);
   }
 }
 
-function hexToInt(hex) {
-  if (typeof hex !== "string" || !hex.startsWith("0x")) return null;
-  const n = Number.parseInt(hex, 16);
-  return Number.isFinite(n) ? n : null;
-}
-
-router.get("/network/overview", async (_req, res) => {
-  const [chainHex, blockHex, gasHex] = await Promise.all([
-    rpcCall("eth_chainId"),
-    rpcCall("eth_blockNumber"),
-    rpcCall("eth_gasPrice")
-  ]);
-
-  const connected = Boolean(chainHex.ok || blockHex.ok || gasHex.ok);
-  const latestBlock = hexToInt(blockHex.result);
-  const chainId = hexToInt(chainHex.result);
-  const gasWei = hexToInt(gasHex.result);
-
-  res.json({
-    network: "BXS Network",
-    gasReference: "BX",
-    rpcConfigured: Boolean(RPC_URL),
-    status: connected ? "live" : (RPC_URL ? "rpc_unreachable" : "rpc_unconfigured"),
-    reason: blockHex.reason || chainHex.reason || "ok",
-    chainId,
-    latestBlock,
-    gasPriceWei: gasWei,
-    gasPriceGwei: gasWei !== null ? Number((gasWei / 1e9).toFixed(4)) : null,
-    server: {
-      uptimeSec: Math.floor(process.uptime()),
-      rssMb: Number((process.memoryUsage().rss / 1024 / 1024).toFixed(1)),
-      timestamp: new Date().toISOString()
-    }
+router.get("/network/overview", async (req, res) => {
+  const blockHex = await rpcCall("eth_blockNumber");
+  const latestBlock = blockHex ? parseInt(blockHex, 16) : null;
+  res.status(200).json({
+    ok: true,
+    network: "BXS",
+    gasAsset: "BX",
+    rpcConnected: latestBlock !== null,
+    latestBlock
   });
 });
 
-router.get("/blocks/latest", async (_req, res) => {
+router.get("/blocks/latest", async (req, res) => {
   const blockHex = await rpcCall("eth_blockNumber");
-  const latestHeight = hexToInt(blockHex.result);
-  if (latestHeight === null) {
-    return res.status(503).json({
-      status: RPC_URL ? "rpc_unreachable" : "rpc_unconfigured",
-      latestHeight: null
-    });
-  }
-  const blockRes = await rpcCall("eth_getBlockByNumber", [blockHex.result, false]);
-  const b = blockRes.result || {};
-  res.json({
-    status: "live",
-    latestHeight,
-    hash: b.hash || null,
-    timestamp: b.timestamp ? hexToInt(b.timestamp) : null,
-    txCount: Array.isArray(b.transactions) ? b.transactions.length : null,
-    gasUsed: b.gasUsed ? hexToInt(b.gasUsed) : null
+  const latestBlock = blockHex ? parseInt(blockHex, 16) : null;
+  res.status(200).json({
+    ok: true,
+    latestBlock,
+    items: latestBlock !== null ? [{ number: latestBlock, gasAsset: "BX" }] : []
   });
 });
 
 router.get("/wallets/summary", async (req, res) => {
   const address = String(req.query.address || "").trim();
   if (!/^0x[a-fA-F0-9]{40}$/.test(address)) {
-    return res.json({
-      status: RPC_URL ? "awaiting_address" : "rpc_unconfigured",
-      address: null,
-      balanceWei: null,
-      txCount: null
-    });
+    return res.status(400).json({ ok: false, error: "Invalid address" });
   }
-  const [balHex, nonceHex] = await Promise.all([
-    rpcCall("eth_getBalance", [address, "latest"]),
-    rpcCall("eth_getTransactionCount", [address, "latest"])
-  ]);
-  res.json({
-    status: balHex.ok ? "live" : "rpc_unreachable",
+  const txHex = await rpcCall("eth_getTransactionCount", [address, "latest"]);
+  const txCount = txHex ? parseInt(txHex, 16) : null;
+  res.status(200).json({
+    ok: true,
     address,
-    balanceWei: balHex.result || null,
-    txCount: hexToInt(nonceHex.result)
+    txCount,
+    status: txCount !== null ? "live" : "rpc_unavailable"
   });
 });
 
