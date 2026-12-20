@@ -402,3 +402,74 @@ html[dir="rtl"] .bxs-module-main :is(h1, h2, h3, h4, p, label, input, select, te
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   }
 }
+
+/* === Alignment for Actual BXS HTML Modules (chain / launchpad / wallet / bridge / explorer / validator / docs) === */
+:is(
+  .chain-metrics-grid,
+  .stats-grid,
+  .info-grid,
+  .hero-stats,
+  .hero-cards,
+  .overview-grid,
+  .categories-grid,
+  .bridge-grid,
+  .bridge-summary
+) {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: var(--sp-3) !important;
+}
+@media (min-width: 768px) {
+  :is(
+    .chain-metrics-grid,
+    .stats-grid,
+    .info-grid,
+    .hero-stats,
+    .hero-cards,
+    .overview-grid,
+    .categories-grid,
+    .bridge-grid,
+    .bridge-summary
+  ) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: var(--sp-4) !important;
+  }
+}
+@media (min-width: 1024px) {
+  :is(
+    .chain-metrics-grid,
+    .stats-grid,
+    .info-grid,
+    .hero-stats,
+    .hero-cards,
+    .overview-grid
+  ) {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+
+/* Horizontal overflow guard on tables without altering existing DOM hooks */
+:is(.table-wrapper, .table-container, .table-scroll, .chain-table-wrapper) {
+  width: 100% !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+table {
+  width: 100% !important;
+  min-width: 540px;
+  border-collapse: collapse !important;
+}
+
+/* Keep legacy navs compact on mobile */
+:is(.bridge-nav, .explorer-nav, .validator-nav, .docs-nav, .launchpad-nav, .chain-tabs) {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  gap: var(--sp-2) !important;
+  scrollbar-width: none !important;
+}
+:is(.bridge-nav, .explorer-nav, .validator-nav, .docs-nav, .launchpad-nav, .chain-tabs) a,
+:is(.bridge-nav, .explorer-nav, .validator-nav, .docs-nav, .launchpad-nav, .chain-tabs) button {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
