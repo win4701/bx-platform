@@ -61,3 +61,16 @@ html, body {
   background: var(--accent) !important;
   color: var(--bg-dark) !important;
 }
+
+/* توحيد أيقونات SVG داخل بطاقات وصفوف BxScan */
+.icon-box svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+  flex-shrink: 0;
+}
+.card:hover .icon-box,
+.list-row:hover .icon-box {
+  border-color: var(--accent) !important;
+  background: var(--surface-hover) !important;
+}
