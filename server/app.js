@@ -233,8 +233,7 @@ app.use((err, req, res, next) => {
 });
 
 module.exports = app;
-export const app = app;
-
+export default app;
 import bxsNetworkRoutes from "./routes/bxs-network.js";
 app.use("/api", bxsNetworkRoutes);
 import bxsHealthRoutes from "./routes/bxs-health.js";
