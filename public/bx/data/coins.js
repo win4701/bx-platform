@@ -113,7 +113,7 @@ icon:"/assets/images/coins/xbc.png"
    STABLECOINS
 ========================================================= */
 
-{ symbol:"USDT", name:"Tether", category:"main", type:"stable", price:1, decimals:6, swap:true, wallet:true, market:true, icon:"/assets/images/coins/usdt.png" },
+{ symbol:"USDT", name:"Tether", category:"main", type:"stable", price:1, decimals:6, swap:true, wallet:true, market:true },
 { symbol:"USDC", name:"USD Coin", category:"main", type:"stable", price:1, decimals:6, swap:true, wallet:true, market:true, icon:"/assets/images/coins/usdc.png" },
 { symbol:"TUSD", name:"TrueUSD", category:"secondary", type:"stable", price:1, decimals:18, swap:true, wallet:true, market:false, icon:"/assets/images/coins/tusd.png" },
 { symbol:"DAI", name:"Dai", category:"secondary", type:"stable", price:1, decimals:18, swap:true, wallet:true, market:false, icon:"/assets/images/coins/dai.png" },
@@ -122,9 +122,9 @@ icon:"/assets/images/coins/xbc.png"
    MARKET ASSETS
 ========================================================= */
 
-{ symbol:"BTC", name:"Bitcoin", category:"main", swap:true, wallet:true, market:true, icon:"/assets/images/coins/btc.png" },
-{ symbol:"ETH", name:"Ethereum", category:"main", swap:true, wallet:true, market:true, icon:"/assets/images/coins/eth.png" },
-{ symbol:"BNB", name:"BNB", category:"main", swap:true, wallet:true, market:true, icon:"/assets/images/coins/bnb.png" },
+{ symbol:"BTC", name:"Bitcoin", category:"main", swap:true, wallet:true, market:true },
+{ symbol:"ETH", name:"Ethereum", category:"main", swap:true, wallet:true, market:true },
+{ symbol:"BNB", name:"BNB", category:"main", swap:true, wallet:true, market:true },
 { symbol:"SOL", name:"Solana", category:"main", swap:true, wallet:true, market:true, icon:"/assets/images/coins/sol.png" },
 { symbol:"PI", name:"Pi Network", category:"main", swap:true, wallet:true, market:false, icon:"/assets/images/coins/pi.png" },
 { symbol:"TON", name:"Toncoin", category:"main", swap:true, wallet:true, market:true, icon:"/assets/images/coins/ton.png" },

@@ -4,11 +4,11 @@
     EUBX: "/assets/tokens/eubx.svg",
     STR: "/assets/tokens/str.svg",
     USDC: "/assets/tokens/usdc.svg",
-    USDT: "/assets/tokens/usdt.svg",
+
     WEXB: "/assets/tokens/wexb.svg",
-    BTC: "/assets/tokens/btc.svg",
-    ETH: "/assets/tokens/eth.svg",
-    BNB: "/assets/tokens/bnb.svg"
+
+
+
   };
 
   const HEALTH_ENDPOINTS = ["/api/health/live", "/api/health", "/health"];
