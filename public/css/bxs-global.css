@@ -1,0 +1,80 @@
+/* BxScan Global Layout & SVG System (Palette Preserved) */
+:root {
+  --bxs-header-h: 60px;
+  --bxs-radius-card: 14px;
+  --bxs-radius-control: 10px;
+  --bxs-gap-section: 14px;
+  --bxs-icon-ui: 20px;
+  --bxs-icon-token: 30px;
+}
+
+.bxs-header,
+header {
+  min-height: var(--bxs-header-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bxs-header svg,
+header svg,
+.bxs-icon-btn svg,
+.module-icon svg {
+  width: var(--bxs-icon-ui);
+  height: var(--bxs-icon-ui);
+  flex: 0 0 var(--bxs-icon-ui);
+}
+
+.bxs-token-svg,
+img[src*="/assets/tokens/bx.svg"] {
+  width: var(--bxs-icon-token);
+  height: var(--bxs-icon-token);
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+/* إزالة أي حاوية عملات عائمة من التخطيط العام */
+.token-strip,
+.tokens-bar,
+.quick-tokens,
+.token-pills,
+.chips-row,
+[data-tokens-bar] {
+  display: none !important;
+}
+
+/* حاوية العملات المسموحة حصراً داخل البحث */
+.search-box [data-search-tokens],
+.search-wrap [data-search-tokens],
+.search-bar [data-search-tokens],
+[data-search-box] [data-search-tokens],
+form[role="search"] [data-search-tokens] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.bxs-main,
+main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bxs-gap-section);
+}
+
+.bxs-card,
+.module-card,
+.kpi-card {
+  border-radius: var(--bxs-radius-card);
+}
+
+@media (min-width: 900px) {
+  .bxs-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--bxs-gap-section);
+  }
+}
