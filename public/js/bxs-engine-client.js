@@ -18,7 +18,7 @@
     if (document.querySelector('link[data-bxs-layout-sync]')) return;
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "/css/bxs-layout-sync.css?v=2";
+    link.href = "/css/bxs-global.css";
     link.dataset.bxsLayoutSync = "1";
     document.head.appendChild(link);
   }
@@ -28,7 +28,6 @@
       ".search-box, .search-wrap, .search-bar, [data-search-box], form[role='search']"
     );
 
-    // 1) إزالة أي حاوية معروفة خارج البحث
     document
       .querySelectorAll(
         ".token-strip, .tokens-bar, .quick-tokens, .token-pills, .chips-row, [data-tokens-bar]"
@@ -40,7 +39,6 @@
         }
       });
 
-    // 2) إزالة أي شريط شرائح عملات يظهر بين بانر الحالة وبطاقات Core Modules
     const banner = document.querySelector("#bxsStatusBanner, .status-banner, [data-status-banner]");
     if (banner && banner.parentElement) {
       let sib = banner.nextElementSibling;
