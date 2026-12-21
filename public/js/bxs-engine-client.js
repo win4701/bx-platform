@@ -11,8 +11,12 @@
     BNB: "/assets/tokens/bnb.svg"
   };
 
+  const HEALTH_ENDPOINTS = ["/api/health/live", "/api/health", "/health"];
+  const OVERVIEW_ENDPOINTS = ["/api/network/overview", "/api/blocks/latest"];
+
   function upgradeIconsToSvg() {
     document.querySelectorAll("[data-token], .token-badge, .icon-box, .module-icon").forEach((el) => {
+      if (el.closest(".token-strip, .tokens-bar, [data-tokens-bar]")) return;
       const sym = (el.dataset.token || el.textContent || "").trim().toUpperCase();
       const src = TOKEN_SVG_MAP[sym];
       if (!src) return;
@@ -28,36 +32,68 @@
     });
   }
 
-  async function pollEngines() {
-    const statusEl = document.querySelector("#bxsStatusBanner, .status-banner, [data-status-banner]");
-    try {
-      const [healthRes, overviewRes] = await Promise.all([
-        fetch("/api/health/live", { cache: "no-store" }),
-        fetch("/api/network/overview", { cache: "no-store" })
-      ]);
-      if (healthRes.ok && overviewRes.ok) {
-        const overview = await overviewRes.json();
-        window.__BXS_ENGINE_STATE__ = { online: true, overview, updatedAt: Date.now() };
-        if (statusEl) {
-          statusEl.textContent = `BXS Engine Live · Block: ${overview.latestBlock ?? "syncing"}`;
-          statusEl.dataset.state = "live";
-        }
-        document.dispatchEvent(new CustomEvent("bxs:engine:ready", { detail: overview }));
-        return;
-      }
-      throw new Error("ENGINE_HTTP_ERROR");
-    } catch (_) {
-      window.__BXS_ENGINE_STATE__ = { online: false, updatedAt: Date.now() };
-      if (statusEl && statusEl.dataset.state !== "live") {
-        statusEl.textContent = "Engine Standby · Reconnecting";
-      }
+  async function fetchFirstOk(urls) {
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (res.ok) return { url, data: await res.json().catch(() => ({})) };
+      } catch (_) {}
     }
+    return null;
+  }
+
+  async function pollEngines(manual = false) {
+    const banner = document.querySelector("#bxsStatusBanner, .status-banner, [data-status-banner]");
+    const textNode = banner?.querySelector(".status-text, [data-status-text]") || banner;
+
+    if (manual && textNode) textNode.textContent = "جاري التحقق من المحرك...";
+
+    const [health, overview] = await Promise.all([
+      fetchFirstOk(HEALTH_ENDPOINTS),
+      fetchFirstOk(OVERVIEW_ENDPOINTS)
+    ]);
+
+    if (health || overview) {
+      const payload = overview?.data || health?.data || {};
+      window.__BXS_ENGINE_STATE__ = {
+        online: true,
+        healthUrl: health?.url || null,
+        overviewUrl: overview?.url || null,
+        payload,
+        updatedAt: Date.now()
+      };
+      if (banner) banner.dataset.state = "live";
+      if (textNode) {
+        const block = payload.latestBlock ?? payload.blockNumber ?? "live";
+        textNode.textContent = `BXS Engine متصل · Block: ${block}`;
+      }
+      document.dispatchEvent(new CustomEvent("bxs:engine:ready", { detail: payload }));
+      return;
+    }
+
+    window.__BXS_ENGINE_STATE__ = { online: false, updatedAt: Date.now() };
+    if (banner) banner.dataset.state = "standby";
+    if (textNode && manual) textNode.textContent = "المحرك في وضع الانتظار — أعد المحاولة";
+  }
+
+  function bindRefreshButton() {
+    document.querySelectorAll("button, [role='button']").forEach((btn) => {
+      if (btn.dataset.bxsRefreshBound) return;
+      if (btn.textContent.trim() === "تحديث") {
+        btn.dataset.bxsRefreshBound = "1";
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          pollEngines(true);
+        });
+      }
+    });
   }
 
   function boot() {
     upgradeIconsToSvg();
-    pollEngines();
-    setInterval(pollEngines, 15000);
+    bindRefreshButton();
+    pollEngines(false);
+    setInterval(() => pollEngines(false), 15000);
   }
 
   if (document.readyState === "loading") {
