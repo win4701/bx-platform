@@ -3,22 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BXS Network — Unified Portal</title>
+  <title>BXS Network &amp; BxScan — Unified Portal</title>
+  <meta name="description" content="Unified portal for BXS Network and BxScan: inspect blocks, manage wallets, monitor validators, bridge assets, and review governance." />
   <link rel="stylesheet" href="/styles/bxscan-tokens.css" />
   <link rel="stylesheet" href="/styles/bxscan-palette.css?v=20261220b" />
   <link rel="stylesheet" href="/styles/bxs-header-controls.css" />
-  <link rel="stylesheet" href="/css/bxs-global.css" />
+  <link rel="stylesheet" href="/css/bxs-global.css?v=20261221" />
 </head>
 <body>
-
-<header class="bxs-portal-header">
-  <h1 class="bxs-portal-title">BXS Network &amp; BxScan Unified Portal</h1>
-  <form class="bxs-search-box" role="search" onsubmit="return false;">
-    <input id="bxs-search-input" type="search" placeholder="Search services / blocks / wallets / a" aria-label="Search" />
-    <button type="submit" class="bxs-search-btn">Search</button>
-  </form>
-</header>
-  
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a class="brand" href="/index.html">
+        <span class="brand-mark" aria-hidden="true">BX</span>
         <span>BxScan</span>
       </a>
       <nav aria-label="Main navigation">
@@ -42,39 +38,48 @@
   <section class="hero">
     <div class="container">
       <h1 class="hero-title">BXS Network &amp; BxScan Unified Portal</h1>
-      
+      <p class="hero-subtitle">Explore blocks, transactions, wallets, validators, cross-chain bridges, and institutional settlement services.</p>
+      <form class="search-bar" role="search" onsubmit="return false;">
+        <input
+          id="bxs-search-input"
+          class="search-input"
+          type="search"
+          placeholder="Search services, blocks, wallets, or addresses..."
+          aria-label="Search services, blocks, wallets, or addresses"
+        />
+        <button class="search-btn" type="submit">Search</button>
       </form>
+
+      <div id="bxsTokensDrawer" class="bxs-tokens-drawer" aria-label="BXS Network Native Assets">
+        <div class="bxs-token-pill is-gas-ref">
+          <img class="bxs-token-img" src="/assets/tokens/bx.svg?v=20261220b" alt="BX token icon" onerror="this.onerror=null;this.src='/assets/tokens/bx.svg';" />
+          <span>BX</span>
+          <span class="bxs-token-badge">Gas Ref</span>
+        </div>
+        <div class="bxs-token-pill">
+          <img class="bxs-token-img" src="/assets/tokens/eubx.svg?v=20261220b" alt="EUBX token icon" onerror="this.onerror=null;this.src='/assets/tokens/bx.svg';" />
+          <span>EUBX</span>
+        </div>
+        <div class="bxs-token-pill">
+          <img class="bxs-token-img" src="/assets/tokens/str.svg?v=20261220b" alt="STR token icon" onerror="this.onerror=null;this.src='/assets/tokens/bx.svg';" />
+          <span>STR</span>
+        </div>
+        <div class="bxs-token-pill">
+          <img class="bxs-token-img" src="/assets/tokens/usdc.svg?v=20261220b" alt="USDC token icon" onerror="this.onerror=null;this.src='/assets/tokens/bx.svg';" />
+          <span>USDC</span>
+        </div>
+      </div>
     </div>
   </section>
 
   <main class="container main-content">
-
-
-    
-  </div>
-  
-  </div>
-  
-  </div>
-  
-  </div>
-  
-  </div>
-  
-  </div>
-  
-  </div>
-  
-  </div>
-</section>
-
-    <section class="primary-grid" aria-label="Core Metrics">
+    <section class="primary-grid" aria-label="Core Network Metrics">
       <article class="card primary-card" data-kpi-key="Core Modules">
         <div class="icon-box" aria-hidden="true">BX</div>
         <div class="primary-meta">
           <p class="primary-label">Core Modules</p>
           <p class="primary-value">10 <span class="delta-positive">Unified</span></p>
-          <p class="primary-sub">Unified public services</p>
+          <p class="primary-sub">Unified public services and portals</p>
         </div>
       </article>
 
@@ -83,7 +88,7 @@
         <div class="primary-meta">
           <p class="primary-label">Bridge Adapters</p>
           <p class="primary-value">21 <span class="delta-positive">Live</span></p>
-          <p class="primary-sub">Cross-chain networks</p>
+          <p class="primary-sub">Connected cross-chain networks</p>
         </div>
       </article>
 
@@ -92,7 +97,7 @@
         <div class="primary-meta">
           <p class="primary-label">Consensus</p>
           <p class="primary-value">BX-POS <span class="delta-positive">99.98%</span></p>
-          <p class="primary-sub">Consensus &amp; validators</p>
+          <p class="primary-sub">Validator uptime and finality</p>
         </div>
       </article>
 
@@ -101,12 +106,12 @@
         <div class="primary-meta">
           <p class="primary-label">WEXB Engine</p>
           <p class="primary-value">ISO 20022 <span class="delta-positive">Ready</span></p>
-          <p class="primary-sub">Institutional settlement engine</p>
+          <p class="primary-sub">Institutional clearing and compliance</p>
         </div>
       </article>
     </section>
 
-    <section class="secondary-grid" aria-label="Overview and Sponsor">
+    <section class="secondary-grid" aria-label="Overview and Featured Module">
       <article class="card secondary-card">
         <h2 class="card-title-sm">Ecosystem Activity Overview</h2>
         <div class="chart-placeholder">
@@ -122,8 +127,8 @@
       </article>
       <aside class="card secondary-card ad-card">
         <div>
-          <h2 class="card-title-sm">Sponsored · BXS Network</h2>
-          <p class="ad-copy">Switch seamlessly between Explorer, Wallet, Validator, Bridge, and Governance with uniform sizing.</p>
+          <h2 class="card-title-sm">Featured · BXS Network</h2>
+          <p class="ad-copy">Navigate across Explorer, Wallet, Validator, Bridge, and Governance with consistent layout proportions.</p>
         </div>
         <a class="ad-cta" href="/bx-explorer/explorer.html">Open BxScan</a>
       </aside>
@@ -138,7 +143,7 @@
               <div class="icon-box" aria-hidden="true">Ex</div>
               <div class="row-text">
                 <a class="row-primary" href="/bx-explorer/explorer.html">BX Explorer</a>
-                <span class="row-secondary">Blocks &amp; transactions</span>
+                <span class="row-secondary">Blocks, hashes, and transactions</span>
               </div>
             </div>
             <div class="row-col-details">
@@ -153,7 +158,7 @@
               <div class="icon-box" aria-hidden="true">Wl</div>
               <div class="row-text">
                 <a class="row-primary" href="/bx-wallet/wallet.html">BX Wallet</a>
-                <span class="row-secondary">Wallets &amp; balances</span>
+                <span class="row-secondary">Balances, transfers, and activity</span>
               </div>
             </div>
             <div class="row-col-details">
@@ -168,7 +173,7 @@
               <div class="icon-box" aria-hidden="true">Vd</div>
               <div class="row-text">
                 <a class="row-primary" href="/bx-validator/validator.html">BX Validator</a>
-                <span class="row-secondary">Nodes &amp; rewards</span>
+                <span class="row-secondary">Active nodes, staking, and rewards</span>
               </div>
             </div>
             <div class="row-col-details">
@@ -189,7 +194,7 @@
               <div class="icon-box" aria-hidden="true">Ch</div>
               <div class="row-text">
                 <a class="row-primary" href="/bx-chain/chain.html">BX Chain</a>
-                <span class="row-secondary">Consensus &amp; checkpoints</span>
+                <span class="row-secondary">Consensus engine and checkpoints</span>
               </div>
             </div>
             <div class="row-col-details">
@@ -204,7 +209,7 @@
               <div class="icon-box" aria-hidden="true">Br</div>
               <div class="row-text">
                 <a class="row-primary" href="/bx-bridge/bridge.html">BX Bridge</a>
-                <span class="row-secondary">21 cross-chain networks</span>
+                <span class="row-secondary">21 cross-chain adapters and proofs</span>
               </div>
             </div>
             <div class="row-col-details">
@@ -219,7 +224,7 @@
               <div class="icon-box" aria-hidden="true">Gv</div>
               <div class="row-text">
                 <a class="row-primary" href="/bx-governance/governance.html">BX Governance</a>
-                <span class="row-secondary">Proposals &amp; treasury</span>
+                <span class="row-secondary">Proposals, quorum, and treasury</span>
               </div>
             </div>
             <div class="row-col-details">
