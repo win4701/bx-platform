@@ -3,7 +3,7 @@ const require = createRequire(import.meta.url);
 
 "use strict";
 
-const { EventEmitter } = require("events");
+import { EventEmitter } from "events";
 
 const DEFAULT_TTL_MS = 60 * 1000;
 const DEFAULT_MAX_ENTRIES = 5000;
@@ -304,5 +304,10 @@ class MemoryCache extends EventEmitter {
 const cache = new MemoryCache();
 
 module.exports = cache;
-module.exports.MemoryCache = MemoryCache;
-module.exports.createCache = (options) => new MemoryCache(options);
+export const MemoryCache = MemoryCache;
+export const createCache = (options) => new MemoryCache(options);
+
+export default {
+  MemoryCache: MemoryCache,
+  createCache: (options) => new MemoryCache(options)
+};

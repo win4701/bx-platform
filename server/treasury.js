@@ -3,8 +3,8 @@ const require = createRequire(import.meta.url);
 // server/treasury.js
 "use strict";
 
-const express = require("express");
-const crypto = require("crypto");
+import express from "express";
+import crypto from "crypto";
 
 const router = express.Router();
 
@@ -53,7 +53,7 @@ function initialize(options = {}) {
     treasuryService = options.treasuryService;
   }
 
-  return module.exports;
+  return undefined;
 }
 
 function asyncHandler(handler) {
@@ -568,12 +568,23 @@ router.use((error, req, res, next) => {
   });
 });
 
-module.exports = router;
 
-module.exports.initialize = initialize;
-module.exports.getTreasurySummary = getTreasurySummary;
-module.exports.listTransactions = listTransactions;
-module.exports.getTransactionById = getTransactionById;
-module.exports.createAdjustment = createAdjustment;
-module.exports.sanitizeTransaction = sanitizeTransaction;
-module.exports.TreasuryError = TreasuryError;
+
+export const initialize = initialize;
+export const getTreasurySummary = getTreasurySummary;
+export const listTransactions = listTransactions;
+export const getTransactionById = getTransactionById;
+export const createAdjustment = createAdjustment;
+export const sanitizeTransaction = sanitizeTransaction;
+export const TreasuryError = TreasuryError;
+
+Object.assign(router, {
+  initialize: initialize,
+  getTreasurySummary: getTreasurySummary,
+  listTransactions: listTransactions,
+  getTransactionById: getTransactionById,
+  createAdjustment: createAdjustment,
+  sanitizeTransaction: sanitizeTransaction,
+  TreasuryError: TreasuryError
+});
+export default router;

@@ -3,8 +3,8 @@ const require = createRequire(import.meta.url);
 // server/withdrawals.js
 "use strict";
 
-const express = require("express");
-const crypto = require("crypto");
+import express from "express";
+import crypto from "crypto";
 
 const router = express.Router();
 
@@ -71,7 +71,7 @@ function initialize(options = {}) {
     authorizationService = options.authorizationService;
   }
 
-  return module.exports;
+  return undefined;
 }
 
 function asyncHandler(handler) {
@@ -798,13 +798,16 @@ router.use((error, req, res, next) => {
   });
 });
 
-module.exports = router;
 
-module.exports.initialize = initialize;
-module.exports.createWithdrawal = createWithdrawal;
-module.exports.getWithdrawalById = getWithdrawalById;
-module.exports.listWithdrawals = listWithdrawals;
-module.exports.cancelWithdrawal = cancelWithdrawal;
-module.exports.reviewWithdrawal = reviewWithdrawal;
-module.exports.sanitizeWithdrawal = sanitizeWithdrawal;
-module.exports.WithdrawalError = WithdrawalError;
+
+export { initialize };
+export { createWithdrawal };
+export { getWithdrawalById };
+export { listWithdrawals };
+export { cancelWithdrawal };
+export { reviewWithdrawal };
+export { sanitizeWithdrawal };
+export { WithdrawalError };
+
+
+export default router;

@@ -3,8 +3,8 @@ const require = createRequire(import.meta.url);
 // server/wallets.js
 "use strict";
 
-const express = require("express");
-const crypto = require("crypto");
+import express from "express";
+import crypto from "crypto";
 const router = express.Router();
 
 const MAX_PAGE_SIZE = 100;
@@ -51,7 +51,7 @@ function initialize(options = {}) {
     auditLogger = options.auditLogger;
   }
 
-  return module.exports;
+  return undefined;
 }
 
 function asyncHandler(handler) {
@@ -589,13 +589,25 @@ router.use((error, req, res, next) => {
   });
 });
 
-module.exports = router;
 
-module.exports.initialize = initialize;
-module.exports.createWallet = createWallet;
-module.exports.getWalletById = getWalletById;
-module.exports.listWallets = listWallets;
-module.exports.updateWallet = updateWallet;
-module.exports.getWalletsForOwner = getWalletsForOwner;
-module.exports.sanitizeWallet = sanitizeWallet;
-module.exports.WalletError = WalletError;
+
+export const initialize = initialize;
+export const createWallet = createWallet;
+export const getWalletById = getWalletById;
+export const listWallets = listWallets;
+export const updateWallet = updateWallet;
+export const getWalletsForOwner = getWalletsForOwner;
+export const sanitizeWallet = sanitizeWallet;
+export const WalletError = WalletError;
+
+Object.assign(router, {
+  initialize: initialize,
+  createWallet: createWallet,
+  getWalletById: getWalletById,
+  listWallets: listWallets,
+  updateWallet: updateWallet,
+  getWalletsForOwner: getWalletsForOwner,
+  sanitizeWallet: sanitizeWallet,
+  WalletError: WalletError
+});
+export default router;

@@ -10,8 +10,8 @@ Version: 4.2.0
 =====================================================
 */
 
-const express = require("express");
-const { assertRouteDependencies } = require("./route-utils");
+import express from "express";
+import { assertRouteDependencies } from "./route-utils.js";
 
 module.exports = ({
     adminController,

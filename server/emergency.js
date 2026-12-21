@@ -3,8 +3,8 @@ const require = createRequire(import.meta.url);
 
 "use strict";
 
-const express = require("express");
-const crypto = require("crypto");
+import express from "express";
+import crypto from "crypto";
 
 const router = express.Router();
 
@@ -394,6 +394,12 @@ router.use((err, req, res, next) => {
   });
 });
 
-module.exports = router;
-module.exports.initialize = initialize;
-module.exports.EMERGENCY_STATES = EMERGENCY_STATES;
+
+export const initialize = initialize;
+export const EMERGENCY_STATES = EMERGENCY_STATES;
+
+Object.assign(router, {
+  initialize: initialize,
+  EMERGENCY_STATES: EMERGENCY_STATES
+});
+export default router;

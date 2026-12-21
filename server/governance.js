@@ -3,8 +3,8 @@ const require = createRequire(import.meta.url);
 // server/governance.js
 "use strict";
 
-const express = require("express");
-const crypto = require("crypto");
+import express from "express";
+import crypto from "crypto";
 
 const router = express.Router();
 
@@ -60,7 +60,7 @@ function initialize(options = {}) {
     governanceExecutor = options.governanceExecutor;
   }
 
-  return module.exports;
+  return undefined;
 }
 
 function asyncHandler(handler) {
@@ -903,15 +903,29 @@ router.use((error, req, res, next) => {
   });
 });
 
-module.exports = router;
 
-module.exports.initialize = initialize;
-module.exports.createProposal = createProposal;
-module.exports.getProposalById = getProposalById;
-module.exports.listProposals = listProposals;
-module.exports.castVote = castVote;
-module.exports.activateProposal = activateProposal;
-module.exports.finalizeProposal = finalizeProposal;
-module.exports.executeProposal = executeProposal;
-module.exports.sanitizeProposal = sanitizeProposal;
-module.exports.GovernanceError = GovernanceError;
+
+export const initialize = initialize;
+export const createProposal = createProposal;
+export const getProposalById = getProposalById;
+export const listProposals = listProposals;
+export const castVote = castVote;
+export const activateProposal = activateProposal;
+export const finalizeProposal = finalizeProposal;
+export const executeProposal = executeProposal;
+export const sanitizeProposal = sanitizeProposal;
+export const GovernanceError = GovernanceError;
+
+Object.assign(router, {
+  initialize: initialize,
+  createProposal: createProposal,
+  getProposalById: getProposalById,
+  listProposals: listProposals,
+  castVote: castVote,
+  activateProposal: activateProposal,
+  finalizeProposal: finalizeProposal,
+  executeProposal: executeProposal,
+  sanitizeProposal: sanitizeProposal,
+  GovernanceError: GovernanceError
+});
+export default router;

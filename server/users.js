@@ -14,10 +14,10 @@ const require = createRequire(import.meta.url);
  * Never store plaintext passwords or return password hashes.
  */
 
-const express = require("express");
-const bcrypt = require("bcryptjs");
-const auth = require("./auth");
-const permissions = require("./permissions");
+import express from "express";
+import bcrypt from "bcryptjs";
+import auth from "./auth.js";
+import * as permissions from "./permissions.js";
 
 const router = express.Router();
 
@@ -44,7 +44,7 @@ function initialize(options = {}) {
     auditLogger = options.auditLogger;
   }
 
-  return module.exports;
+  return undefined;
 }
 
 function requireStore() {
@@ -460,14 +460,28 @@ router.post(
 // Exports
 // ---------------------------------------------------------
 
-module.exports = router;
-module.exports.router = router;
-module.exports.initialize = initialize;
-module.exports.create = create;
-module.exports.getById = getById;
-module.exports.list = list;
-module.exports.update = update;
-module.exports.disable = disable;
-module.exports.sanitizeUser = sanitizeUser;
-module.exports.config = Object.freeze(config);
-module.exports.version = "4.2.0";
+
+export const router = router;
+export const initialize = initialize;
+export const create = create;
+export const getById = getById;
+export const list = list;
+export const update = update;
+export const disable = disable;
+export const sanitizeUser = sanitizeUser;
+export const config = Object.freeze(config);
+export const version = "4.2.0";
+
+Object.assign(router, {
+  router: router,
+  initialize: initialize,
+  create: create,
+  getById: getById,
+  list: list,
+  update: update,
+  disable: disable,
+  sanitizeUser: sanitizeUser,
+  config: Object.freeze(config),
+  version: "4.2.0"
+});
+export default router;

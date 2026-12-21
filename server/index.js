@@ -16,8 +16,8 @@ const require = createRequire(import.meta.url);
  * app.js configures Express; index.js starts listening.
  */
 
-const http = require("http");
-const app = require("./app");
+import http from "http";
+import app from "./app.js";
 
 const APP_NAME = "BXS Network";
 const HOST = process.env.HOST || "0.0.0.0";

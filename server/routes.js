@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
  * and core BXS modules.
  */
 
-const express = require("express");
+import express from "express";
 const router = express.Router();
 
 const ROUTE_PREFIX = "/v1";
@@ -158,5 +158,10 @@ router.use((req, res) => {
   });
 });
 
-module.exports = router;
-module.exports.router = router;
+
+export const router = router;
+
+Object.assign(router, {
+  router: router
+});
+export default router;

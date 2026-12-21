@@ -3,8 +3,8 @@ const require = createRequire(import.meta.url);
 // server/bridge.js
 "use strict";
 
-const express = require("express");
-const crypto = require("crypto");
+import express from "express";
+import crypto from "crypto";
 
 const router = express.Router();
 
@@ -53,7 +53,7 @@ function initialize(options = {}) {
     auditLogger = options.auditLogger;
   }
 
-  return module.exports;
+  return undefined;
 }
 
 function asyncHandler(handler) {
@@ -764,12 +764,23 @@ router.use((error, req, res, next) => {
   });
 });
 
-module.exports = router;
 
-module.exports.initialize = initialize;
-module.exports.createBridgeTransfer = createBridgeTransfer;
-module.exports.getBridgeTransferById = getBridgeTransferById;
-module.exports.listBridgeTransfers = listBridgeTransfers;
-module.exports.cancelBridgeTransfer = cancelBridgeTransfer;
-module.exports.sanitizeBridgeTransfer = sanitizeBridgeTransfer;
-module.exports.BridgeError = BridgeError;
+
+export const initialize = initialize;
+export const createBridgeTransfer = createBridgeTransfer;
+export const getBridgeTransferById = getBridgeTransferById;
+export const listBridgeTransfers = listBridgeTransfers;
+export const cancelBridgeTransfer = cancelBridgeTransfer;
+export const sanitizeBridgeTransfer = sanitizeBridgeTransfer;
+export const BridgeError = BridgeError;
+
+Object.assign(router, {
+  initialize: initialize,
+  createBridgeTransfer: createBridgeTransfer,
+  getBridgeTransferById: getBridgeTransferById,
+  listBridgeTransfers: listBridgeTransfers,
+  cancelBridgeTransfer: cancelBridgeTransfer,
+  sanitizeBridgeTransfer: sanitizeBridgeTransfer,
+  BridgeError: BridgeError
+});
+export default router;

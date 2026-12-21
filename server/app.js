@@ -16,13 +16,13 @@ const require = createRequire(import.meta.url);
  * This file does not start the listening server.
  */
 
-const express = require("express");
-const path = require("path");
+import express from "express";
+import path from "path";
 
 const app = express();
 
-const middleware = require("./middleware");
-const apiRouter = require("./routes");
+import middleware from "./middleware.js";
+import apiRouter from "./routes.js";
 
 const APP_NAME = "BXS Network";
 const API_PREFIX = process.env.API_PREFIX || "/api";
@@ -233,9 +233,13 @@ app.use((err, req, res, next) => {
 });
 
 module.exports = app;
-module.exports.app = app;
+export const app = app;
 
-const bxsNetworkRoutes = require("./routes/bxs-network");
+import bxsNetworkRoutes from "./routes/bxs-network.js";
 app.use("/api", bxsNetworkRoutes);
-const bxsHealthRoutes = require("./routes/bxs-health");
+import bxsHealthRoutes from "./routes/bxs-health.js";
 app.use("/api", bxsHealthRoutes);
+
+export default {
+  app: app
+};

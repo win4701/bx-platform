@@ -3,7 +3,7 @@ const require = createRequire(import.meta.url);
 
 "use strict";
 
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const DEFAULT_OPTIONS = Object.freeze({
   serverSelectionTimeoutMS: 10000,

@@ -3,8 +3,8 @@ const require = createRequire(import.meta.url);
 // server/validators.js
 "use strict";
 
-const express = require("express");
-const crypto = require("crypto");
+import express from "express";
+import crypto from "crypto";
 
 const router = express.Router();
 
@@ -46,7 +46,7 @@ function initialize(options = {}) {
     validatorService = options.validatorService;
   }
 
-  return module.exports;
+  return undefined;
 }
 
 function asyncHandler(handler) {
@@ -690,14 +690,27 @@ router.use((error, req, res, next) => {
   });
 });
 
-module.exports = router;
 
-module.exports.initialize = initialize;
-module.exports.registerValidator = registerValidator;
-module.exports.getValidatorById = getValidatorById;
-module.exports.listValidators = listValidators;
-module.exports.updateValidator = updateValidator;
-module.exports.setValidatorStatus = setValidatorStatus;
-module.exports.getValidatorStats = getValidatorStats;
-module.exports.sanitizeValidator = sanitizeValidator;
-module.exports.ValidatorError = ValidatorError;
+
+export const initialize = initialize;
+export const registerValidator = registerValidator;
+export const getValidatorById = getValidatorById;
+export const listValidators = listValidators;
+export const updateValidator = updateValidator;
+export const setValidatorStatus = setValidatorStatus;
+export const getValidatorStats = getValidatorStats;
+export const sanitizeValidator = sanitizeValidator;
+export const ValidatorError = ValidatorError;
+
+Object.assign(router, {
+  initialize: initialize,
+  registerValidator: registerValidator,
+  getValidatorById: getValidatorById,
+  listValidators: listValidators,
+  updateValidator: updateValidator,
+  setValidatorStatus: setValidatorStatus,
+  getValidatorStats: getValidatorStats,
+  sanitizeValidator: sanitizeValidator,
+  ValidatorError: ValidatorError
+});
+export default router;

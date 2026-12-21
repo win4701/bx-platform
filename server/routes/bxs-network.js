@@ -1,6 +1,6 @@
 import { createRequire } from "module";
 const require = createRequire(import.meta.url);
-const express = require("express");
+import express from "express";
 const router = express.Router();
 
 const RPC_URL = process.env.BXS_RPC_URL || process.env.RPC_URL || null;
@@ -63,4 +63,6 @@ router.get("/wallets/summary", async (req, res) => {
   });
 });
 
-module.exports = router;
+
+
+export default router;

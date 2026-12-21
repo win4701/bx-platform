@@ -16,9 +16,9 @@ const require = createRequire(import.meta.url);
  * Never trust admin roles or permissions supplied by clients.
  */
 
-const express = require("express");
-const auth = require("./auth");
-const permissions = require("./permissions");
+import express from "express";
+import auth from "./auth.js";
+import permissions from "./permissions.js";
 
 const router = express.Router();
 
@@ -43,7 +43,7 @@ function initialize(options = {}) {
     }
   }
 
-  return module.exports;
+  return undefined;
 }
 
 function requireService(name) {
@@ -366,6 +366,12 @@ router.get("/", (req, res) => {
   });
 });
 
-module.exports = router;
-module.exports.router = router;
-module.exports.initialize = initialize;
+
+export const router = router;
+export const initialize = initialize;
+
+Object.assign(router, {
+  router: router,
+  initialize: initialize
+});
+export default router;

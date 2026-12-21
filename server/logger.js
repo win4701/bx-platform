@@ -3,9 +3,9 @@ const require = createRequire(import.meta.url);
 
 "use strict";
 
-const fs = require("fs");
-const path = require("path");
-const { AsyncLocalStorage } = require("async_hooks");
+import fs from "fs";
+import path from "path";
+import { AsyncLocalStorage } from "async_hooks";
 
 const LOG_LEVELS = Object.freeze({
   error: 0,
@@ -313,9 +313,18 @@ function createLogger(options = {}) {
 }
 
 module.exports = logger;
-module.exports.Logger = Logger;
-module.exports.createLogger = createLogger;
-module.exports.createFileStream = createFileStream;
-module.exports.requestLogger = requestLogger;
-module.exports.withRequestContext = withRequestContext;
-module.exports.LOG_LEVELS = LOG_LEVELS;
+export const Logger = Logger;
+export const createLogger = createLogger;
+export const createFileStream = createFileStream;
+export const requestLogger = requestLogger;
+export const withRequestContext = withRequestContext;
+export const LOG_LEVELS = LOG_LEVELS;
+
+export default {
+  Logger: Logger,
+  createLogger: createLogger,
+  createFileStream: createFileStream,
+  requestLogger: requestLogger,
+  withRequestContext: withRequestContext,
+  LOG_LEVELS: LOG_LEVELS
+};

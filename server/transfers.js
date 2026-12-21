@@ -3,8 +3,8 @@ const require = createRequire(import.meta.url);
 // server/transfers.js
 "use strict";
 
-const express = require("express");
-const crypto = require("crypto");
+import express from "express";
+import crypto from "crypto";
 
 const router = express.Router();
 
@@ -64,7 +64,7 @@ function initialize(options = {}) {
     transferProcessor = options.transferProcessor;
   }
 
-  return module.exports;
+  return undefined;
 }
 
 function asyncHandler(handler) {
@@ -709,12 +709,23 @@ router.use((error, req, res, next) => {
   });
 });
 
-module.exports = router;
 
-module.exports.initialize = initialize;
-module.exports.createTransfer = createTransfer;
-module.exports.getTransferById = getTransferById;
-module.exports.listTransfers = listTransfers;
-module.exports.cancelTransfer = cancelTransfer;
-module.exports.sanitizeTransfer = sanitizeTransfer;
-module.exports.TransferError = TransferError;
+
+export const initialize = initialize;
+export const createTransfer = createTransfer;
+export const getTransferById = getTransferById;
+export const listTransfers = listTransfers;
+export const cancelTransfer = cancelTransfer;
+export const sanitizeTransfer = sanitizeTransfer;
+export const TransferError = TransferError;
+
+Object.assign(router, {
+  initialize: initialize,
+  createTransfer: createTransfer,
+  getTransferById: getTransferById,
+  listTransfers: listTransfers,
+  cancelTransfer: cancelTransfer,
+  sanitizeTransfer: sanitizeTransfer,
+  TransferError: TransferError
+});
+export default router;

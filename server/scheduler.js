@@ -3,8 +3,8 @@ const require = createRequire(import.meta.url);
 
 "use strict";
 
-const cron = require("node-cron");
-const crypto = require("crypto");
+import cron from "node-cron";
+import crypto from "crypto";
 
 const DEFAULT_TIMEZONE = process.env.SCHEDULER_TIMEZONE || "UTC";
 const MAX_HISTORY = 200;
@@ -423,7 +423,7 @@ function getHistory(options = {}) {
 
 function initialize(options = {}) {
   if (initialized) {
-    return module.exports;
+    return undefined;
   }
 
   logger = options.logger || console;
@@ -432,7 +432,7 @@ function initialize(options = {}) {
 
   log("info", "Scheduler initialized");
 
-  return module.exports;
+  return undefined;
 }
 
 async function shutdown(options = {}) {

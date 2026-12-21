@@ -3,9 +3,9 @@ const require = createRequire(import.meta.url);
 // server/assets.js
 "use strict";
 
-const express = require("express");
-const crypto = require("crypto");
-const path = require("path");
+import express from "express";
+import crypto from "crypto";
+import path from "path";
 
 const router = express.Router();
 
@@ -52,7 +52,7 @@ function initialize(options = {}) {
     cache = options.cache;
   }
 
-  return module.exports;
+  return undefined;
 }
 
 function asyncHandler(handler) {
@@ -579,13 +579,25 @@ router.use((error, req, res, next) => {
   });
 });
 
-module.exports = router;
 
-module.exports.initialize = initialize;
-module.exports.createAsset = createAsset;
-module.exports.getAssetById = getAssetById;
-module.exports.listAssets = listAssets;
-module.exports.updateAsset = updateAsset;
-module.exports.deleteAsset = deleteAsset;
-module.exports.sanitizeAsset = sanitizeAsset;
-module.exports.AssetError = AssetError;
+
+export const initialize = initialize;
+export const createAsset = createAsset;
+export const getAssetById = getAssetById;
+export const listAssets = listAssets;
+export const updateAsset = updateAsset;
+export const deleteAsset = deleteAsset;
+export const sanitizeAsset = sanitizeAsset;
+export const AssetError = AssetError;
+
+Object.assign(router, {
+  initialize: initialize,
+  createAsset: createAsset,
+  getAssetById: getAssetById,
+  listAssets: listAssets,
+  updateAsset: updateAsset,
+  deleteAsset: deleteAsset,
+  sanitizeAsset: sanitizeAsset,
+  AssetError: AssetError
+});
+export default router;

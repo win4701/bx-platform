@@ -13,10 +13,10 @@ function isWsOriginAllowed(origin) {
 
 "use strict";
 
-const WebSocket = require("ws");
-const jwt = require("jsonwebtoken");
-const http = require("http");
-const crypto = require("crypto");
+import WebSocket from "ws";
+import jwt from "jsonwebtoken";
+import http from "http";
+import crypto from "crypto";
 
 const DEFAULT_HEARTBEAT_INTERVAL = 30000;
 const DEFAULT_MAX_PAYLOAD = 64 * 1024;
@@ -122,7 +122,7 @@ function initialize(options = {}) {
     path,
   });
 
-  return module.exports;
+  return undefined;
 }
 
 function writeLog(level, message, metadata = {}) {

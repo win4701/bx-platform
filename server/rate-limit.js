@@ -19,7 +19,7 @@ const require = createRequire(import.meta.url);
  * Use a shared store (e.g. Redis) for multiple workers/instances.
  */
 
-const crypto = require("crypto");
+import crypto from "crypto";
 
 const config = {
   windowMs: positiveInteger(

@@ -3,8 +3,8 @@ const require = createRequire(import.meta.url);
 // server/deposits.js
 "use strict";
 
-const express = require("express");
-const crypto = require("crypto");
+import express from "express";
+import crypto from "crypto";
 
 const router = express.Router();
 
@@ -63,7 +63,7 @@ function initialize(options = {}) {
     depositProcessor = options.depositProcessor;
   }
 
-  return module.exports;
+  return undefined;
 }
 
 function asyncHandler(handler) {
@@ -619,12 +619,23 @@ router.use((error, req, res, next) => {
   });
 });
 
-module.exports = router;
 
-module.exports.initialize = initialize;
-module.exports.createDeposit = createDeposit;
-module.exports.getDepositById = getDepositById;
-module.exports.listDeposits = listDeposits;
-module.exports.refreshDeposit = refreshDeposit;
-module.exports.sanitizeDeposit = sanitizeDeposit;
-module.exports.DepositError = DepositError;
+
+export const initialize = initialize;
+export const createDeposit = createDeposit;
+export const getDepositById = getDepositById;
+export const listDeposits = listDeposits;
+export const refreshDeposit = refreshDeposit;
+export const sanitizeDeposit = sanitizeDeposit;
+export const DepositError = DepositError;
+
+Object.assign(router, {
+  initialize: initialize,
+  createDeposit: createDeposit,
+  getDepositById: getDepositById,
+  listDeposits: listDeposits,
+  refreshDeposit: refreshDeposit,
+  sanitizeDeposit: sanitizeDeposit,
+  DepositError: DepositError
+});
+export default router;

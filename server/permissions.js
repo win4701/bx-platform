@@ -142,7 +142,7 @@ function initialize(options = {}) {
     config.auditLogger = options.auditLogger;
   }
 
-  return module.exports;
+  return undefined;
 }
 
 // ---------------------------------------------------------
@@ -514,8 +514,7 @@ function getConfig() {
   };
 }
 
-module.exports = {
-  PermissionError,
+export {PermissionError,
   initialize,
   requireAuthenticated,
   requireRole,
@@ -526,5 +525,16 @@ module.exports = {
   hasPermission,
   hasPermissionAsync,
   getAuthorizationContext,
-  getConfig,
-};
+  getConfig,};
+export default {PermissionError,
+  initialize,
+  requireAuthenticated,
+  requireRole,
+  requirePermission,
+  requireOwnership,
+  requireSelfOrRole,
+  hasRole,
+  hasPermission,
+  hasPermissionAsync,
+  getAuthorizationContext,
+  getConfig,};

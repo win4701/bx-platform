@@ -3,10 +3,10 @@ const require = createRequire(import.meta.url);
 
 "use strict";
 
-const os = require("os");
-const process = require("process");
-const express = require("express");
-const { performance } = require("perf_hooks");
+import os from "os";
+import process from "process";
+import express from "express";
+import { performance } from "perf_hooks";
 
 const router = express.Router();
 
@@ -39,7 +39,7 @@ function initialize(options = {}) {
       throw new TypeError("historyLimit must be a positive integer");
     }
 
-    module.exports.historyLimit = options.historyLimit;
+    export const historyLimit = options.historyLimit;
   }
 
   if (options.sampleIntervalMs !== undefined) {
@@ -52,7 +52,7 @@ function initialize(options = {}) {
       );
     }
 
-    module.exports.sampleIntervalMs = options.sampleIntervalMs;
+    export const sampleIntervalMs = options.sampleIntervalMs;
   }
 
   if (options.autoStart !== false) {
@@ -441,20 +441,36 @@ router.use((err, req, res, next) => {
   });
 });
 
-module.exports = router;
 
-module.exports.initialize = initialize;
-module.exports.collectMetrics = collectMetrics;
-module.exports.getBasicMetrics = getBasicMetrics;
-module.exports.getHealthStatus = getHealthStatus;
-module.exports.getHistory = getHistory;
-module.exports.startSampling = startSampling;
-module.exports.stopSampling = stopSampling;
-module.exports.getStats = () => ({
+
+export const initialize = initialize;
+export const collectMetrics = collectMetrics;
+export const getBasicMetrics = getBasicMetrics;
+export const getHealthStatus = getHealthStatus;
+export const getHistory = getHistory;
+export const startSampling = startSampling;
+export const stopSampling = stopSampling;
+export const getStats = () => ({;
   sampling: Boolean(sampleTimer),
   historySize: metricsHistory.length,
   startedAt: new Date(startedAt).toISOString(),
 });
 
-module.exports.historyLimit = DEFAULT_HISTORY_LIMIT;
-module.exports.sampleIntervalMs = DEFAULT_SAMPLE_INTERVAL_MS;
+export const historyLimit = DEFAULT_HISTORY_LIMIT;
+export const sampleIntervalMs = DEFAULT_SAMPLE_INTERVAL_MS;
+
+Object.assign(router, {
+  historyLimit: options.historyLimit,
+  sampleIntervalMs: options.sampleIntervalMs,
+  initialize: initialize,
+  collectMetrics: collectMetrics,
+  getBasicMetrics: getBasicMetrics,
+  getHealthStatus: getHealthStatus,
+  getHistory: getHistory,
+  startSampling: startSampling,
+  stopSampling: stopSampling,
+  getStats: () => ({,
+  historyLimit: DEFAULT_HISTORY_LIMIT,
+  sampleIntervalMs: DEFAULT_SAMPLE_INTERVAL_MS
+});
+export default router;
