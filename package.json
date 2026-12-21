@@ -15,10 +15,6 @@
   },
   "dependencies": {
     "express": "^5.3.0",
-<<<<<<< HEAD
-    "jsonwebtoken": "^9.0.2"
-=======
     "jsonwebtoken": "^9.0.3"
->>>>>>> 7161f15 (fix(deps): add jsonwebtoken dependency for server auth)
   }
 }
