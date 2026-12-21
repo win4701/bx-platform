@@ -1,0 +1,37 @@
+{
+  "name": "bx-wallet",
+  "version": "4.2.0",
+  "description": "Modular self-custody wallet components for the BXS Network",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": "BX Wallet Team",
+  "main": "index.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test",
+    "test:wallet": "node --test tests/wallet.test.js",
+    "test:mnemonic": "node --test tests/mnemonic.test.js",
+    "test:signing": "node --test tests/signing.test.js",
+    "test:recovery": "node --test tests/recovery.test.js",
+    "check": "node --check index.js && node --check wallet.js",
+    "check:all": "find . -name \"*.js\" -not -path \"./node_modules/*\" -print0 | xargs -0 -n1 node --check"
+  },
+  "keywords": [
+    "bx-wallet",
+    "bxs",
+    "blockchain",
+    "cryptocurrency",
+    "wallet",
+    "nodejs",
+    "express"
+  ],
+  "dependencies": {
+    "@scure/bip39": "^1.6.0",
+    "@scure/bip39/wordlists/english": "^1.0.0",
+    "node:crypto": "^1.0.0"
+  },
+  "devDependencies": {}
+}
