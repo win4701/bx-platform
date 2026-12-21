@@ -18,56 +18,62 @@
     if (document.querySelector('link[data-bxs-layout-sync]')) return;
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "/css/bxs-layout-sync.css";
+    link.href = "/css/bxs-layout-sync.css?v=2";
     link.dataset.bxsLayoutSync = "1";
     document.head.appendChild(link);
   }
 
-  function relocateTokensIntoSearch() {
+  function purgeFloatingTokenStrips() {
     const searchBox = document.querySelector(
       ".search-box, .search-wrap, .search-bar, [data-search-box], form[role='search']"
     );
-    const strips = document.querySelectorAll(
-      ".token-strip, .tokens-bar, .quick-tokens, [data-tokens-bar]"
-    );
 
-    strips.forEach((strip) => {
-      if (!searchBox) {
-        strip.remove();
-        return;
-      }
-      if (searchBox.contains(strip)) return;
+    // 1) إزالة أي حاوية معروفة خارج البحث
+    document
+      .querySelectorAll(
+        ".token-strip, .tokens-bar, .quick-tokens, .token-pills, .chips-row, [data-tokens-bar]"
+      )
+      .forEach((el) => {
+        if (!searchBox || !searchBox.contains(el)) {
+          el.dataset.bxsRemovedStrip = "1";
+          el.remove();
+        }
+      });
 
-      let slot = searchBox.querySelector("[data-search-tokens]");
-      if (!slot) {
-        slot = document.createElement("div");
-        slot.dataset.searchTokens = "1";
-        searchBox.appendChild(slot);
+    // 2) إزالة أي شريط شرائح عملات يظهر بين بانر الحالة وبطاقات Core Modules
+    const banner = document.querySelector("#bxsStatusBanner, .status-banner, [data-status-banner]");
+    if (banner && banner.parentElement) {
+      let sib = banner.nextElementSibling;
+      while (sib) {
+        const next = sib.nextElementSibling;
+        const txt = (sib.textContent || "").toUpperCase();
+        const looksLikeCard = sib.querySelector("h1, h2, h3, .card-title, .module-title");
+        const hasTokenChips =
+          (txt.includes("GAS REF") || txt.includes("EUBX") || txt.includes("STR")) &&
+          !looksLikeCard &&
+          sib.tagName !== "SCRIPT" &&
+          sib.tagName !== "STYLE";
+        if (hasTokenChips) {
+          sib.dataset.bxsRemovedStrip = "1";
+          sib.remove();
+        } else if (looksLikeCard) {
+          break;
+        }
+        sib = next;
       }
-      strip.remove();
-      slot.appendChild(strip);
-    });
+    }
   }
 
   function upgradeIconsToSvg() {
     document.querySelectorAll("[data-token], .token-badge, .icon-box, .module-icon").forEach((el) => {
-      const outsideStrip = el.closest(".token-strip, .tokens-bar, .quick-tokens, [data-tokens-bar]");
-      const insideSearch = el.closest("[data-search-box], .search-box, .search-wrap, .search-bar, form[role='search']");
-      if (outsideStrip && !insideSearch) {
-        el.remove();
-        return;
-      }
-
-      const sym = (el.dataset.token || el.textContent || "").trim().toUpperCase();
+      const sym = (el.dataset.token || "").trim().toUpperCase();
+      if (!sym || !TOKEN_SVG_MAP[sym]) return;
       const src = TOKEN_SVG_MAP[sym];
-      if (!src) return;
-
       let img = el.querySelector("img");
       if (!img) {
         img = document.createElement("img");
         img.alt = sym;
         img.loading = "eager";
-        img.className = "bxs-token-svg";
         img.style.cssText = "width:24px;height:24px;border-radius:50%;object-fit:cover;display:block;";
         el.replaceChildren(img);
       }
@@ -135,11 +141,23 @@
     });
   }
 
+  function observeDom() {
+    if (!document.body || document.body.dataset.bxsObserver) return;
+    document.body.dataset.bxsObserver = "1";
+    const obs = new MutationObserver(() => {
+      purgeFloatingTokenStrips();
+      upgradeIconsToSvg();
+      bindRefreshButton();
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+
   function boot() {
     ensureLayoutStylesheet();
-    relocateTokensIntoSearch();
+    purgeFloatingTokenStrips();
     upgradeIconsToSvg();
     bindRefreshButton();
+    observeDom();
     pollEngines(false);
     setInterval(() => pollEngines(false), 15000);
   }

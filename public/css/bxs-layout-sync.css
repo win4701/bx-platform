@@ -27,11 +27,14 @@ header svg,
   display: block;
 }
 
-/* منع ظهور أشرطة العملات العائمة خارج البحث */
+/* إخفاء أي شريط عملات يظهر خارج شريط البحث */
 .token-strip:not([data-search-tokens] *),
 .tokens-bar:not([data-search-tokens] *),
 .quick-tokens:not([data-search-tokens] *),
-[data-tokens-bar]:not([data-search-tokens] *) {
+.token-pills:not([data-search-tokens] *),
+.chips-row:not([data-search-tokens] *),
+[data-tokens-bar]:not([data-search-tokens] *),
+[data-bxs-removed-strip="1"] {
   display: none !important;
 }
 
@@ -43,7 +46,6 @@ header svg,
   margin-top: 8px;
 }
 
-/* تجميع المؤشرات والكتل والمعاملات بمقاسات متقاربة لـ BscScan */
 .bxs-stats-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
