@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bxGrad" x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#17B8C4"/>
+      <stop offset="100%" stop-color="#043840"/>
+    </linearGradient>
+  </defs>
+  <polygon points="64,6 114,35 114,93 64,122 14,93 14,35" fill="#022C32" stroke="url(#bxGrad)" stroke-width="6"/>
+  <polygon points="64,20 100,41 100,87 64,108 28,87 28,41" stroke="#7CE8E8" stroke-width="3" fill="none" opacity="0.75"/>
+  <polygon points="64,34 90,64 64,94 38,64" stroke="#FFFFFF" stroke-width="4.5" fill="rgba(23,184,196,0.16)"/>
+  <polygon points="64,48 78,64 64,80 50,64" fill="#17B8C4" stroke="#FFFFFF" stroke-width="2.5"/>
+</svg>
