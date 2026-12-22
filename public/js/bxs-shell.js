@@ -3,6 +3,90 @@
   window.__BXS_SHELL_V4__ = true;
 
   const V = Date.now().toString(36);
+  const SERVICES = [
+  {
+    "href": "/index.html",
+    "key": "home",
+    "fallback": "Home"
+  },
+  {
+    "href": "/bx-explorer/explorer.html",
+    "key": "explorer",
+    "fallback": "Explorer"
+  },
+  {
+    "href": "/bx-explorer/block.html?view=overview",
+    "key": "block",
+    "fallback": "Block Overview"
+  },
+  {
+    "href": "/bx-validator/delegator.html",
+    "key": "delegator",
+    "fallback": "Top Delegators"
+  },
+  {
+    "href": "/bx-validator/validator.html",
+    "key": "validator",
+    "fallback": "Validators"
+  },
+  {
+    "href": "/bx-wallet/wallet.html?view=transfer",
+    "key": "wallet",
+    "fallback": "Wallet Transfer"
+  },
+  {
+    "href": "/bx-bridge/bridge.html",
+    "key": "bridge",
+    "fallback": "Bridge"
+  },
+  {
+    "href": "/bx-chain/chain.html",
+    "key": "chain",
+    "fallback": "Chain"
+  },
+  {
+    "href": "/bx-charts/charts.html",
+    "key": "charts",
+    "fallback": "Charts"
+  },
+  {
+    "href": "/bx-governance/governance.html",
+    "key": "governance",
+    "fallback": "Governance"
+  },
+  {
+    "href": "/bx-identity/identity.html",
+    "key": "identity",
+    "fallback": "Identity"
+  },
+  {
+    "href": "/bx-launchpad/launchpad.html",
+    "key": "launchpad",
+    "fallback": "Launchpad"
+  },
+  {
+    "href": "/bx-docs/docs.html",
+    "key": "docs",
+    "fallback": "Docs"
+  },
+  {
+    "href": "/auth.html",
+    "key": "login",
+    "fallback": "Login"
+  }
+];
+  const SERVICE_LABELS = {
+    ar: { home: "الرئيسية", explorer: "المستكشف", block: "نظرة الكتل", delegator: "كبار المفوضين", validator: "المدققون", wallet: "نقل المحفظة", bridge: "الجسر", chain: "السلسلة", charts: "الرسوم", governance: "الحوكمة", identity: "الهوية", launchpad: "الإطلاق", docs: "التوثيق", login: "دخول" },
+    en: { home: "Home", explorer: "Explorer", block: "Block Overview", delegator: "Top Delegators", validator: "Validators", wallet: "Wallet Transfer", bridge: "Bridge", chain: "Chain", charts: "Charts", governance: "Governance", identity: "Identity", launchpad: "Launchpad", docs: "Docs", login: "Login" },
+    fr: { home: "Accueil", explorer: "Explorateur", block: "Aperçu Blocs", delegator: "Délégués", validator: "Validateurs", wallet: "Transfert Wallet", bridge: "Pont", chain: "Chaîne", charts: "Graphiques", governance: "Gouvernance", identity: "Identité", launchpad: "Launchpad", docs: "Docs", login: "Connexion" },
+    es: { home: "Inicio", explorer: "Explorador", block: "Vista Bloques", delegator: "Delegadores", validator: "Validadores", wallet: "Transferir Wallet", bridge: "Puente", chain: "Cadena", charts: "Gráficos", governance: "Gobernanza", identity: "Identidad", launchpad: "Launchpad", docs: "Docs", login: "Entrar" },
+    de: { home: "Start", explorer: "Explorer", block: "Block-Übersicht", delegator: "Delegatoren", validator: "Validatoren", wallet: "Wallet-Transfer", bridge: "Bridge", chain: "Chain", charts: "Charts", governance: "Governance", identity: "Identität", launchpad: "Launchpad", docs: "Docs", login: "Login" },
+    tr: { home: "Ana Sayfa", explorer: "Gezgin", block: "Blok Özeti", delegator: "Delege Edenler", validator: "Doğrulayıcılar", wallet: "Cüzdan Transferi", bridge: "Köprü", chain: "Zincir", charts: "Grafikler", governance: "Yönetişim", identity: "Kimlik", launchpad: "Launchpad", docs: "Belgeler", login: "Giriş" },
+    zh: { home: "首页", explorer: "浏览器", block: "区块概览", delegator: "委托人", validator: "验证节点", wallet: "钱包转账", bridge: "跨链桥", chain: "主链", charts: "图表", governance: "治理", identity: "身份", launchpad: "发射台", docs: "文档", login: "登录" },
+    ja: { home: "ホーム", explorer: "エクスプローラー", block: "ブロック概要", delegator: "委任者", validator: "バリデーター", wallet: "ウォレット送金", bridge: "ブリッジ", chain: "チェーン", charts: "チャート", governance: "ガバナンス", identity: "ID", launchpad: "ローンチパッド", docs: "ドキュメント", login: "ログイン" },
+    ko: { home: "홈", explorer: "탐색기", block: "블록 개요", delegator: "위임자", validator: "검증인", wallet: "지갑 전송", bridge: "브리지", chain: "체인", charts: "차트", governance: "거버넌스", identity: "신원", launchpad: "런치패드", docs: "문서", login: "로그인" },
+    ru: { home: "Главная", explorer: "Обозреватель", block: "Обзор блоков", delegator: "Делегаторы", validator: "Валидаторы", wallet: "Перевод кошелька", bridge: "Мост", chain: "Сеть", charts: "Графики", governance: "Управление", identity: "ID", launchpad: "Лаунчпад", docs: "Доки", login: "Войти" }
+  };
   const STORAGE_KEY = "bxs_lang_v1";
 
   const LANGS = [
@@ -41,9 +125,15 @@
     const headTitle = drawer.querySelector(".bxs-drawer__head span");
     if (headTitle) headTitle.textContent = lang.menu;
 
-    const labels = [lang.home, lang.block, lang.wallet, lang.charts, lang.login];
-    drawer.querySelectorAll(".bxs-drawer__link").forEach((a, i) => {
-      if (labels[i]) a.textContent = labels[i];
+    const dict = SERVICE_LABELS[lang.code] || SERVICE_LABELS.en;
+    const curPath = location.pathname.replace(/\/index\.html$/, "/");
+    drawer.querySelectorAll(".bxs-drawer__link").forEach((a) => {
+      const targetPath = new URL(a.href, location.origin).pathname.replace(/\/index\.html$/, "/");
+      a.classList.toggle("is-active", targetPath === curPath);
+    });
+    drawer.querySelectorAll(".bxs-drawer__link").forEach((a) => {
+      const k = a.dataset.key;
+      if (k && dict[k]) a.textContent = dict[k];
     });
   }
 
@@ -148,11 +238,20 @@
         <button type="button" class="bxs-drawer__close" aria-label="Close">✕</button>
       </div>
       <nav class="bxs-drawer__nav">
-        <a class="bxs-drawer__link" href="/index.html">Home</a>
-        <a class="bxs-drawer__link" href="/bx-explorer/block.html?view=overview">Block Overview</a>
-        <a class="bxs-drawer__link" href="/bx-wallet/wallet.html?view=transfer">Wallet Transfer</a>
-        <a class="bxs-drawer__link" href="/bx-charts/charts.html">Charts</a>
-        <a class="bxs-drawer__link" href="/auth.html">Login</a>
+        <a class="bxs-drawer__link" data-key="home" href="/index.html">Home</a>
+        <a class="bxs-drawer__link" data-key="explorer" href="/bx-explorer/explorer.html">Explorer</a>
+        <a class="bxs-drawer__link" data-key="block" href="/bx-explorer/block.html?view=overview">Block Overview</a>
+        <a class="bxs-drawer__link" data-key="delegator" href="/bx-validator/delegator.html">Top Delegators</a>
+        <a class="bxs-drawer__link" data-key="validator" href="/bx-validator/validator.html">Validators</a>
+        <a class="bxs-drawer__link" data-key="wallet" href="/bx-wallet/wallet.html?view=transfer">Wallet Transfer</a>
+        <a class="bxs-drawer__link" data-key="bridge" href="/bx-bridge/bridge.html">Bridge</a>
+        <a class="bxs-drawer__link" data-key="chain" href="/bx-chain/chain.html">Chain</a>
+        <a class="bxs-drawer__link" data-key="charts" href="/bx-charts/charts.html">Charts</a>
+        <a class="bxs-drawer__link" data-key="governance" href="/bx-governance/governance.html">Governance</a>
+        <a class="bxs-drawer__link" data-key="identity" href="/bx-identity/identity.html">Identity</a>
+        <a class="bxs-drawer__link" data-key="launchpad" href="/bx-launchpad/launchpad.html">Launchpad</a>
+        <a class="bxs-drawer__link" data-key="docs" href="/bx-docs/docs.html">Docs</a>
+        <a class="bxs-drawer__link" data-key="login" href="/auth.html">Login</a>
       </nav>
     `;
 

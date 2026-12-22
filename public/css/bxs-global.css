@@ -1305,4 +1305,14 @@ header .bxs-brand > img:not(:first-child),
   color: #9CC2C6;
   border-top: 1px solid rgba(23, 184, 196, 0.18);
 }
+/* BXS-DRAWER-COMPACT-SERVICES */
+.bxs-drawer__nav {
+  gap: 3px !important;
+  padding-bottom: 16px;
+}
+.bxs-drawer__link {
+  padding: 8px 11px !important;
+  font-size: 13px !important;
+  border-radius: 8px !important;
+}
 
