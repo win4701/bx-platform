@@ -996,3 +996,69 @@ header .bxs-brand img, .bxs-header .bxs-brand img {
   line-height: 1;
   white-space: nowrap;
 }
+/* BXS-TEXT-LOGO-HORIZONTAL */
+header, .bxs-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  flex-wrap: nowrap !important;
+  background: #022C32 !important;
+}
+
+header .bxs-brand, .bxs-header .bxs-brand {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  text-decoration: none !important;
+}
+
+/* الأيقونة الدائرية فقط */
+header .bxs-brand img.bxs-logo-mark,
+.bxs-header .bxs-brand img.bxs-logo-mark,
+header .bxs-brand > img:first-of-type {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  border-radius: 50% !important;
+  object-fit: cover !important;
+  border: 1.5px solid #17B8C4 !important;
+}
+
+/* الشعار النصي الأفقي الطولي - ممنوع أن يكون دائرياً أو مقصوصاً */
+header .bxs-brand .bxs-text-logo,
+.bxs-header .bxs-brand .bxs-text-logo,
+header .bxs-brand img.bxs-text-logo-img {
+  display: inline-flex !important;
+  align-items: center !important;
+  width: auto !important;
+  min-width: 96px !important;
+  max-width: 170px !important;
+  height: 28px !important;
+  padding: 0 2px !important;
+  border-radius: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  object-fit: contain !important;
+  color: #FFFFFF !important;
+  font-size: 19px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.4px !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+}
+
+@media (max-width: 420px) {
+  header .bxs-brand .bxs-text-logo,
+  .bxs-header .bxs-brand .bxs-text-logo {
+    min-width: 82px !important;
+    max-width: 132px !important;
+    height: 24px !important;
+    font-size: 16px !important;
+  }
+}
+
