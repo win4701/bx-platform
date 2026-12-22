@@ -37,22 +37,45 @@
     if (!brand) return;
 
     brand.classList.add("bxs-brand--side");
-    brand.style.flex = "0 0 auto";
-    brand.style.minWidth = "max-content";
 
-    let img = brand.querySelector("img");
+    // إبقاء أول صورة فقط وإزالة أي SVG/نصوص قديمة مثل Sc أو تكرار BxScan
+    const imgs = [...brand.querySelectorAll("img")];
+    let img = imgs[0] || null;
+    imgs.slice(1).forEach((el) => el.remove());
+
     if (!img) {
       img = document.createElement("img");
-      img.src = `/assets/icons/logo.png?v=${V}`;
+      img.src = "/assets/icons/logo.png?v=20261222-shell-v2";
       img.alt = "BxScan";
       brand.prepend(img);
     }
 
-    brand.querySelectorAll(".bxs-brand__text-svg, .bxs-brand__text, .bxs-brand-label-100").forEach((el) => el.remove());
+    [...brand.childNodes].forEach((node) => {
+      if (node === img) return;
+      if (node.nodeType === 3) {
+        node.remove();
+        return;
+      }
+      if (node.nodeType === 1) {
+        const txt = (node.textContent || "").trim();
+        if (node.tagName === "SVG" || /^sc$/i.test(txt) || node.classList.contains("bxs-brand-label-100") || node.classList.contains("bxs-brand__text-svg") || node.classList.contains("bxs-brand__text")) {
+          node.remove();
+        }
+      }
+    });
+
     const label = document.createElement("span");
     label.className = "bxs-brand-label-100";
     label.textContent = "BxScan";
     brand.appendChild(label);
+
+    // منع إخفاء أزرار الهيدر اليمنى على الجوال
+    const actions = header.querySelector(".bxs-header__actions, .bxs-actions, .header-actions, nav:last-of-type");
+    if (actions) {
+      actions.style.display = "flex";
+      actions.style.flexShrink = "0";
+      actions.style.gap = "8px";
+    }
   }
 
   function syncUnifiedBanner(header) {

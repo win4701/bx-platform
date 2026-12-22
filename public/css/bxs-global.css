@@ -965,3 +965,30 @@ header.bxs-header--bloxio-fit {
     display: none;
   }
 }
+
+/* BXS-HEADER-CLEAN-V2 */
+header, .bxs-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  flex-wrap: nowrap !important;
+}
+header .bxs-brand, .bxs-header .bxs-brand {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+}
+header .bxs-brand svg, .bxs-header .bxs-brand svg {
+  display: none !important;
+}
+.bxs-brand-label-100 {
+  display: inline-block !important;
+  color: #FFFFFF !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  white-space: nowrap !important;
+}
