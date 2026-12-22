@@ -845,3 +845,154 @@ header::after,
   gap: 6px;
   white-space: nowrap;
 }
+
+/* BXS-LAYOUT-GRID-SYSTEM-20261222 */
+.bxs-container,
+main,
+.container,
+.page-shell {
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding-inline: 16px;
+  box-sizing: border-box;
+}
+
+.bxs-hero,
+.hero-section,
+.portal-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 24px 0 18px;
+}
+
+.bxs-hero h1,
+.hero-section h1 {
+  position: relative;
+  z-index: 2;
+  font-size: clamp(20px, 2.4vw, 30px);
+  line-height: 1.25;
+  margin: 0 0 12px;
+}
+
+.bxs-search-bar,
+.search-wrap,
+.search-box {
+  position: relative;
+  z-index: 3;
+  max-width: 780px;
+  width: 100%;
+}
+
+/* شريط التنقل الثانوي داخل الهيدر */
+header nav,
+.site-header nav,
+.subnav,
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+header nav::-webkit-scrollbar,
+.site-header nav::-webkit-scrollbar {
+  display: none;
+}
+
+/* شبكة المؤشرات والبطاقات */
+.bxs-kpi-grid,
+.stats-grid,
+.metrics-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-block: 16px;
+}
+
+.bxs-two-col,
+.grid-2,
+.services-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.card,
+.stat-card,
+.metric-card,
+.panel,
+.bxs-card {
+  min-width: 0;
+  border-radius: 14px;
+  padding: 16px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* صفوف القوائم (Blocks / Transactions / Services) */
+.bxs-list-row,
+.service-row,
+.tx-row,
+.block-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(23, 184, 196, 0.14);
+}
+
+.bxs-list-row:last-child,
+.service-row:last-child {
+  border-bottom: 0;
+}
+
+/* استجابة التابلت والجوال */
+@media (max-width: 1024px) {
+  .bxs-kpi-grid,
+  .stats-grid,
+  .metrics-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .bxs-container,
+  main,
+  .container,
+  .page-shell {
+    padding-inline: 12px;
+  }
+
+  .bxs-two-col,
+  .grid-2,
+  .services-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .bxs-kpi-grid,
+  .stats-grid,
+  .metrics-row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .bxs-list-row,
+  .service-row,
+  .tx-row,
+  .block-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  header nav,
+  .site-header nav {
+    display: none;
+  }
+}
