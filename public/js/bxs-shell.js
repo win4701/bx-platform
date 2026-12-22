@@ -93,6 +93,7 @@
       actions.className = "bxs-header-actions";
       bar.append(actions);
     }
+    document.querySelectorAll(".bxs-menu-btn").forEach((b) => b.remove());
     actions.innerHTML = "";
 
     const menuBtn = document.createElement("button");

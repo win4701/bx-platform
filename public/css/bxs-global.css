@@ -1187,4 +1187,122 @@ header .bxs-brand > img:not(:first-child),
   text-decoration: none;
   white-space: nowrap;
 }
+/* BXS-CHART-REF-MATCH */
+.bxs-chart-ref {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+.bxs-chart-ref__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bxs-chart-ref__back {
+  color: #17B8C4;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 700;
+}
+.bxs-chart-ref__title {
+  margin: 0;
+  font-size: 20px;
+  color: #FFFFFF;
+}
+.bxs-chart-ref__card {
+  background: #03464F;
+  border: 1px solid rgba(23, 184, 196, 0.35);
+  border-radius: 14px;
+  padding: 14px;
+}
+.bxs-chart-ref__card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.bxs-chart-ref__card-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+.bxs-chart-ref__hint {
+  font-size: 12px;
+  color: #9CC2C6;
+}
+.bxs-chart-ref__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.bxs-chart-ref__ranges,
+.bxs-chart-ref__tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bxs-ref-btn {
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(23, 184, 196, 0.35);
+  background: #022C32;
+  color: #E9F7F8;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bxs-ref-btn.is-active {
+  background: #17B8C4;
+  color: #022C32;
+  border-color: #17B8C4;
+}
+.bxs-chart-ref__plot {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 8px;
+  align-items: stretch;
+}
+.bxs-chart-ref__yaxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #9CC2C6;
+  padding: 8px 0;
+}
+.bxs-chart-ref__canvas-box {
+  position: relative;
+  background: #022C32;
+  border: 1px solid rgba(23, 184, 196, 0.28);
+  border-radius: 10px;
+  overflow: hidden;
+  min-height: 260px;
+}
+.bxs-chart-ref__watermark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+  font-weight: 800;
+  color: rgba(23, 184, 196, 0.12);
+  pointer-events: none;
+  user-select: none;
+}
+#bxs-ref-svg {
+  width: 100%;
+  height: 260px;
+  display: block;
+}
+.bxs-chart-ref__readout {
+  padding: 6px 10px;
+  font-size: 11px;
+  color: #9CC2C6;
+  border-top: 1px solid rgba(23, 184, 196, 0.18);
+}
 
