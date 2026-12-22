@@ -802,3 +802,11 @@ header.bxs-header {
   flex-wrap: nowrap !important;
   padding-bottom: 2px;
 }
+
+/* BXS-REMOVE-MARKED-ELEMENTS-20261222 */
+.bxs-unified-banner__cta,
+.bxs-pinned-banner__cta,
+[data-hdr-gas],
+.bxs-header-metrics {
+  display: none !important;
+}
