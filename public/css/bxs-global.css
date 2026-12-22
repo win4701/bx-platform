@@ -1053,3 +1053,54 @@ header .bxs-brand > img:not(:first-child),
   white-space: nowrap !important;
   overflow: visible !important;
 }
+/* BXS-HEADER-CONTROLS-RESTORE */
+.bxs-header-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.bxs-header-nav a {
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #E9F7F8 !important;
+  background: rgba(2, 44, 50, 0.75);
+  border: 1px solid rgba(23, 184, 196, 0.32);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.bxs-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.bxs-lang-btn {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(23, 184, 196, 0.4);
+  background: #022C32;
+  color: #E9F7F8;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bxs-login-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: #17B8C4;
+  color: #022C32 !important;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+@media (max-width: 768px) {
+  .bxs-header-nav { display: none; }
+}
+

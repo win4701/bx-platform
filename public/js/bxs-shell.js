@@ -1,142 +1,155 @@
 (() => {
-  if (window.__BXS_SHELL_READY__) return;
-  window.__BXS_SHELL_READY__ = true;
+  if (window.__BXS_SHELL_V3__) return;
+  window.__BXS_SHELL_V3__ = true;
 
-  const LENS_SVG =
-    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#022C32" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>' +
-    "</svg>";
+  const V = Date.now().toString(36);
 
-  function normalizeHeader() {
+  function ensureHeaderAndControls() {
+    let header = document.querySelector("header, .bxs-header");
+    if (!header) {
+      header = document.createElement("header");
+      header.className = "bxs-header";
+      document.body.prepend(header);
+    }
+    header.classList.add("bxs-header", "bxs-header--bloxio-fit");
+
+    let bar = header.querySelector(".bxs-header__bar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.className = "bxs-header__bar";
+      header.prepend(bar);
+    }
+
+    // العلامة التجارية: أيقونة + text.png فقط (حذف أي نص أو SVG مكرر)
+    let brand = bar.querySelector(".bxs-brand");
+    if (!brand) {
+      brand = document.createElement("a");
+      brand.href = "/index.html";
+      brand.className = "bxs-brand bxs-brand--side";
+      bar.prepend(brand);
+    }
+    brand.href = "/index.html";
+
+    const existingImgs = [...brand.querySelectorAll("img")];
+    const mark = existingImgs[0] || document.createElement("img");
+    mark.src = "/assets/icons/logo.png";
+    mark.alt = "BxScan";
+    mark.className = "bxs-logo-mark";
+
+    const textImg = document.createElement("img");
+    textImg.src = "/assets/icons/text.png?v=" + V;
+    textImg.alt = "BxScan";
+    textImg.className = "bxs-text-logo bxs-text-logo-img";
+    textImg.onerror = () => textImg.remove();
+
+    brand.replaceChildren(mark, textImg);
+
+    // روابط تنقل سريعة للخدمات النصية (block / wallet Overview)
+    let nav = bar.querySelector(".bxs-header-nav");
+    if (!nav) {
+      nav = document.createElement("nav");
+      nav.className = "bxs-header-nav";
+      nav.innerHTML = `
+        <a href="/bx-explorer/block.html?view=overview" data-svc="block">Block Overview</a>
+        <a href="/bx-wallet/wallet.html?view=transfer" data-svc="wallet">Wallet Transfer</a>
+      `;
+      bar.append(nav);
+    }
+
+    // إرجاع أزرار التحكم اليمنى (القائمة، اللغة، Login)
+    let actions = bar.querySelector(".bxs-header-actions");
+    if (!actions) {
+      actions = document.createElement("div");
+      actions.className = "bxs-header-actions";
+
+      const menuBtn = document.createElement("button");
+      menuBtn.type = "button";
+      menuBtn.className = "bxs-menu-btn";
+      menuBtn.setAttribute("aria-label", "Menu");
+      menuBtn.textContent = "☰";
+
+      const langBtn = document.createElement("button");
+      langBtn.type = "button";
+      langBtn.className = "bxs-lang-btn";
+      langBtn.textContent = (document.documentElement.lang || "ar").toUpperCase() === "AR" ? "EN" : "AR";
+      langBtn.addEventListener("click", () => {
+        const next = document.documentElement.dir === "rtl" ? "ltr" : "rtl";
+        document.documentElement.dir = next;
+        document.documentElement.lang = next === "rtl" ? "ar" : "en";
+        langBtn.textContent = next === "rtl" ? "EN" : "AR";
+      });
+
+      const loginLink = document.createElement("a");
+      loginLink.href = "/auth.html";
+      loginLink.className = "bxs-login-btn";
+      loginLink.textContent = "Login";
+
+      actions.append(menuBtn, langBtn, loginLink);
+      bar.append(actions);
+    }
+
+    // القائمة الجانبية (Drawer) مع block و wallet
+    let backdrop = document.querySelector(".bxs-drawer-backdrop");
+    let drawer = document.querySelector(".bxs-drawer");
+    if (!backdrop) {
+      backdrop = document.createElement("div");
+      backdrop.className = "bxs-drawer-backdrop";
+      document.body.append(backdrop);
+    }
+    if (!drawer) {
+      drawer = document.createElement("aside");
+      drawer.className = "bxs-drawer";
+      drawer.innerHTML = `
+        <div class="bxs-drawer__head">
+          <span>BxScan Menu</span>
+          <button type="button" class="bxs-drawer__close" aria-label="Close">✕</button>
+        </div>
+        <nav class="bxs-drawer__nav">
+          <a class="bxs-drawer__link" href="/index.html">Portal Home</a>
+          <a class="bxs-drawer__link" href="/bx-explorer/block.html?view=overview">Block Overview</a>
+          <a class="bxs-drawer__link" href="/bx-wallet/wallet.html?view=transfer">Wallet Transfer</a>
+          <a class="bxs-drawer__link" href="/bx-charts/charts.html">Charts</a>
+          <a class="bxs-drawer__link" href="/auth.html">Login</a>
+        </nav>
+      `;
+      document.body.append(drawer);
+    }
+
+    const menuBtn = actions.querySelector(".bxs-menu-btn");
+    const closeBtn = drawer.querySelector(".bxs-drawer__close");
+    const toggle = (open) => {
+      drawer.classList.toggle("is-open", open);
+      backdrop.classList.toggle("is-open", open);
+    };
+    menuBtn.onclick = () => toggle(true);
+    closeBtn.onclick = () => toggle(false);
+    backdrop.onclick = () => toggle(false);
+  }
+
+  function syncSingleBanner() {
     const header = document.querySelector("header, .bxs-header");
-    if (!header) return;
-
-    const brand =
-      header.querySelector(".bxs-brand") ||
-      header.querySelector("a[href='/index.html'], a[href='/'], a[href='./']");
-    if (!brand) return;
-
-    const imgs = [...brand.querySelectorAll("img")];
-    const logo = imgs[0] || document.createElement("img");
-    if (!imgs[0]) {
-      logo.src = "/assets/icons/logo.png";
-      logo.alt = "BxScan";
-      brand.prepend(logo);
-    }
-    imgs.slice(1).forEach((el) => el.remove());
-
-    brand.querySelectorAll("svg, .bxs-brand__text-svg, .bxs-brand__text, .bxs-brand-label-100").forEach((el) => el.remove());
-    [...brand.childNodes].forEach((n) => {
-      if (n.nodeType === 3) n.remove();
-    });
-
-    const label = document.createElement("span");
-    label.className = "bxs-brand-text";
-    label.textContent = "BxScan";
-    brand.appendChild(label);
-
-    header.querySelectorAll(".bxs-header-metrics, [data-hdr-gas], .bxs-unified-banner__cta, .bxs-pinned-banner__cta").forEach((el) => el.remove());
-
-    // إبقاء بانر واحد فقط في الأعلى وإزالة المكرر
-    const banners = [...document.querySelectorAll(".bxs-unified-banner, .bxs-banner-full, .bxs-pinned-banner, .bxs-banner-fix")];
-    banners.slice(1).forEach((el) => el.remove());
+    const banners = [
+      ...document.querySelectorAll(
+        ".bxs-unified-banner, .bxs-banner-full, .bxs-pinned-banner, .bxs-banner-fix"
+      )
+    ];
     document.querySelectorAll(".bxs-service-photo-banner").forEach((el) => el.remove());
-    const mainBanner = banners[0];
-    if (mainBanner && header.parentNode) {
-      header.insertAdjacentElement("afterend", mainBanner);
-      mainBanner.querySelectorAll("a, button").forEach((el) => {
-        if (/^(bxs mainnet|explorer|charts)$/i.test((el.textContent || "").trim())) el.remove();
-      });
+    if (!banners.length) return;
+    const primary = banners[0];
+    banners.slice(1).forEach((el) => el.remove());
+    if (header && primary.previousElementSibling !== header) {
+      header.insertAdjacentElement("afterend", primary);
     }
-
-    // قفل عدسة البحث
-    document.querySelectorAll("button[aria-label='Search'], .bxs-search-bar button, .search-box button").forEach((btn) => {
-      if (btn.closest("header") && !btn.closest("form, .bxs-search-bar, .search-box")) return;
-      btn.setAttribute("aria-label", "Search");
-      btn.innerHTML = LENS_SVG;
-    });
   }
 
-  function wireStandaloneDetailRoutes() {
-    // 1) Produced Blocks -> صفحة مستقلة لكل كتلة
-    document.querySelectorAll("a, button, div, li").forEach((el) => {
-      if (el.dataset.bxsBlockRoute === "1") return;
-      const text = (el.textContent || "").trim();
-      const match = text.match(/\b(45\d{6,})\b/);
-      if (!match) return;
-      const row = el.closest("[data-block], .row, .item, .list-row, tr, a, button") || el;
-      if (row.closest("header, nav")) return;
-      row.dataset.bxsBlockRoute = "1";
-      row.style.cursor = "pointer";
-      row.addEventListener("click", (e) => {
-        if (e.target.closest("a[href*='block.html']")) return;
-        e.preventDefault();
-        location.href = `/bx-explorer/block.html?height=${encodeURIComponent(match[1])}`;
-      });
-    });
-
-    // 2) Top Delegators -> صفحة مستقلة لكل مفوّض
-    document.querySelectorAll("a, button, div, li").forEach((el) => {
-      if (el.dataset.bxsDelegatorRoute === "1") return;
-      const text = (el.textContent || "").trim();
-      const match = text.match(/\b(bx[a-z0-9]{3,}(?:\.\.\.[a-z0-9]{3,}|[a-z0-9]{10,}))\b/i);
-      if (!match) return;
-      const row = el.closest("[data-delegator], .row, .item, .list-row, tr, a, button") || el;
-      if (row.closest("header, nav")) return;
-      row.dataset.bxsDelegatorRoute = "1";
-      row.style.cursor = "pointer";
-      row.addEventListener("click", (e) => {
-        if (e.target.closest("a[href*='delegator.html']")) return;
-        e.preventDefault();
-        location.href = `/bx-validator/delegator.html?address=${encodeURIComponent(match[1])}`;
-      });
-    });
-  }
-
-  function run() {
-    normalizeHeader();
-    wireStandaloneDetailRoutes();
+  function boot() {
+    ensureHeaderAndControls();
+    syncSingleBanner();
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", run, { once: true });
+    document.addEventListener("DOMContentLoaded", boot, { once: true });
   } else {
-    run();
+    boot();
   }
-
-function applyHorizontalTextLogo() {
-  const header = document.querySelector("header, .bxs-header");
-  if (!header) return;
-  const brand = header.querySelector(".bxs-brand") || header.querySelector("a[href='/index.html'], a[href='/'], a[href='./']");
-  if (!brand) return;
-
-  const imgs = [...brand.querySelectorAll("img")];
-  const mark = imgs[0];
-  if (mark) mark.classList.add("bxs-logo-mark");
-
-  // إزالة أي شارة Sc القديمة أو نص مكرر
-  brand.querySelectorAll("svg, .bxs-brand__text-svg, .bxs-brand-label-100").forEach((el) => el.remove());
-
-  let textLogo = brand.querySelector(".bxs-text-logo");
-  if (!textLogo) {
-    textLogo = document.createElement("span");
-    textLogo.className = "bxs-text-logo";
-    textLogo.textContent = "BxScan";
-    brand.appendChild(textLogo);
-  }
-
-  // إذا وُجد ملف text.png صالح نعرضه أفقياً طولياً، وإلا نُبقي النص الأفقي النظيف
-  const probe = new Image();
-  probe.onload = () => {
-    const imgEl = document.createElement("img");
-    imgEl.src = "/assets/icons/text.png";
-    imgEl.alt = "BxScan";
-    imgEl.className = "bxs-text-logo bxs-text-logo-img";
-    textLogo.replaceWith(imgEl);
-  };
-  probe.src = "/assets/icons/text.png";
-}
-
-const _prevReady = document.readyState;
-if (_prevReady === "loading") { document.addEventListener("DOMContentLoaded", applyHorizontalTextLogo, { once: true }); } else { applyHorizontalTextLogo(); }
 })();
