@@ -9,12 +9,27 @@
   --bxs-icon-token: 30px;
   --bxs-bg-deep: #022C32;
   --bxs-surface: #03464F;
+  --bxs-surface-alt: rgba(2, 44, 50, 0.55);
   --bxs-accent: #17B8C4;
   --bxs-border-soft: rgba(23, 184, 196, 0.24);
   --bxs-divider: rgba(23, 184, 196, 0.16);
+  --bxs-text-main: #FFFFFF;
   --bxs-text-muted: rgba(255, 255, 255, 0.72);
+  --bxs-danger: #FF8A80;
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  background: var(--bxs-bg-deep);
+  color: var(--bxs-text-main);
+}
+
+/* Header & Navigation */
 .bxs-header,
 header {
   min-height: var(--bxs-header-h);
@@ -24,7 +39,32 @@ header {
   gap: 10px;
 }
 
-/* توحيد كل أيقونات الـ SVG في الهيدر والأزرار والخدمات */
+.nav-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--bxs-text-muted);
+  text-decoration: none;
+  padding: 6px 8px;
+  border-bottom: 2px solid transparent;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+
+.nav-links a:hover,
+.nav-links a.is-active {
+  color: var(--bxs-text-main);
+  border-bottom-color: var(--bxs-accent);
+}
+
+.nav-links a svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--bxs-accent);
+}
+
+/* Unified SVG Icon System */
 .bxs-header svg,
 header svg,
 .bxs-icon-btn svg,
@@ -61,7 +101,7 @@ header svg,
   flex: 0 0 36px;
   border-radius: 10px;
   color: var(--bxs-accent);
-  background: rgba(2, 44, 50, 0.55);
+  background: var(--bxs-surface-alt);
   border: 1px solid var(--bxs-divider);
 }
 
@@ -90,7 +130,7 @@ img[src*="/assets/tokens/bx.svg"] {
   font-size: 1.32rem;
   font-weight: 700;
   margin: 0 0 14px;
-  color: #FFFFFF;
+  color: var(--bxs-text-main);
 }
 
 .hero.bxs-hero-bg .hero-subtitle {
@@ -146,16 +186,22 @@ img[src*="/assets/tokens/bx.svg"] {
   height: 19px;
 }
 
-/* بطاقة الإحصائيات الموحدة المتداخلة مع البانر (صفان عريضان + صف بعمودين) */
+/* Main Content & Service Frame */
+.bxs-main,
+main,
 main.main-content {
   position: relative;
   z-index: 2;
-  margin-top: -30px;
   display: flex;
   flex-direction: column;
   gap: var(--bxs-gap-section);
 }
 
+main.main-content {
+  margin-top: -30px;
+}
+
+/* بطاقة الإحصائيات الموحدة المتداخلة مع البانر (صفان عريضان + صف بعمودين) */
 .primary-grid.bxs-bsc-stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -205,12 +251,178 @@ main.main-content {
   font-size: 0.98rem;
   font-weight: 700;
   margin: 0;
-  color: #FFFFFF;
+  color: var(--bxs-text-main);
 }
 
 .delta-positive {
   color: var(--bxs-accent);
   font-weight: 600;
+}
+
+.delta-negative {
+  color: var(--bxs-danger);
+  font-weight: 600;
+}
+
+/* Global Cards & Service Directory Rows */
+.bxs-card,
+.module-card,
+.kpi-card,
+.bxs-service-frame .card,
+.bxs-service-frame .list-card {
+  background: var(--bxs-surface);
+  border: 1px solid var(--bxs-border-soft);
+  border-radius: var(--bxs-radius-card);
+}
+
+.list-card-header {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--bxs-divider);
+}
+
+.list-card-header h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--bxs-text-main);
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--bxs-divider);
+}
+
+.list-row:last-child {
+  border-bottom: 0;
+}
+
+.row-col-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.row-primary {
+  display: block;
+  color: var(--bxs-text-main);
+  font-weight: 600;
+  font-size: 0.92rem;
+  text-decoration: none;
+}
+
+.row-secondary {
+  display: block;
+  color: var(--bxs-text-muted);
+  font-size: 0.78rem;
+}
+
+.value-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--bxs-surface-alt);
+  border: 1px solid var(--bxs-divider);
+  color: var(--bxs-accent);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.list-card-footer {
+  display: block;
+  padding: 11px 16px;
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--bxs-accent);
+  border-top: 1px solid var(--bxs-divider);
+  text-decoration: none;
+}
+
+/* Market Capitalization Live Chart */
+.bxs-mcap-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.bxs-mcap-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.bxs-mcap-meta strong {
+  font-size: 1.2rem;
+  color: var(--bxs-text-main);
+}
+
+.bxs-mcap-badge {
+  font-size: 0.72rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bxs-surface-alt);
+  color: var(--bxs-accent);
+  border: 1px solid var(--bxs-divider);
+}
+
+.bxs-mcap-ranges {
+  display: inline-flex;
+  background: var(--bxs-surface-alt);
+  border: 1px solid var(--bxs-divider);
+  border-radius: 9px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.bxs-mcap-ranges button {
+  border: 0;
+  background: transparent;
+  color: var(--bxs-text-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 5px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.bxs-mcap-ranges button.is-active {
+  background: var(--bxs-accent);
+  color: var(--bxs-bg-deep);
+}
+
+.bxs-mcap-canvas {
+  position: relative;
+}
+
+.bxs-mcap-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.bxs-grid-line {
+  stroke: var(--bxs-divider);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.bxs-mcap-tooltip {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--bxs-text-muted);
 }
 
 /* إزالة أي حاوية عملات عائمة من التخطيط العام */
@@ -236,14 +448,11 @@ form[role="search"] [data-search-tokens] {
   margin-top: 8px;
 }
 
-.bxs-card,
-.module-card,
-.kpi-card {
-  border-radius: var(--bxs-radius-card);
-}
-
+/* Responsive Desktop Layout */
 @media (min-width: 900px) {
-  .bxs-grid-2 {
+  .bxs-grid-2,
+  .secondary-grid,
+  .tertiary-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--bxs-gap-section);
