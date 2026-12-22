@@ -992,3 +992,72 @@ header .bxs-brand svg, .bxs-header .bxs-brand svg {
   font-weight: 800 !important;
   white-space: nowrap !important;
 }
+
+/* BXS-POLISH-PASS-20261222 */
+header, .bxs-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 10px 14px !important;
+  background: #022C32 !important;
+  border-bottom: 1px solid rgba(23, 184, 196, 0.22) !important;
+}
+
+header .bxs-brand, .bxs-header .bxs-brand {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+  flex: 0 0 auto !important;
+}
+
+header .bxs-header__actions,
+header .bxs-actions,
+header .header-actions,
+.bxs-header .bxs-header__actions,
+.bxs-header .bxs-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+.bxs-banner-fix {
+  margin: 10px 14px 0 !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(23, 184, 196, 0.25) !important;
+  background: #03464F !important;
+}
+
+.bxs-chart-link {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 4px 10px !important;
+  border-radius: 999px !important;
+  background: rgba(23, 184, 196, 0.14) !important;
+  border: 1px solid rgba(23, 184, 196, 0.35) !important;
+  color: #17B8C4 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+}
+
+.bxs-chart-link::after {
+  content: "↗";
+  font-size: 12px;
+  line-height: 1;
+}
+
+@media (max-width: 640px) {
+  main .card,
+  main .stat-card,
+  main .metric-card,
+  main .bxs-card {
+    padding: 16px 18px !important;
+    border-radius: 16px !important;
+  }
+}
