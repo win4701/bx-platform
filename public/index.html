@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BXS Network &amp; BxScan — Unified Portal</title>
   <meta name="description" content="Unified portal for BXS Network and BxScan: inspect blocks, manage wallets, monitor validators, bridge assets, and review governance." />
-  <link rel="stylesheet" href="/styles/bxscan-tokens.css?v=20261221" />
-  <link rel="stylesheet" href="/styles/bxscan-palette.css?v=20261221" />
-  <link rel="stylesheet" href="/styles/bxs-header-controls.css?v=20261221" />
-  <link rel="stylesheet" href="/css/bxs-global.css?v=20261221" />
+  <link rel="stylesheet" href="/styles/bxscan-tokens.css?v=20261223" />
+  <link rel="stylesheet" href="/styles/bxscan-palette.css?v=20261223" />
+  <link rel="stylesheet" href="/styles/bxs-header-controls.css?v=20261223" />
+  <link rel="stylesheet" href="/css/bxs-global.css?v=20261223" />
 </head>
 <body>
   <header class="navbar">
@@ -35,26 +35,25 @@
     </div>
   </header>
 
-  <section class="hero">
+  <section class="hero bxs-hero-bg">
     <div class="container">
       <h1 class="hero-title">BXS Network &amp; BxScan Unified Portal</h1>
-      <p class="hero-subtitle">Explore blocks, transactions, wallets, validators, cross-chain bridges, and institutional settlement services.</p>
-
-      <!-- BXS-HERO-BANNER-SLOT -->
-      <div class="bxs-hero-banner" aria-label="BXS Network Banner">
-        <img src="/assets/banners/banner.webp?v=20261222" alt="BXS Network &amp; BxScan Unified Portal" loading="eager" decoding="async" />
-      </div>
-
-      <form class="search-bar" role="search" onsubmit="return false;">
+      <form class="search-bar bxs-search-inline" role="search" onsubmit="return false;">
         <input
           id="bxs-search-input"
           class="search-input"
           type="search"
-          placeholder="Search services, blocks, wallets, or addresses..."
-          aria-label="Search services, blocks, wallets, or addresses"
+          placeholder="Search by Address / Txn Hash / Block / Service..."
+          aria-label="Search by Address, Txn Hash, Block, or Service"
         />
-        <button class="search-btn" type="submit">Search</button>
+        <button class="search-btn" type="submit" aria-label="Search">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
       </form>
+      <p class="hero-subtitle">Explore blocks, transactions, wallets, validators, cross-chain bridges, and institutional settlement services.</p>
     </div>
   </section>
 
@@ -229,9 +228,10 @@
     <div class="container">BxScan · Unified Design System for BXS Network</div>
   </footer>
 
-  <script src="/js/bxs-header-controls.js?v=20261221" defer></script>
-  <script src="/js/bxs-ecosystem-chart.js?v=20261221" defer></script>
-  <script src="/js/bxs-live-services.js?v=20261221" defer></script>
-  <script src="/js/bxs-search.js?v=20261221" defer></script>
+  <script src="/js/bxs-engine-client.js?v=20261223" defer></script>
+  <script src="/js/bxs-header-controls.js?v=20261223" defer></script>
+  <script src="/js/bxs-ecosystem-chart.js?v=20261223" defer></script>
+  <script src="/js/bxs-live-services.js?v=20261223" defer></script>
+  <script src="/js/bxs-search.js?v=20261223" defer></script>
 </body>
 </html>
