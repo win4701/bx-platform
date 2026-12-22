@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BxScan · Activity Overview & Charts</title>
+  <link rel="stylesheet" href="/css/bxs-global.css?v=20261222-charts-page1" />
+</head>
+<body>
+  <header class="bxs-header">
+    <a class="bxs-brand" href="/index.html">
+      <img class="bxs-brand__logo-img" src="/assets/icons/logo.png?v=20261222-charts-page1" alt="BXS" />
+      <span class="bxs-brand__text">BxScan</span>
+    </a>
+    <nav class="bxs-nav">
+      <a href="/index.html">Portal</a>
+      <a href="/bx-explorer/explorer.html">Explorer</a>
+      <a href="/bx-wallet/wallet.html">Wallet</a>
+      <a href="/bx-chain/chain.html">Chain</a>
+      <a href="/bx-charts/charts.html" class="is-active">Charts</a>
+    </nav>
+    <button type="button" class="bxs-menu-btn" aria-label="Menu">☰</button>
+  </header>
+
+  <main class="bxs-container">
+    <section class="bxs-card" style="margin-top:14px;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;">
+        <div>
+          <h1 style="margin:0;font-size:20px;">Ecosystem Activity Overview</h1>
+          <p style="margin:4px 0 0;color:#9CC2C6;font-size:13px;">Standalone BXS Network & BxScan Analytics Page</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="bxs-badge" data-bxs-live-tvl>$1.24B</span>
+          <a class="bxs-btn" href="/index.html">Back to Portal</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="bxs-card" id="bxs-standalone-chart" style="margin-top:14px;">
+      <div class="bxs-bsc-chart__top">
+        <div>
+          <div class="bxs-bsc-chart__title">BX Daily Index & Activity (USD)</div>
+          <div class="bxs-bsc-chart__sub">Hover or drag across the plot to inspect values</div>
+        </div>
+        <div class="bxs-bsc-chart__controls">
+          <button type="button" class="bxs-range-btn is-active" data-range="7D">7D</button>
+          <button type="button" class="bxs-range-btn" data-range="14D">14D</button>
+          <button type="button" class="bxs-range-btn" data-range="30D">30D</button>
+          <button type="button" class="bxs-range-btn" data-range="ALL">ALL</button>
+          <button type="button" class="bxs-range-btn" data-export-csv="1">CSV</button>
+        </div>
+      </div>
+      <div class="bxs-bsc-chart__canvas-wrap">
+        <svg id="bxs-chart-svg" class="bxs-bsc-chart__svg" viewBox="0 0 760 280" preserveAspectRatio="none"></svg>
+        <div id="bxs-chart-tip" class="bxs-bsc-chart__tooltip" hidden></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/bxs-charts-page.js?v=20261222-charts-page1" defer></script>
+  <script src="/js/bxs-core-fix.js?v=20261222-charts-page1" defer></script>
+  <script src="/js/bxs-icons-additive.js?v=20261222-charts-page1" defer></script>
+</body>
+</html>
