@@ -810,3 +810,69 @@ header.bxs-header {
 .bxs-header-metrics {
   display: none !important;
 }
+
+/* BXS-BANNER-FULL-AND-SEARCH-LENS-LOCK-20261222 */
+.bxs-banner-full {
+  background: linear-gradient(95deg, #03464F 0%, #022C32 65%, rgba(23, 184, 196, 0.25) 100%) !important;
+  border-radius: 14px !important;
+  padding: 10px 14px !important;
+}
+
+.bxs-banner-full .bxs-unified-banner__brand {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.bxs-banner-full__strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bxs-banner-full__pill {
+  font-size: 10px;
+  font-weight: 700;
+  color: #17B8C4;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(2, 44, 50, 0.85);
+  border: 1px solid rgba(23, 184, 196, 0.35);
+}
+
+.bxs-banner-full__link {
+  font-size: 11px;
+  font-weight: 600;
+  color: #E9F7F8;
+  text-decoration: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(3, 70, 79, 0.85);
+  border: 1px solid rgba(23, 184, 196, 0.25);
+}
+
+button.bxs-search-lens-locked {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 54px !important;
+  height: 42px !important;
+  padding: 0 14px !important;
+  background: #17B8C4 !important;
+  color: #022C32 !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  overflow: visible !important;
+}
+
+button.bxs-search-lens-locked .bxs-lens-lock-svg {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  display: block !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  stroke: #022C32 !important;
+}
