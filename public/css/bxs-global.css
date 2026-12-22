@@ -730,3 +730,25 @@ header::after,
   color: #9CC2C6;
   text-align: center;
 }
+
+/* BXS-VIEW-DETAILS-LINKS */
+.bxs-view-details-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #17B8C4 !important;
+  text-decoration: none;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(23, 184, 196, 0.28);
+  background: rgba(2, 44, 50, 0.55);
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.bxs-view-details-link:hover {
+  background: #03464F;
+  border-color: #17B8C4;
+  color: #FFFFFF !important;
+}
