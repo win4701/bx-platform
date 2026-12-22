@@ -752,3 +752,56 @@ header::after,
   border-color: #17B8C4;
   color: #FFFFFF !important;
 }
+
+/* BXS-LOGO-CIRCLE-SIZING */
+.bxs-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.bxs-brand__logo-img,
+.bxs-brand__logo-svg {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  max-width: 36px;
+  border-radius: 50% !important;
+  object-fit: cover;
+  overflow: hidden;
+  display: block;
+  flex-shrink: 0;
+  background: #022C32;
+  border: 1.5px solid rgba(23, 184, 196, 0.55);
+  box-shadow: 0 0 0 2px rgba(3, 70, 79, 0.65);
+}
+
+.bxs-brand__text-img,
+.bxs-brand__text-svg {
+  height: 20px;
+  width: auto;
+  max-width: 132px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
+@media (max-width: 560px) {
+  .bxs-brand__logo-img,
+  .bxs-brand__logo-svg {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    max-width: 32px;
+  }
+  .bxs-brand__text-img,
+  .bxs-brand__text-svg {
+    height: 16px;
+    max-width: 90px;
+  }
+}
