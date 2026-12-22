@@ -674,3 +674,131 @@ header, header[style], .site-header, .top-header, .topbar, .navbar, .bxs-header,
   font-size: 12px;
   font-weight: 700;
 }
+
+/* BXS-HEADER-METRICS-AND-CHARTS-POLISH-20261222 */
+.bxs-header,
+header.bxs-header {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, #03464F 0%, #022C32 100%);
+  border-bottom: 1px solid rgba(23, 184, 196, 0.35);
+}
+
+.bxs-header__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.bxs-header .bxs-brand__text,
+.bxs-header .bxs-brand__text-svg,
+.bxs-header a,
+.bxs-header span {
+  color: #E9F7F8 !important;
+  opacity: 1 !important;
+}
+
+.bxs-header .bxs-menu-btn,
+.bxs-menu-btn {
+  background: #022C32 !important;
+  color: #17B8C4 !important;
+  border: 1px solid rgba(23, 184, 196, 0.45) !important;
+  border-radius: 10px !important;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bxs-header-metrics {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-top: 2px;
+}
+
+.bxs-header-metrics::-webkit-scrollbar {
+  display: none;
+}
+
+.bxs-metric-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(2, 44, 50, 0.9);
+  border: 1px solid rgba(23, 184, 196, 0.28);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.bxs-metric-chip__label {
+  color: #9CC2C6;
+}
+
+.bxs-metric-chip__val {
+  color: #17B8C4;
+  font-weight: 700;
+}
+
+.bxs-charts-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bxs-charts-hero__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bxs-charts-hero__title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bxs-charts-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 8px;
+}
+
+.bxs-kpi-box {
+  background: #022C32;
+  border: 1px solid rgba(23, 184, 196, 0.25);
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+
+.bxs-kpi-box__k {
+  font-size: 11px;
+  color: #9CC2C6;
+}
+
+.bxs-kpi-box__v {
+  font-size: 14px;
+  font-weight: 700;
+  color: #FFFFFF;
+  margin-top: 2px;
+}
+
+.bxs-gc-controls {
+  overflow-x: auto;
+  flex-wrap: nowrap !important;
+  padding-bottom: 2px;
+}
