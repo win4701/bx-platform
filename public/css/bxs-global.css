@@ -6,6 +6,10 @@
   --bxs-gap-section: 14px;
   --bxs-icon-ui: 20px;
   --bxs-icon-token: 30px;
+  --bxs-bg-deep: #022C32;
+  --bxs-surface: #03464F;
+  --bxs-accent: #17B8C4;
+  --bxs-border-soft: rgba(23, 184, 196, 0.28);
 }
 
 .bxs-header,
@@ -33,6 +37,39 @@ img[src*="/assets/tokens/bx.svg"] {
   border-radius: 50%;
   object-fit: cover;
   display: block;
+}
+
+/* BXS-HERO-BANNER-CSS-20261222 */
+.bxs-hero-banner {
+  width: 100%;
+  margin: 14px 0 18px;
+  border-radius: var(--bxs-radius-card);
+  overflow: hidden;
+  border: 1px solid var(--bxs-border-soft);
+  background: var(--bxs-surface);
+  box-shadow: 0 8px 24px rgba(2, 44, 50, 0.35);
+}
+
+.bxs-hero-banner img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: center;
+}
+
+@media (min-width: 768px) {
+  .bxs-hero-banner {
+    margin: 18px 0 22px;
+    border-radius: 16px;
+  }
+
+  .bxs-hero-banner img {
+    max-height: 360px;
+    object-fit: contain;
+    background: var(--bxs-bg-deep);
+  }
 }
 
 /* إزالة أي حاوية عملات عائمة من التخطيط العام */
