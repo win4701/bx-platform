@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Block Details · BxScan</title>
+  <link rel="stylesheet" href="/css/bxs-global.css" />
+</head>
+<body class="bxs-body">
+  <header class="bxs-header"><a class="bxs-brand" href="/index.html"><img src="/assets/icons/logo.png" alt="BxScan" /></a></header>
+  <main class="bxs-container">
+    <section class="bxs-card">
+      <h1>Produced Block</h1>
+      <p id="block-height">Loading...</p>
+      <a href="/bx-validator/validator.html">Back to Validator</a>
+    </section>
+  </main>
+  <script src="/js/bxs-shell.js" defer></script>
+  <script src="/js/bxs-core.js" defer></script>
+  <script>
+    const h = new URLSearchParams(location.search).get("height") || "Unknown";
+    document.getElementById("block-height").textContent = "Block #" + h;
+  </script>
+</body>
+</html>

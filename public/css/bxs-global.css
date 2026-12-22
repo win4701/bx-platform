@@ -965,3 +965,34 @@ header.bxs-header--bloxio-fit {
     display: none;
   }
 }
+
+/* BXS-LAYOUT-LOCK-20261222 */
+header, .bxs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #022C32;
+}
+header .bxs-brand, .bxs-header .bxs-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  text-decoration: none;
+}
+header .bxs-brand img, .bxs-header .bxs-brand img {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid #17B8C4;
+}
+.bxs-brand-text {
+  color: #FFFFFF;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
