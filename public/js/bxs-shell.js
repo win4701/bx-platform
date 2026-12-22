@@ -40,6 +40,7 @@
     // إبقاء بانر واحد فقط في الأعلى وإزالة المكرر
     const banners = [...document.querySelectorAll(".bxs-unified-banner, .bxs-banner-full, .bxs-pinned-banner, .bxs-banner-fix")];
     banners.slice(1).forEach((el) => el.remove());
+    document.querySelectorAll(".bxs-service-photo-banner").forEach((el) => el.remove());
     const mainBanner = banners[0];
     if (mainBanner && header.parentNode) {
       header.insertAdjacentElement("afterend", mainBanner);
