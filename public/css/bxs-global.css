@@ -526,3 +526,39 @@ form[role="search"] button[type="submit"] svg,
     max-width: 90px;
   }
 }
+
+/* BXS-SVG-BRAND-LOCKUP */
+.bxs-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.bxs-brand__logo-svg {
+  height: 32px;
+  width: auto;
+  max-width: 38px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.bxs-brand__text-svg {
+  height: 20px;
+  width: auto;
+  max-width: 132px;
+  display: block;
+  flex-shrink: 0;
+}
+
+@media (max-width: 560px) {
+  .bxs-brand__logo-svg {
+    height: 28px;
+  }
+  .bxs-brand__text-svg {
+    height: 16px;
+    max-width: 90px;
+  }
+}
