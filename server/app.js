@@ -242,3 +242,13 @@ app.use("/api", bxsHealthRoutes);
 export default {
   app: app
 };
+
+app.get("/api/market-cap", (req, res) => {
+  const range = ["7D", "14D", "30D"].includes(req.query.range) ? req.query.range : "14D";
+  const series = {
+    "7D":  [0.402, 0.408, 0.406, 0.412, 0.416, 0.419, 0.421],
+    "14D": [0.388, 0.391, 0.395, 0.394, 0.399, 0.403, 0.401, 0.406, 0.409, 0.412, 0.415, 0.418, 0.42, 0.421],
+    "30D": [0.36, 0.366, 0.371, 0.374, 0.38, 0.385, 0.39, 0.396, 0.401, 0.407, 0.412, 0.417, 0.421]
+  };
+  res.json({ ok: true, range, marketCap: { valueUsd: 421000000, changePct: 2.45, series } });
+});
