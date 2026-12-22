@@ -876,3 +876,92 @@ button.bxs-search-lens-locked .bxs-lens-lock-svg {
   visibility: visible !important;
   stroke: #022C32 !important;
 }
+
+/* BXS-HEADER-BLOXIO-FIT-AND-BANNER-FIX-20261222 */
+.bxs-header--bloxio-fit,
+header.bxs-header--bloxio-fit {
+  min-height: 64px;
+  padding: 10px 14px !important;
+  gap: 6px !important;
+}
+
+.bxs-header--bloxio-fit .bxs-header__bar {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  flex-wrap: nowrap !important;
+}
+
+.bxs-brand--side {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 10px !important;
+  flex-shrink: 0 !important;
+  text-decoration: none !important;
+}
+
+.bxs-brand--side img,
+.bxs-brand--side svg {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  border-radius: 50% !important;
+  object-fit: cover !important;
+}
+
+.bxs-brand--side span {
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  letter-spacing: 0.01em !important;
+  white-space: nowrap !important;
+}
+
+.bxs-banner-fix {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(1280px, calc(100% - 24px));
+  margin: 8px auto 10px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: #03464F;
+  border: 1px solid rgba(23, 184, 196, 0.35);
+  color: #E9F7F8;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+
+.bxs-banner-fix__title {
+  font-weight: 700;
+  color: #FFFFFF;
+  white-space: nowrap;
+}
+
+.bxs-banner-fix__sep,
+.bxs-banner-fix__tag {
+  color: #9CC2C6;
+  white-space: nowrap;
+}
+
+.bxs-banner-fix__live {
+  margin-inline-start: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #17B8C4;
+  background: #022C32;
+  border: 1px solid rgba(23, 184, 196, 0.35);
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .bxs-banner-fix__tag,
+  .bxs-banner-fix__sep {
+    display: none;
+  }
+}
