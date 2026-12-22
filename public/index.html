@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BXS Network &amp; BxScan — Unified Portal</title>
   <meta name="description" content="Unified portal for BXS Network and BxScan: inspect blocks, manage wallets, monitor validators, bridge assets, and review governance." />
-  <link rel="stylesheet" href="/styles/bxscan-tokens.css?v=20261223" />
-  <link rel="stylesheet" href="/styles/bxscan-palette.css?v=20261223" />
-  <link rel="stylesheet" href="/styles/bxs-header-controls.css?v=20261223" />
-  <link rel="stylesheet" href="/css/bxs-global.css?v=20261223" />
+  <link rel="stylesheet" href="/styles/bxscan-tokens.css?v=20261224" />
+  <link rel="stylesheet" href="/styles/bxscan-palette.css?v=20261224" />
+  <link rel="stylesheet" href="/styles/bxs-header-controls.css?v=20261224" />
+  <link rel="stylesheet" href="/css/bxs-global.css?v=20261224" />
 </head>
 <body>
   <header class="navbar">
@@ -47,51 +47,75 @@
           aria-label="Search by Address, Txn Hash, Block, or Service"
         />
         <button class="search-btn" type="submit" aria-label="Search">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7"></circle>
             <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
           </svg>
         </button>
       </form>
-      <p class="hero-subtitle">Explore blocks, transactions, wallets, validators, cross-chain bridges, and institutional settlement services.</p>
+      <p class="hero-subtitle">Explore blocks, transactions, wallets, validators, cross-chain bridges, and institutional settlement.</p>
     </div>
   </section>
 
   <main class="container main-content">
-    <section class="primary-grid" aria-label="Core Network Metrics">
-      <article class="card primary-card" data-kpi-key="Core Modules">
-        <div class="icon-box" aria-hidden="true">BX</div>
+    <section class="primary-grid bxs-bsc-stats" aria-label="Core Network Metrics">
+      <!-- Row 1: Full Width -->
+      <article class="card primary-card is-full" data-kpi-key="Core Modules">
+        <span class="bxs-stat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+            <line x1="12" y1="22.08" x2="12" y2="12"></line>
+          </svg>
+        </span>
         <div class="primary-meta">
-          <p class="primary-label">Core Modules</p>
+          <p class="primary-label">CORE MODULES</p>
           <p class="primary-value">10 <span class="delta-positive">Unified</span></p>
-          <p class="primary-sub">Unified public services and portals</p>
         </div>
       </article>
 
-      <article class="card primary-card" data-kpi-key="Bridge Adapters">
-        <div class="icon-box" aria-hidden="true">⇄</div>
+      <!-- Row 2: Full Width -->
+      <article class="card primary-card is-full" data-kpi-key="Bridge Adapters">
+        <span class="bxs-stat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <path d="M12 3a14 14 0 0 1 0 18"></path>
+            <path d="M12 3a14 14 0 0 0 0 18"></path>
+          </svg>
+        </span>
         <div class="primary-meta">
-          <p class="primary-label">Bridge Adapters</p>
+          <p class="primary-label">BRIDGE ADAPTERS</p>
           <p class="primary-value">21 <span class="delta-positive">Live</span></p>
-          <p class="primary-sub">Connected cross-chain networks</p>
         </div>
       </article>
 
+      <!-- Row 3: 2 Columns -->
       <article class="card primary-card" data-kpi-key="Consensus">
-        <div class="icon-box" aria-hidden="true">◈</div>
+        <span class="bxs-stat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="6" rx="2"></rect>
+            <rect x="3" y="14" width="18" height="6" rx="2"></rect>
+            <circle cx="7" cy="7" r="0.8" fill="currentColor"></circle>
+            <circle cx="7" cy="17" r="0.8" fill="currentColor"></circle>
+          </svg>
+        </span>
         <div class="primary-meta">
-          <p class="primary-label">Consensus</p>
+          <p class="primary-label">CONSENSUS</p>
           <p class="primary-value">BX-POS <span class="delta-positive">99.98%</span></p>
-          <p class="primary-sub">Validator uptime and finality</p>
         </div>
       </article>
 
       <article class="card primary-card" data-kpi-key="WEXB Engine">
-        <div class="icon-box" aria-hidden="true">🏦</div>
+        <span class="bxs-stat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polyline points="12 7 12 12 15 14"></polyline>
+          </svg>
+        </span>
         <div class="primary-meta">
-          <p class="primary-label">WEXB Engine</p>
+          <p class="primary-label">WEXB ENGINE</p>
           <p class="primary-value">ISO 20022 <span class="delta-positive">Ready</span></p>
-          <p class="primary-sub">Institutional clearing and compliance</p>
         </div>
       </article>
     </section>
@@ -125,7 +149,9 @@
         <div class="list-rows">
           <div class="list-row" data-service-key="BX Explorer">
             <div class="row-col-main">
-              <div class="icon-box" aria-hidden="true">Ex</div>
+              <span class="bxs-row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.65" y2="16.65"></line></svg>
+              </span>
               <div class="row-text">
                 <a class="row-primary" href="/bx-explorer/explorer.html">BX Explorer</a>
                 <span class="row-secondary">Blocks, hashes, and transactions</span>
@@ -140,7 +166,9 @@
 
           <div class="list-row" data-service-key="BX Wallet">
             <div class="row-col-main">
-              <div class="icon-box" aria-hidden="true">Wl</div>
+              <span class="bxs-row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"></rect><path d="M16 12h2"></path><path d="M3 10h18"></path></svg>
+              </span>
               <div class="row-text">
                 <a class="row-primary" href="/bx-wallet/wallet.html">BX Wallet</a>
                 <span class="row-secondary">Balances, transfers, and activity</span>
@@ -155,7 +183,9 @@
 
           <div class="list-row" data-service-key="BX Validator">
             <div class="row-col-main">
-              <div class="icon-box" aria-hidden="true">Vd</div>
+              <span class="bxs-row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.4 9.7-8 11-4.6-1.3-8-6-8-11V6l8-4z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>
+              </span>
               <div class="row-text">
                 <a class="row-primary" href="/bx-validator/validator.html">BX Validator</a>
                 <span class="row-secondary">Active nodes, staking, and rewards</span>
@@ -168,7 +198,7 @@
             <a class="value-badge" href="/bx-validator/validator.html">Open</a>
           </div>
         </div>
-        <a class="list-card-footer" href="/bx-explorer/explorer.html">View All ←</a>
+        <a class="list-card-footer" href="/bx-explorer/explorer.html">View All →</a>
       </article>
 
       <article class="card list-card" data-list-key="Network & Governance">
@@ -176,7 +206,9 @@
         <div class="list-rows">
           <div class="list-row" data-service-key="BX Chain">
             <div class="row-col-main">
-              <div class="icon-box" aria-hidden="true">Ch</div>
+              <span class="bxs-row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.5 4.4"></path><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 1 0 7.07 7.07L12.5 19.6"></path></svg>
+              </span>
               <div class="row-text">
                 <a class="row-primary" href="/bx-chain/chain.html">BX Chain</a>
                 <span class="row-secondary">Consensus engine and checkpoints</span>
@@ -191,7 +223,9 @@
 
           <div class="list-row" data-service-key="BX Bridge">
             <div class="row-col-main">
-              <div class="icon-box" aria-hidden="true">Br</div>
+              <span class="bxs-row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+              </span>
               <div class="row-text">
                 <a class="row-primary" href="/bx-bridge/bridge.html">BX Bridge</a>
                 <span class="row-secondary">21 cross-chain adapters and proofs</span>
@@ -206,7 +240,9 @@
 
           <div class="list-row" data-service-key="BX Governance">
             <div class="row-col-main">
-              <div class="icon-box" aria-hidden="true">Gv</div>
+              <span class="bxs-row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V7l7-4 7 4v14"></path><path d="M9 21v-8h6v8"></path></svg>
+              </span>
               <div class="row-text">
                 <a class="row-primary" href="/bx-governance/governance.html">BX Governance</a>
                 <span class="row-secondary">Proposals, quorum, and treasury</span>
@@ -228,10 +264,10 @@
     <div class="container">BxScan · Unified Design System for BXS Network</div>
   </footer>
 
-  <script src="/js/bxs-engine-client.js?v=20261223" defer></script>
-  <script src="/js/bxs-header-controls.js?v=20261223" defer></script>
-  <script src="/js/bxs-ecosystem-chart.js?v=20261223" defer></script>
-  <script src="/js/bxs-live-services.js?v=20261223" defer></script>
-  <script src="/js/bxs-search.js?v=20261223" defer></script>
+  <script src="/js/bxs-engine-client.js?v=20261224" defer></script>
+  <script src="/js/bxs-header-controls.js?v=20261224" defer></script>
+  <script src="/js/bxs-ecosystem-chart.js?v=20261224" defer></script>
+  <script src="/js/bxs-live-services.js?v=20261224" defer></script>
+  <script src="/js/bxs-search.js?v=20261224" defer></script>
 </body>
 </html>
