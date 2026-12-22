@@ -1,57 +1,47 @@
 (() => {
-  const SPRITE_URL = "/assets/icons/sprite.svg?v=20261224";
-
-  function makeUseIcon(symbolId, size = 20, cls = "bxs-svg-icon") {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("class", cls);
-    svg.setAttribute("width", String(size));
-    svg.setAttribute("height", String(size));
-    svg.setAttribute("aria-hidden", "true");
-    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-    use.setAttribute("href", `#${symbolId}`);
-    svg.appendChild(use);
-    return svg;
-  }
-
-  async function mountSprite() {
-    if (document.getElementById("bxs-svg-sprite-host")) return;
-    try {
-      const res = await fetch(SPRITE_URL, { cache: "force-cache" });
-      if (!res.ok) return;
-      const text = await res.text();
-      const host = document.createElement("div");
-      host.id = "bxs-svg-sprite-host";
-      host.style.display = "none";
-      host.innerHTML = text;
-      document.body.prepend(host);
-    } catch (_) {
-      // Ignore network hiccup silently
-    }
-  }
-
-  function hydrateDataIcons() {
-    document.querySelectorAll("[data-bxs-icon]").forEach((el) => {
-      if (el.querySelector("svg.bxs-svg-icon")) return;
-      const id = el.getAttribute("data-bxs-icon");
-      const size = Number(el.getAttribute("data-bxs-size") || 20);
-      if (id) el.prepend(makeUseIcon(id, size));
-    });
-  }
+  const SEARCH_SVG = `
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7"></circle>
+      <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+    </svg>
+  `.trim();
 
   function upgradeSearchButtons() {
-    document.querySelectorAll(".search-btn, form[role='search'] button[type='submit']").forEach((btn) => {
-      if (btn.querySelector("svg")) return;
-      btn.setAttribute("aria-label", btn.getAttribute("aria-label") || "Search");
-      btn.innerHTML = "";
-      btn.appendChild(makeUseIcon("bxs-search", 19));
+    const selectors = [
+      ".search-btn",
+      "form[role='search'] button",
+      ".search-bar button",
+      ".search-box button",
+      ".search-wrap button",
+      "button[type='submit']"
+    ].join(", ");
+
+    document.querySelectorAll(selectors).forEach((btn) => {
+      const text = (btn.textContent || "").trim().toLowerCase();
+      const isSearchBtn =
+        btn.classList.contains("search-btn") ||
+        text === "search" ||
+        text === "بحث" ||
+        btn.closest("form[role='search'], .search-bar, .search-box, .search-wrap");
+
+      if (!isSearchBtn) return;
+
+      btn.classList.add("bxs-search-icon-btn");
+      btn.setAttribute("aria-label", "Search");
+      btn.setAttribute("title", "Search");
+      if (!btn.querySelector("svg")) {
+        btn.innerHTML = SEARCH_SVG;
+      }
     });
   }
 
-  document.addEventListener("DOMContentLoaded", async () => {
-    await mountSprite();
-    hydrateDataIcons();
+  // التنفيذ الفوري + مراقبة أي عناصر تُضاف ديناميكياً بعد تحميل الصفحة
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", upgradeSearchButtons);
+  } else {
     upgradeSearchButtons();
-  });
+  }
 
-  window.BxsIcons = { makeUseIcon, hydrateDataIcons };
+  const observer = new MutationObserver(() => upgradeSearchButtons());
+  observer.observe(document.documentElement, { childList: true, subtree: true });
 })();
