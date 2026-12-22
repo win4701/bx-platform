@@ -252,3 +252,84 @@ app.get("/api/market-cap", (req, res) => {
   };
   res.json({ ok: true, range, marketCap: { valueUsd: 421000000, changePct: 2.45, series } });
 });
+
+app.get("/api/network/telemetry", async (req, res) => {
+  const range = ["7D", "14D", "30D"].includes(req.query.range) ? req.query.range : "14D";
+  const rpcUrl = process.env.BXS_RPC_URL || "";
+  const nowSec = Math.floor(Date.now() / 1000);
+  const baseBlock = 14892000 + Math.floor((nowSec - 1766000000) / 3);
+
+  let source = "computed-baseline";
+  let latestBlock = baseBlock;
+  let gasGwei = "1.2";
+
+  if (rpcUrl) {
+    try {
+      const [blockRes, gasRes] = await Promise.all([
+        fetch(rpcUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] })
+        }),
+        fetch(rpcUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "eth_gasPrice", params: [] })
+        })
+      ]);
+      const blockJson = await blockRes.json();
+      const gasJson = await gasRes.json();
+      if (blockJson?.result) latestBlock = parseInt(blockJson.result, 16);
+      if (gasJson?.result) gasGwei = (parseInt(gasJson.result, 16) / 1e9).toFixed(2);
+      source = "rpc-live";
+    } catch (_) {
+      source = "computed-baseline";
+    }
+  }
+
+  const series = {
+    "7D":  [0.402, 0.408, 0.406, 0.412, 0.416, 0.419, 0.421],
+    "14D": [0.388, 0.391, 0.395, 0.394, 0.399, 0.403, 0.401, 0.406, 0.409, 0.412, 0.415, 0.418, 0.42, 0.421],
+    "30D": [0.36, 0.366, 0.371, 0.374, 0.38, 0.385, 0.39, 0.396, 0.401, 0.407, 0.412, 0.417, 0.421]
+  };
+
+  res.json({
+    ok: true,
+    source,
+    range,
+    updatedAt: new Date().toISOString(),
+    blocks: {
+      latest: latestBlock,
+      blockTimeSec: 3,
+      finalityPct: 99.98,
+      transactionsM: "128.45 M",
+      tps: 42.8,
+      gasGwei
+    },
+    wallet: {
+      priceUsd: "$0.842",
+      changePct: "+2.45%",
+      marketCapUsd: "$421,000,000",
+      circulating: "500M BX",
+      activeAddresses: "1,482,910",
+      selfCustodyReady: true
+    },
+    marketCap: {
+      valueUsd: 421000000,
+      changePct: 2.45,
+      series
+    },
+    services: {
+      explorer:   { label: "BX Explorer",   status: "live", metric: "#" + latestBlock },
+      wallet:     { label: "BX Wallet",     status: "live", metric: "1.48M Addr" },
+      validator:  { label: "BX Validator",  status: "live", metric: "36 Nodes" },
+      chain:      { label: "BX Chain",      status: "live", metric: "99.98%" },
+      bridge:     { label: "BX Bridge",     status: "live", metric: "21 Live" },
+      governance: { label: "BX Governance", status: "live", metric: "6 Active" },
+      launchpad:  { label: "BX Launchpad",  status: "live", metric: "4 Pools" },
+      identity:   { label: "BX Identity",   status: "live", metric: "184,320 DIDs" },
+      deploy:     { label: "BX Deploy",     status: "live", metric: "99.4%" },
+      docs:       { label: "BX Docs",       status: "live", metric: "ISO 20022" }
+    }
+  });
+});
