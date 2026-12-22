@@ -3,23 +3,47 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Block Details · BxScan</title>
+  <title>Produced Block · BxScan</title>
   <link rel="stylesheet" href="/css/bxs-global.css" />
 </head>
 <body class="bxs-body">
-  <header class="bxs-header"><a class="bxs-brand" href="/index.html"><img src="/assets/icons/logo.png" alt="BxScan" /></a></header>
+  <header class="bxs-header">
+    <a class="bxs-brand" href="/index.html">
+      <img src="/assets/icons/logo.png" alt="BxScan" />
+    </a>
+  </header>
   <main class="bxs-container">
     <section class="bxs-card">
       <h1>Produced Block</h1>
-      <p id="block-height">Loading...</p>
-      <a href="/bx-validator/validator.html">Back to Validator</a>
+      <p id="blk-height">Block #--</p>
+      <p id="blk-reward">Reward: --</p>
+      <p id="blk-time">Age: --</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+        <a class="bxs-btn" href="/bx-validator/validator.html">Back to Validator</a>
+        <a class="bxs-btn" href="/bx-explorer/explorer.html">Open Explorer</a>
+      </div>
     </section>
   </main>
   <script src="/js/bxs-shell.js" defer></script>
   <script src="/js/bxs-core.js" defer></script>
   <script>
-    const h = new URLSearchParams(location.search).get("height") || "Unknown";
-    document.getElementById("block-height").textContent = "Block #" + h;
+    (async () => {
+      const q = new URLSearchParams(location.search);
+      const height = q.get("height") || "";
+      const reward = q.get("reward") || "";
+      const age = q.get("age") || "";
+      document.getElementById("blk-height").textContent = height ? `Block #${height}` : "Block #Unknown";
+      document.getElementById("blk-reward").textContent = `Reward: ${reward || "--"}`;
+      document.getElementById("blk-time").textContent = `Age: ${age || "--"}`;
+      if (!height) return;
+      try {
+        const res = await fetch(`/api/blocks/${encodeURIComponent(height)}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const d = await res.json();
+        if (d.reward) document.getElementById("blk-reward").textContent = `Reward: ${d.reward}`;
+        if (d.age) document.getElementById("blk-time").textContent = `Age: ${d.age}`;
+      } catch (_) {}
+    })();
   </script>
 </body>
 </html>

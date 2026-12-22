@@ -7,19 +7,43 @@
   <link rel="stylesheet" href="/css/bxs-global.css" />
 </head>
 <body class="bxs-body">
-  <header class="bxs-header"><a class="bxs-brand" href="/index.html"><img src="/assets/icons/logo.png" alt="BxScan" /></a></header>
+  <header class="bxs-header">
+    <a class="bxs-brand" href="/index.html">
+      <img src="/assets/icons/logo.png" alt="BxScan" />
+    </a>
+  </header>
   <main class="bxs-container">
     <section class="bxs-card">
       <h1>Delegator Profile</h1>
-      <p id="delegator-addr">Loading...</p>
-      <a href="/bx-validator/validator.html">Back to Validator</a>
+      <p id="del-addr">Address: --</p>
+      <p id="del-stake">Stake: --</p>
+      <p id="del-share">Share: --</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+        <a class="bxs-btn" href="/bx-validator/validator.html">Back to Validator</a>
+        <a class="bxs-btn" href="/bx-wallet/wallet.html">Open Wallet</a>
+      </div>
     </section>
   </main>
   <script src="/js/bxs-shell.js" defer></script>
   <script src="/js/bxs-core.js" defer></script>
   <script>
-    const addr = new URLSearchParams(location.search).get("address") || "Unknown";
-    document.getElementById("delegator-addr").textContent = "Address: " + addr;
+    (async () => {
+      const q = new URLSearchParams(location.search);
+      const addr = q.get("address") || "";
+      const stake = q.get("stake") || "";
+      const share = q.get("share") || "";
+      document.getElementById("del-addr").textContent = `Address: ${addr || "Unknown"}`;
+      document.getElementById("del-stake").textContent = `Stake: ${stake || "--"}`;
+      document.getElementById("del-share").textContent = `Share: ${share || "--"}`;
+      if (!addr) return;
+      try {
+        const res = await fetch(`/api/validators/delegators/${encodeURIComponent(addr)}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const d = await res.json();
+        if (d.stake) document.getElementById("del-stake").textContent = `Stake: ${d.stake}`;
+        if (d.share) document.getElementById("del-share").textContent = `Share: ${d.share}`;
+      } catch (_) {}
+    })();
   </script>
 </body>
 </html>
