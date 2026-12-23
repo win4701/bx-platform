@@ -1410,4 +1410,50 @@ header .bxs-brand > img:not(:first-child),
   opacity: 1 !important;
   visibility: visible !important;
 }
+/* BXS-FINAL-DEDUP-POLISH */
+.bxs-header-actions > img,
+.bxs-header-actions > .bxs-logo-mark,
+.bxs-header__bar > img:not(.bxs-brand img) {
+  display: none !important;
+}
+
+.bxs-drawer__empty:not(.is-visible) {
+  display: none !important;
+}
+
+.bxs-drawer__search {
+  border-radius: 10px !important;
+  background: #03464F !important;
+  border: 1px solid rgba(23, 184, 196, 0.45) !important;
+}
+
+.bxs-menu-btn,
+.bxs-lang-btn {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 50% !important;
+}
+
+/* تنسيق صفحات Delegator Profile / Produced Block */
+main a[href*="validator"],
+main a[href*="wallet"],
+main a[href*="explorer"] {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  margin-inline-end: 8px;
+  border-radius: 10px;
+  background: #03464F;
+  border: 1px solid rgba(23, 184, 196, 0.4);
+  color: #E9F7F8 !important;
+  text-decoration: none !important;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* إخفاء شريط BxScan Portal الفارغ إن تكرر مع كارت BX Portal */
+.bxs-unified-banner:has(+ * .bxs-portal-card),
+.bxs-pinned-banner:has(+ * .bxs-portal-card) {
+  margin-bottom: 6px;
+}
 

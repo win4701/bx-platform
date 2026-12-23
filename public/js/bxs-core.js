@@ -130,3 +130,52 @@
   }
   [150, 600, 1500, 3500].forEach((ms) => setTimeout(purgePortalArtifacts, ms));
 })();
+
+(() => {
+  window.__BXS_FINAL_DEDUP__ = true;
+
+  function fixDuplicatesAndDetails() {
+    // إزالة أي شعار زائد داخل الهيدر أو شريط الأزرار
+    document.querySelectorAll(".bxs-header-actions img, .bxs-header-actions svg[data-logo], .bxs-header__bar > .bxs-logo-mark").forEach((el) => el.remove());
+
+    // إزالة أيقونات العناوين المكررة (مثل SPONSORED / Latest Blocks / Latest Transactions)
+    document.querySelectorAll("h1, h2, h3, h4, .section-title, .bxs-section-title").forEach((el) => {
+      if (el.closest("#bxs-hero-banner")) return;
+      const icons = [...el.querySelectorAll("svg, img")];
+      if (icons.length > 1) icons.slice(1).forEach((n) => n.remove());
+    });
+
+    // ضبط حالة رسالة عدم التطابق في القائمة
+    const drawer = document.querySelector(".bxs-drawer");
+    if (drawer) {
+      const emptyEl = drawer.querySelector(".bxs-drawer__empty");
+      const searchInput = drawer.querySelector(".bxs-drawer__search");
+      const visibleLinks = [...drawer.querySelectorAll(".bxs-drawer__link")].filter((a) => a.style.display !== "none").length;
+      if (emptyEl) {
+        const hasQuery = Boolean(searchInput && searchInput.value.trim());
+        emptyEl.classList.toggle("is-visible", hasQuery && visibleLinks === 0);
+      }
+    }
+
+    // تحسين عرض صفحات Delegator Profile و Produced Block عند غياب المعرفات
+    const params = new URLSearchParams(location.search);
+    const id = params.get("address") || params.get("id") || params.get("block") || params.get("height");
+    if (!id && /Delegator Profile|Produced Block/i.test(document.body.innerText || "")) {
+      document.querySelectorAll("p, div, li, span").forEach((el) => {
+        if (el.children.length) return;
+        const t = (el.textContent || "").trim();
+        if (t === "Unknown") el.textContent = "Not provided (select an item from Validator)";
+        if (t === "#Unknown") el.textContent = "#—";
+      });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", fixDuplicatesAndDetails, { once: true });
+  } else {
+    fixDuplicatesAndDetails();
+  }
+  const mo = new MutationObserver(fixDuplicatesAndDetails);
+  mo.observe(document.documentElement, { childList: true, subtree: true });
+  setTimeout(() => mo.disconnect(), 8000);
+})();
