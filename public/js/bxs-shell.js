@@ -307,26 +307,11 @@
     });
   }
 
-  function ensureHeroBanner() {
-    const header = document.querySelector("header, .bxs-header");
-    if (!header || document.getElementById("bxs-hero-banner")) return;
-
-    const banner = document.createElement("section");
-    banner.id = "bxs-hero-banner";
-    banner.className = "bxs-hero-banner";
-    banner.innerHTML = `
-      <div>
-        <div class="bxs-hero-banner__title">BXS Network &amp; BxScan Unified Portal</div>
-        <div class="bxs-hero-banner__sub">Explorer · Bridge · Chain · Wallet · Validators</div>
-      </div>
-      <span class="bxs-hero-banner__badge">Unified</span>
-    `;
-    header.insertAdjacentElement("afterend", banner);
-  }
+  function  {}
 
   function boot() {
     removeLiveAnd404Cards();
-    ensureHeroBanner();
+    
     ensureHeaderAndControls();
     syncSingleBanner();
   }
@@ -336,4 +321,22 @@
   } else {
     boot();
   }
+})();
+
+(() => {
+  const cleanTop = () => {
+    document.getElementById("bxs-hero-banner")?.remove();
+    document.querySelectorAll(".bxs-hero-banner").forEach((el) => el.remove());
+    document.querySelectorAll(".bxs-unified-banner, .bxs-pinned-banner, .bxs-banner-fix").forEach((bar) => {
+      const hasText = (bar.textContent || "").trim().length > 0;
+      const hasBadge = Boolean(bar.querySelector("[class*='live'], [class*='badge']"));
+      if (!hasText && !hasBadge) bar.remove();
+    });
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", cleanTop, { once: true });
+  } else {
+    cleanTop();
+  }
+  setTimeout(cleanTop, 400);
 })();

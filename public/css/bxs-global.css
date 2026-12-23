@@ -1388,4 +1388,15 @@ header .bxs-brand > img:not(:first-child),
 .bxs-hero-banner + .bxs-portal-title {
   margin-top: 0;
 }
+/* BXS-CLEAN-TOP-CARDS */
+#bxs-hero-banner,
+.bxs-hero-banner {
+  display: none !important;
+}
+
+.bxs-header + .bxs-unified-banner:empty,
+.bxs-header + .bxs-pinned-banner:empty,
+.bxs-header + .bxs-banner-fix:empty {
+  display: none !important;
+}
 
