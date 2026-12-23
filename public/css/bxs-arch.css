@@ -6,35 +6,21 @@
   --bxs-text: #EAF8F9;
   --bxs-muted: #8AB8BE;
 }
-
 html[lang="en"], body[dir="ltr"] { direction: ltr; }
 html[lang="ar"], body[dir="rtl"] { direction: rtl; }
-
 body, .bxs-body, .main-content {
   background: var(--bxs-bg) !important;
   color: var(--bxs-text) !important;
 }
-
-/* إخفاء أي شريط فرعي أو pill يظهر أسفل الهيدر */
 main > div:first-child:has(svg):not(:has(input)):not(:has(h1)),
 .bxs-subbar, .bxs-page-pill, .bxs-context-bar, .bxs-service-pill, [data-subbar] {
   display: none !important;
 }
-
-/* حواف هندسية مقطوعة بزاوية 45° وإلغاء الظلال الثقيلة */
 .card, .primary-card, .secondary-card, .list-card, .ad-cta, .value-badge, .search-btn, .bxs-card {
   border-radius: 0 !important;
   clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px) !important;
   box-shadow: none !important;
-  border: 1px solid var(--bxs-line) !important;
-  background-color: rgba(3, 70, 79, 0.55) !important;
+  border-color: var(--bxs-line) !important;
 }
-
-.primary-grid, .secondary-grid, .tertiary-grid {
-  gap: 10px !important;
-}
-
-bdi, .mono, [data-hash] {
-  unicode-bidi: isolate;
-  direction: ltr;
-}
+.primary-grid, .secondary-grid, .tertiary-grid { gap: 10px !important; }
+bdi, .mono, [data-hash] { unicode-bidi: isolate; direction: ltr; }
