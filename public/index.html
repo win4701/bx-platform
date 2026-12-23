@@ -3,19 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BXS Network &amp; BxScan — Unified Portal</title>
-  <meta name="description" content="Unified portal for BXS Network and BxScan: inspect blocks, manage wallets, monitor validators, bridge assets, and review governance." />
-  <link rel="stylesheet" href="/styles/bxscan-tokens.css?v=20261224" />
-  <link rel="stylesheet" href="/styles/bxscan-palette.css?v=20261224" />
-  <link rel="stylesheet" href="/css/bxs-global.css?v=20261222-banner-fix1" />
+  <title>BxScan — BXS Network Architectural Telemetry Portal</title>
+  <meta name="description" content="Architectural telemetry portal for BXS Network and BxScan: inspect blocks, manage wallets, monitor validators, bridge assets, and review governance." />
+
   <link rel="icon" type="image/png" href="/assets/icons/logo.png?v=20261222-png-fix" />
-  <style id="bxs-substrip-hide">main > div:first-child:has(svg):not(:has(input)):not(:has(h1)){display:none!important}</style>
-  <link rel="stylesheet" href="/css/bxs-arch.css?v=20261223-arch2" />
+
+  <!-- Single-chain CSS pipeline (Tokens -> Global -> Architectural Override) -->
+  <link rel="stylesheet" href="/styles/bxscan-tokens.css?v=20261224" />
+  <link rel="stylesheet" href="/css/bxs-global.css?v=20261222-banner-fix1" />
+  <link rel="stylesheet" href="/css/bxs-arch.css?v=20261223-arch3" />
 </head>
-<body data-bxs-service="portal">
+<body class="bxs-grid-bg" data-bxs-service="portal">
   <header class="navbar">
     <div class="container navbar-inner">
-      <a class="bxs-brand" href="/index.html" aria-label="BXS Network"><img class="bxs-brand__logo-img" src="/assets/icons/logo.png?v=20261222-png-fix" alt="BXS" /><img class="bxs-brand__text-img" src="/assets/icons/text.png?v=20261222-png-fix" alt="BXS Network" /></a>
+      <a class="bxs-brand" href="/index.html" aria-label="BXS Network">
+        <img class="bxs-brand__logo-img" src="/assets/icons/logo.png?v=20261222-png-fix" alt="BXS" />
+        <img class="bxs-brand__text-img" src="/assets/icons/text.png?v=20261222-png-fix" alt="BXS Network" />
+      </a>
       <nav aria-label="Main navigation">
         <ul class="nav-links" id="navLinks">
           <li><a href="/index.html">Portal</a></li>
@@ -36,221 +40,141 @@
 
   <section class="hero bxs-hero-bg">
     <div class="container">
-      <h1 class="hero-title">BXS Network &amp; BxScan Unified Portal</h1>
-      <form class="search-bar bxs-search-inline" role="search" onsubmit="return false;">
+      <h1 class="hero-title">BXS Network &amp; BxScan Telemetry Portal</h1>
+      <form class="search-bar bxs-search-inline bxs-cmd-wrap" role="search" onsubmit="return false;">
+        <span class="mono bxs-cmd-prefix" aria-hidden="true">&gt;_</span>
         <input
           id="bxs-search-input"
           class="search-input"
           type="search"
-          placeholder="Search by Address / Txn Hash / Block / Service..."
+          placeholder="Search block / tx hash / address / validator / did:bx:..."
           aria-label="Search by Address, Txn Hash, Block, or Service"
         />
-        <button class="search-btn" type="submit" aria-label="Search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7"></circle>
-            <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
-          </svg>
-        </button>
+        <button class="search-btn chamfer-sm" type="submit" aria-label="Search">↵</button>
       </form>
     </div>
   </section>
 
   <main class="container main-content">
-    <section class="primary-grid bxs-bsc-stats" aria-label="Core Network Metrics">
-      <!-- Row 1: Full Width -->
-      <article class="card primary-card is-full" data-kpi-key="Core Modules">
-        <span class="bxs-stat-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
-            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-            <line x1="12" y1="22.08" x2="12" y2="12"></line>
-          </svg>
-        </span>
-        <div class="primary-meta">
-          <p class="primary-label">CORE MODULES</p>
-          <p class="primary-value">10 <span class="delta-positive">Unified</span></p>
-        </div>
-      </article>
-
-      <!-- Row 2: Full Width -->
-      <article class="card primary-card is-full" data-kpi-key="Bridge Adapters">
-        <span class="bxs-stat-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9"></circle>
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <path d="M12 3a14 14 0 0 1 0 18"></path>
-            <path d="M12 3a14 14 0 0 0 0 18"></path>
-          </svg>
-        </span>
-        <div class="primary-meta">
-          <p class="primary-label">BRIDGE ADAPTERS</p>
-          <p class="primary-value">21 <span class="delta-positive">Live</span></p>
-        </div>
-      </article>
-
-      <!-- Row 3: 2 Columns -->
-      <article class="card primary-card" data-kpi-key="Consensus">
-        <span class="bxs-stat-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4" width="18" height="6" rx="2"></rect>
-            <rect x="3" y="14" width="18" height="6" rx="2"></rect>
-            <circle cx="7" cy="7" r="0.8" fill="currentColor"></circle>
-            <circle cx="7" cy="17" r="0.8" fill="currentColor"></circle>
-          </svg>
-        </span>
-        <div class="primary-meta">
-          <p class="primary-label">CONSENSUS</p>
-          <p class="primary-value">BX-POS <span class="delta-positive">99.98%</span></p>
-        </div>
-      </article>
-
-      <article class="card primary-card" data-kpi-key="WEXB Engine">
-        <span class="bxs-stat-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9"></circle>
-            <polyline points="12 7 12 12 15 14"></polyline>
-          </svg>
-        </span>
-        <div class="primary-meta">
-          <p class="primary-label">WEXB ENGINE</p>
-          <p class="primary-value">ISO 20022 <span class="delta-positive">Ready</span></p>
-        </div>
-      </article>
+    <section class="bxs-telemetry-strip" aria-label="4-Axis Telemetry">
+      <div class="bxs-axis" data-kpi-key="Core Modules">
+        <span class="bxs-axis-label">CORE MODULES</span>
+        <strong class="primary-value"><bdi>10</bdi> <span class="delta-positive">Unified</span></strong>
+        <div class="bxs-axis-bar"><i style="width:100%"></i></div>
+      </div>
+      <div class="bxs-axis" data-kpi-key="Bridge Adapters">
+        <span class="bxs-axis-label">BRIDGE ADAPTERS</span>
+        <strong class="primary-value"><bdi>21</bdi> <span class="delta-positive">Live</span></strong>
+        <div class="bxs-axis-bar"><i style="width:88%"></i></div>
+      </div>
+      <div class="bxs-axis" data-kpi-key="Consensus">
+        <span class="bxs-axis-label">CONSENSUS</span>
+        <strong class="primary-value">BX-POS <span class="delta-positive">99.98%</span></strong>
+        <div class="bxs-axis-bar"><i style="width:96%"></i></div>
+      </div>
+      <div class="bxs-axis" data-kpi-key="WEXB Engine">
+        <span class="bxs-axis-label">WEXB ENGINE</span>
+        <strong class="primary-value">ISO 20022 <span class="delta-positive">Ready</span></strong>
+        <div class="bxs-axis-bar"><i style="width:82%"></i></div>
+      </div>
     </section>
 
-    <section class="secondary-grid" aria-label="Overview and Featured Module">
-      <article class="card secondary-card">
-        <h2 class="card-title-sm">Ecosystem Activity Overview</h2>
-        <div class="chart-placeholder">
-          <div class="chart-bar" style="height:48%"></div>
-          <div class="chart-bar" style="height:64%"></div>
-          <div class="chart-bar" style="height:56%"></div>
-          <div class="chart-bar" style="height:78%"></div>
-          <div class="chart-bar" style="height:70%"></div>
-          <div class="chart-bar" style="height:86%"></div>
-          <div class="chart-bar" style="height:72%"></div>
-          <div class="chart-bar" style="height:92%"></div>
-        </div>
+    <section aria-label="Live Block Ribbon">
+      <div class="bxs-section-head">
+        <h2>Live Block Ribbon</h2>
+        <span class="bxs-section-meta">BX-POS · 3.0s</span>
+      </div>
+      <div id="bxs-block-ribbon" class="bxs-ribbon"></div>
+    </section>
+
+    <section class="secondary-grid" aria-label="Flow Ledger and Overview">
+      <article class="card secondary-card chamfer">
+        <h2 class="card-title-sm">Flow Ledger</h2>
+        <div id="bxs-flow-ledger"></div>
       </article>
-      <aside class="card secondary-card ad-card">
+      <aside class="card secondary-card ad-card chamfer">
         <div>
-          <h2 class="card-title-sm">Featured · BXS Network</h2>
-          <p class="ad-copy">Navigate across Explorer, Wallet, Validator, Bridge, and Governance with consistent layout proportions.</p>
+          <h2 class="card-title-sm">Ecosystem Activity Overview</h2>
+          <div class="chart-placeholder">
+            <div class="chart-bar" style="height:48%"></div>
+            <div class="chart-bar" style="height:64%"></div>
+            <div class="chart-bar" style="height:56%"></div>
+            <div class="chart-bar" style="height:78%"></div>
+            <div class="chart-bar" style="height:70%"></div>
+            <div class="chart-bar" style="height:86%"></div>
+            <div class="chart-bar" style="height:72%"></div>
+            <div class="chart-bar" style="height:92%"></div>
+          </div>
+          <p class="ad-copy">Inspect blocks, wallets, validators, bridge proofs, and governance in one architectural surface.</p>
         </div>
-        <a class="ad-cta" href="/bx-explorer/explorer.html">Open BxScan</a>
+        <a class="ad-cta chamfer-sm" href="/bx-explorer/explorer.html">Open BxScan</a>
       </aside>
     </section>
 
     <section class="tertiary-grid" aria-label="Services Directory">
-      <article class="card list-card" data-list-key="Core Services">
+      <article class="card list-card chamfer" data-list-key="Core Services">
         <div class="list-card-header"><h2>Core Services</h2></div>
         <div class="list-rows">
           <div class="list-row" data-service-key="BX Explorer">
             <div class="row-col-main">
-              <span class="bxs-row-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.65" y2="16.65"></line></svg>
-              </span>
               <div class="row-text">
                 <a class="row-primary" href="/bx-explorer/explorer.html">BX Explorer</a>
                 <span class="row-secondary">Blocks, hashes, and transactions</span>
               </div>
             </div>
-            <div class="row-col-details">
-              <span class="row-secondary">BxScan</span>
-              <span class="row-secondary">Real-time</span>
-            </div>
-            <a class="value-badge" href="/bx-explorer/explorer.html">Open</a>
+            <a class="value-badge chamfer-sm" href="/bx-explorer/explorer.html">Open</a>
           </div>
-
           <div class="list-row" data-service-key="BX Wallet">
             <div class="row-col-main">
-              <span class="bxs-row-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"></rect><path d="M16 12h2"></path><path d="M3 10h18"></path></svg>
-              </span>
               <div class="row-text">
                 <a class="row-primary" href="/bx-wallet/wallet.html">BX Wallet</a>
                 <span class="row-secondary">Balances, transfers, and activity</span>
               </div>
             </div>
-            <div class="row-col-details">
-              <span class="row-secondary">Assets</span>
-              <span class="row-secondary">Self-custody</span>
-            </div>
-            <a class="value-badge" href="/bx-wallet/wallet.html">Open</a>
+            <a class="value-badge chamfer-sm" href="/bx-wallet/wallet.html">Open</a>
           </div>
-
           <div class="list-row" data-service-key="BX Validator">
             <div class="row-col-main">
-              <span class="bxs-row-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.4 9.7-8 11-4.6-1.3-8-6-8-11V6l8-4z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>
-              </span>
               <div class="row-text">
                 <a class="row-primary" href="/bx-validator/validator.html">BX Validator</a>
                 <span class="row-secondary">Active nodes, staking, and rewards</span>
               </div>
             </div>
-            <div class="row-col-details">
-              <span class="row-secondary">POS</span>
-              <span class="row-secondary">Staking</span>
-            </div>
-            <a class="value-badge" href="/bx-validator/validator.html">Open</a>
+            <a class="value-badge chamfer-sm" href="/bx-validator/validator.html">Open</a>
           </div>
         </div>
         <a class="list-card-footer" href="/bx-explorer/explorer.html">View All →</a>
       </article>
 
-      <article class="card list-card" data-list-key="Network & Governance">
+      <article class="card list-card chamfer" data-list-key="Network & Governance">
         <div class="list-card-header"><h2>Network &amp; Governance</h2></div>
         <div class="list-rows">
           <div class="list-row" data-service-key="BX Chain">
             <div class="row-col-main">
-              <span class="bxs-row-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.5 4.4"></path><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 1 0 7.07 7.07L12.5 19.6"></path></svg>
-              </span>
               <div class="row-text">
                 <a class="row-primary" href="/bx-chain/chain.html">BX Chain</a>
                 <span class="row-secondary">Consensus engine and checkpoints</span>
               </div>
             </div>
-            <div class="row-col-details">
-              <span class="row-secondary">Core</span>
-              <span class="row-secondary">Finality</span>
-            </div>
-            <a class="value-badge" href="/bx-chain/chain.html">Open</a>
+            <a class="value-badge chamfer-sm" href="/bx-chain/chain.html">Open</a>
           </div>
-
           <div class="list-row" data-service-key="BX Bridge">
             <div class="row-col-main">
-              <span class="bxs-row-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
-              </span>
               <div class="row-text">
                 <a class="row-primary" href="/bx-bridge/bridge.html">BX Bridge</a>
                 <span class="row-secondary">21 cross-chain adapters and proofs</span>
               </div>
             </div>
-            <div class="row-col-details">
-              <span class="row-secondary">Merkle</span>
-              <span class="row-secondary">Relayers</span>
-            </div>
-            <a class="value-badge" href="/bx-bridge/bridge.html">Open</a>
+            <a class="value-badge chamfer-sm" href="/bx-bridge/bridge.html">Open</a>
           </div>
-
           <div class="list-row" data-service-key="BX Governance">
             <div class="row-col-main">
-              <span class="bxs-row-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V7l7-4 7 4v14"></path><path d="M9 21v-8h6v8"></path></svg>
-              </span>
               <div class="row-text">
                 <a class="row-primary" href="/bx-governance/governance.html">BX Governance</a>
                 <span class="row-secondary">Proposals, quorum, and treasury</span>
               </div>
             </div>
-            <div class="row-col-details">
-              <span class="row-secondary">DAO</span>
-              <span class="row-secondary">Quorum</span>
-            </div>
-            <a class="value-badge" href="/bx-governance/governance.html">Open</a>
+            <a class="value-badge chamfer-sm" href="/bx-governance/governance.html">Open</a>
           </div>
         </div>
         <a class="list-card-footer" href="/bx-docs/docs.html">View Details ←</a>
@@ -262,26 +186,22 @@
     <div class="container">BxScan · Unified Design System for BXS Network</div>
   </footer>
 
+  <div id="bxs-drawer-backdrop" class="bxs-backdrop"></div>
+  <aside id="bxs-drawer" class="bxs-drawer" aria-hidden="true">
+    <div class="bxs-drawer-head">
+      <strong id="bxs-drawer-title" class="mono">Telemetry Detail</strong>
+      <button id="bxs-drawer-close" type="button" class="value-badge chamfer-sm">✕</button>
+    </div>
+    <div id="bxs-drawer-body" class="mono bxs-drawer-body"></div>
+  </aside>
+
   <script src="/js/bxs-engine-client.js?v=20261224" defer></script>
-  <script src="/js/bxs-ecosystem-chart.js?v=20261224" defer></script>
   <script src="/js/bxs-search.js?v=20261224" defer></script>
-    <script src="/js/bxs-svg-accessories.js?v=20261222-acc-banner1" defer></script>
   <script src="/js/bxs-service-shell.js?v=20261224-3" defer></script>
-  <script src="/js/bxs-market-cap-chart.js?v=20261224-3" defer></script>
   <script src="/js/bxs-live-telemetry.js?v=20261224-5" defer></script>
-  <script src="/js/bxs-vendor-loader.js?v=20261224-vendor1" defer></script>
-  <script src="/js/bxs-global-search.js?v=20261222-search1" defer></script>
-  <script src="/js/bxs-view-details.js?v=20261222-details1" defer></script>
-  <script src="/js/bxs-token-icons.js?v=20261222-tokens1" defer></script>
-  <script src="/js/bxs-core-fix.js?v=20261222-corefix1" defer></script>
-  <script src="/js/bxs-icons-additive.js?v=20261222-add-svg1" defer></script>
-  <script src="/js/bxs-emoji-chart-addon.js?v=20261222-emoji-chart1" defer></script>
-  <script src="/js/bxs-charts-page.js?v=20261222-charts-page1" defer></script>
-  <script src="/js/bxs-header-charts-sync.js?v=20261222-hdr-charts1" defer></script>
-  <script src="/js/bxs-portal-banner-search-lock.js?v=20261222-banner-lens-lock1" defer></script>
-    <script src="/js/bxs-shell.js?v=20261222" defer></script>
+  <script src="/js/bxs-shell.js?v=20261222" defer></script>
   <script src="/js/bxs-portal-bsc.js?v=20261223" defer></script>
-  <script src="/js/bxs-i18n-guard.js?v=20261223" defer></script>
   <script src="/js/bxs-i18n-multi.js?v=20261223-i18n1" defer></script>
+  <script src="/js/bxs-i18n-guard.js?v=20261223" defer></script>
 </body>
 </html>
