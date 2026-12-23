@@ -1,8 +1,9 @@
 (() => {
-  if (window.__BXS_PORTAL_BSC_V3__) return;
-  window.__BXS_PORTAL_BSC_V3__ = true;
+  if (window.__BXS_PORTAL_BSC_V4__) return;
+  window.__BXS_PORTAL_BSC_V4__ = true;
 
   const STYLE_ID = "bxs-portal-bsc-style";
+  const STRIP_ATTR = "data-bxs-bsc-metrics";
 
   const ROUTES = {
     modules: "/bx-explorer/explorer.html",
@@ -19,19 +20,6 @@
     txs: "/bx-explorer/explorer.html?tab=txs"
   };
 
-  const ROUTE_MATCHERS = [
-    { re: /\bcore\s*modules\b/i, href: ROUTES.modules },
-    { re: /\bbridge\s*adapters\b/i, href: ROUTES.bridge },
-    { re: /\bconsensus\b|\bbx-pos\b/i, href: ROUTES.validator },
-    { re: /\bwexb\s*engine\b|\biso\s*20022\b/i, href: ROUTES.chain },
-    { re: /\bmarket\s*capitalization\b|\bcharts\b/i, href: ROUTES.charts },
-    { re: /\bwallet\b|\btransfer\b/i, href: ROUTES.wallet },
-    { re: /\bgovernance\b/i, href: ROUTES.governance },
-    { re: /\bidentity\b/i, href: ROUTES.identity },
-    { re: /\blaunchpad\b/i, href: ROUTES.launchpad },
-    { re: /\bdocs\b/i, href: ROUTES.docs }
-  ];
-
   function injectStyles() {
     let style = document.getElementById(STYLE_ID);
     if (!style) {
@@ -41,7 +29,14 @@
     }
 
     style.textContent = `
-      /* إزالة شريط BxScan Portal العلوي نهائياً */
+      /* تثبيت اتجاه الهيدر أفقيًا حتى مع RTL */
+      header .bxs-header__bar,
+      .bxs-header .bxs-header__bar {
+        flex-direction: row !important;
+        direction: ltr !important;
+      }
+
+      /* إزالة شريط BxScan Portal العلوي */
       .bxs-portal-bar,
       .bxs-portal-strip,
       [data-portal-bar],
@@ -49,30 +44,33 @@
         display: none !important;
       }
 
-      /* تنظيف أي حقن سابقة تسبب تداخل */
+      /* إزالة أي حقن قديمة متداخلة */
       .bxs-service-head-icon,
       .bxs-service-go {
         display: none !important;
       }
 
-      /* مقاسات وأبعاد مستوحاة من BscScan بألوان BxScan فقط */
+      /* حاوية إحصاءات BscScan الموحّدة بألوان BxScan */
       .bxs-bsc-metrics {
-        max-width: 1140px;
-        margin: 14px auto 18px;
+        max-width: 1120px;
+        margin: 12px auto 16px;
         background: #03464F;
-        border: 1px solid rgba(23, 184, 196, 0.24);
-        border-radius: 12px;
+        border: 1px solid rgba(23, 184, 196, 0.25);
+        border-radius: 10px;
         overflow: hidden;
+        direction: ltr;
+        text-align: left;
       }
 
       .bxs-bsc-metric-row {
         display: flex;
         align-items: center;
         gap: 12px;
-        padding: 14px 16px;
+        padding: 12px 14px;
         border-bottom: 1px solid rgba(23, 184, 196, 0.14);
         text-decoration: none;
         color: #E9F7F8;
+        min-width: 0;
       }
 
       .bxs-bsc-metric-row:last-child {
@@ -80,7 +78,7 @@
       }
 
       .bxs-bsc-metric-row:hover {
-        background: rgba(2, 44, 50, 0.45);
+        background: #022C32;
       }
 
       .bxs-bsc-metric-pair {
@@ -89,12 +87,16 @@
         border-bottom: 1px solid rgba(23, 184, 196, 0.14);
       }
 
+      .bxs-bsc-metric-pair:last-child {
+        border-bottom: 0;
+      }
+
       .bxs-bsc-metric-pair .bxs-bsc-metric-row {
         border-bottom: 0;
       }
 
       .bxs-bsc-metric-pair .bxs-bsc-metric-row + .bxs-bsc-metric-row {
-        border-inline-start: 1px solid rgba(23, 184, 196, 0.14);
+        border-left: 1px solid rgba(23, 184, 196, 0.14);
       }
 
       @media (max-width: 640px) {
@@ -102,14 +104,14 @@
           grid-template-columns: 1fr;
         }
         .bxs-bsc-metric-pair .bxs-bsc-metric-row + .bxs-bsc-metric-row {
-          border-inline-start: 0;
+          border-left: 0;
           border-top: 1px solid rgba(23, 184, 196, 0.14);
         }
       }
 
       .bxs-bsc-metric-ic {
-        width: 34px;
-        height: 34px;
+        width: 32px;
+        height: 32px;
         border-radius: 999px;
         background: #022C32;
         border: 1px solid rgba(23, 184, 196, 0.35);
@@ -117,8 +119,8 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        flex: 0 0 auto;
-        font-size: 12px;
+        flex: 0 0 32px;
+        font-size: 11.5px;
         font-weight: 700;
       }
 
@@ -128,7 +130,7 @@
       }
 
       .bxs-bsc-metric-k {
-        font-size: 11px;
+        font-size: 10.5px;
         letter-spacing: 0.04em;
         text-transform: uppercase;
         color: #9CC5C9;
@@ -136,7 +138,7 @@
       }
 
       .bxs-bsc-metric-v {
-        font-size: 15px;
+        font-size: 14px;
         font-weight: 700;
         color: #FFFFFF;
         white-space: nowrap;
@@ -147,24 +149,19 @@
       .bxs-bsc-metric-v span {
         color: #9CC5C9;
         font-weight: 500;
-        font-size: 12.5px;
-      }
-
-      .bxs-view-all-link {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        padding: 11px 14px;
-        border-radius: 8px;
-        background: #022C32;
-        border: 1px solid rgba(23, 184, 196, 0.25);
-        color: #17B8C4 !important;
-        font-weight: 700;
-        font-size: 13px;
-        text-decoration: none !important;
+        font-size: 12px;
       }
     `;
+  }
+
+  function isHomePage() {
+    const p = location.pathname.replace(/\/+$/, "") || "/";
+    return p === "/" || p === "/index.html";
+  }
+
+  function dedupeMetricsStrips() {
+    const strips = [...document.querySelectorAll(`[${STRIP_ATTR}="1"]`)];
+    strips.slice(1).forEach((el) => el.remove());
   }
 
   function removeBxScanPortalBar() {
@@ -178,13 +175,8 @@
     });
   }
 
-  function cleanupLegacyInjections() {
-    document.querySelectorAll(".bxs-service-head-icon, .bxs-service-go").forEach((n) => n.remove());
-  }
-
   function autoOpenFromQuery() {
-    const params = new URLSearchParams(location.search);
-    const openKey = (params.get("open") || "").toLowerCase();
+    const openKey = (new URLSearchParams(location.search).get("open") || "").toLowerCase();
     if (!openKey || !ROUTES[openKey]) return;
     const target = ROUTES[openKey];
     if (location.pathname + location.search !== target) {
@@ -192,128 +184,96 @@
     }
   }
 
-  function wireDirectLinks() {
-    const cards = [...document.querySelectorAll(".card, .module-card, .bxs-card, [class*='card'], section > div > div")];
-    for (const card of cards) {
-      if (card.closest("header, .bxs-header, .bxs-drawer")) continue;
-      const txt = (card.textContent || "").trim();
-      if (!txt || txt.length > 260) continue;
-      const hit = ROUTE_MATCHERS.find((m) => m.re.test(txt));
-      if (!hit) continue;
-
-      card.style.cursor = "pointer";
-      card.dataset.bxsHref = hit.href;
-      if (!card.dataset.bxsDirectBound) {
-        card.dataset.bxsDirectBound = "1";
-        card.addEventListener("click", (e) => {
-          if (e.target.closest("a, button, input")) return;
-          location.href = card.dataset.bxsHref || hit.href;
-        });
-      }
-    }
-
-    const targets = [
-      { re: /عرض جميع الكتل|view all blocks/i, href: ROUTES.blocks },
-      { re: /عرض جميع المعاملات|view all transactions/i, href: ROUTES.txs }
-    ];
-    document.querySelectorAll("a, button, div").forEach((el) => {
-      if (el.closest("header, .bxs-header, .bxs-drawer")) return;
-      const t = (el.textContent || "").trim();
-      const found = targets.find((x) => x.re.test(t) && t.length < 45);
-      if (!found) return;
-      if (el.tagName === "A") {
-        el.href = found.href;
-        el.classList.add("bxs-view-all-link");
-      } else if (!el.querySelector("a.bxs-view-all-link")) {
-        const a = document.createElement("a");
-        a.href = found.href;
-        a.className = "bxs-view-all-link";
-        a.textContent = t;
-        el.replaceWith(a);
-      }
-    });
-  }
-
+  let mounting = false;
   async function mountBscMetricsStrip() {
-    const main = document.querySelector("main") || document.body;
-    if (main.querySelector("[data-bxs-bsc-metrics='1']")) return;
-
-    const searchInput = main.querySelector("input[type='search'], input[placeholder*='Search']");
-    const anchor = searchInput?.closest("form, div, section") || main.firstElementChild;
-    if (!anchor) return;
-
-    let telemetry = {};
+    if (!isHomePage() || mounting) return;
+    mounting = true;
     try {
-      const r = await fetch("/api/network/telemetry", { cache: "no-store" });
-      if (r.ok) telemetry = await r.json();
-    } catch (_) {}
+      dedupeMetricsStrips();
+      if (document.querySelector(`[${STRIP_ATTR}="1"]`)) return;
 
-    const height = telemetry.height ?? telemetry.blockHeight ?? "—";
-    const tps = telemetry.tps ?? "—";
-    const validators = telemetry.validators ?? telemetry.activeValidators ?? "—";
-    const gas = telemetry.gasPrice ?? "0.05 Gwei";
+      const main = document.querySelector("main") || document.body;
+      const searchInput = main.querySelector("input[type='search'], input[placeholder*='Search']");
+      const anchor = searchInput?.closest("form, div, section") || main.firstElementChild;
+      if (!anchor) return;
 
-    const strip = document.createElement("section");
-    strip.className = "bxs-bsc-metrics";
-    strip.dataset.bxsBscMetrics = "1";
-    strip.innerHTML = `
-      <a class="bxs-bsc-metric-row" href="${ROUTES.modules}">
-        <span class="bxs-bsc-metric-ic">10</span>
-        <div class="bxs-bsc-metric-body">
-          <div class="bxs-bsc-metric-k">Core Modules</div>
-          <div class="bxs-bsc-metric-v">Unified Explorer <span>(Direct Open)</span></div>
+      let telemetry = {};
+      try {
+        const r = await fetch("/api/network/telemetry", { cache: "no-store" });
+        if (r.ok) telemetry = await r.json();
+      } catch (_) {}
+
+      dedupeMetricsStrips();
+      if (document.querySelector(`[${STRIP_ATTR}="1"]`)) return;
+
+      const height = telemetry.height ?? telemetry.blockHeight ?? "—";
+      const tps = telemetry.tps ?? "—";
+      const validators = telemetry.validators ?? telemetry.activeValidators ?? "—";
+      const gas = telemetry.gasPrice ?? "0.05 Gwei";
+
+      const strip = document.createElement("section");
+      strip.className = "bxs-bsc-metrics";
+      strip.setAttribute(STRIP_ATTR, "1");
+      strip.innerHTML = `
+        <a class="bxs-bsc-metric-row" href="${ROUTES.modules}">
+          <span class="bxs-bsc-metric-ic">10</span>
+          <div class="bxs-bsc-metric-body">
+            <div class="bxs-bsc-metric-k">Core Modules</div>
+            <div class="bxs-bsc-metric-v">Unified Explorer <span>(Direct Open)</span></div>
+          </div>
+        </a>
+        <a class="bxs-bsc-metric-row" href="${ROUTES.bridge}">
+          <span class="bxs-bsc-metric-ic">21</span>
+          <div class="bxs-bsc-metric-body">
+            <div class="bxs-bsc-metric-k">Bridge Adapters</div>
+            <div class="bxs-bsc-metric-v">Cross-Chain Live <span>(BXS Bridge)</span></div>
+          </div>
+        </a>
+        <div class="bxs-bsc-metric-pair">
+          <a class="bxs-bsc-metric-row" href="${ROUTES.txs}">
+            <span class="bxs-bsc-metric-ic">Tx</span>
+            <div class="bxs-bsc-metric-body">
+              <div class="bxs-bsc-metric-k">Transactions</div>
+              <div class="bxs-bsc-metric-v">Live <span>(${tps} TPS)</span></div>
+            </div>
+          </a>
+          <a class="bxs-bsc-metric-row" href="${ROUTES.chain}">
+            <span class="bxs-bsc-metric-ic">G</span>
+            <div class="bxs-bsc-metric-body">
+              <div class="bxs-bsc-metric-k">Med Gas Price</div>
+              <div class="bxs-bsc-metric-v">${gas}</div>
+            </div>
+          </a>
         </div>
-      </a>
-      <a class="bxs-bsc-metric-row" href="${ROUTES.bridge}">
-        <span class="bxs-bsc-metric-ic">21</span>
-        <div class="bxs-bsc-metric-body">
-          <div class="bxs-bsc-metric-k">Bridge Adapters</div>
-          <div class="bxs-bsc-metric-v">Cross-Chain Live <span>(BXS Bridge)</span></div>
+        <div class="bxs-bsc-metric-pair">
+          <a class="bxs-bsc-metric-row" href="${ROUTES.blocks}">
+            <span class="bxs-bsc-metric-ic">Bk</span>
+            <div class="bxs-bsc-metric-body">
+              <div class="bxs-bsc-metric-k">Latest Block</div>
+              <div class="bxs-bsc-metric-v">#${height}</div>
+            </div>
+          </a>
+          <a class="bxs-bsc-metric-row" href="${ROUTES.validator}">
+            <span class="bxs-bsc-metric-ic">V</span>
+            <div class="bxs-bsc-metric-body">
+              <div class="bxs-bsc-metric-k">Validators</div>
+              <div class="bxs-bsc-metric-v">${validators} <span>(BX-POS)</span></div>
+            </div>
+          </a>
         </div>
-      </a>
-      <div class="bxs-bsc-metric-pair">
-        <a class="bxs-bsc-metric-row" href="${ROUTES.txs}">
-          <span class="bxs-bsc-metric-ic">Tx</span>
-          <div class="bxs-bsc-metric-body">
-            <div class="bxs-bsc-metric-k">Transactions</div>
-            <div class="bxs-bsc-metric-v">Live <span>(${tps} TPS)</span></div>
-          </div>
-        </a>
-        <a class="bxs-bsc-metric-row" href="${ROUTES.chain}">
-          <span class="bxs-bsc-metric-ic">G</span>
-          <div class="bxs-bsc-metric-body">
-            <div class="bxs-bsc-metric-k">Med Gas Price</div>
-            <div class="bxs-bsc-metric-v">${gas}</div>
-          </div>
-        </a>
-      </div>
-      <div class="bxs-bsc-metric-pair">
-        <a class="bxs-bsc-metric-row" href="${ROUTES.blocks}">
-          <span class="bxs-bsc-metric-ic">Bk</span>
-          <div class="bxs-bsc-metric-body">
-            <div class="bxs-bsc-metric-k">Latest Block</div>
-            <div class="bxs-bsc-metric-v">#${height}</div>
-          </div>
-        </a>
-        <a class="bxs-bsc-metric-row" href="${ROUTES.validator}">
-          <span class="bxs-bsc-metric-ic">V</span>
-          <div class="bxs-bsc-metric-body">
-            <div class="bxs-bsc-metric-k">Validators</div>
-            <div class="bxs-bsc-metric-v">${validators} <span>(BX-POS)</span></div>
-          </div>
-        </a>
-      </div>
-    `;
+      `;
 
-    anchor.insertAdjacentElement("afterend", strip);
+      anchor.insertAdjacentElement("afterend", strip);
+    } finally {
+      mounting = false;
+    }
   }
 
   function boot() {
     autoOpenFromQuery();
     injectStyles();
-    cleanupLegacyInjections();
     removeBxScanPortalBar();
-    wireDirectLinks();
+    dedupeMetricsStrips();
     mountBscMetricsStrip();
   }
 
@@ -322,5 +282,5 @@
   } else {
     boot();
   }
-  setTimeout(boot, 500);
+  setTimeout(dedupeMetricsStrips, 600);
 })();
