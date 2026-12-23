@@ -302,3 +302,57 @@
 
   .secondary-grid .ad-card, .secondary-grid .card, .tertiary-grid .card { background: var(--bxs-surface) !important; color: var(--bxs-text) !important; border: 1px solid var(--bxs-line) !important; }
 }
+
+@layer overrides {
+  /* شبكة خلفية متناسقة بدون تموّج أفقي حاد */
+  .bxs-arch-portal,
+  .bxs-arch-portal .bxs-grid-bg {
+    background-color: var(--bxs-bg);
+    background-image:
+      radial-gradient(circle at 50% 0%, rgba(23, 184, 196, 0.08), transparent 58%),
+      linear-gradient(to right, rgba(23, 184, 196, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(23, 184, 196, 0.04) 1px, transparent 1px);
+    background-size: 100% 100%, 32px 32px, 32px 32px;
+  }
+
+  /* تثبيت Header: الشعار والنص في البداية، والنبض + اللغة في النهاية */
+  .bxs-arch-portal .bxs-topbar__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 12px;
+    min-height: 62px;
+  }
+
+  .bxs-arch-portal .bxs-brand-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-inline-end: auto;
+  }
+
+  .bxs-arch-portal .bxs-brand-mark {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+  }
+
+  .bxs-arch-portal .bxs-topbar__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    margin-inline-start: auto;
+  }
+
+  /* توحيد بطاقات الخدمات والروابط وإزالة أي بقايا BSC */
+  [class*="bsc-"],
+  [id*="bsc-"],
+  .bscscan-theme,
+  .theme-bsc {
+    --accent: var(--bxs-accent);
+  }
+}

@@ -247,9 +247,21 @@
           [t("nodeDetails"), nodeLabel(mod.key)],
           ["Route", mod.path, mod.path],
           [t("labelStatus"), t("statusOnline")]
-        ], mod.path);
+        ], buildServiceUrl(mod.path));
       });
     });
+  }
+
+  
+  function buildServiceUrl(basePath, extra = {}) {
+    const url = new URL(basePath, window.location.origin);
+    url.searchParams.set("lang", currentLang);
+    if (searchQuery) url.searchParams.set("q", searchQuery);
+    if (currentFilter && currentFilter !== "all") url.searchParams.set("filter", currentFilter);
+    for (const [k, v] of Object.entries(extra)) {
+      if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
+    }
+    return url.pathname + url.search;
   }
 
   function openDrawer(title, rows, href = "") {
