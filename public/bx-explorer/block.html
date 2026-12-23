@@ -4,11 +4,12 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Produced Block · BxScan</title>
-  <link rel="stylesheet" href="/css/bxs-global.css" />
   <style id="bxs-substrip-hide">main > div:first-child:has(svg):not(:has(input)):not(:has(h1)){display:none!important}</style>
-  <link rel="stylesheet" href="/css/bxs-arch.css?v=20261223-arch2" />
+    <link rel="icon" type="image/png" href="/assets/icons/logo.png?v=20261223-1" />
+  <link rel="stylesheet" href="/css/bxs-global.css?v=20261223-1" />
+  <link rel="stylesheet" href="/css/bxs-arch.css?v=20261223-1" />
 </head>
-<body class="bxs-body">
+<body class="bxs-body" data-bxs-service="explorer">
   <header class="bxs-header">
     <a class="bxs-brand" href="/index.html">
       <img src="/assets/icons/logo.png" alt="BxScan" />
@@ -27,7 +28,6 @@
     </section>
   </main>
   <script src="/js/bxs-shell.js" defer></script>
-  <script src="/js/bxs-core.js" defer></script>
   <script>
     (async () => {
       const q = new URLSearchParams(location.search);
@@ -50,5 +50,9 @@
   <script src="/js/bxs-detail-live.js?v=20261223" defer></script>
   <script src="/js/bxs-i18n-guard.js?v=20261223" defer></script>
   <script src="/js/bxs-i18n-multi.js?v=20261223-i18n1" defer></script>
+  <div id="bxs-toast" class="bxs-toast chamfer-sm mono">Copied</div>
+  <script src="/js/bxs-runtime.js?v=20261223-1" defer></script>
+  <script src="/js/bxs-chrome.js?v=20261223-1" defer></script>
+  <script src="/js/bxs-service-shell.js?v=20261223-1" defer></script>
 </body>
 </html>

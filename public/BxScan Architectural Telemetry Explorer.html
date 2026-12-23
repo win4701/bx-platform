@@ -167,9 +167,11 @@
       border-left: 1px solid var(--bxs-hairline);
     }
   </style>
-  <link rel="stylesheet" href="/css/bxs-arch.css?v=20261224-arch9" />
+    <link rel="icon" type="image/png" href="/assets/icons/logo.png?v=20261223-1" />
+  <link rel="stylesheet" href="/css/bxs-global.css?v=20261223-1" />
+  <link rel="stylesheet" href="/css/bxs-arch.css?v=20261223-1" />
 </head>
-<body class="bxs-grid-bg min-h-screen flex flex-col">
+<body class="bxs-grid-bg min-h-screen flex flex-col bxs-arch-portal" data-bxs-service="portal">
 
   <!-- 1) SINGLE CLEAN TOP HEADER ONLY (Zero sub-header strip underneath) -->
   <header class="sticky top-0 z-40 w-full bg-[#022C32]/95 backdrop-blur-sm bxs-border-b">
@@ -1070,5 +1072,9 @@
       applyLanguage("en");
     })();
   </script>
+  <script src="/js/bxs-runtime.js?v=20261223-1" defer></script>
+  <script src="/js/bxs-chrome.js?v=20261223-1" defer></script>
+  <script src="/js/bxs-portal-telemetry.js?v=20261223-1" defer></script>
+  <script src="/js/bxs-service-shell.js?v=20261223-1" defer></script>
 </body>
 </html>
