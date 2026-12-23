@@ -3,236 +3,152 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BxScan — BXS Network Architectural Telemetry Portal</title>
-  <meta name="description" content="Architectural telemetry portal for BXS Network and BxScan: inspect blocks, manage wallets, monitor validators, bridge assets, and review governance." />
+  <title>BxScan — Architectural Telemetry Explorer</title>
+  <meta name="description" content="BxScan architectural telemetry explorer for BXS Network: live blocks, flow ledger, ecosystem modules, and multi-language inspection." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 
   <link rel="icon" type="image/png" href="/assets/icons/logo.png?v=20261222-png-fix" />
-
-  <!-- Single-chain CSS pipeline (Tokens -> Global -> Architectural Override) -->
-  <link rel="stylesheet" href="/styles/bxscan-tokens.css?v=20261224" />
   <link rel="stylesheet" href="/css/bxs-global.css?v=20261222-banner-fix1" />
-  <link rel="stylesheet" href="/css/bxs-arch.css?v=20261223-arch3" />
+  <link rel="stylesheet" href="/css/bxs-arch.css?v=20261224-arch4" />
 </head>
-<body class="bxs-grid-bg" data-bxs-service="portal">
-  <header class="navbar">
-    <div class="container navbar-inner">
-      <a class="bxs-brand" href="/index.html" aria-label="BXS Network">
-        <img class="bxs-brand__logo-img" src="/assets/icons/logo.png?v=20261222-png-fix" alt="BXS" />
-        <img class="bxs-brand__text-img" src="/assets/icons/text.png?v=20261222-png-fix" alt="BXS Network" />
+<body class="bxs-grid-bg bxs-arch-portal" data-bxs-service="portal">
+  <header class="bxs-topbar">
+    <div class="bxs-wrap bxs-topbar__inner">
+      <a href="/index.html" class="bxs-brand-link" aria-label="BxScan Home">
+        <span class="bxs-brand-mark chamfer-sm" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2" />
+            <line x1="12" y1="22" x2="12" y2="12" />
+            <polyline points="21 7 12 12 3 7" />
+            <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+          </svg>
+        </span>
+        <span class="bxs-brand-meta">
+          <strong class="bxs-brand-name">Bx<span>Scan</span></strong>
+          <small class="bxs-brand-sub">BXS Network</small>
+        </span>
       </a>
-      <nav aria-label="Main navigation">
-        <ul class="nav-links" id="navLinks">
-          <li><a href="/index.html">Portal</a></li>
-          <li><a href="/bx-explorer/explorer.html">Explorer</a></li>
-          <li><a href="/bx-wallet/wallet.html">Wallet</a></li>
-          <li><a href="/bx-validator/validator.html">Validator</a></li>
-          <li><a href="/bx-chain/chain.html">Chain</a></li>
-          <li><a href="/bx-bridge/bridge.html">Bridge</a></li>
-          <li><a href="/bx-governance/governance.html">Governance</a></li>
-          <li><a href="/bx-launchpad/launchpad.html">Launchpad</a></li>
-          <li><a href="/bx-identity/identity.html">Identity</a></li>
-          <li><a href="/bx-deploy/deploy.html">Deploy</a></li>
-          <li><a href="/bx-docs/docs.html">Docs</a></li>
-        </ul>
-      </nav>
+
+      <div class="bxs-topbar__actions">
+        <div class="bxs-pulse chamfer-sm">
+          <span class="bxs-pulse__dot bxs-pulse-dot"></span>
+          <span>BX-POS</span>
+          <bdi id="header-pulse-time">3.0s</bdi>
+        </div>
+
+        <div class="bxs-lang" id="lang-menu-wrap">
+          <button id="lang-toggle-btn" type="button" class="bxs-lang__btn chamfer-sm" aria-haspopup="listbox" aria-expanded="false">
+            <span id="current-lang-code" class="mono">EN</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+          <div id="lang-dropdown" role="listbox" class="bxs-lang__menu chamfer-sm hidden"></div>
+        </div>
+      </div>
     </div>
   </header>
 
-  <section class="hero bxs-hero-bg">
-    <div class="container">
-      <h1 class="hero-title">BXS Network &amp; BxScan Telemetry Portal</h1>
-      <form class="search-bar bxs-search-inline bxs-cmd-wrap" role="search" onsubmit="return false;">
+  <main class="bxs-wrap bxs-main">
+    <section aria-label="Command Search" class="bxs-cmd-section">
+      <div class="bxs-cmd-wrap">
         <span class="mono bxs-cmd-prefix" aria-hidden="true">&gt;_</span>
         <input
-          id="bxs-search-input"
-          class="search-input"
-          type="search"
+          id="command-search"
+          type="text"
+          autocomplete="off"
           placeholder="Search block / tx hash / address / validator / did:bx:..."
-          aria-label="Search by Address, Txn Hash, Block, or Service"
+          class="bxs-cmd-input mono"
         />
-        <button class="search-btn chamfer-sm" type="submit" aria-label="Search">↵</button>
-      </form>
-    </div>
-  </section>
+        <button id="clear-search-btn" type="button" class="bxs-ghost-btn hidden" data-i18n="clear">Clear</button>
+        <button id="search-submit-btn" type="button" class="bxs-action-btn chamfer-sm mono" aria-label="Execute search">↵</button>
+      </div>
 
-  <main class="container main-content">
-    <section class="bxs-telemetry-strip" aria-label="4-Axis Telemetry">
-      <div class="bxs-axis" data-kpi-key="Core Modules">
-        <span class="bxs-axis-label">CORE MODULES</span>
-        <strong class="primary-value"><bdi>10</bdi> <span class="delta-positive">Unified</span></strong>
-        <div class="bxs-axis-bar"><i style="width:100%"></i></div>
-      </div>
-      <div class="bxs-axis" data-kpi-key="Bridge Adapters">
-        <span class="bxs-axis-label">BRIDGE ADAPTERS</span>
-        <strong class="primary-value"><bdi>21</bdi> <span class="delta-positive">Live</span></strong>
-        <div class="bxs-axis-bar"><i style="width:88%"></i></div>
-      </div>
-      <div class="bxs-axis" data-kpi-key="Consensus">
-        <span class="bxs-axis-label">CONSENSUS</span>
-        <strong class="primary-value">BX-POS <span class="delta-positive">99.98%</span></strong>
-        <div class="bxs-axis-bar"><i style="width:96%"></i></div>
-      </div>
-      <div class="bxs-axis" data-kpi-key="WEXB Engine">
-        <span class="bxs-axis-label">WEXB ENGINE</span>
-        <strong class="primary-value">ISO 20022 <span class="delta-positive">Ready</span></strong>
-        <div class="bxs-axis-bar"><i style="width:82%"></i></div>
+      <div class="bxs-chips" id="filter-chips">
+        <button type="button" data-filter="all" class="filter-chip is-active chamfer-sm mono" data-i18n="filterAll">All</button>
+        <button type="button" data-filter="block" class="filter-chip chamfer-sm mono" data-i18n="filterBlock">Block</button>
+        <button type="button" data-filter="tx" class="filter-chip chamfer-sm mono" data-i18n="filterTx">Tx</button>
+        <button type="button" data-filter="address" class="filter-chip chamfer-sm mono" data-i18n="filterAddress">Address</button>
+        <button type="button" data-filter="validator" class="filter-chip chamfer-sm mono" data-i18n="filterValidator">Validator</button>
+        <button type="button" data-filter="did" class="filter-chip chamfer-sm mono">DID</button>
       </div>
     </section>
 
-    <section aria-label="Live Block Ribbon">
+    <section aria-label="Network Telemetry" class="bxs-telemetry-strip">
+      <div class="bxs-axis">
+        <span class="bxs-axis-label" data-i18n="metricHeight">Height</span>
+        <strong id="telemetry-height" class="bxs-axis-value mono"><bdi>45,892,104</bdi></strong>
+        <div class="bxs-axis-bar"><i style="width: 84%;"></i></div>
+      </div>
+      <div class="bxs-axis">
+        <span class="bxs-axis-label" data-i18n="metricTps">TPS</span>
+        <strong id="telemetry-tps" class="bxs-axis-value mono is-accent"><bdi>42.8 /s</bdi></strong>
+        <div class="bxs-axis-bar"><i id="telemetry-tps-bar" style="width: 62%;"></i></div>
+      </div>
+      <div class="bxs-axis">
+        <span class="bxs-axis-label" data-i18n="metricValidators">Validators</span>
+        <strong class="bxs-axis-value mono"><bdi>128</bdi> <small data-i18n="statusOnline">ONLINE</small></strong>
+        <div class="bxs-axis-bar"><i style="width: 100%;"></i></div>
+      </div>
+      <div class="bxs-axis">
+        <span class="bxs-axis-label" data-i18n="metricFinality">Finality</span>
+        <strong id="telemetry-finality" class="bxs-axis-value mono"><bdi>3.02s</bdi></strong>
+        <div class="bxs-axis-bar"><i style="width: 92%;"></i></div>
+      </div>
+    </section>
+
+    <section aria-label="Live Block Ribbon" class="bxs-section">
       <div class="bxs-section-head">
-        <h2>Live Block Ribbon</h2>
-        <span class="bxs-section-meta">BX-POS · 3.0s</span>
+        <h2 data-i18n="liveBlockRibbon">Live Block Ribbon</h2>
+        <button id="toggle-live-btn" type="button" class="bxs-live-btn chamfer-sm mono">
+          <span id="live-btn-dot" class="bxs-pulse__dot bxs-pulse-dot"></span>
+          <span id="live-btn-label" data-i18n="liveStream">LIVE</span>
+        </button>
       </div>
-      <div id="bxs-block-ribbon" class="bxs-ribbon"></div>
+      <div id="block-ribbon" class="bxs-ribbon bxs-scroll"></div>
     </section>
 
-    <section class="secondary-grid" aria-label="Flow Ledger and Overview">
-      <article class="card secondary-card chamfer">
-        <h2 class="card-title-sm">Flow Ledger</h2>
-        <div id="bxs-flow-ledger"></div>
-      </article>
-      <aside class="card secondary-card ad-card chamfer">
-        <div>
-          <h2 class="card-title-sm">Ecosystem Activity Overview</h2>
-          <div class="chart-placeholder">
-            <div class="chart-bar" style="height:48%"></div>
-            <div class="chart-bar" style="height:64%"></div>
-            <div class="chart-bar" style="height:56%"></div>
-            <div class="chart-bar" style="height:78%"></div>
-            <div class="chart-bar" style="height:70%"></div>
-            <div class="chart-bar" style="height:86%"></div>
-            <div class="chart-bar" style="height:72%"></div>
-            <div class="chart-bar" style="height:92%"></div>
-          </div>
-          <p class="ad-copy">Inspect blocks, wallets, validators, bridge proofs, and governance in one architectural surface.</p>
+    <section class="bxs-bento">
+      <div class="bxs-bento__main">
+        <div class="bxs-section-head">
+          <h2 data-i18n="flowLedger">Flow Ledger</h2>
+          <span class="bxs-section-meta mono" id="ledger-count"><bdi>6</bdi> <span data-i18n="records">records</span></span>
         </div>
-        <a class="ad-cta chamfer-sm" href="/bx-explorer/explorer.html">Open BxScan</a>
+        <div id="flow-ledger-list" class="bxs-ledger-list"></div>
+      </div>
+
+      <aside class="bxs-bento__side">
+        <div class="bxs-section-head">
+          <h2 data-i18n="ecosystemNodes">BXS Ecosystem Nodes</h2>
+          <span class="bxs-section-meta mono is-accent"><bdi>10</bdi></span>
+        </div>
+        <div id="ecosystem-grid" class="bxs-eco-grid"></div>
       </aside>
-    </section>
-
-    <section class="tertiary-grid" aria-label="Services Directory">
-      <article class="card list-card chamfer" data-list-key="Core Services">
-        <div class="list-card-header"><h2>Core Services</h2></div>
-        <div class="list-rows">
-          <div class="list-row" data-service-key="BX Explorer">
-            <div class="row-col-main">
-              <div class="row-text">
-                <a class="row-primary" href="/bx-explorer/explorer.html">BX Explorer</a>
-                <span class="row-secondary">Blocks, hashes, and transactions</span>
-              </div>
-            </div>
-            <a class="value-badge chamfer-sm" href="/bx-explorer/explorer.html">Open</a>
-          </div>
-          <div class="list-row" data-service-key="BX Wallet">
-            <div class="row-col-main">
-              <div class="row-text">
-                <a class="row-primary" href="/bx-wallet/wallet.html">BX Wallet</a>
-                <span class="row-secondary">Balances, transfers, and activity</span>
-              </div>
-            </div>
-            <a class="value-badge chamfer-sm" href="/bx-wallet/wallet.html">Open</a>
-          </div>
-          <div class="list-row" data-service-key="BX Validator">
-            <div class="row-col-main">
-              <div class="row-text">
-                <a class="row-primary" href="/bx-validator/validator.html">BX Validator</a>
-                <span class="row-secondary">Active nodes, staking, and rewards</span>
-              </div>
-            </div>
-            <a class="value-badge chamfer-sm" href="/bx-validator/validator.html">Open</a>
-          </div>
-        </div>
-        <a class="list-card-footer" href="/bx-explorer/explorer.html">View All →</a>
-      </article>
-
-      <article class="card list-card chamfer" data-list-key="Network & Governance">
-        <div class="list-card-header"><h2>Network &amp; Governance</h2></div>
-        <div class="list-rows">
-          <div class="list-row" data-service-key="BX Chain">
-            <div class="row-col-main">
-              <div class="row-text">
-                <a class="row-primary" href="/bx-chain/chain.html">BX Chain</a>
-                <span class="row-secondary">Consensus engine and checkpoints</span>
-              </div>
-            </div>
-            <a class="value-badge chamfer-sm" href="/bx-chain/chain.html">Open</a>
-          </div>
-          <div class="list-row" data-service-key="BX Bridge">
-            <div class="row-col-main">
-              <div class="row-text">
-                <a class="row-primary" href="/bx-bridge/bridge.html">BX Bridge</a>
-                <span class="row-secondary">21 cross-chain adapters and proofs</span>
-              </div>
-            </div>
-            <a class="value-badge chamfer-sm" href="/bx-bridge/bridge.html">Open</a>
-          </div>
-          <div class="list-row" data-service-key="BX Governance">
-            <div class="row-col-main">
-              <div class="row-text">
-                <a class="row-primary" href="/bx-governance/governance.html">BX Governance</a>
-                <span class="row-secondary">Proposals, quorum, and treasury</span>
-              </div>
-            </div>
-            <a class="value-badge chamfer-sm" href="/bx-governance/governance.html">Open</a>
-          </div>
-        </div>
-        <a class="list-card-footer" href="/bx-docs/docs.html">View Details ←</a>
-      </article>
     </section>
   </main>
 
-  <footer class="footer">
-    <div class="container">BxScan · Unified Design System for BXS Network</div>
+  <footer class="bxs-footer">
+    <div class="bxs-wrap bxs-footer__inner">
+      <span data-i18n="footerBrand">BxScan · BXS Network Architectural Telemetry</span>
+      <span class="mono is-accent"><bdi>#022C32 · #03464F · #17B8C4</bdi></span>
+    </div>
   </footer>
 
-  <div id="bxs-drawer-backdrop" class="bxs-backdrop"></div>
-  <aside id="bxs-drawer" class="bxs-drawer" aria-hidden="true">
+  <div id="drawer-backdrop" class="bxs-backdrop"></div>
+  <aside id="drawer-panel" aria-hidden="true" class="bxs-drawer">
     <div class="bxs-drawer-head">
-      <strong id="bxs-drawer-title" class="mono">Telemetry Detail</strong>
-      <button id="bxs-drawer-close" type="button" class="value-badge chamfer-sm">✕</button>
+      <h3 id="drawer-title" class="mono">Details</h3>
+      <button id="drawer-close-btn" type="button" class="bxs-ghost-btn chamfer-sm" aria-label="Close drawer">✕</button>
     </div>
-    <div id="bxs-drawer-body" class="mono bxs-drawer-body"></div>
+    <div id="drawer-body" class="bxs-drawer-body"></div>
   </aside>
 
-  <script src="/js/bxs-engine-client.js?v=20261224" defer></script>
-  <script src="/js/bxs-search.js?v=20261224" defer></script>
-  <script src="/js/bxs-live-telemetry.js?v=20261224-5" defer></script>
-  <script src="/js/bxs-shell.js?v=20261222" defer></script>
-  <script src="/js/bxs-i18n-multi.js?v=20261223-i18n1" defer></script>
-  
-<script>
-(() => {
-  const ribbon = document.getElementById("bxs-block-ribbon");
-  const ledger = document.getElementById("bxs-flow-ledger");
-  const blocks = [
-    { h: "45892106", v: "BXS-Node-08", txs: 136, age: "0s" },
-    { h: "45892105", v: "BXS-Node-06", txs: 105, age: "3s" },
-    { h: "45892104", v: "BXS-Node-01", txs: 142, age: "6s" }
-  ];
-  const flows = [
-    { tag: "Transfer", from: "0x8f4c...9a12", amt: "250.00 BX", to: "0x31a9...4f21", age: "9s" },
-    { tag: "Stake", from: "0x2b7e...4c80", amt: "42.50 BX", to: "BXS-Node-01", age: "18s" },
-    { tag: "Bridge", from: "0x91ad...7f05", amt: "1,200 BX", to: "0x0f2a...88c1", age: "29s" },
-    { tag: "DID", from: "did:bx:44c1", amt: "0.10 BX", to: "did:bx:77b0", age: "36s" }
-  ];
-  window.addEventListener("DOMContentLoaded", () => {
-    setTimeout(() => {
-      if (ribbon && !ribbon.children.length) {
-        ribbon.innerHTML = blocks.map(b =>
-          `<div class="bxs-ribbon-node chamfer-sm"><div style="color:var(--bxs-accent);font-weight:600;"><bdi>#${b.h}</bdi></div><div><bdi>${b.v}</bdi></div><div style="color:var(--bxs-muted);font-size:11px;"><bdi>${b.txs} TXs · ${b.age}</bdi></div></div>`
-        ).join("");
-      }
-      if (ledger && !ledger.children.length) {
-        ledger.innerHTML = flows.map(f =>
-          `<div class="bxs-flow-row"><span><bdi>${f.tag}</bdi> <bdi>${f.from}</bdi> <span class="bxs-flow-arrow" style="color:var(--bxs-accent);">→ ${f.amt} →</span> <bdi>${f.to}</bdi></span><span style="color:var(--bxs-muted);"><bdi>${f.age}</bdi></span></div>`
-        ).join("");
-      }
-      // إزالة أي هيدر ثانٍ يحقنه shell بعد التحميل
-      document.querySelectorAll("header").forEach((h, i) => { if (i > 0) h.remove(); });
-    }, 350);
-  });
-})();
-</script>
+  <div id="bxs-toast" class="bxs-toast chamfer-sm mono">Copied</div>
+
+  <!-- Core repository scripts + Portal Telemetry Engine -->
+  <script src="/js/bxs-core.js?v=20261224" defer></script>
+  <script src="/js/bxs-shell.js?v=20261224" defer></script>
+  <script src="/js/bxs-portal-telemetry.js?v=20261224-arch4" defer></script>
 </body>
 </html>
