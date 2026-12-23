@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/css/bxs-global.css?v=20261222-banner-fix1" />
   <link rel="icon" type="image/png" href="/assets/icons/logo.png?v=20261222-png-fix" />
   <style id="bxs-substrip-hide">main > div:first-child:has(svg):not(:has(input)):not(:has(h1)){display:none!important}</style>
+  <style id="bxs-substrip-lock">.bxs-subbar,.bxs-page-pill,.bxs-context-bar,[data-subbar],main>div:first-child:has(svg):not(:has(input)):not(:has(h1)){display:none!important}</style>
 </head>
 <body data-bxs-service="governance">
   <header class="navbar">
@@ -33,8 +34,8 @@
     <div class="container">
       <h1 class="hero-title">حوكمة منظومة BX وإدارة الخزينة والمقترحات</h1>
       <form class="search-bar" role="search" onsubmit="return false;">
-        <input class="search-input" type="search" placeholder="ابحث برقم المقترح / عنوان المصوّت / أصل الخزينة..." aria-label="ابحث برقم المقترح / عنوان المصوّت / أصل الخزينة..." />
-        <button class="search-btn" type="submit">بحث</button>
+        <input class="search-input" type="search" placeholder="Search by proposal ID, voter address, or treasury asset..." aria-label="Search by proposal ID, voter address, or treasury asset..." />
+        <button class="search-btn" type="submit">Search</button>
       </form>
     </div>
   </section>
@@ -46,7 +47,7 @@
         <div class="primary-meta">
           <p class="primary-label">Active Proposals</p>
           <p class="primary-value">6 <span class="delta-positive">Quorum OK</span></p>
-          <p class="primary-sub">مقترحات قيد التصويت</p>
+          <p class="primary-sub">Proposals currently open for voting</p>
         </div>
       </article>
 
@@ -55,7 +56,7 @@
         <div class="primary-meta">
           <p class="primary-label">Treasury TVL</p>
           <p class="primary-value">$64.5M <span class="delta-positive">+2.0%</span></p>
-          <p class="primary-sub">أصول الخزينة المقفلة</p>
+          <p class="primary-sub">Locked treasury assets</p>
         </div>
       </article>
 
@@ -64,7 +65,7 @@
         <div class="primary-meta">
           <p class="primary-label">Participation</p>
           <p class="primary-value">38.4% <span class="delta-positive">+5.2%</span></p>
-          <p class="primary-sub">نسبة مشاركة الناخبين</p>
+          <p class="primary-sub">Voter participation rate</p>
         </div>
       </article>
 
@@ -73,7 +74,7 @@
         <div class="primary-meta">
           <p class="primary-label">Delegates</p>
           <p class="primary-value">4,820 <span class="delta-positive">Live</span></p>
-          <p class="primary-sub">حسابات التفويض النشطة</p>
+          <p class="primary-sub">Active delegator accounts</p>
         </div>
       </article>
     </section>
