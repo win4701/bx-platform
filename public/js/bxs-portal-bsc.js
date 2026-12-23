@@ -1,20 +1,35 @@
 (() => {
-  if (window.__BXS_PORTAL_BSC_V2__) return;
-  window.__BXS_PORTAL_BSC_V2__ = true;
+  if (window.__BXS_PORTAL_BSC_V3__) return;
+  window.__BXS_PORTAL_BSC_V3__ = true;
 
   const STYLE_ID = "bxs-portal-bsc-style";
 
-  const ROUTE_MAP = [
-    { match: /\bcore\s*modules\b/i, href: "/bx-explorer/explorer.html" },
-    { match: /\bbridge\s*adapters\b/i, href: "/bx-bridge/bridge.html" },
-    { match: /\bconsensus\b|\bbx-pos\b/i, href: "/bx-validator/validator.html" },
-    { match: /\bwexb\s*engine\b|\biso\s*20022\b/i, href: "/bx-chain/chain.html" },
-    { match: /\bmarket\s*capitalization\b|\bcharts\b/i, href: "/bx-charts/charts.html" },
-    { match: /\bwallet\b|\btransfer\b/i, href: "/bx-wallet/wallet.html" },
-    { match: /\bgovernance\b/i, href: "/bx-governance/governance.html" },
-    { match: /\bidentity\b/i, href: "/bx-identity/identity.html" },
-    { match: /\blaunchpad\b/i, href: "/bx-launchpad/launchpad.html" },
-    { match: /\bdocs\b/i, href: "/bx-docs/docs.html" }
+  const ROUTES = {
+    modules: "/bx-explorer/explorer.html",
+    bridge: "/bx-bridge/bridge.html",
+    validator: "/bx-validator/validator.html",
+    chain: "/bx-chain/chain.html",
+    charts: "/bx-charts/charts.html",
+    wallet: "/bx-wallet/wallet.html",
+    governance: "/bx-governance/governance.html",
+    identity: "/bx-identity/identity.html",
+    launchpad: "/bx-launchpad/launchpad.html",
+    docs: "/bx-docs/docs.html",
+    blocks: "/bx-explorer/explorer.html?tab=blocks",
+    txs: "/bx-explorer/explorer.html?tab=txs"
+  };
+
+  const ROUTE_MATCHERS = [
+    { re: /\bcore\s*modules\b/i, href: ROUTES.modules },
+    { re: /\bbridge\s*adapters\b/i, href: ROUTES.bridge },
+    { re: /\bconsensus\b|\bbx-pos\b/i, href: ROUTES.validator },
+    { re: /\bwexb\s*engine\b|\biso\s*20022\b/i, href: ROUTES.chain },
+    { re: /\bmarket\s*capitalization\b|\bcharts\b/i, href: ROUTES.charts },
+    { re: /\bwallet\b|\btransfer\b/i, href: ROUTES.wallet },
+    { re: /\bgovernance\b/i, href: ROUTES.governance },
+    { re: /\bidentity\b/i, href: ROUTES.identity },
+    { re: /\blaunchpad\b/i, href: ROUTES.launchpad },
+    { re: /\bdocs\b/i, href: ROUTES.docs }
   ];
 
   function injectStyles() {
@@ -24,8 +39,9 @@
       style.id = STYLE_ID;
       document.head.append(style);
     }
+
     style.textContent = `
-      /* إزالة شريط BxScan Portal العلوي بالكامل */
+      /* إزالة شريط BxScan Portal العلوي نهائياً */
       .bxs-portal-bar,
       .bxs-portal-strip,
       [data-portal-bar],
@@ -33,43 +49,105 @@
         display: none !important;
       }
 
-      /* تنظيف أي أيقونات/روابط مكررة حقنتها النسخة السابقة */
-      .bxs-service-head-icon {
+      /* تنظيف أي حقن سابقة تسبب تداخل */
+      .bxs-service-head-icon,
+      .bxs-service-go {
         display: none !important;
       }
 
-      .bxs-service-link-card {
-        position: relative;
-        cursor: pointer;
-        border-color: rgba(23, 184, 196, 0.24);
-        transition: border-color 0.16s ease, background-color 0.16s ease;
+      /* مقاسات وأبعاد مستوحاة من BscScan بألوان BxScan فقط */
+      .bxs-bsc-metrics {
+        max-width: 1140px;
+        margin: 14px auto 18px;
+        background: #03464F;
+        border: 1px solid rgba(23, 184, 196, 0.24);
+        border-radius: 12px;
+        overflow: hidden;
       }
 
-      .bxs-service-link-card:hover {
-        border-color: #17B8C4 !important;
-      }
-
-      .bxs-service-go {
-        display: inline-flex !important;
+      .bxs-bsc-metric-row {
+        display: flex;
         align-items: center;
-        gap: 4px;
-        white-space: nowrap !important;
-        flex: 0 0 auto;
-        padding: 4px 10px;
+        gap: 12px;
+        padding: 14px 16px;
+        border-bottom: 1px solid rgba(23, 184, 196, 0.14);
+        text-decoration: none;
+        color: #E9F7F8;
+      }
+
+      .bxs-bsc-metric-row:last-child {
+        border-bottom: 0;
+      }
+
+      .bxs-bsc-metric-row:hover {
+        background: rgba(2, 44, 50, 0.45);
+      }
+
+      .bxs-bsc-metric-pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border-bottom: 1px solid rgba(23, 184, 196, 0.14);
+      }
+
+      .bxs-bsc-metric-pair .bxs-bsc-metric-row {
+        border-bottom: 0;
+      }
+
+      .bxs-bsc-metric-pair .bxs-bsc-metric-row + .bxs-bsc-metric-row {
+        border-inline-start: 1px solid rgba(23, 184, 196, 0.14);
+      }
+
+      @media (max-width: 640px) {
+        .bxs-bsc-metric-pair {
+          grid-template-columns: 1fr;
+        }
+        .bxs-bsc-metric-pair .bxs-bsc-metric-row + .bxs-bsc-metric-row {
+          border-inline-start: 0;
+          border-top: 1px solid rgba(23, 184, 196, 0.14);
+        }
+      }
+
+      .bxs-bsc-metric-ic {
+        width: 34px;
+        height: 34px;
         border-radius: 999px;
-        font-size: 11.5px;
-        font-weight: 700;
-        line-height: 1.2;
-        color: #17B8C4 !important;
         background: #022C32;
         border: 1px solid rgba(23, 184, 196, 0.35);
-        text-decoration: none !important;
-        margin-inline-start: auto;
+        color: #17B8C4;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        font-size: 12px;
+        font-weight: 700;
       }
 
-      .bxs-service-go:hover {
-        background: #17B8C4;
-        color: #022C32 !important;
+      .bxs-bsc-metric-body {
+        min-width: 0;
+        flex: 1;
+      }
+
+      .bxs-bsc-metric-k {
+        font-size: 11px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #9CC5C9;
+        margin-bottom: 2px;
+      }
+
+      .bxs-bsc-metric-v {
+        font-size: 15px;
+        font-weight: 700;
+        color: #FFFFFF;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .bxs-bsc-metric-v span {
+        color: #9CC5C9;
+        font-weight: 500;
+        font-size: 12.5px;
       }
 
       .bxs-view-all-link {
@@ -86,11 +164,6 @@
         font-size: 13px;
         text-decoration: none !important;
       }
-
-      .bxs-view-all-link:hover {
-        background: #03464F;
-        border-color: #17B8C4;
-      }
     `;
   }
 
@@ -105,81 +178,49 @@
     });
   }
 
-  function cleanupOldInjections() {
-    document.querySelectorAll(".bxs-service-head-icon").forEach((n) => n.remove());
+  function cleanupLegacyInjections() {
+    document.querySelectorAll(".bxs-service-head-icon, .bxs-service-go").forEach((n) => n.remove());
   }
 
-  function wireServiceCards() {
-    cleanupOldInjections();
-    const seenCards = new Set();
+  function autoOpenFromQuery() {
+    const params = new URLSearchParams(location.search);
+    const openKey = (params.get("open") || "").toLowerCase();
+    if (!openKey || !ROUTES[openKey]) return;
+    const target = ROUTES[openKey];
+    if (location.pathname + location.search !== target) {
+      location.replace(target);
+    }
+  }
 
-    const candidates = [...document.querySelectorAll(".card, .module-card, .bxs-card, [class*='card'], section > div > div")];
-    for (const card of candidates) {
+  function wireDirectLinks() {
+    const cards = [...document.querySelectorAll(".card, .module-card, .bxs-card, [class*='card'], section > div > div")];
+    for (const card of cards) {
       if (card.closest("header, .bxs-header, .bxs-drawer")) continue;
-      if ([...seenCards].some((prev) => prev.contains(card) || card.contains(prev))) continue;
-
-      const text = (card.textContent || "").trim();
-      if (!text || text.length > 260) continue;
-
-      const hit = ROUTE_MAP.find((r) => r.match.test(text));
+      const txt = (card.textContent || "").trim();
+      if (!txt || txt.length > 260) continue;
+      const hit = ROUTE_MATCHERS.find((m) => m.re.test(txt));
       if (!hit) continue;
 
-      seenCards.add(card);
-      card.classList.add("bxs-service-link-card");
+      card.style.cursor = "pointer";
       card.dataset.bxsHref = hit.href;
-
-      if (!card.dataset.bxsBound) {
-        card.dataset.bxsBound = "1";
+      if (!card.dataset.bxsDirectBound) {
+        card.dataset.bxsDirectBound = "1";
         card.addEventListener("click", (e) => {
           if (e.target.closest("a, button, input")) return;
           location.href = card.dataset.bxsHref || hit.href;
         });
       }
-
-      const extras = [...card.querySelectorAll(".bxs-service-go")];
-      extras.slice(1).forEach((el) => el.remove());
-
-      let go = extras[0];
-      if (!go) {
-        go = document.createElement("a");
-        go.className = "bxs-service-go";
-        go.href = hit.href;
-        go.textContent = "فتح →";
-
-        // ضع الشارة في صف العنوان أو أسفل الكارت دون كسر الأيقونات
-        const badgeTarget =
-          card.querySelector(".badge, .status, [class*='badge'], [class*='status']")?.parentElement ||
-          card.querySelector("h1, h2, h3, h4, .title, [class*='title']")?.parentElement ||
-          card;
-
-        if (badgeTarget === card) {
-          go.style.marginTop = "8px";
-          card.append(go);
-        } else {
-          badgeTarget.style.display = "flex";
-          badgeTarget.style.alignItems = "center";
-          badgeTarget.style.gap = "8px";
-          badgeTarget.style.flexWrap = "nowrap";
-          badgeTarget.append(go);
-        }
-      } else {
-        go.href = hit.href;
-      }
     }
-  }
 
-  function wireViewAllLinks() {
     const targets = [
-      { re: /عرض جميع الكتل|view all blocks/i, href: "/bx-explorer/explorer.html?tab=blocks" },
-      { re: /عرض جميع المعاملات|view all transactions/i, href: "/bx-explorer/explorer.html?tab=txs" }
+      { re: /عرض جميع الكتل|view all blocks/i, href: ROUTES.blocks },
+      { re: /عرض جميع المعاملات|view all transactions/i, href: ROUTES.txs }
     ];
-
     document.querySelectorAll("a, button, div").forEach((el) => {
       if (el.closest("header, .bxs-header, .bxs-drawer")) return;
       const t = (el.textContent || "").trim();
       const found = targets.find((x) => x.re.test(t) && t.length < 45);
       if (!found) return;
-
       if (el.tagName === "A") {
         el.href = found.href;
         el.classList.add("bxs-view-all-link");
@@ -193,11 +234,87 @@
     });
   }
 
+  async function mountBscMetricsStrip() {
+    const main = document.querySelector("main") || document.body;
+    if (main.querySelector("[data-bxs-bsc-metrics='1']")) return;
+
+    const searchInput = main.querySelector("input[type='search'], input[placeholder*='Search']");
+    const anchor = searchInput?.closest("form, div, section") || main.firstElementChild;
+    if (!anchor) return;
+
+    let telemetry = {};
+    try {
+      const r = await fetch("/api/network/telemetry", { cache: "no-store" });
+      if (r.ok) telemetry = await r.json();
+    } catch (_) {}
+
+    const height = telemetry.height ?? telemetry.blockHeight ?? "—";
+    const tps = telemetry.tps ?? "—";
+    const validators = telemetry.validators ?? telemetry.activeValidators ?? "—";
+    const gas = telemetry.gasPrice ?? "0.05 Gwei";
+
+    const strip = document.createElement("section");
+    strip.className = "bxs-bsc-metrics";
+    strip.dataset.bxsBscMetrics = "1";
+    strip.innerHTML = `
+      <a class="bxs-bsc-metric-row" href="${ROUTES.modules}">
+        <span class="bxs-bsc-metric-ic">10</span>
+        <div class="bxs-bsc-metric-body">
+          <div class="bxs-bsc-metric-k">Core Modules</div>
+          <div class="bxs-bsc-metric-v">Unified Explorer <span>(Direct Open)</span></div>
+        </div>
+      </a>
+      <a class="bxs-bsc-metric-row" href="${ROUTES.bridge}">
+        <span class="bxs-bsc-metric-ic">21</span>
+        <div class="bxs-bsc-metric-body">
+          <div class="bxs-bsc-metric-k">Bridge Adapters</div>
+          <div class="bxs-bsc-metric-v">Cross-Chain Live <span>(BXS Bridge)</span></div>
+        </div>
+      </a>
+      <div class="bxs-bsc-metric-pair">
+        <a class="bxs-bsc-metric-row" href="${ROUTES.txs}">
+          <span class="bxs-bsc-metric-ic">Tx</span>
+          <div class="bxs-bsc-metric-body">
+            <div class="bxs-bsc-metric-k">Transactions</div>
+            <div class="bxs-bsc-metric-v">Live <span>(${tps} TPS)</span></div>
+          </div>
+        </a>
+        <a class="bxs-bsc-metric-row" href="${ROUTES.chain}">
+          <span class="bxs-bsc-metric-ic">G</span>
+          <div class="bxs-bsc-metric-body">
+            <div class="bxs-bsc-metric-k">Med Gas Price</div>
+            <div class="bxs-bsc-metric-v">${gas}</div>
+          </div>
+        </a>
+      </div>
+      <div class="bxs-bsc-metric-pair">
+        <a class="bxs-bsc-metric-row" href="${ROUTES.blocks}">
+          <span class="bxs-bsc-metric-ic">Bk</span>
+          <div class="bxs-bsc-metric-body">
+            <div class="bxs-bsc-metric-k">Latest Block</div>
+            <div class="bxs-bsc-metric-v">#${height}</div>
+          </div>
+        </a>
+        <a class="bxs-bsc-metric-row" href="${ROUTES.validator}">
+          <span class="bxs-bsc-metric-ic">V</span>
+          <div class="bxs-bsc-metric-body">
+            <div class="bxs-bsc-metric-k">Validators</div>
+            <div class="bxs-bsc-metric-v">${validators} <span>(BX-POS)</span></div>
+          </div>
+        </a>
+      </div>
+    `;
+
+    anchor.insertAdjacentElement("afterend", strip);
+  }
+
   function boot() {
+    autoOpenFromQuery();
     injectStyles();
+    cleanupLegacyInjections();
     removeBxScanPortalBar();
-    wireServiceCards();
-    wireViewAllLinks();
+    wireDirectLinks();
+    mountBscMetricsStrip();
   }
 
   if (document.readyState === "loading") {
@@ -205,6 +322,5 @@
   } else {
     boot();
   }
-  setTimeout(boot, 400);
-  setTimeout(boot, 1200);
+  setTimeout(boot, 500);
 })();
