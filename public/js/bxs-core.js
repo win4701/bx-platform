@@ -180,23 +180,23 @@
   setTimeout(() => mo.disconnect(), 8000);
 })();
 
+
 (() => {
-  window.__BXS_DETAIL_POLISH__ = true;
+  window.__BXS_DETAIL_POLISH_V2__ = true;
 
-  function polishDetailPages() {
-    // إزالة أي أيقونة/شعار زائد بعد Login داخل الهيدر
-    document.querySelectorAll(".bxs-header__bar, .bxs-header").forEach((bar) => {
-      const brand = bar.querySelector(".bxs-brand");
-      const actions = bar.querySelector(".bxs-header-actions");
-      [...bar.children].forEach((child) => {
-        if (child !== brand && child !== actions && !child.classList.contains("bxs-drawer") && !child.classList.contains("bxs-drawer-backdrop")) {
-          if (child.querySelector("img[src*='logo']") || /logo/i.test(child.className || "")) {
-            child.remove();
-          }
-        }
-      });
-    });
+  function repairHeaderIfEmpty() {
+    const header = document.querySelector("header, .bxs-header");
+    if (!header) return;
+    const hasBrand = header.querySelector(".bxs-brand");
+    const hasActions = header.querySelector(".bxs-header-actions");
+    if (!hasBrand || !hasActions || header.offsetHeight < 20) {
+      if (typeof window.__BXS_SHELL_BOOT__ === "function") {
+        window.__BXS_SHELL_BOOT__();
+      }
+    }
+  }
 
+  function replaceDetailPlaceholders() {
     const bodyText = document.body?.innerText || "";
     const isDelegator = /Delegator Profile/i.test(bodyText);
     const isBlock = /Produced Block/i.test(bodyText);
@@ -206,35 +206,37 @@
     const hasParam = Boolean(params.get("address") || params.get("id") || params.get("block") || params.get("height"));
     if (hasParam) return;
 
-    document.querySelectorAll("p, div, li, dd, span").forEach((el) => {
-      if (el.closest("header, .bxs-header, .bxs-drawer")) return;
-      const t = (el.textContent || "").trim();
-      if (/^Address:s*Unknown$/i.test(t)) el.textContent = "Address: Not selected";
-      else if (/^Stake:s*--$/i.test(t)) el.textContent = "Stake: —";
-      else if (/^Share:s*--$/i.test(t)) el.textContent = "Share: —";
-      else if (/^Blocks*#Unknown$/i.test(t)) el.textContent = "Block: Not selected";
-      else if (/^Reward:s*--$/i.test(t)) el.textContent = "Reward: —";
-      else if (/^Age:s*--$/i.test(t)) el.textContent = "Age: —";
-    });
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let n;
+    while ((n = walker.nextNode())) {
+      if (n.parentElement?.closest("header, .bxs-header, .bxs-drawer, script, style")) continue;
+      nodes.push(n);
+    }
 
-    const main = document.querySelector("main") || document.body;
-    if (!document.getElementById("bxs-detail-empty-note")) {
-      const note = document.createElement("div");
-      note.id = "bxs-detail-empty-note";
-      note.className = "bxs-detail-empty-note";
-      note.textContent = isDelegator
-        ? "Open this page with an ?address= parameter or return to Validators to inspect an active delegator."
-        : "Open this page with a ?block= parameter or return to Validators to inspect a produced block.";
-      main.append(note);
+    for (const node of nodes) {
+      let v = node.nodeValue || "";
+      const next = v
+        .replace(/Address:s*Unknown/gi, "Address: Not selected")
+        .replace(/Stake:s*--/g, "Stake: —")
+        .replace(/Share:s*--/g, "Share: —")
+        .replace(/Blocks*#Unknown/gi, "Block: Not selected")
+        .replace(/Reward:s*--/g, "Reward: —")
+        .replace(/Age:s*--/g, "Age: —");
+      if (next !== v) node.nodeValue = next;
     }
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", polishDetailPages, { once: true });
-  } else {
-    polishDetailPages();
+  function runAll() {
+    repairHeaderIfEmpty();
+    replaceDetailPlaceholders();
   }
-  const obs = new MutationObserver(polishDetailPages);
-  obs.observe(document.documentElement, { childList: true, subtree: true });
-  setTimeout(() => obs.disconnect(), 6000);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runAll, { once: true });
+  } else {
+    runAll();
+  }
+  setTimeout(runAll, 300);
+  setTimeout(runAll, 1200);
 })();

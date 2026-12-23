@@ -242,6 +242,7 @@
   }
 
   function boot() {
+    window.__BXS_SHELL_BOOT__ = boot;
     ensureHeaderAndControls();
     cleanTopCards();
   }
