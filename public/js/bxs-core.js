@@ -76,3 +76,57 @@
     setTimeout(() => obs.disconnect(), 12000);
     purge();
   })();
+
+(() => {
+  window.__BXS_SUPPRESS_404_CARD__ = true;
+
+  const is404Text = (t) => /HTTPs*404|انقطع الاتصال بالخدمة/i.test(t);
+
+  function purgePortalArtifacts() {
+    document
+      .querySelectorAll(
+        ".bxs-unified-banner__live, .bxs-pinned-banner__live, .bxs-banner-fix__live, .bxs-error-card, .bxs-http-error, .bxs-offline-banner, [data-bxs-error-card], [data-bxs-404-card]"
+      )
+      .forEach((el) => el.remove());
+
+    const candidates = [...document.querySelectorAll("section, article, aside, div")];
+    for (const el of candidates) {
+      if (!el.isConnected) continue;
+      if (el.id === "bxs-hero-banner" || el.closest("#bxs-hero-banner, header, .bxs-header, .bxs-drawer")) continue;
+      const text = (el.textContent || "").trim();
+      if (!is404Text(text)) continue;
+
+      // استهداف أصغر حاوية بطاقة تضم النص وزر التحديث فقط
+      const hasSearch = el.querySelector('input[type="search"], input[placeholder*="Search"], input[placeholder*="ابحث"]');
+      const hasModules = /CORE MODULES|BRIDGE ADAPTERS|CONSENSUS/i.test(text);
+      if (hasSearch || hasModules) continue;
+
+      const card = el.closest(".card, .bxs-card, .panel, [class*='error'], [class*='alert'], [class*='status']") || el;
+      if (card && card !== document.body && card !== document.documentElement) {
+        card.remove();
+      }
+    }
+
+    // إزالة العنوان المكرر المطابق للـ banner إذا ظهر مباشرة فوق البحث
+    const hero = document.getElementById("bxs-hero-banner");
+    if (hero) {
+      const heroTitle = "BXS Network & BxScan Unified Portal";
+      document.querySelectorAll("h1, h2, .bxs-portal-title").forEach((h) => {
+        if (h.closest("#bxs-hero-banner")) return;
+        if ((h.textContent || "").trim() === heroTitle) {
+          h.remove();
+        }
+      });
+    }
+  }
+
+  const obs = new MutationObserver(purgePortalArtifacts);
+  obs.observe(document.documentElement, { childList: true, subtree: true });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", purgePortalArtifacts, { once: true });
+  } else {
+    purgePortalArtifacts();
+  }
+  [150, 600, 1500, 3500].forEach((ms) => setTimeout(purgePortalArtifacts, ms));
+})();
