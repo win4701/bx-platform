@@ -1389,14 +1389,25 @@ header .bxs-brand > img:not(:first-child),
   margin-top: 0;
 }
 /* BXS-CLEAN-TOP-CARDS */
-#bxs-hero-banner,
-.bxs-hero-banner {
-  display: none !important;
-}
+
 
 .bxs-header + .bxs-unified-banner:empty,
 .bxs-header + .bxs-pinned-banner:empty,
 .bxs-header + .bxs-banner-fix:empty {
   display: none !important;
+}
+/* BXS-HEADER-RESTORE */
+.bxs-header__bar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+}
+.bxs-header-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  opacity: 1 !important;
+  visibility: visible !important;
 }
 

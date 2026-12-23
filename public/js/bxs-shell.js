@@ -1,80 +1,40 @@
 (() => {
-  if (window.__BXS_SHELL_V4__) return;
-  window.__BXS_SHELL_V4__ = true;
+  if (window.__BXS_SHELL_V5__) return;
+  window.__BXS_SHELL_V5__ = true;
 
   const V = Date.now().toString(36);
+  const STORAGE_KEY = "bxs_lang_v1";
+
   const SERVICES = [
-  {
-    "href": "/index.html",
-    "key": "home",
-    "fallback": "Home"
-  },
-  {
-    "href": "/bx-explorer/explorer.html",
-    "key": "explorer",
-    "fallback": "Explorer"
-  },
-  {
-    "href": "/bx-explorer/block.html?view=overview",
-    "key": "block",
-    "fallback": "Block Overview"
-  },
-  {
-    "href": "/bx-validator/delegator.html",
-    "key": "delegator",
-    "fallback": "Top Delegators"
-  },
-  {
-    "href": "/bx-validator/validator.html",
-    "key": "validator",
-    "fallback": "Validators"
-  },
-  {
-    "href": "/bx-wallet/wallet.html?view=transfer",
-    "key": "wallet",
-    "fallback": "Wallet Transfer"
-  },
-  {
-    "href": "/bx-bridge/bridge.html",
-    "key": "bridge",
-    "fallback": "Bridge"
-  },
-  {
-    "href": "/bx-chain/chain.html",
-    "key": "chain",
-    "fallback": "Chain"
-  },
-  {
-    "href": "/bx-charts/charts.html",
-    "key": "charts",
-    "fallback": "Charts"
-  },
-  {
-    "href": "/bx-governance/governance.html",
-    "key": "governance",
-    "fallback": "Governance"
-  },
-  {
-    "href": "/bx-identity/identity.html",
-    "key": "identity",
-    "fallback": "Identity"
-  },
-  {
-    "href": "/bx-launchpad/launchpad.html",
-    "key": "launchpad",
-    "fallback": "Launchpad"
-  },
-  {
-    "href": "/bx-docs/docs.html",
-    "key": "docs",
-    "fallback": "Docs"
-  },
-  {
-    "href": "/auth.html",
-    "key": "login",
-    "fallback": "Login"
-  }
-];
+    { href: "/index.html", key: "home", fallback: "Home" },
+    { href: "/bx-explorer/explorer.html", key: "explorer", fallback: "Explorer" },
+    { href: "/bx-explorer/block.html?view=overview", key: "block", fallback: "Block Overview" },
+    { href: "/bx-validator/delegator.html", key: "delegator", fallback: "Top Delegators" },
+    { href: "/bx-validator/validator.html", key: "validator", fallback: "Validators" },
+    { href: "/bx-wallet/wallet.html?view=transfer", key: "wallet", fallback: "Wallet Transfer" },
+    { href: "/bx-bridge/bridge.html", key: "bridge", fallback: "Bridge" },
+    { href: "/bx-chain/chain.html", key: "chain", fallback: "Chain" },
+    { href: "/bx-charts/charts.html", key: "charts", fallback: "Charts" },
+    { href: "/bx-governance/governance.html", key: "governance", fallback: "Governance" },
+    { href: "/bx-identity/identity.html", key: "identity", fallback: "Identity" },
+    { href: "/bx-launchpad/launchpad.html", key: "launchpad", fallback: "Launchpad" },
+    { href: "/bx-docs/docs.html", key: "docs", fallback: "Docs" },
+    { href: "/auth.html", key: "login", fallback: "Login" }
+  ];
+
+  const LANGS = [
+    { code: "ar", label: "العربية", rtl: true,  menu: "قائمة BxScan", search: "ابحث عن خدمة...", login: "دخول" },
+    { code: "en", label: "English",  rtl: false, menu: "BxScan Menu",  search: "Search services...", login: "Login" },
+    { code: "fr", label: "Français", rtl: false, menu: "Menu BxScan",  search: "Rechercher un service...", login: "Connexion" },
+    { code: "es", label: "Español",  rtl: false, menu: "Menú BxScan",  search: "Buscar servicio...", login: "Entrar" },
+    { code: "de", label: "Deutsch",  rtl: false, menu: "BxScan Menü",  search: "Dienst suchen...", login: "Login" },
+    { code: "tr", label: "Türkçe",   rtl: false, menu: "BxScan Menü",  search: "Servis ara...", login: "Giriş" },
+    { code: "zh", label: "中文",     rtl: false, menu: "BxScan 菜单",  search: "搜索服务...", login: "登录" },
+    { code: "ja", label: "日本語",   rtl: false, menu: "BxScan メニュー", search: "サービスを検索...", login: "ログイン" },
+    { code: "ko", label: "한국어",   rtl: false, menu: "BxScan 메뉴",  search: "서비스 검색...", login: "로그인" },
+    { code: "ru", label: "Русский",  rtl: false, menu: "Меню BxScan",  search: "Поиск сервиса...", login: "Войти" }
+  ];
+
   const SERVICE_LABELS = {
     ar: { home: "الرئيسية", explorer: "المستكشف", block: "نظرة الكتل", delegator: "كبار المفوضين", validator: "المدققون", wallet: "نقل المحفظة", bridge: "الجسر", chain: "السلسلة", charts: "الرسوم", governance: "الحوكمة", identity: "الهوية", launchpad: "الإطلاق", docs: "التوثيق", login: "دخول" },
     en: { home: "Home", explorer: "Explorer", block: "Block Overview", delegator: "Top Delegators", validator: "Validators", wallet: "Wallet Transfer", bridge: "Bridge", chain: "Chain", charts: "Charts", governance: "Governance", identity: "Identity", launchpad: "Launchpad", docs: "Docs", login: "Login" },
@@ -87,20 +47,6 @@
     ko: { home: "홈", explorer: "탐색기", block: "블록 개요", delegator: "위임자", validator: "검증인", wallet: "지갑 전송", bridge: "브리지", chain: "체인", charts: "차트", governance: "거버넌스", identity: "신원", launchpad: "런치패드", docs: "문서", login: "로그인" },
     ru: { home: "Главная", explorer: "Обозреватель", block: "Обзор блоков", delegator: "Делегаторы", validator: "Валидаторы", wallet: "Перевод кошелька", bridge: "Мост", chain: "Сеть", charts: "Графики", governance: "Управление", identity: "ID", launchpad: "Лаунчпад", docs: "Доки", login: "Войти" }
   };
-  const STORAGE_KEY = "bxs_lang_v1";
-
-  const LANGS = [
-    { code: "ar", label: "العربية", rtl: true,  menu: "قائمة BxScan", home: "الرئيسية", block: "نظرة الكتل", wallet: "نقل المحفظة", charts: "الرسوم", login: "دخول" },
-    { code: "en", label: "English",  rtl: false, menu: "BxScan Menu",  home: "Home",       block: "Block Overview", wallet: "Wallet Transfer", charts: "Charts", login: "Login" },
-    { code: "fr", label: "Français", rtl: false, menu: "Menu BxScan",  home: "Accueil",    block: "Aperçu Blocs", wallet: "Transfert Wallet", charts: "Graphiques", login: "Connexion" },
-    { code: "es", label: "Español",  rtl: false, menu: "Menú BxScan",  home: "Inicio",     block: "Vista Bloques", wallet: "Transferir Wallet", charts: "Gráficos", login: "Entrar" },
-    { code: "de", label: "Deutsch",  rtl: false, menu: "BxScan Menü",  home: "Start",      block: "Block-Übersicht", wallet: "Wallet-Transfer", charts: "Charts", login: "Login" },
-    { code: "tr", label: "Türkçe",   rtl: false, menu: "BxScan Menü",  home: "Ana Sayfa",  block: "Blok Özeti", wallet: "Cüzdan Transferi", charts: "Grafikler", login: "Giriş" },
-    { code: "zh", label: "中文",     rtl: false, menu: "BxScan 菜单",  home: "首页",       block: "区块概览", wallet: "钱包转账", charts: "图表", login: "登录" },
-    { code: "ja", label: "日本語",   rtl: false, menu: "BxScan メニュー", home: "ホーム",  block: "ブロック概要", wallet: "ウォレット送金", charts: "チャート", login: "ログイン" },
-    { code: "ko", label: "한국어",   rtl: false, menu: "BxScan 메뉴",  home: "홈",         block: "블록 개요", wallet: "지갑 전송", charts: "차트", login: "로그인" },
-    { code: "ru", label: "Русский",  rtl: false, menu: "Меню BxScan",  home: "Главная",    block: "Обзор блоков", wallet: "Перевод кошелька", charts: "Графики", login: "Войти" }
-  ];
 
   function getLang() {
     const saved = (localStorage.getItem(STORAGE_KEY) || document.documentElement.lang || "ar").toLowerCase();
@@ -125,15 +71,16 @@
     const headTitle = drawer.querySelector(".bxs-drawer__head span");
     if (headTitle) headTitle.textContent = lang.menu;
 
+    const searchInput = drawer.querySelector(".bxs-drawer__search");
+    if (searchInput) searchInput.placeholder = lang.search;
+
     const dict = SERVICE_LABELS[lang.code] || SERVICE_LABELS.en;
     const curPath = location.pathname.replace(/\/index\.html$/, "/");
     drawer.querySelectorAll(".bxs-drawer__link").forEach((a) => {
-      const targetPath = new URL(a.href, location.origin).pathname.replace(/\/index\.html$/, "/");
-      a.classList.toggle("is-active", targetPath === curPath);
-    });
-    drawer.querySelectorAll(".bxs-drawer__link").forEach((a) => {
       const k = a.dataset.key;
       if (k && dict[k]) a.textContent = dict[k];
+      const targetPath = new URL(a.href, location.origin).pathname.replace(/\/index\.html$/, "/");
+      a.classList.toggle("is-active", targetPath === curPath);
     });
   }
 
@@ -153,7 +100,6 @@
       header.prepend(bar);
     }
 
-    // أيقونة + text.png فقط
     let brand = bar.querySelector(".bxs-brand");
     if (!brand) {
       brand = document.createElement("a");
@@ -176,14 +122,13 @@
     textImg.onerror = () => textImg.remove();
     brand.replaceChildren(mark, textImg);
 
-    // أزرار التحكم اليمنى: Menu دائري + Translate دائري + Login
+    document.querySelectorAll(".bxs-menu-btn").forEach((b) => b.remove());
     let actions = bar.querySelector(".bxs-header-actions");
     if (!actions) {
       actions = document.createElement("div");
       actions.className = "bxs-header-actions";
       bar.append(actions);
     }
-    document.querySelectorAll(".bxs-menu-btn").forEach((b) => b.remove());
     actions.innerHTML = "";
 
     const menuBtn = document.createElement("button");
@@ -237,22 +182,13 @@
         <span>BxScan Menu</span>
         <button type="button" class="bxs-drawer__close" aria-label="Close">✕</button>
       </div>
+      <div class="bxs-drawer__search-wrap">
+        <input type="search" class="bxs-drawer__search" placeholder="Search services..." autocomplete="off" />
+      </div>
       <nav class="bxs-drawer__nav">
-        <a class="bxs-drawer__link" data-key="home" href="/index.html">Home</a>
-        <a class="bxs-drawer__link" data-key="explorer" href="/bx-explorer/explorer.html">Explorer</a>
-        <a class="bxs-drawer__link" data-key="block" href="/bx-explorer/block.html?view=overview">Block Overview</a>
-        <a class="bxs-drawer__link" data-key="delegator" href="/bx-validator/delegator.html">Top Delegators</a>
-        <a class="bxs-drawer__link" data-key="validator" href="/bx-validator/validator.html">Validators</a>
-        <a class="bxs-drawer__link" data-key="wallet" href="/bx-wallet/wallet.html?view=transfer">Wallet Transfer</a>
-        <a class="bxs-drawer__link" data-key="bridge" href="/bx-bridge/bridge.html">Bridge</a>
-        <a class="bxs-drawer__link" data-key="chain" href="/bx-chain/chain.html">Chain</a>
-        <a class="bxs-drawer__link" data-key="charts" href="/bx-charts/charts.html">Charts</a>
-        <a class="bxs-drawer__link" data-key="governance" href="/bx-governance/governance.html">Governance</a>
-        <a class="bxs-drawer__link" data-key="identity" href="/bx-identity/identity.html">Identity</a>
-        <a class="bxs-drawer__link" data-key="launchpad" href="/bx-launchpad/launchpad.html">Launchpad</a>
-        <a class="bxs-drawer__link" data-key="docs" href="/bx-docs/docs.html">Docs</a>
-        <a class="bxs-drawer__link" data-key="login" href="/auth.html">Login</a>
+        ${SERVICES.map((s) => `<a class="bxs-drawer__link" data-key="${s.key}" href="${s.href}">${s.fallback}</a>`).join("\n        ")}
       </nav>
+      <div class="bxs-drawer__empty">No matching service</div>
     `;
 
     const toggleDrawer = (open) => {
@@ -267,53 +203,47 @@
       e.stopPropagation();
       langMenu.classList.toggle("is-open");
     };
-    document.addEventListener("click", () => langMenu.classList.remove("is-open"), { once: false });
+    document.addEventListener("click", () => langMenu.classList.remove("is-open"));
     drawer.querySelector(".bxs-drawer__close").onclick = () => toggleDrawer(false);
     backdrop.onclick = () => toggleDrawer(false);
+
+    const searchInput = drawer.querySelector(".bxs-drawer__search");
+    const emptyEl = drawer.querySelector(".bxs-drawer__empty");
+    searchInput.oninput = () => {
+      const q = searchInput.value.trim().toLowerCase();
+      let visible = 0;
+      drawer.querySelectorAll(".bxs-drawer__link").forEach((a) => {
+        const hay = [a.textContent, a.dataset.key, a.getAttribute("href")].join(" ").toLowerCase();
+        const match = !q || hay.includes(q);
+        a.style.display = match ? "" : "none";
+        if (match) visible++;
+      });
+      emptyEl.classList.toggle("is-visible", visible === 0);
+    };
+    drawer.querySelectorAll(".bxs-drawer__link").forEach((a) => {
+      a.addEventListener("click", () => toggleDrawer(false));
+    });
 
     applyLang(getLang(), drawer, actions);
   }
 
-  function syncSingleBanner() {
-    const header = document.querySelector("header, .bxs-header");
-    const banners = [
-      ...document.querySelectorAll(
-        ".bxs-unified-banner, .bxs-banner-full, .bxs-pinned-banner, .bxs-banner-fix"
-      )
-    ];
-    document.querySelectorAll(".bxs-service-photo-banner").forEach((el) => el.remove());
-    if (!banners.length) return;
-    const primary = banners[0];
-    banners.slice(1).forEach((el) => el.remove());
-    if (header && primary.previousElementSibling !== header) {
-      header.insertAdjacentElement("afterend", primary);
-    }
-  }
+  function cleanTopCards() {
+    document.getElementById("bxs-hero-banner")?.remove();
+    document.querySelectorAll(".bxs-hero-banner, .bxs-unified-banner__live, .bxs-pinned-banner__live, .bxs-banner-fix__live").forEach((el) => el.remove());
 
-  function removeLiveAnd404Cards() {
-    document
-      .querySelectorAll(".bxs-unified-banner__live, .bxs-pinned-banner__live, .bxs-banner-fix__live")
-      .forEach((el) => el.remove());
-
-    [...document.querySelectorAll("div, section, aside")].forEach((el) => {
-      if (el.closest("header, .bxs-header, .bxs-drawer, .bxs-hero-banner")) return;
-      const txt = (el.textContent || "").trim();
-      if (
-        (txt.includes("HTTP 404") || txt.includes("انقطع الاتصال بالخدمة")) &&
-        txt.length < 180
-      ) {
+    // إزالة كارت BX Portal (SVG Active) المكرر أسفل شريط BxScan Portal
+    [...document.querySelectorAll("div, section, article")].forEach((el) => {
+      if (el.closest("header, .bxs-header, .bxs-drawer, main > section, [data-modules]")) return;
+      const t = (el.textContent || "").trim();
+      if (t.includes("BXS NETWORK SERVICE") && t.includes("SVG Active") && t.length < 140) {
         el.remove();
       }
     });
   }
 
-  function  {}
-
   function boot() {
-    removeLiveAnd404Cards();
-    
     ensureHeaderAndControls();
-    syncSingleBanner();
+    cleanTopCards();
   }
 
   if (document.readyState === "loading") {
@@ -321,22 +251,5 @@
   } else {
     boot();
   }
-})();
-
-(() => {
-  const cleanTop = () => {
-    document.getElementById("bxs-hero-banner")?.remove();
-    document.querySelectorAll(".bxs-hero-banner").forEach((el) => el.remove());
-    document.querySelectorAll(".bxs-unified-banner, .bxs-pinned-banner, .bxs-banner-fix").forEach((bar) => {
-      const hasText = (bar.textContent || "").trim().length > 0;
-      const hasBadge = Boolean(bar.querySelector("[class*='live'], [class*='badge']"));
-      if (!hasText && !hasBadge) bar.remove();
-    });
-  };
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", cleanTop, { once: true });
-  } else {
-    cleanTop();
-  }
-  setTimeout(cleanTop, 400);
+  setTimeout(cleanTopCards, 500);
 })();
