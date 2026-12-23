@@ -290,7 +290,43 @@
     }
   }
 
+  function removeLiveAnd404Cards() {
+    document
+      .querySelectorAll(".bxs-unified-banner__live, .bxs-pinned-banner__live, .bxs-banner-fix__live")
+      .forEach((el) => el.remove());
+
+    [...document.querySelectorAll("div, section, aside")].forEach((el) => {
+      if (el.closest("header, .bxs-header, .bxs-drawer, .bxs-hero-banner")) return;
+      const txt = (el.textContent || "").trim();
+      if (
+        (txt.includes("HTTP 404") || txt.includes("انقطع الاتصال بالخدمة")) &&
+        txt.length < 180
+      ) {
+        el.remove();
+      }
+    });
+  }
+
+  function ensureHeroBanner() {
+    const header = document.querySelector("header, .bxs-header");
+    if (!header || document.getElementById("bxs-hero-banner")) return;
+
+    const banner = document.createElement("section");
+    banner.id = "bxs-hero-banner";
+    banner.className = "bxs-hero-banner";
+    banner.innerHTML = `
+      <div>
+        <div class="bxs-hero-banner__title">BXS Network &amp; BxScan Unified Portal</div>
+        <div class="bxs-hero-banner__sub">Explorer · Bridge · Chain · Wallet · Validators</div>
+      </div>
+      <span class="bxs-hero-banner__badge">Unified</span>
+    `;
+    header.insertAdjacentElement("afterend", banner);
+  }
+
   function boot() {
+    removeLiveAnd404Cards();
+    ensureHeroBanner();
     ensureHeaderAndControls();
     syncSingleBanner();
   }

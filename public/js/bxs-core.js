@@ -58,3 +58,21 @@
   }
   setTimeout(polishDom, 800);
 })();
+
+(() => {
+    window.__BXS_SUPPRESS_404_CARD__ = true;
+    const purge = () => {
+      document.querySelectorAll(".bxs-unified-banner__live, .bxs-pinned-banner__live, .bxs-banner-fix__live").forEach((n) => n.remove());
+      [...document.querySelectorAll("div, section")].forEach((el) => {
+        if (el.id === "bxs-hero-banner" || el.closest(".bxs-hero-banner, .bxs-drawer")) return;
+        const t = (el.textContent || "").trim();
+        if ((t.includes("HTTP 404") || t.includes("انقطع الاتصال بالخدمة")) && t.length < 180) {
+          el.remove();
+        }
+      });
+    };
+    const obs = new MutationObserver(purge);
+    obs.observe(document.documentElement, { childList: true, subtree: true });
+    setTimeout(() => obs.disconnect(), 12000);
+    purge();
+  })();
