@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/styles/bxscan-palette.css" />
   <link rel="stylesheet" href="/css/bxs-global.css?v=20261222-banner-fix1" />
   <link rel="icon" type="image/png" href="/assets/icons/logo.png?v=20261222-png-fix" />
+  <style id="bxs-substrip-hide">main > div:first-child:has(svg):not(:has(input)):not(:has(h1)){display:none!important}</style>
 </head>
 <body data-bxs-service="chain">
   <header class="navbar">
@@ -32,7 +33,7 @@
     <div class="container">
       <h1 class="hero-title">لوحة تحكم شبكة BX Chain والإجماع</h1>
       <form class="search-bar" role="search" onsubmit="return false;">
-        <input class="search-input" type="search" placeholder="ابحث برقم الكتلة / المدقق / نقطة التفتيش..." aria-label="ابحث برقم الكتلة / المدقق / نقطة التفتيش..." />
+        <input class="search-input" type="search" placeholder="Search by block number, validator, or checkpoint..." aria-label="Search by block number, validator, or checkpoint..." />
         <button class="search-btn" type="submit">بحث</button>
       </form>
     </div>
@@ -45,7 +46,7 @@
         <div class="primary-meta">
           <p class="primary-label">Block Height</p>
           <p class="primary-value">45,892,104 <span class="delta-positive">+3s</span></p>
-          <p class="primary-sub">آخر كتلة مؤكدة</p>
+          <p class="primary-sub">Latest finalized block</p>
         </div>
       </article>
 
@@ -54,7 +55,7 @@
         <div class="primary-meta">
           <p class="primary-label">Consensus</p>
           <p class="primary-value">BX-POS <span class="delta-positive">Active</span></p>
-          <p class="primary-sub">نصاب التصويت مكتمل</p>
+          <p class="primary-sub">Voting quorum reached</p>
         </div>
       </article>
 
@@ -63,7 +64,7 @@
         <div class="primary-meta">
           <p class="primary-label">Validators</p>
           <p class="primary-value">128 <span class="delta-positive">99.98%</span></p>
-          <p class="primary-sub">العُقد النشطة</p>
+          <p class="primary-sub">Active validator nodes</p>
         </div>
       </article>
 
@@ -72,7 +73,7 @@
         <div class="primary-meta">
           <p class="primary-label">Mempool</p>
           <p class="primary-value">312 TX <span class="delta-positive">Normal</span></p>
-          <p class="primary-sub">المعاملات المعلقة</p>
+          <p class="primary-sub">Pending mempool transactions</p>
         </div>
       </article>
     </section>
@@ -96,7 +97,7 @@
           <h2 class="card-title-sm">Sponsored · BXS Network</h2>
           <p class="ad-copy">راقب نقاط التفتيش وحالة المزامنة عبر عُقد BX Chain مباشرة.</p>
         </div>
-        <a class="ad-cta" href="/bx-explorer/explorer.html">افتح المستكشف</a>
+        <a class="ad-cta" href="/bx-explorer/explorer.html">Open Explorer</a>
       </aside>
     </section>
 
@@ -149,7 +150,7 @@
             <span class="value-badge">Verified</span>
           </div>
         </div>
-        <a class="list-card-footer" href="/bx-explorer/explorer.html">عرض الكل ←</a>
+        <a class="list-card-footer" href="/bx-explorer/explorer.html">View all ←</a>
       </article>
 
       <article class="card list-card">

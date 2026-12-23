@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/styles/bxscan-palette.css" />
   <link rel="stylesheet" href="/css/bxs-global.css?v=20261222-banner-fix1" />
   <link rel="icon" type="image/png" href="/assets/icons/logo.png?v=20261222-png-fix" />
+  <style id="bxs-substrip-hide">main > div:first-child:has(svg):not(:has(input)):not(:has(h1)){display:none!important}</style>
 </head>
 <body data-bxs-service="validator">
   <header class="navbar">
@@ -35,7 +36,7 @@
     <div class="container">
       <h1 class="hero-title">إدارة عُقد التحقق والمراهنة والمكافآت على BX Chain</h1>
       <form class="search-bar" role="search" onsubmit="return false;">
-        <input class="search-input" type="search" placeholder="ابحث بعنوان المدقق / رقم الكتلة / المفوّض..." aria-label="ابحث بعنوان المدقق / رقم الكتلة / المفوّض..." />
+        <input class="search-input" type="search" placeholder="Search by validator address, block number, or delegator..." aria-label="Search by validator address, block number, or delegator..." />
         <button class="search-btn" type="submit">بحث</button>
       </form>
     </div>
@@ -48,7 +49,7 @@
         <div class="primary-meta">
           <p class="primary-label">Status</p>
           <p class="primary-value">ONLINE <span class="delta-positive">99.98%</span></p>
-          <p class="primary-sub">حالة عقدة الإجماع</p>
+          <p class="primary-sub">Consensus node health & liveness</p>
         </div>
       </article>
 
@@ -57,7 +58,7 @@
         <div class="primary-meta">
           <p class="primary-label">Total Stake</p>
           <p class="primary-value">2.40M BX <span class="delta-positive">Rank #1</span></p>
-          <p class="primary-sub">إجمالي الحصص المرهونة</p>
+          <p class="primary-sub">Total staked across active validators</p>
         </div>
       </article>
 
@@ -66,7 +67,7 @@
         <div class="primary-meta">
           <p class="primary-label">Blocks</p>
           <p class="primary-value">18,920 <span class="delta-positive">+3s</span></p>
-          <p class="primary-sub">الكتل المنتجة بنجاح</p>
+          <p class="primary-sub">Blocks finalized successfully</p>
         </div>
       </article>
 
@@ -75,7 +76,7 @@
         <div class="primary-meta">
           <p class="primary-label">Rewards</p>
           <p class="primary-value">4,120 BX <span class="delta-positive">Claimable</span></p>
-          <p class="primary-sub">المكافآت المتاحة للمطالبة</p>
+          <p class="primary-sub">Rewards available to claim</p>
         </div>
       </article>
     </section>
@@ -97,9 +98,9 @@
       <aside class="card secondary-card ad-card">
         <div>
           <h2 class="card-title-sm">Sponsored · BXS Network</h2>
-          <p class="ad-copy">راقب زمن الاستجابة ونسبة التزامن لتجنب عقوبات الخمول (Slashing).</p>
+          <p class="ad-copy">Monitor response latency and sync uptime to avoid slashing penalties.</p>
         </div>
-        <a class="ad-cta" href="/bx-chain/chain.html">مراقبة الشبكة</a>
+        <a class="ad-cta" href="/bx-chain/chain.html">Monitor Network</a>
       </aside>
     </section>
 
@@ -142,7 +143,7 @@
               <div class="icon-box" aria-hidden="true">Bk</div>
               <div class="row-text">
                 <a class="row-primary" href="#">45892077</a>
-                <span class="row-secondary">منذ دقيقتين</span>
+                <span class="row-secondary">2m ago</span>
               </div>
             </div>
             <div class="row-col-details">
@@ -152,7 +153,7 @@
             <span class="value-badge">0.00192 BX</span>
           </div>
         </div>
-        <a class="list-card-footer" href="/bx-explorer/explorer.html">عرض الكل ←</a>
+        <a class="list-card-footer" href="/bx-explorer/explorer.html">View all ←</a>
       </article>
 
       <article class="card list-card">
