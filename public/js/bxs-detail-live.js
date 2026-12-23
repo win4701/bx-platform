@@ -16,85 +16,80 @@
         display: none !important;
       }
       .bxs-detail-shell {
-        max-width: 960px;
-        margin: 18px auto 32px;
-        padding: 0 14px;
-        display: grid;
-        gap: 14px;
+        max-width: 820px;
+        margin: 14px auto 24px;
+        padding: 0 12px;
       }
       .bxs-detail-panel {
-        background: #03464F;
-        border: 1px solid rgba(23, 184, 196, 0.35);
-        border-radius: 16px;
-        padding: 18px;
+        background: #022C32;
+        border: 1px solid rgba(23, 184, 196, 0.24);
+        border-radius: 12px;
+        padding: 14px;
         color: #E9F7F8;
-        box-shadow: 0 10px 28px rgba(2, 44, 50, 0.35);
       }
       .bxs-detail-top {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
-        margin-bottom: 14px;
+        gap: 8px;
+        padding-bottom: 10px;
+        margin-bottom: 10px;
+        border-bottom: 1px solid rgba(23, 184, 196, 0.14);
       }
       .bxs-detail-title {
         margin: 0;
-        font-size: 24px;
-        font-weight: 800;
+        font-size: 20px;
+        font-weight: 700;
         color: #FFFFFF;
       }
       .bxs-detail-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 5px 11px;
-        border-radius: 999px;
-        font-size: 12px;
-        font-weight: 700;
-        background: #022C32;
-        border: 1px solid rgba(23, 184, 196, 0.45);
+        padding: 3px 9px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        background: #03464F;
         color: #17B8C4;
       }
       .bxs-detail-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-        gap: 10px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
       }
       .bxs-detail-kv {
-        background: #022C32;
-        border: 1px solid rgba(23, 184, 196, 0.22);
-        border-radius: 12px;
-        padding: 12px 14px;
+        background: #03464F;
+        border-radius: 8px;
+        padding: 10px 12px;
       }
       .bxs-detail-kv small {
         display: block;
-        color: #8FC2C7;
-        font-size: 12px;
-        margin-bottom: 4px;
+        color: #9CC2C6;
+        font-size: 11px;
+        margin-bottom: 2px;
       }
       .bxs-detail-kv strong {
-        font-size: 15px;
+        font-size: 14px;
+        font-weight: 600;
         color: #FFFFFF;
         word-break: break-all;
       }
       .bxs-detail-actions {
         display: flex;
         flex-wrap: wrap;
-        gap: 10px;
-        margin-top: 14px;
+        gap: 8px;
+        margin-top: 12px;
       }
       .bxs-detail-btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        padding: 9px 14px;
-        border-radius: 10px;
-        font-size: 13px;
-        font-weight: 700;
+        padding: 7px 12px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 600;
         text-decoration: none;
-        border: 1px solid rgba(23, 184, 196, 0.45);
-        background: #022C32;
+        border: 1px solid rgba(23, 184, 196, 0.3);
+        background: #03464F;
         color: #E9F7F8;
         cursor: pointer;
       }
@@ -104,25 +99,40 @@
         border-color: #17B8C4;
       }
       .bxs-detail-note {
-        font-size: 13px;
-        color: #B4D7DA;
-        line-height: 1.6;
+        margin-top: 10px;
+        font-size: 12px;
+        color: #9CC2C6;
+        line-height: 1.5;
       }
     `;
     document.head.append(style);
   }
 
   function cleanHeaderDuplicates() {
-    document.querySelectorAll(".bxs-header__bar").forEach((bar) => {
-      const brand = bar.querySelector(".bxs-brand");
-      const actions = bar.querySelector(".bxs-header-actions");
-      [...bar.children].forEach((node) => {
-        if (node !== brand && node !== actions && !node.classList.contains("bxs-drawer") && !node.classList.contains("bxs-drawer-backdrop")) {
-          if (node.matches("img, svg") || node.querySelector?.("img[src*='logo']")) {
-            node.remove();
-          }
+    document.querySelectorAll("header, .bxs-header").forEach((header) => {
+      const bar = header.querySelector(".bxs-header__bar");
+      const brand = header.querySelector(".bxs-brand");
+      const actions = header.querySelector(".bxs-header-actions");
+      const keep = new Set([bar, brand, actions].filter(Boolean));
+
+      // إزالة أي عنصر شعار يظهر بعد أزرار الهيدر أو خارج العلامة الرئيسية
+      header.querySelectorAll("img[src*='logo'], .bxs-logo-mark").forEach((el) => {
+        if (brand && brand.contains(el)) return;
+        const holder = el.closest("a, button, div, span") || el;
+        if (holder !== brand && !keep.has(holder) && !holder.closest(".bxs-drawer")) {
+          holder.remove();
         }
       });
+
+      if (bar && actions) {
+        let seenActions = false;
+        [...bar.children].forEach((child) => {
+          if (child === actions) { seenActions = true; return; }
+          if (seenActions && (child.matches("img, svg, a, button, div") && child.querySelector?.("img[src*='logo'], .bxs-logo-mark"))) {
+            child.remove();
+          }
+        });
+      }
     });
   }
 
