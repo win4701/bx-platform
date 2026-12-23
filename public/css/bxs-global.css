@@ -1315,4 +1315,20 @@ header .bxs-brand > img:not(:first-child),
   font-size: 13px !important;
   border-radius: 8px !important;
 }
+/* BXS-AUDIT-POLISH-V1 */
+.bxs-unified-banner__live.is-offline,
+.bxs-pinned-banner__live.is-offline,
+.bxs-banner-fix__live.is-offline,
+.bxs-gc-live-pill.is-offline {
+  color: #9CC2C6 !important;
+  background: #022C32 !important;
+  border-color: rgba(156, 194, 198, 0.35) !important;
+}
+
+[data-section*="checkpoint"] .card,
+[data-section*="validator"] .card,
+.bxs-checkpoints-list > *,
+.bxs-validators-list > * {
+  padding-block: 10px !important;
+}
 
