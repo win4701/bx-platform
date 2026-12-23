@@ -1,83 +1,75 @@
 (() => {
-  if (window.__BXS_PORTAL_BSC__) return;
-  window.__BXS_PORTAL_BSC__ = true;
+  if (window.__BXS_PORTAL_BSC_V2__) return;
+  window.__BXS_PORTAL_BSC_V2__ = true;
 
   const STYLE_ID = "bxs-portal-bsc-style";
 
   const ROUTE_MAP = [
-    { match: /core\s*modules/i, href: "/bx-explorer/explorer.html", icon: "grid" },
-    { match: /bridge\s*adapters/i, href: "/bx-bridge/bridge.html", icon: "bridge" },
-    { match: /consensus|bx-pos/i, href: "/bx-validator/validator.html", icon: "shield" },
-    { match: /wexb\s*engine|iso\s*20022/i, href: "/bx-chain/chain.html", icon: "cpu" },
-    { match: /market\s*cap|telemetry|charts/i, href: "/bx-charts/charts.html", icon: "chart" },
-    { match: /wallet|transfer/i, href: "/bx-wallet/wallet.html", icon: "wallet" },
-    { match: /governance/i, href: "/bx-governance/governance.html", icon: "vote" },
-    { match: /identity/i, href: "/bx-identity/identity.html", icon: "id" },
-    { match: /launchpad/i, href: "/bx-launchpad/launchpad.html", icon: "rocket" },
-    { match: /docs/i, href: "/bx-docs/docs.html", icon: "book" }
+    { match: /\bcore\s*modules\b/i, href: "/bx-explorer/explorer.html" },
+    { match: /\bbridge\s*adapters\b/i, href: "/bx-bridge/bridge.html" },
+    { match: /\bconsensus\b|\bbx-pos\b/i, href: "/bx-validator/validator.html" },
+    { match: /\bwexb\s*engine\b|\biso\s*20022\b/i, href: "/bx-chain/chain.html" },
+    { match: /\bmarket\s*capitalization\b|\bcharts\b/i, href: "/bx-charts/charts.html" },
+    { match: /\bwallet\b|\btransfer\b/i, href: "/bx-wallet/wallet.html" },
+    { match: /\bgovernance\b/i, href: "/bx-governance/governance.html" },
+    { match: /\bidentity\b/i, href: "/bx-identity/identity.html" },
+    { match: /\blaunchpad\b/i, href: "/bx-launchpad/launchpad.html" },
+    { match: /\bdocs\b/i, href: "/bx-docs/docs.html" }
   ];
 
-  const ICONS = {
-    grid: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
-    bridge: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17h16"/><path d="M6 17a6 6 0 0 1 12 0"/><path d="M9 17v-3"/><path d="M15 17v-3"/></svg>`,
-    shield: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 5-3.2 8.2-7 9-3.8-.8-7-4-7-9V6l7-3z"/></svg>`,
-    cpu: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>`,
-    chart: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 19h18"/><path d="M6 15l4-5 4 3 5-7"/></svg>`,
-    wallet: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 12.5h5"/></svg>`,
-    vote: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="2"/></svg>`,
-    id: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="10" r="2.5"/><path d="M5 17a4 4 0 0 1 8 0"/><path d="M15 9h4M15 13h4"/></svg>`,
-    rocket: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19l4-1 9-9-3-3-9 9-1 4z"/></svg>`,
-    book: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19a2 2 0 0 1 2-2h14"/><path d="M6 4h14v16H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>`
-  };
-
   function injectStyles() {
-    if (document.getElementById(STYLE_ID)) return;
-    const style = document.createElement("style");
-    style.id = STYLE_ID;
+    let style = document.getElementById(STYLE_ID);
+    if (!style) {
+      style = document.createElement("style");
+      style.id = STYLE_ID;
+      document.head.append(style);
+    }
     style.textContent = `
-      /* أبعاد وتنظيم مستوحى من BscScan بألوان BxScan فقط */
-      main, .bxs-main, .container {
-        max-width: 1180px;
-      }
-
-      /* حذف شريط BxScan Portal العلوي */
+      /* إزالة شريط BxScan Portal العلوي بالكامل */
       .bxs-portal-bar,
       .bxs-portal-strip,
-      [data-portal-bar] {
+      [data-portal-bar],
+      [data-bxs-removed="1"] {
+        display: none !important;
+      }
+
+      /* تنظيف أي أيقونات/روابط مكررة حقنتها النسخة السابقة */
+      .bxs-service-head-icon {
         display: none !important;
       }
 
       .bxs-service-link-card {
         position: relative;
         cursor: pointer;
-        transition: border-color 0.16s ease, transform 0.16s ease;
+        border-color: rgba(23, 184, 196, 0.24);
+        transition: border-color 0.16s ease, background-color 0.16s ease;
       }
 
       .bxs-service-link-card:hover {
         border-color: #17B8C4 !important;
-        transform: translateY(-1px);
-      }
-
-      .bxs-service-head-icon {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 28px;
-        height: 28px;
-        border-radius: 7px;
-        background: #022C32;
-        color: #17B8C4;
-        border: 1px solid rgba(23, 184, 196, 0.28);
-        margin-inline-end: 8px;
-        flex: 0 0 auto;
       }
 
       .bxs-service-go {
-        margin-inline-start: auto;
-        font-size: 12px;
+        display: inline-flex !important;
+        align-items: center;
+        gap: 4px;
+        white-space: nowrap !important;
+        flex: 0 0 auto;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 11.5px;
         font-weight: 700;
-        color: #17B8C4;
-        text-decoration: none;
+        line-height: 1.2;
+        color: #17B8C4 !important;
+        background: #022C32;
+        border: 1px solid rgba(23, 184, 196, 0.35);
+        text-decoration: none !important;
+        margin-inline-start: auto;
+      }
+
+      .bxs-service-go:hover {
+        background: #17B8C4;
+        color: #022C32 !important;
       }
 
       .bxs-view-all-link {
@@ -100,58 +92,80 @@
         border-color: #17B8C4;
       }
     `;
-    document.head.append(style);
   }
 
   function removeBxScanPortalBar() {
     document.querySelectorAll("div, section, a, button").forEach((el) => {
-      if (el.closest("header, .bxs-header, .bxs-drawer, main > section:nth-child(2)")) return;
+      if (el.closest("header, .bxs-header, .bxs-drawer")) return;
       const t = (el.textContent || "").trim();
-      if (t === "BxScan Portal" && el.children.length <= 2 && (el.offsetHeight || 0) <= 85) {
+      if (t === "BxScan Portal" && el.children.length <= 3 && (el.offsetHeight || 0) <= 100) {
+        el.dataset.bxsRemoved = "1";
         el.remove();
       }
     });
   }
 
+  function cleanupOldInjections() {
+    document.querySelectorAll(".bxs-service-head-icon").forEach((n) => n.remove());
+  }
+
   function wireServiceCards() {
-    const cards = document.querySelectorAll(".card, .module-card, .bxs-card, [class*='card'], section > div > div");
-    cards.forEach((card) => {
-      if (card.closest("header, .bxs-header, .bxs-drawer")) return;
+    cleanupOldInjections();
+    const seenCards = new Set();
+
+    const candidates = [...document.querySelectorAll(".card, .module-card, .bxs-card, [class*='card'], section > div > div")];
+    for (const card of candidates) {
+      if (card.closest("header, .bxs-header, .bxs-drawer")) continue;
+      if ([...seenCards].some((prev) => prev.contains(card) || card.contains(prev))) continue;
+
       const text = (card.textContent || "").trim();
-      if (!text || text.length > 260) return;
+      if (!text || text.length > 260) continue;
 
       const hit = ROUTE_MAP.find((r) => r.match.test(text));
-      if (!hit) return;
+      if (!hit) continue;
 
+      seenCards.add(card);
       card.classList.add("bxs-service-link-card");
-      if (!card.dataset.bxsHref) {
-        card.dataset.bxsHref = hit.href;
+      card.dataset.bxsHref = hit.href;
+
+      if (!card.dataset.bxsBound) {
+        card.dataset.bxsBound = "1";
         card.addEventListener("click", (e) => {
           if (e.target.closest("a, button, input")) return;
-          location.href = hit.href;
+          location.href = card.dataset.bxsHref || hit.href;
         });
       }
 
-      const titleEl = card.querySelector("h1, h2, h3, h4, .title, [class*='title']") || card.firstElementChild;
-      if (titleEl && !titleEl.querySelector(".bxs-service-head-icon")) {
-        const badge = document.createElement("span");
-        badge.className = "bxs-service-head-icon";
-        badge.innerHTML = ICONS[hit.icon] || ICONS.grid;
-        titleEl.prepend(badge);
-      }
+      const extras = [...card.querySelectorAll(".bxs-service-go")];
+      extras.slice(1).forEach((el) => el.remove());
 
-      if (!card.querySelector(".bxs-service-go")) {
-        const go = document.createElement("a");
+      let go = extras[0];
+      if (!go) {
+        go = document.createElement("a");
         go.className = "bxs-service-go";
         go.href = hit.href;
         go.textContent = "فتح →";
-        if (titleEl && titleEl.parentElement) {
-          titleEl.style.display = "flex";
-          titleEl.style.alignItems = "center";
-          titleEl.append(go);
+
+        // ضع الشارة في صف العنوان أو أسفل الكارت دون كسر الأيقونات
+        const badgeTarget =
+          card.querySelector(".badge, .status, [class*='badge'], [class*='status']")?.parentElement ||
+          card.querySelector("h1, h2, h3, h4, .title, [class*='title']")?.parentElement ||
+          card;
+
+        if (badgeTarget === card) {
+          go.style.marginTop = "8px";
+          card.append(go);
+        } else {
+          badgeTarget.style.display = "flex";
+          badgeTarget.style.alignItems = "center";
+          badgeTarget.style.gap = "8px";
+          badgeTarget.style.flexWrap = "nowrap";
+          badgeTarget.append(go);
         }
+      } else {
+        go.href = hit.href;
       }
-    });
+    }
   }
 
   function wireViewAllLinks() {
@@ -169,16 +183,12 @@
       if (el.tagName === "A") {
         el.href = found.href;
         el.classList.add("bxs-view-all-link");
-      } else {
-        const parent = el.closest("div, section") || el;
-        const existingLink = parent.querySelector("a.bxs-view-all-link");
-        if (!existingLink) {
-          const a = document.createElement("a");
-          a.href = found.href;
-          a.className = "bxs-view-all-link";
-          a.textContent = t;
-          el.replaceWith(a);
-        }
+      } else if (!el.querySelector("a.bxs-view-all-link")) {
+        const a = document.createElement("a");
+        a.href = found.href;
+        a.className = "bxs-view-all-link";
+        a.textContent = t;
+        el.replaceWith(a);
       }
     });
   }
@@ -195,5 +205,6 @@
   } else {
     boot();
   }
-  setTimeout(boot, 500);
+  setTimeout(boot, 400);
+  setTimeout(boot, 1200);
 })();
