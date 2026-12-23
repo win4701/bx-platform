@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BxScan — Architectural Telemetry Explorer</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Strict BxScan Architectural Color Palette (Zero Gold) */
+    :root {
+      --bxs-bg: #022C32;
+      --bxs-surface: #03464F;
+      --bxs-accent: #17B8C4;
+      --bxs-hairline: rgba(23, 184, 196, 0.2);
+      --bxs-hairline-strong: rgba(23, 184, 196, 0.45);
+      --bxs-text: #E6F7F8;
+      --bxs-muted: #8AB9BF;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      background-color: var(--bxs-bg);
+      color: var(--bxs-text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-mono-bxs {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Architectural Background Grid (Ultra-lightweight) */
+    .bxs-grid-bg {
+      background-image:
+        linear-gradient(to right, rgba(23, 184, 196, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(23, 184, 196, 0.045) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    /* 45-degree Chamfered Corners (Node & Line Architecture) */
+    .chamfer {
+      clip-path: polygon(
+        10px 0%, calc(100% - 10px) 0%,
+        100% 10px, 100% calc(100% - 10px),
+        calc(100% - 10px) 100%, 10px 100%,
+        0% calc(100% - 10px), 0% 10px
+      );
+    }
+
+    .chamfer-sm {
+      clip-path: polygon(
+        6px 0%, calc(100% - 6px) 0%,
+        100% 6px, 100% calc(100% - 6px),
+        calc(100% - 6px) 100%, 6px 100%,
+        0% calc(100% - 6px), 0% 6px
+      );
+    }
+
+    /* Command Bar glowing bottom hairline */
+    .command-bar-wrap {
+      border-bottom: 1px solid var(--bxs-hairline-strong);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .command-bar-wrap:focus-within {
+      border-bottom-color: var(--bxs-accent);
+      box-shadow: 0 2px 0 0 rgba(23, 184, 196, 0.25);
+    }
+
+    /* Subtle pulse animation for live node indicator */
+    @keyframes bxsPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.88); }
+    }
+    .bxs-pulse-dot {
+      animation: bxsPulse 1.8s infinite ease-in-out;
+    }
+
+    /* Block arrival highlight */
+    @keyframes blockArrive {
+      0% { background-color: rgba(23, 184, 196, 0.28); }
+      100% { background-color: var(--bxs-surface); }
+    }
+    .block-fresh {
+      animation: blockArrive 1.2s ease-out;
+    }
+
+    /* Custom thin scrollbar for horizontal Block Ribbon */
+    .bxs-scroll::-webkit-scrollbar {
+      height: 5px;
+      width: 5px;
+    }
+    .bxs-scroll::-webkit-scrollbar-track {
+      background: rgba(2, 44, 50, 0.6);
+    }
+    .bxs-scroll::-webkit-scrollbar-thumb {
+      background: rgba(23, 184, 196, 0.35);
+    }
+    .bxs-scroll::-webkit-scrollbar-thumb:hover {
+      background: var(--bxs-accent);
+    }
+
+    /* Slide-over drawer transitions (Right/Left on Desktop, Bottom Sheet on Mobile) */
+    .drawer-backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .drawer-panel {
+      transform: translateY(100%);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .drawer-panel.open {
+      transform: translateY(0);
+    }
+
+    @media (min-width: 768px) {
+      .drawer-panel {
+        transform: translateX(100%);
+      }
+      html[dir="rtl"] .drawer-panel {
+        transform: translateX(-100%);
+      }
+      .drawer-panel.open,
+      html[dir="rtl"] .drawer-panel.open {
+        transform: translateX(0);
+      }
+    }
+
+    /* Directional Flow Arrow flip for RTL */
+    html[dir="rtl"] .flow-arrow-svg {
+      transform: scaleX(-1);
+    }
+
+    /* Hairline border helpers */
+    .bxs-border {
+      border: 1px solid var(--bxs-hairline);
+    }
+    .bxs-border-b {
+      border-bottom: 1px solid var(--bxs-hairline);
+    }
+    .bxs-border-t {
+      border-top: 1px solid var(--bxs-hairline);
+    }
+    .bxs-border-r {
+      border-right: 1px solid var(--bxs-hairline);
+    }
+    html[dir="rtl"] .bxs-border-r {
+      border-right: none;
+      border-left: 1px solid var(--bxs-hairline);
+    }
+  </style>
+</head>
+<body class="bxs-grid-bg min-h-screen flex flex-col">
+
+  <!-- 1) SINGLE CLEAN TOP HEADER ONLY (Zero sub-header strip underneath) -->
+  <header class="sticky top-0 z-40 w-full bg-[#022C32]/95 backdrop-blur-sm bxs-border-b">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Wireframe SVG Logo -->
+      <a href="#" class="flex items-center gap-2.5 shrink-0 group focus:outline-none">
+        <div class="w-9 h-9 flex items-center justify-center bg-[#03464F] chamfer-sm border border-[#17B8C4]/40 group-hover:border-[#17B8C4] transition-colors">
+          <svg class="w-5 h-5 text-[#17B8C4]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2" />
+            <line x1="12" y1="22" x2="12" y2="12" />
+            <polyline points="21 7 12 12 3 7" />
+            <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="flex flex-col leading-none">
+          <span class="text-lg font-bold tracking-tight text-white">Bx<span class="text-[#17B8C4]">Scan</span></span>
+          <span class="text-[10px] font-mono-bxs text-[#8AB9BF] tracking-widest uppercase">BXS Network</span>
+        </div>
+      </a>
+
+      <!-- Right Controls: Live Pulse + 10-Language Selector -->
+      <div class="flex items-center gap-2.5 sm:gap-4">
+        <!-- Live Pulse Indicator -->
+        <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-[#03464F] chamfer-sm border border-[#17B8C4]/25 font-mono-bxs text-xs">
+          <span class="w-2 h-2 rounded-full bg-[#17B8C4] bxs-pulse-dot"></span>
+          <span class="text-[#E6F7F8]">BX-POS</span>
+          <span class="text-[#17B8C4]" id="header-pulse-time"><bdi>3.0s</bdi></span>
+        </div>
+
+        <!-- Compact mobile pulse dot -->
+        <div class="flex sm:hidden items-center gap-1.5 px-2 py-1 bg-[#03464F] chamfer-sm border border-[#17B8C4]/25 font-mono-bxs text-[11px]">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#17B8C4] bxs-pulse-dot"></span>
+          <span class="text-[#17B8C4]"><bdi>3.0s</bdi></span>
+        </div>
+
+        <!-- 10-Language Dropdown Selector -->
+        <div class="relative" id="lang-menu-wrap">
+          <button
+            id="lang-toggle-btn"
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            class="flex items-center gap-2 px-3 py-1.5 bg-[#03464F] hover:border-[#17B8C4] border border-[#17B8C4]/35 chamfer-sm text-xs font-medium text-[#E6F7F8] transition-colors cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5 text-[#17B8C4]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <path d="M12 3a14 14 0 0 1 0 18"></path>
+              <path d="M12 3a14 14 0 0 0 0 18"></path>
+            </svg>
+            <span id="current-lang-code" class="font-mono-bxs uppercase">EN</span>
+            <svg class="w-3 h-3 text-[#8AB9BF]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+
+          <div
+            id="lang-dropdown"
+            role="listbox"
+            class="hidden absolute end-0 mt-2 w-44 bg-[#03464F] border border-[#17B8C4]/40 chamfer-sm py-1 z-50"
+          >
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+
+    <!-- 2) MINIMALIST COMMAND BAR SEARCH -->
+    <section aria-label="Command Search" class="space-y-3">
+      <div class="command-bar-wrap flex items-center gap-3 pb-2.5 bg-transparent">
+        <span class="font-mono-bxs text-[#17B8C4] text-sm sm:text-base font-semibold select-none shrink-0">&gt;_</span>
+        <input
+          id="command-search"
+          type="text"
+          autocomplete="off"
+          placeholder="Search block / tx hash / address / validator / did:bx:..."
+          class="w-full bg-transparent text-[#E6F7F8] placeholder-[#8AB9BF]/70 text-sm sm:text-base font-mono-bxs focus:outline-none"
+        />
+        <button
+          id="clear-search-btn"
+          type="button"
+          class="hidden text-xs font-mono-bxs text-[#8AB9BF] hover:text-[#17B8C4] px-2 py-1 cursor-pointer"
+          data-i18n="clear"
+        >Clear</button>
+        <button
+          id="search-submit-btn"
+          type="button"
+          class="shrink-0 px-3 py-1.5 bg-[#03464F] hover:bg-[#17B8C4] hover:text-[#022C32] text-[#17B8C4] border border-[#17B8C4]/40 chamfer-sm font-mono-bxs text-xs font-semibold transition-colors cursor-pointer"
+          aria-label="Execute search"
+        >↵</button>
+      </div>
+
+      <!-- Quick Filter Chips -->
+      <div class="flex flex-wrap items-center gap-2" id="filter-chips">
+        <button type="button" data-filter="all" class="filter-chip active px-3 py-1 text-xs font-mono-bxs chamfer-sm border border-[#17B8C4] bg-[#17B8C4]/15 text-[#17B8C4] transition-colors cursor-pointer" data-i18n="filterAll">All</button>
+        <button type="button" data-filter="block" class="filter-chip px-3 py-1 text-xs font-mono-bxs chamfer-sm border border-[#17B8C4]/25 bg-[#03464F]/60 text-[#8AB9BF] hover:text-[#E6F7F8] hover:border-[#17B8C4]/60 transition-colors cursor-pointer" data-i18n="filterBlock">Block</button>
+        <button type="button" data-filter="tx" class="filter-chip px-3 py-1 text-xs font-mono-bxs chamfer-sm border border-[#17B8C4]/25 bg-[#03464F]/60 text-[#8AB9BF] hover:text-[#E6F7F8] hover:border-[#17B8C4]/60 transition-colors cursor-pointer" data-i18n="filterTx">Tx</button>
+        <button type="button" data-filter="address" class="filter-chip px-3 py-1 text-xs font-mono-bxs chamfer-sm border border-[#17B8C4]/25 bg-[#03464F]/60 text-[#8AB9BF] hover:text-[#E6F7F8] hover:border-[#17B8C4]/60 transition-colors cursor-pointer" data-i18n="filterAddress">Address</button>
+        <button type="button" data-filter="validator" class="filter-chip px-3 py-1 text-xs font-mono-bxs chamfer-sm border border-[#17B8C4]/25 bg-[#03464F]/60 text-[#8AB9BF] hover:text-[#E6F7F8] hover:border-[#17B8C4]/60 transition-colors cursor-pointer" data-i18n="filterValidator">Validator</button>
+        <button type="button" data-filter="did" class="filter-chip px-3 py-1 text-xs font-mono-bxs chamfer-sm border border-[#17B8C4]/25 bg-[#03464F]/60 text-[#8AB9BF] hover:text-[#E6F7F8] hover:border-[#17B8C4]/60 transition-colors cursor-pointer">DID</button>
+      </div>
+    </section>
+
+    <!-- 3) 4-AXIS ARCHITECTURAL TELEMETRY BAR (1px hairlines, 2x2 on mobile) -->
+    <section aria-label="Network Telemetry" class="bxs-border-t bxs-border-b grid grid-cols-2 lg:grid-cols-4">
+      <!-- Axis 1: Height -->
+      <div class="p-4 sm:p-5 bxs-border-r bxs-border-b lg:border-b-0 flex flex-col justify-between gap-2">
+        <span class="text-[11px] font-mono-bxs uppercase tracking-wider text-[#8AB9BF]" data-i18n="metricHeight">Height</span>
+        <span id="telemetry-height" class="text-lg sm:text-2xl font-mono-bxs font-semibold text-white"><bdi>45,892,104</bdi></span>
+        <div class="w-full h-1 bg-[#03464F] overflow-hidden">
+          <div class="h-full bg-[#17B8C4]" style="width: 84%;"></div>
+        </div>
+      </div>
+
+      <!-- Axis 2: TPS -->
+      <div class="p-4 sm:p-5 lg:bxs-border-r bxs-border-b lg:border-b-0 flex flex-col justify-between gap-2">
+        <span class="text-[11px] font-mono-bxs uppercase tracking-wider text-[#8AB9BF]" data-i18n="metricTps">TPS</span>
+        <span id="telemetry-tps" class="text-lg sm:text-2xl font-mono-bxs font-semibold text-[#17B8C4]"><bdi>42.8 /s</bdi></span>
+        <div class="w-full h-1 bg-[#03464F] overflow-hidden">
+          <div id="telemetry-tps-bar" class="h-full bg-[#17B8C4] transition-all duration-500" style="width: 62%;"></div>
+        </div>
+      </div>
+
+      <!-- Axis 3: Validators -->
+      <div class="p-4 sm:p-5 bxs-border-r flex flex-col justify-between gap-2">
+        <span class="text-[11px] font-mono-bxs uppercase tracking-wider text-[#8AB9BF]" data-i18n="metricValidators">Validators</span>
+        <span class="text-lg sm:text-2xl font-mono-bxs font-semibold text-white"><bdi>128</bdi> <span class="text-xs font-normal text-[#17B8C4]" data-i18n="statusOnline">ONLINE</span></span>
+        <div class="w-full h-1 bg-[#03464F] overflow-hidden">
+          <div class="h-full bg-[#17B8C4]" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <!-- Axis 4: Finality -->
+      <div class="p-4 sm:p-5 flex flex-col justify-between gap-2">
+        <span class="text-[11px] font-mono-bxs uppercase tracking-wider text-[#8AB9BF]" data-i18n="metricFinality">Finality</span>
+        <span id="telemetry-finality" class="text-lg sm:text-2xl font-mono-bxs font-semibold text-white"><bdi>3.02s</bdi></span>
+        <div class="w-full h-1 bg-[#03464F] overflow-hidden">
+          <div class="h-full bg-[#17B8C4]" style="width: 92%;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4) LIVE BLOCK RIBBON (Horizontal chamfered chain) -->
+    <section aria-label="Live Block Ribbon" class="space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 bg-[#17B8C4] rotate-45"></span>
+          <h2 class="text-xs sm:text-sm font-mono-bxs uppercase tracking-widest text-[#E6F7F8]" data-i18n="liveBlockRibbon">Live Block Ribbon</h2>
+        </div>
+        <button
+          id="toggle-live-btn"
+          type="button"
+          class="flex items-center gap-1.5 px-2.5 py-1 bg-[#03464F] border border-[#17B8C4]/35 chamfer-sm text-[11px] font-mono-bxs text-[#17B8C4] hover:border-[#17B8C4] cursor-pointer"
+        >
+          <span id="live-btn-dot" class="w-1.5 h-1.5 rounded-full bg-[#17B8C4] bxs-pulse-dot"></span>
+          <span id="live-btn-label" data-i18n="liveStream">LIVE</span>
+        </button>
+      </div>
+
+      <div id="block-ribbon" class="bxs-scroll flex items-center gap-0 overflow-x-auto pb-3 pt-1">
+        <!-- Populated dynamically by JS -->
+      </div>
+    </section>
+
+    <!-- 5) ASYMMETRIC BENTO SECTION: Flow Ledger (Left/Main) + Ecosystem Nodes (Right/Compact) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+      <!-- FLOW LEDGER (Directional Single-Line Transaction Stream) -->
+      <div class="lg:col-span-8 space-y-3">
+        <div class="flex items-center justify-between bxs-border-b pb-2.5">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-[#17B8C4]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+            <h2 class="text-xs sm:text-sm font-mono-bxs uppercase tracking-widest text-[#E6F7F8]" data-i18n="flowLedger">Flow Ledger</h2>
+          </div>
+          <span class="text-[11px] font-mono-bxs text-[#8AB9BF]" id="ledger-count"><bdi>8</bdi> <span data-i18n="records">records</span></span>
+        </div>
+
+        <div id="flow-ledger-list" class="divide-y divide-[#17B8C4]/15 bxs-border-b">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </div>
+
+      <!-- BXS ECOSYSTEM NODES (Compact Wireframe Grid) -->
+      <div class="lg:col-span-4 space-y-3">
+        <div class="flex items-center justify-between bxs-border-b pb-2.5">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-[#17B8C4]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
+            </svg>
+            <h2 class="text-xs sm:text-sm font-mono-bxs uppercase tracking-widest text-[#E6F7F8]" data-i18n="ecosystemNodes">BXS Ecosystem Nodes</h2>
+          </div>
+          <span class="text-[11px] font-mono-bxs text-[#17B8C4]"><bdi>10</bdi></span>
+        </div>
+
+        <div id="ecosystem-grid" class="grid grid-cols-2 gap-2.5">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Minimalist Footer -->
+  <footer class="bxs-border-t mt-8 py-5">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-mono-bxs text-[#8AB9BF]">
+      <span data-i18n="footerBrand">BxScan · BXS Network Architectural Telemetry</span>
+      <span class="text-[#17B8C4]"><bdi>#022C32 · #03464F · #17B8C4</bdi></span>
+    </div>
+  </footer>
+
+  <!-- SLIDE-OVER DETAIL DRAWER (Bottom Sheet on Mobile, Side Panel on Desktop) -->
+  <div id="drawer-backdrop" class="drawer-backdrop fixed inset-0 z-50 bg-[#022C32]/75 backdrop-blur-[2px]"></div>
+  <aside
+    id="drawer-panel"
+    aria-hidden="true"
+    class="drawer-panel fixed z-50 bottom-0 left-0 right-0 md:top-0 md:bottom-0 md:left-auto md:right-0 md:w-[420px] max-h-[85vh] md:max-h-full bg-[#03464F] border-t md:border-t-0 md:border-s border-[#17B8C4]/40 flex flex-col"
+  >
+    <!-- Drawer Header -->
+    <div class="flex items-center justify-between px-5 py-4 bxs-border-b shrink-0">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2.5 h-2.5 bg-[#17B8C4] rotate-45"></span>
+        <h3 id="drawer-title" class="text-sm font-mono-bxs font-semibold uppercase tracking-wider text-white">Details</h3>
+      </div>
+      <button
+        id="drawer-close-btn"
+        type="button"
+        class="w-8 h-8 flex items-center justify-center bg-[#022C32] border border-[#17B8C4]/35 chamfer-sm text-[#8AB9BF] hover:text-[#17B8C4] hover:border-[#17B8C4] cursor-pointer"
+        aria-label="Close drawer"
+      >
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Drawer Body -->
+    <div id="drawer-body" class="p-5 overflow-y-auto bxs-scroll space-y-4 text-sm flex-1">
+      <!-- Populated dynamically -->
+    </div>
+  </aside>
+
+  <!-- Subtle Copy Toast -->
+  <div id="bxs-toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 bg-[#17B8C4] text-[#022C32] font-mono-bxs text-xs font-semibold chamfer-sm opacity-0 pointer-events-none transition-opacity duration-200">
+    Copied
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1) 10-LANGUAGE I18N DICTIONARY (EN Canonical Base + Full AR RTL)
+      // ============================================================
+      const LANGUAGES = [
+        { code: "en", name: "English", dir: "ltr" },
+        { code: "ar", name: "العربية", dir: "rtl" },
+        { code: "fr", name: "Français", dir: "ltr" },
+        { code: "es", name: "Español", dir: "ltr" },
+        { code: "de", name: "Deutsch", dir: "ltr" },
+        { code: "tr", name: "Türkçe", dir: "ltr" },
+        { code: "zh", name: "中文", dir: "ltr" },
+        { code: "ja", name: "日本語", dir: "ltr" },
+        { code: "ko", name: "한국어", dir: "ltr" },
+        { code: "ru", name: "Русский", dir: "ltr" }
+      ];
+
+      const I18N = {
+        en: {
+          searchPlaceholder: "Search block / tx hash / address / validator / did:bx:...",
+          clear: "Clear",
+          filterAll: "All", filterBlock: "Block", filterTx: "Tx", filterAddress: "Address", filterValidator: "Validator",
+          metricHeight: "Height", metricTps: "TPS", metricValidators: "Validators", metricFinality: "Finality", statusOnline: "ONLINE",
+          liveBlockRibbon: "Live Block Ribbon", liveStream: "LIVE", paused: "PAUSED",
+          flowLedger: "Flow Ledger", records: "records", noResults: "No matching telemetry records found.",
+          ecosystemNodes: "BXS Ecosystem Nodes",
+          footerBrand: "BxScan · BXS Network Architectural Telemetry",
+          blockDetails: "Block Details", txDetails: "Transaction Flow Details", nodeDetails: "Ecosystem Module",
+          labelHash: "Hash", labelTimestamp: "Timestamp", labelTxCount: "Transactions", labelValidator: "Validator",
+          labelGasUsed: "Gas Used", labelFrom: "From", labelTo: "To", labelAmount: "Amount", labelStatus: "Status",
+          labelFee: "Fee", labelType: "Type", confirmed: "Confirmed", copy: "Copy", copied: "Copied to clipboard",
+          agoSuffix: "s ago", minAgoSuffix: "m ago", txUnit: "TXs",
+          nodes: {
+            explorer: "Explorer", wallet: "Wallet", validator: "Validator", chain: "Chain", bridge: "Bridge",
+            governance: "Governance", launchpad: "Launchpad", identity: "Identity", deploy: "Deploy", docs: "Docs"
+          }
+        },
+        ar: {
+          searchPlaceholder: "ابحث برقم الكتلة / تجزئة المعاملة / العنوان / المدقق / did:bx:...",
+          clear: "مسح",
+          filterAll: "الكل", filterBlock: "كتلة", filterTx: "معاملة", filterAddress: "عنوان", filterValidator: "مدقق",
+          metricHeight: "الارتفاع", metricTps: "معاملة/ث", metricValidators: "المدققون", metricFinality: "النهائية", statusOnline: "متصل",
+          liveBlockRibbon: "شريط الكتل الحي", liveStream: "مباشر", paused: "متوقف",
+          flowLedger: "سجل التدفق", records: "سجلات", noResults: "لا توجد سجلات مطابقة للبحث.",
+          ecosystemNodes: "عُقد منظومة BXS",
+          footerBrand: "BxScan · القياس الهندسي لشبكة BXS",
+          blockDetails: "تفاصيل الكتلة", txDetails: "تفاصيل تدفق المعاملة", nodeDetails: "وحدة المنظومة",
+          labelHash: "التجزئة", labelTimestamp: "الوقت", labelTxCount: "المعاملات", labelValidator: "المدقق",
+          labelGasUsed: "الغاز المستخدم", labelFrom: "من", labelTo: "إلى", labelAmount: "المبلغ", labelStatus: "الحالة",
+          labelFee: "الرسوم", labelType: "النوع", confirmed: "مؤكدة", copy: "نسخ", copied: "تم النسخ بنجاح",
+          agoSuffix: "ث", minAgoSuffix: "د", txUnit: "معاملة",
+          nodes: {
+            explorer: "المستكشف", wallet: "المحفظة", validator: "المدقق", chain: "الشبكة", bridge: "الجسر",
+            governance: "الحوكمة", launchpad: "الإطلاق", identity: "الهوية", deploy: "النشر", docs: "التوثيق"
+          }
+        },
+        fr: {
+          searchPlaceholder: "Rechercher bloc / hash tx / adresse / validateur / did:bx:...",
+          clear: "Effacer",
+          filterAll: "Tout", filterBlock: "Bloc", filterTx: "Tx", filterAddress: "Adresse", filterValidator: "Validateur",
+          metricHeight: "Hauteur", metricTps: "TPS", metricValidators: "Validateurs", metricFinality: "Finalité", statusOnline: "EN LIGNE",
+          liveBlockRibbon: "Ruban de Blocs en Direct", liveStream: "DIRECT", paused: "PAUSE",
+          flowLedger: "Registre des Flux", records: "entrées", noResults: "Aucun résultat trouvé.",
+          ecosystemNodes: "Nœuds de l'écosystème BXS",
+          footerBrand: "BxScan · Télémétrie Architecturale BXS Network",
+          blockDetails: "Détails du Bloc", txDetails: "Détails du Flux", nodeDetails: "Module Écosystème",
+          labelHash: "Hash", labelTimestamp: "Horodatage", labelTxCount: "Transactions", labelValidator: "Validateur",
+          labelGasUsed: "Gaz Utilisé", labelFrom: "De", labelTo: "Vers", labelAmount: "Montant", labelStatus: "Statut",
+          labelFee: "Frais", labelType: "Type", confirmed: "Confirmé", copy: "Copier", copied: "Copié",
+          agoSuffix: "s", minAgoSuffix: "m", txUnit: "TX",
+          nodes: {
+            explorer: "Explorateur", wallet: "Portefeuille", validator: "Validateur", chain: "Chaîne", bridge: "Pont",
+            governance: "Gouvernance", launchpad: "Launchpad", identity: "Identité", deploy: "Déployer", docs: "Docs"
+          }
+        },
+        es: {
+          searchPlaceholder: "Buscar bloque / hash tx / dirección / validador / did:bx:...",
+          clear: "Limpiar",
+          filterAll: "Todo", filterBlock: "Bloque", filterTx: "Tx", filterAddress: "Dirección", filterValidator: "Validador",
+          metricHeight: "Altura", metricTps: "TPS", metricValidators: "Validadores", metricFinality: "Finalidad", statusOnline: "ACTIVO",
+          liveBlockRibbon: "Cinta de Bloques en Vivo", liveStream: "VIVO", paused: "PAUSA",
+          flowLedger: "Libro de Flujo", records: "registros", noResults: "Sin resultados coincidentes.",
+          ecosystemNodes: "Nodos del Ecosistema BXS",
+          footerBrand: "BxScan · Telemetría Arquitectónica BXS Network",
+          blockDetails: "Detalles del Bloque", txDetails: "Detalles de Transacción", nodeDetails: "Módulo",
+          labelHash: "Hash", labelTimestamp: "Tiempo", labelTxCount: "Transacciones", labelValidator: "Validador",
+          labelGasUsed: "Gas Usado", labelFrom: "De", labelTo: "Para", labelAmount: "Monto", labelStatus: "Estado",
+          labelFee: "Comisión", labelType: "Tipo", confirmed: "Confirmado", copy: "Copiar", copied: "Copiado",
+          agoSuffix: "s", minAgoSuffix: "m", txUnit: "TX",
+          nodes: {
+            explorer: "Explorador", wallet: "Billetera", validator: "Validador", chain: "Cadena", bridge: "Puente",
+            governance: "Gobernanza", launchpad: "Launchpad", identity: "Identidad", deploy: "Despliegue", docs: "Docs"
+          }
+        },
+        de: {
+          searchPlaceholder: "Suche Block / Tx-Hash / Adresse / Validator / did:bx:...",
+          clear: "Löschen",
+          filterAll: "Alle", filterBlock: "Block", filterTx: "Tx", filterAddress: "Adresse", filterValidator: "Validator",
+          metricHeight: "Höhe", metricTps: "TPS", metricValidators: "Validatoren", metricFinality: "Finalität", statusOnline: "ONLINE",
+          liveBlockRibbon: "Live-Blockband", liveStream: "LIVE", paused: "PAUSE",
+          flowLedger: "Flow-Ledger", records: "Einträge", noResults: "Keine passenden Einträge.",
+          ecosystemNodes: "BXS Ökosystem-Knoten",
+          footerBrand: "BxScan · BXS Network Telemetrie",
+          blockDetails: "Blockdetails", txDetails: "Transaktionsdetails", nodeDetails: "Modul",
+          labelHash: "Hash", labelTimestamp: "Zeitstempel", labelTxCount: "Transaktionen", labelValidator: "Validator",
+          labelGasUsed: "Gasverbrauch", labelFrom: "Von", labelTo: "An", labelAmount: "Betrag", labelStatus: "Status",
+          labelFee: "Gebühr", labelType: "Typ", confirmed: "Bestätigt", copy: "Kopieren", copied: "Kopiert",
+          agoSuffix: "s", minAgoSuffix: "m", txUnit: "TX",
+          nodes: {
+            explorer: "Explorer", wallet: "Wallet", validator: "Validator", chain: "Chain", bridge: "Bridge",
+            governance: "Governance", launchpad: "Launchpad", identity: "Identität", deploy: "Deploy", docs: "Docs"
+          }
+        },
+        tr: {
+          searchPlaceholder: "Blok / tx hash / adres / doğrulayıcı / did:bx:... ara",
+          clear: "Temizle",
+          filterAll: "Tümü", filterBlock: "Blok", filterTx: "Tx", filterAddress: "Adres", filterValidator: "Doğrulayıcı",
+          metricHeight: "Yükseklik", metricTps: "TPS", metricValidators: "Doğrulayıcılar", metricFinality: "Kesinlik", statusOnline: "ÇEVRİMİÇİ",
+          liveBlockRibbon: "Canlı Blok Şeridi", liveStream: "CANLI", paused: "DURAKLAT",
+          flowLedger: "Akış Defteri", records: "kayıt", noResults: "Eşleşen kayıt bulunamadı.",
+          ecosystemNodes: "BXS Ekosistem Düğümleri",
+          footerBrand: "BxScan · BXS Network Mimari Telemetri",
+          blockDetails: "Blok Detayları", txDetails: "İşlem Detayları", nodeDetails: "Ekosistem Modülü",
+          labelHash: "Hash", labelTimestamp: "Zaman", labelTxCount: "İşlemler", labelValidator: "Doğrulayıcı",
+          labelGasUsed: "Kullanılan Gas", labelFrom: "Kimden", labelTo: "Kime", labelAmount: "Miktar", labelStatus: "Durum",
+          labelFee: "Ücret", labelType: "Tür", confirmed: "Onaylandı", copy: "Kopyala", copied: "Kopyalandı",
+          agoSuffix: "sn", minAgoSuffix: "dk", txUnit: "TX",
+          nodes: {
+            explorer: "Gezgin", wallet: "Cüzdan", validator: "Doğrulayıcı", chain: "Zincir", bridge: "Köprü",
+            governance: "Yönetişim", launchpad: "Launchpad", identity: "Kimlik", deploy: "Dağıtım", docs: "Belgeler"
+          }
+        },
+        zh: {
+          searchPlaceholder: "搜索区块 / 交易哈希 / 地址 / 验证者 / did:bx:...",
+          clear: "清除",
+          filterAll: "全部", filterBlock: "区块", filterTx: "交易", filterAddress: "地址", filterValidator: "验证者",
+          metricHeight: "区块高度", metricTps: "TPS", metricValidators: "验证节点", metricFinality: "最终性", statusOnline: "在线",
+          liveBlockRibbon: "实时区块带", liveStream: "实时", paused: "暂停",
+          flowLedger: "流向账本", records: "条记录", noResults: "未找到匹配记录。",
+          ecosystemNodes: "BXS 生态节点",
+          footerBrand: "BxScan · BXS Network 架构遥测",
+          blockDetails: "区块详情", txDetails: "交易流详情", nodeDetails: "生态模块",
+          labelHash: "哈希", labelTimestamp: "时间戳", labelTxCount: "交易数", labelValidator: "验证者",
+          labelGasUsed: "Gas 消耗", labelFrom: "发送方", labelTo: "接收方", labelAmount: "金额", labelStatus: "状态",
+          labelFee: "手续费", labelType: "类型", confirmed: "已确认", copy: "复制", copied: "已复制",
+          agoSuffix: "秒前", minAgoSuffix: "分钟前", txUnit: "笔交易",
+          nodes: {
+            explorer: "浏览器", wallet: "钱包", validator: "验证者", chain: "主链", bridge: "跨链桥",
+            governance: "治理", launchpad: "发射台", identity: "身份", deploy: "部署", docs: "文档"
+          }
+        },
+        ja: {
+          searchPlaceholder: "ブロック / Txハッシュ / アドレス / バリデータ / did:bx:... を検索",
+          clear: "クリア",
+          filterAll: "すべて", filterBlock: "ブロック", filterTx: "Tx", filterAddress: "アドレス", filterValidator: "バリデータ",
+          metricHeight: "ブロック高", metricTps: "TPS", metricValidators: "バリデータ", metricFinality: "確定時間", statusOnline: "稼働中",
+          liveBlockRibbon: "ライブブロックリボン", liveStream: "ライブ", paused: "一時停止",
+          flowLedger: "フロー台帳", records: "件", noResults: "一致する記録がありません。",
+          ecosystemNodes: "BXS エコシステムノード",
+          footerBrand: "BxScan · BXS Network テレメトリ",
+          blockDetails: "ブロック詳細", txDetails: "トランザクション詳細", nodeDetails: "モジュール",
+          labelHash: "ハッシュ", labelTimestamp: "時刻", labelTxCount: "取引数", labelValidator: "バリデータ",
+          labelGasUsed: "Gas使用量", labelFrom: "送信元", labelTo: "送信先", labelAmount: "数量", labelStatus: "状態",
+          labelFee: "手数料", labelType: "種別", confirmed: "確認済み", copy: "コピー", copied: "コピーしました",
+          agoSuffix: "秒前", minAgoSuffix: "分前", txUnit: "件",
+          nodes: {
+            explorer: "エクスプローラー", wallet: "ウォレット", validator: "バリデータ", chain: "チェーン", bridge: "ブリッジ",
+            governance: "ガバナンス", launchpad: "ローンチパッド", identity: "ID", deploy: "デプロイ", docs: "ドキュメント"
+          }
+        },
+        ko: {
+          searchPlaceholder: "블록 / Tx 해시 / 주소 / 검증자 / did:bx:... 검색",
+          clear: "지우기",
+          filterAll: "전체", filterBlock: "블록", filterTx: "Tx", filterAddress: "주소", filterValidator: "검증자",
+          metricHeight: "높이", metricTps: "TPS", metricValidators: "검증자", metricFinality: "최종성", statusOnline: "온라인",
+          liveBlockRibbon: "라이브 블록 리본", liveStream: "실시간", paused: "일시정지",
+          flowLedger: "플로우 원장", records: "건", noResults: "일치하는 기록이 없습니다.",
+          ecosystemNodes: "BXS 생태계 노드",
+          footerBrand: "BxScan · BXS Network 아키텍처 텔레메트리",
+          blockDetails: "블록 상세", txDetails: "트랜잭션 상세", nodeDetails: "생태계 모듈",
+          labelHash: "해시", labelTimestamp: "시간", labelTxCount: "트랜잭션", labelValidator: "검증자",
+          labelGasUsed: "Gas 사용량", labelFrom: "보낸 주소", labelTo: "받는 주소", labelAmount: "수량", labelStatus: "상태",
+          labelFee: "수수료", labelType: "유형", confirmed: "확정됨", copy: "복사", copied: "복사되었습니다",
+          agoSuffix: "초 전", minAgoSuffix: "분 전", txUnit: "TX",
+          nodes: {
+            explorer: "탐색기", wallet: "지갑", validator: "검증자", chain: "체인", bridge: "브리지",
+            governance: "거버넌스", launchpad: "런치패드", identity: "신원", deploy: "배포", docs: "문서"
+          }
+        },
+        ru: {
+          searchPlaceholder: "Поиск блока / хеша tx / адреса / валидатора / did:bx:...",
+          clear: "Сброс",
+          filterAll: "Все", filterBlock: "Блок", filterTx: "Tx", filterAddress: "Адрес", filterValidator: "Валидатор",
+          metricHeight: "Высота", metricTps: "TPS", metricValidators: "Валидаторы", metricFinality: "Финальность", statusOnline: "ОНЛАЙН",
+          liveBlockRibbon: "Лента Блоков", liveStream: "LIVE", paused: "ПАУЗА",
+          flowLedger: "Поток Транзакций", records: "записей", noResults: "Совпадений не найдено.",
+          ecosystemNodes: "Узлы Экосистемы BXS",
+          footerBrand: "BxScan · Телеметрия BXS Network",
+          blockDetails: "Детали Блока", txDetails: "Детали Транзакции", nodeDetails: "Модуль",
+          labelHash: "Хеш", labelTimestamp: "Время", labelTxCount: "Транзакции", labelValidator: "Валидатор",
+          labelGasUsed: "Газ", labelFrom: "От", labelTo: "Кому", labelAmount: "Сумма", labelStatus: "Статус",
+          labelFee: "Комиссия", labelType: "Тип", confirmed: "Подтверждено", copy: "Копировать", copied: "Скопировано",
+          agoSuffix: "с", minAgoSuffix: "м", txUnit: "TX",
+          nodes: {
+            explorer: "Обозреватель", wallet: "Кошелёк", validator: "Валидатор", chain: "Сеть", bridge: "Мост",
+            governance: "Управление", launchpad: "Launchpad", identity: "Идентичность", deploy: "Деплой", docs: "Документация"
+          }
+        }
+      };
+
+      // ============================================================
+      // 2) MOCK TELEMETRY DATA
+      // ============================================================
+      let currentLang = "en";
+      let currentFilter = "all";
+      let searchQuery = "";
+      let isLive = true;
+      let latestHeight = 45892104;
+
+      const blocks = [
+        { height: 45892104, hash: "0x9f3a81e2c4b07d112a6c99e4b102f8d7a11c3e2b", txCount: 142, validator: "BXS-Node-01", gasUsed: "12,480,210", ageSec: 3, fresh: false },
+        { height: 45892103, hash: "0x7c12b4a9d001e3f5b821c0a9d4e7f2b1c8a9e0f1", txCount: 98,  validator: "BXS-Node-07", gasUsed: "9,120,440",  ageSec: 6, fresh: false },
+        { height: 45892102, hash: "0x4e88c2d1f9b0a334e7c6d5b4a3f2e1d0c9b8a7f6", txCount: 164, validator: "BXS-Node-03", gasUsed: "14,910,000", ageSec: 9, fresh: false },
+        { height: 45892101, hash: "0x2a11f9e8d7c6b5a4039281706f5e4d3c2b1a0987", txCount: 112, validator: "BXS-Node-12", gasUsed: "10,004,310", ageSec: 12, fresh: false },
+        { height: 45892100, hash: "0x6d54c3b2a1908f7e6d5c4b3a291807f6e5d4c3b2", txCount: 87,  validator: "BXS-Node-05", gasUsed: "7,890,115",  ageSec: 15, fresh: false }
+      ];
+
+      const txs = [
+        { hash: "0x8f4c19a0e2b1d4c87f00a1b2c3d4e5f69a12", type: "Transfer", from: "0x8f4c...9a12", to: "0x31a9...4f21", amount: "250.00 BX", fee: "0.0012 BX", ageSec: 3 },
+        { hash: "0x2b7e44c80192d3e4f5a6b7c8d9e0f1a24c80", type: "Stake",    from: "0x2b7e...4c80", to: "BXS-Node-01",   amount: "42.50 BX",  fee: "0.0009 BX", ageSec: 8 },
+        { hash: "0x91ad7f05c4b3a291807f6e5d4c3b2a197f05", type: "Bridge",   from: "0x91ad...7f05", to: "0x0f2a...88c1", amount: "1,200 BX",  fee: "0.0024 BX", ageSec: 14 },
+        { hash: "0x44c199e0a1b2c3d4e5f60718293a4b5c77b0", type: "DID",      from: "did:bx:44c1",   to: "did:bx:77b0",   amount: "0.10 BX",   fee: "0.0004 BX", ageSec: 21 },
+        { hash: "0x55d2aa11b2c3d4e5f60718293a4b5c6d91e2", type: "Transfer", from: "0x55d2...91e2", to: "0x88b4...10fa", amount: "84.00 BX",  fee: "0.0011 BX", ageSec: 29 },
+        { hash: "0x10a9bb22c3d4e5f60718293a4b5c6d7e3f44", type: "Validator",from: "BXS-Node-07",   to: "0x66c1...2e09", amount: "18.75 BX",  fee: "0.0008 BX", ageSec: 38 }
+      ];
+
+      const ECOSYSTEM_MODULES = [
+        { key: "explorer",   icon: `<circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/>`, path: "/bx-explorer/explorer.html" },
+        { key: "wallet",     icon: `<rect x="3" y="6" width="18" height="13" rx="1"/><path d="M16 12h2M3 10h18"/>`, path: "/bx-wallet/wallet.html" },
+        { key: "validator",  icon: `<path d="M12 2l8 4v6c0 5-3.4 9.7-8 11-4.6-1.3-8-6-8-11V6l8-4z"/><polyline points="9 12 11 14 15 10"/>`, path: "/bx-validator/validator.html" },
+        { key: "chain",      icon: `<path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.5 4.4"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 1 0 7.07 7.07L12.5 19.6"/>`, path: "/bx-chain/chain.html" },
+        { key: "bridge",     icon: `<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>`, path: "/bx-bridge/bridge.html" },
+        { key: "governance", icon: `<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-8h6v8"/>`, path: "/bx-governance/governance.html" },
+        { key: "launchpad",  icon: `<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>`, path: "/bx-launchpad/launchpad.html" },
+        { key: "identity",   icon: `<rect x="3" y="4" width="18" height="16" rx="1"/><circle cx="9" cy="11" r="2.5"/><path d="M14 10h4M14 14h4"/>`, path: "/bx-identity/identity.html" },
+        { key: "deploy",     icon: `<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>`, path: "/bx-deploy/deploy.html" },
+        { key: "docs",       icon: `<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>`, path: "/bx-docs/docs.html" }
+      ];
+
+      // ============================================================
+      // 3) HELPERS
+      // ============================================================
+      const t = (key) => (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+
+      function formatAge(sec) {
+        if (sec < 60) return currentLang === "ar" ? `منذ ${sec}${t("agoSuffix")}` : `${sec}${t("agoSuffix")}`;
+        const m = Math.floor(sec / 60);
+        return currentLang === "ar" ? `منذ ${m}${t("minAgoSuffix")}` : `${m}${t("minAgoSuffix")}`;
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById("bxs-toast");
+        toast.textContent = msg;
+        toast.classList.remove("opacity-0");
+        toast.classList.add("opacity-100");
+        clearTimeout(window.__toastTimer);
+        window.__toastTimer = setTimeout(() => {
+          toast.classList.remove("opacity-100");
+          toast.classList.add("opacity-0");
+        }, 1600);
+      }
+
+      function copyText(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (_) {}
+        document.body.removeChild(ta);
+        showToast(t("copied"));
+      }
+
+      function randomHex(len) {
+        const chars = "0123456789abcdef";
+        let out = "0x";
+        for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+        return out;
+      }
+
+      // ============================================================
+      // 4) RENDER FUNCTIONS
+      // ============================================================
+      function renderLanguageDropdown() {
+        const dd = document.getElementById("lang-dropdown");
+        dd.innerHTML = LANGUAGES.map((lang) => {
+          const active = lang.code === currentLang;
+          return `
+            <button
+              type="button"
+              data-lang="${lang.code}"
+              class="w-full px-3 py-2 text-start text-xs flex items-center justify-between hover:bg-[#022C32] transition-colors cursor-pointer ${active ? "text-[#17B8C4] font-semibold" : "text-[#E6F7F8]"}"
+            >
+              <span>${lang.name}</span>
+              <span class="font-mono-bxs uppercase text-[10px] opacity-75">${lang.code}</span>
+            </button>
+          `;
+        }).join("");
+      }
+
+      function renderBlockRibbon() {
+        const ribbon = document.getElementById("block-ribbon");
+        const filtered = blocks.filter((b) => {
+          if (currentFilter !== "all" && currentFilter !== "block" && currentFilter !== "validator") return true;
+          if (!searchQuery) return true;
+          return (
+            String(b.height).includes(searchQuery) ||
+            b.hash.toLowerCase().includes(searchQuery) ||
+            b.validator.toLowerCase().includes(searchQuery)
+          );
+        });
+
+        if (!filtered.length) {
+          ribbon.innerHTML = `<div class="text-xs font-mono-bxs text-[#8AB9BF] py-3">${t("noResults")}</div>`;
+          return;
+        }
+
+        ribbon.innerHTML = filtered.map((b, idx) => `
+          <div class="flex items-center shrink-0">
+            <button
+              type="button"
+              data-block-height="${b.height}"
+              class="block-node ${b.fresh ? "block-fresh" : ""} w-[148px] sm:w-[162px] text-start p-3 bg-[#03464F] hover:bg-[#045762] border border-[#17B8C4]/35 hover:border-[#17B8C4] chamfer transition-colors cursor-pointer"
+            >
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="font-mono-bxs text-xs font-semibold text-[#17B8C4]"><bdi>#${String(b.height).slice(-6)}</bdi></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-[#17B8C4]"></span>
+              </div>
+              <div class="font-mono-bxs text-[11px] text-[#E6F7F8] truncate"><bdi>${b.validator}</bdi></div>
+              <div class="flex items-center justify-between mt-2 text-[10px] font-mono-bxs text-[#8AB9BF]">
+                <span><bdi>${b.txCount}</bdi> ${t("txUnit")}</span>
+                <span><bdi>${formatAge(b.ageSec)}</bdi></span>
+              </div>
+            </button>
+            ${idx < filtered.length - 1 ? `
+              <div class="w-6 sm:w-8 flex items-center justify-center shrink-0">
+                <svg class="flow-arrow-svg w-full h-4 text-[#17B8C4]/70" viewBox="0 0 32 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <line x1="0" y1="8" x2="26" y2="8" />
+                  <polyline points="21 3 27 8 21 13" />
+                </svg>
+              </div>
+            ` : ""}
+          </div>
+        `).join("");
+
+        ribbon.querySelectorAll(".block-node").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const h = Number(btn.dataset.blockHeight);
+            const block = blocks.find((x) => x.height === h);
+            if (block) openBlockDrawer(block);
+          });
+        });
+      }
+
+      function renderFlowLedger() {
+        const list = document.getElementById("flow-ledger-list");
+        const countEl = document.getElementById("ledger-count");
+
+        const filtered = txs.filter((tx) => {
+          const matchesChip =
+            currentFilter === "all" ||
+            (currentFilter === "tx" && true) ||
+            (currentFilter === "address" && (tx.from.startsWith("0x") || tx.to.startsWith("0x"))) ||
+            (currentFilter === "validator" && (tx.from.includes("Node") || tx.to.includes("Node"))) ||
+            (currentFilter === "did" && (tx.from.startsWith("did:") || tx.to.startsWith("did:")));
+
+          if (!matchesChip) return false;
+          if (!searchQuery) return true;
+          return (
+            tx.hash.toLowerCase().includes(searchQuery) ||
+            tx.from.toLowerCase().includes(searchQuery) ||
+            tx.to.toLowerCase().includes(searchQuery) ||
+            tx.type.toLowerCase().includes(searchQuery)
+          );
+        });
+
+        countEl.innerHTML = `<bdi>${filtered.length}</bdi> <span>${t("records")}</span>`;
+
+        if (!filtered.length) {
+          list.innerHTML = `<div class="py-8 text-center font-mono-bxs text-xs text-[#8AB9BF]">${t("noResults")}</div>`;
+          return;
+        }
+
+        list.innerHTML = filtered.map((tx, idx) => `
+          <button
+            type="button"
+            data-tx-idx="${idx}"
+            class="flow-row w-full py-3 px-2 hover:bg-[#03464F]/70 transition-colors flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-start cursor-pointer"
+          >
+            <div class="flex items-center gap-2 min-w-0 font-mono-bxs text-xs">
+              <span class="px-1.5 py-0.5 bg-[#03464F] border border-[#17B8C4]/25 chamfer-sm text-[10px] text-[#17B8C4] shrink-0">${tx.type}</span>
+              <span class="text-[#E6F7F8] truncate"><bdi>${tx.from}</bdi></span>
+              <div class="flex items-center gap-1 text-[#17B8C4] shrink-0">
+                <span class="hidden sm:inline text-[10px] text-[#8AB9BF]">──</span>
+                <span class="px-1.5 py-0.5 bg-[#022C32] border border-[#17B8C4]/30 chamfer-sm text-[11px] font-semibold"><bdi>${tx.amount}</bdi></span>
+                <svg class="flow-arrow-svg w-4 h-3.5" viewBox="0 0 20 12" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <line x1="0" y1="6" x2="15" y2="6" />
+                  <polyline points="11 2 16 6 11 10" />
+                </svg>
+              </div>
+              <span class="text-[#E6F7F8] truncate"><bdi>${tx.to}</bdi></span>
+            </div>
+            <span class="font-mono-bxs text-[11px] text-[#8AB9BF] shrink-0"><bdi>${formatAge(tx.ageSec)}</bdi></span>
+          </button>
+        `).join("");
+
+        list.querySelectorAll(".flow-row").forEach((row) => {
+          row.addEventListener("click", () => {
+            const tx = filtered[Number(row.dataset.txIdx)];
+            if (tx) openTxDrawer(tx);
+          });
+        });
+      }
+
+      function renderEcosystemNodes() {
+        const grid = document.getElementById("ecosystem-grid");
+        grid.innerHTML = ECOSYSTEM_MODULES.map((m) => `
+          <button
+            type="button"
+            data-node-key="${m.key}"
+            class="eco-node p-3 bg-[#03464F]/75 hover:bg-[#03464F] border border-[#17B8C4]/25 hover:border-[#17B8C4] chamfer-sm flex items-center gap-2.5 text-start transition-colors cursor-pointer"
+          >
+            <svg class="w-4 h-4 text-[#17B8C4] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              ${m.icon}
+            </svg>
+            <span class="text-xs font-medium text-[#E6F7F8] truncate">${t("nodes")[m.key]}</span>
+          </button>
+        `).join("");
+
+        grid.querySelectorAll(".eco-node").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const mod = ECOSYSTEM_MODULES.find((x) => x.key === btn.dataset.nodeKey);
+            if (mod) openNodeDrawer(mod);
+          });
+        });
+      }
+
+      function applyLanguage(langCode) {
+        const meta = LANGUAGES.find((l) => l.code === langCode) || LANGUAGES[0];
+        currentLang = meta.code;
+        document.documentElement.lang = meta.code;
+        document.documentElement.dir = meta.dir;
+        document.getElementById("current-lang-code").textContent = meta.code.toUpperCase();
+
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const key = el.getAttribute("data-i18n");
+          el.textContent = t(key);
+        });
+
+        document.getElementById("command-search").setAttribute("placeholder", t("searchPlaceholder"));
+        document.getElementById("live-btn-label").textContent = isLive ? t("liveStream") : t("paused");
+
+        renderLanguageDropdown();
+        renderBlockRibbon();
+        renderFlowLedger();
+        renderEcosystemNodes();
+      }
+
+      // ============================================================
+      // 5) SLIDE-OVER DRAWER LOGIC
+      // ============================================================
+      const backdrop = document.getElementById("drawer-backdrop");
+      const panel = document.getElementById("drawer-panel");
+      const drawerTitle = document.getElementById("drawer-title");
+      const drawerBody = document.getElementById("drawer-body");
+
+      function openDrawer(title, rowsHtml) {
+        drawerTitle.textContent = title;
+        drawerBody.innerHTML = rowsHtml;
+        backdrop.classList.add("open");
+        panel.classList.add("open");
+        panel.setAttribute("aria-hidden", "false");
+
+        drawerBody.querySelectorAll("[data-copy]").forEach((btn) => {
+          btn.addEventListener("click", () => copyText(btn.getAttribute("data-copy")));
+        });
+      }
+
+      function closeDrawer() {
+        backdrop.classList.remove("open");
+        panel.classList.remove("open");
+        panel.setAttribute("aria-hidden", "true");
+      }
+
+      function drawerRow(label, value, copyVal = "") {
+        return `
+          <div class="bxs-border-b pb-3 space-y-1">
+            <div class="text-[11px] font-mono-bxs uppercase tracking-wider text-[#8AB9BF]">${label}</div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono-bxs text-xs text-white break-all"><bdi>${value}</bdi></span>
+              ${copyVal ? `
+                <button type="button" data-copy="${copyVal}" class="shrink-0 px-2 py-1 bg-[#022C32] border border-[#17B8C4]/35 chamfer-sm text-[10px] font-mono-bxs text-[#17B8C4] hover:border-[#17B8C4] cursor-pointer">
+                  ${t("copy")}
+                </button>
+              ` : ""}
+            </div>
+          </div>
+        `;
+      }
+
+      function openBlockDrawer(b) {
+        openDrawer(`${t("blockDetails")} #${b.height}`, `
+          ${drawerRow(t("metricHeight"), b.height.toLocaleString("en-US"), String(b.height))}
+          ${drawerRow(t("labelHash"), b.hash, b.hash)}
+          ${drawerRow(t("labelValidator"), b.validator, b.validator)}
+          ${drawerRow(t("labelTxCount"), `${b.txCount} ${t("txUnit")}`)}
+          ${drawerRow(t("labelGasUsed"), b.gasUsed)}
+          ${drawerRow(t("labelTimestamp"), formatAge(b.ageSec))}
+          ${drawerRow(t("labelStatus"), t("confirmed"))}
+        `);
+      }
+
+      function openTxDrawer(tx) {
+        openDrawer(t("txDetails"), `
+          ${drawerRow(t("labelHash"), tx.hash, tx.hash)}
+          ${drawerRow(t("labelType"), tx.type)}
+          ${drawerRow(t("labelFrom"), tx.from, tx.from)}
+          ${drawerRow(t("labelTo"), tx.to, tx.to)}
+          ${drawerRow(t("labelAmount"), tx.amount)}
+          ${drawerRow(t("labelFee"), tx.fee)}
+          ${drawerRow(t("labelTimestamp"), formatAge(tx.ageSec))}
+          ${drawerRow(t("labelStatus"), t("confirmed"))}
+        `);
+      }
+
+      function openNodeDrawer(mod) {
+        openDrawer(t("nodeDetails"), `
+          ${drawerRow(t("nodeDetails"), t("nodes")[mod.key])}
+          ${drawerRow("Route", mod.path, mod.path)}
+          ${drawerRow(t("labelStatus"), t("statusOnline"))}
+        `);
+      }
+
+      // ============================================================
+      // 6) LIVE TELEMETRY TICKER
+      // ============================================================
+      setInterval(() => {
+        if (!isLive) return;
+        latestHeight += 1;
+        blocks.forEach((b) => { b.ageSec += 3; b.fresh = false; });
+        blocks.unshift({
+          height: latestHeight,
+          hash: randomHex(40),
+          txCount: Math.floor(80 + Math.random() * 110),
+          validator: `BXS-Node-0${Math.floor(1 + Math.random() * 9)}`,
+          gasUsed: Math.floor(7000000 + Math.random() * 8000000).toLocaleString("en-US"),
+          ageSec: 0,
+          fresh: true
+        });
+        if (blocks.length > 7) blocks.pop();
+
+        txs.forEach((tx) => { tx.ageSec += 3; });
+        const tps = (35 + Math.random() * 20).toFixed(1);
+        document.getElementById("telemetry-height").innerHTML = `<bdi>${latestHeight.toLocaleString("en-US")}</bdi>`;
+        document.getElementById("telemetry-tps").innerHTML = `<bdi>${tps} /s</bdi>`;
+        document.getElementById("telemetry-tps-bar").style.width = `${Math.min(100, Number(tps) * 1.6)}%`;
+
+        renderBlockRibbon();
+        renderFlowLedger();
+      }, 3000);
+
+      // ============================================================
+      // 7) EVENT LISTENERS
+      // ============================================================
+      const langBtn = document.getElementById("lang-toggle-btn");
+      const langDropdown = document.getElementById("lang-dropdown");
+
+      langBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = !langDropdown.classList.contains("hidden");
+        langDropdown.classList.toggle("hidden", isOpen);
+        langBtn.setAttribute("aria-expanded", String(!isOpen));
+      });
+
+      langDropdown.addEventListener("click", (e) => {
+        const opt = e.target.closest("[data-lang]");
+        if (!opt) return;
+        applyLanguage(opt.dataset.lang);
+        langDropdown.classList.add("hidden");
+        langBtn.setAttribute("aria-expanded", "false");
+      });
+
+      document.addEventListener("click", () => {
+        langDropdown.classList.add("hidden");
+        langBtn.setAttribute("aria-expanded", "false");
+      });
+
+      const searchInput = document.getElementById("command-search");
+      const clearBtn = document.getElementById("clear-search-btn");
+      searchInput.addEventListener("input", () => {
+        searchQuery = searchInput.value.trim().toLowerCase();
+        clearBtn.classList.toggle("hidden", !searchQuery);
+        renderBlockRibbon();
+        renderFlowLedger();
+      });
+
+      clearBtn.addEventListener("click", () => {
+        searchInput.value = "";
+        searchQuery = "";
+        clearBtn.classList.add("hidden");
+        renderBlockRibbon();
+        renderFlowLedger();
+      });
+
+      document.querySelectorAll(".filter-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          currentFilter = chip.dataset.filter;
+          document.querySelectorAll(".filter-chip").forEach((c) => {
+            c.classList.remove("active", "border-[#17B8C4]", "bg-[#17B8C4]/15", "text-[#17B8C4]");
+            c.classList.add("border-[#17B8C4]/25", "bg-[#03464F]/60", "text-[#8AB9BF]");
+          });
+          chip.classList.add("active", "border-[#17B8C4]", "bg-[#17B8C4]/15", "text-[#17B8C4]");
+          chip.classList.remove("border-[#17B8C4]/25", "bg-[#03464F]/60", "text-[#8AB9BF]");
+          renderBlockRibbon();
+          renderFlowLedger();
+        });
+      });
+
+      document.getElementById("toggle-live-btn").addEventListener("click", () => {
+        isLive = !isLive;
+        document.getElementById("live-btn-label").textContent = isLive ? t("liveStream") : t("paused");
+        document.getElementById("live-btn-dot").classList.toggle("bxs-pulse-dot", isLive);
+        document.getElementById("live-btn-dot").style.opacity = isLive ? "1" : "0.35";
+      });
+
+      backdrop.addEventListener("click", closeDrawer);
+      document.getElementById("drawer-close-btn").addEventListener("click", closeDrawer);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeDrawer();
+      });
+
+      // Boot with canonical EN
+      applyLanguage("en");
+    })();
+  </script>
+</body>
+</html>
