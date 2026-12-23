@@ -58,18 +58,19 @@
   };
 
   const ECOSYSTEM_MODULES = [
-    { key: "explorer", path: "/bx-explorer/explorer.html" },
-    { key: "wallet", path: "/bx-wallet/wallet.html" },
-    { key: "validator", path: "/bx-validator/validator.html" },
-    { key: "chain", path: "/bx-chain/chain.html" },
-    { key: "bridge", path: "/bx-bridge/bridge.html" },
-    { key: "governance", path: "/bx-governance/governance.html" },
-    { key: "launchpad", path: "/bx-launchpad/launchpad.html" },
-    { key: "identity", path: "/bx-identity/identity.html" },
-    { key: "deploy", path: "/bx-deploy/deploy.html" },
-    { key: "docs", path: "/bx-docs/docs.html" }
+    { key: "explorer", path: "/bx-explorer/explorer.html", icon: '<circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/>' },
+    { key: "wallet", path: "/bx-wallet/wallet.html", icon: '<rect x="3" y="6" width="18" height="13" rx="1"/><path d="M16 12h2M3 10h18"/>' },
+    { key: "validator", path: "/bx-validator/validator.html", icon: '<path d="M12 2l8 4v6c0 5-3.4 9.7-8 11-4.6-1.3-8-6-8-11V6l8-4z"/><polyline points="9 12 11 14 15 10"/>' },
+    { key: "chain", path: "/bx-chain/chain.html", icon: '<path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.5 4.4"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 1 0 7.07 7.07L12.5 19.6"/>' },
+    { key: "bridge", path: "/bx-bridge/bridge.html", icon: '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>' },
+    { key: "governance", path: "/bx-governance/governance.html", icon: '<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-8h6v8"/>' },
+    { key: "launchpad", path: "/bx-launchpad/launchpad.html", icon: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>' },
+    { key: "identity", path: "/bx-identity/identity.html", icon: '<rect x="3" y="4" width="18" height="16" rx="1"/><circle cx="9" cy="11" r="2.5"/><path d="M14 10h4M14 14h4"/>' },
+    { key: "deploy", path: "/bx-deploy/deploy.html", icon: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>' },
+    { key: "docs", path: "/bx-docs/docs.html", icon: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>' }
   ];
 
+  const STORAGE_LANG_KEY = "bxs_portal_lang";
   let currentLang = "en";
   let currentFilter = "all";
   let searchQuery = "";
@@ -126,17 +127,19 @@
   }
 
   async function tryLiveBackendSync() {
-    try {
-      const res = await fetch("/api/telemetry", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (Number.isFinite(Number(data?.height))) {
-        latestHeight = Number(data.height);
-        const el = document.getElementById("telemetry-height");
-        if (el) el.innerHTML = `<bdi>${latestHeight.toLocaleString("en-US")}</bdi>`;
-      }
-    } catch (_) {
-      // Fallback safely to deterministic local ticker
+    for (const url of ["/api/telemetry", "/health"]) {
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) continue;
+        const data = await res.json();
+        const height = Number(data?.height ?? data?.blockHeight);
+        if (Number.isFinite(height) && height > 0) {
+          latestHeight = height;
+          const el = document.getElementById("telemetry-height");
+          if (el) el.innerHTML = `<bdi>${latestHeight.toLocaleString("en-US")}</bdi>`;
+        }
+        return;
+      } catch (_) {}
     }
   }
 
@@ -232,7 +235,7 @@
     if (!grid) return;
     grid.innerHTML = ECOSYSTEM_MODULES.map((m) => `
       <button type="button" data-key="${m.key}" class="bxs-eco-node chamfer-sm">
-        <span class="bxs-eco-node__diamond"></span>
+        <svg class="bxs-eco-node__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${m.icon}</svg>
         <span>${nodeLabel(m.key)}</span>
       </button>
     `).join("");
@@ -281,8 +284,10 @@
   function applyLanguage(code) {
     const meta = LANGUAGES.find((l) => l.code === code) || LANGUAGES[0];
     currentLang = meta.code;
+    try { localStorage.setItem(STORAGE_LANG_KEY, currentLang); } catch (_) {}
     document.documentElement.lang = meta.code;
     document.documentElement.dir = meta.dir;
+    document.body.dir = meta.dir;
     document.getElementById("current-lang-code").textContent = meta.code.toUpperCase();
     document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
     document.getElementById("command-search")?.setAttribute("placeholder", t("searchPlaceholder"));
@@ -307,19 +312,32 @@
       if (!opt) return;
       applyLanguage(opt.dataset.lang);
       langDd.classList.add("hidden");
+      langBtn?.setAttribute("aria-expanded", "false");
     });
-    document.addEventListener("click", () => langDd?.classList.add("hidden"));
+    document.addEventListener("click", () => {
+      langDd?.classList.add("hidden");
+      langBtn?.setAttribute("aria-expanded", "false");
+    });
 
     const search = document.getElementById("command-search");
     const clearBtn = document.getElementById("clear-search-btn");
-    search?.addEventListener("input", () => {
-      searchQuery = search.value.trim().toLowerCase();
+    const submitBtn = document.getElementById("search-submit-btn");
+    const runSearch = () => {
+      searchQuery = (search?.value || "").trim().toLowerCase();
       clearBtn?.classList.toggle("hidden", !searchQuery);
       renderBlockRibbon();
       renderFlowLedger();
+    };
+    search?.addEventListener("input", runSearch);
+    search?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runSearch();
+      }
     });
+    submitBtn?.addEventListener("click", runSearch);
     clearBtn?.addEventListener("click", () => {
-      search.value = "";
+      if (search) search.value = "";
       searchQuery = "";
       clearBtn.classList.add("hidden");
       renderBlockRibbon();
@@ -372,7 +390,13 @@
     renderFlowLedger();
   }, 3000);
 
+  let initialLang = "en";
+  try {
+    const saved = localStorage.getItem(STORAGE_LANG_KEY);
+    if (saved && LANGUAGES.some((l) => l.code === saved)) initialLang = saved;
+  } catch (_) {}
+
   bindEvents();
-  applyLanguage("en");
+  applyLanguage(initialLang);
   tryLiveBackendSync();
 })();
