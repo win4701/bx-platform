@@ -289,3 +289,23 @@
     display: none !important;
   }
 }
+
+@layer overrides {
+  header.navbar ~ header,
+  header.navbar ~ nav,
+  .bxs-shell-bar,
+  .bxs-nav-strip,
+  [data-bxs-injected-header],
+  .navbar + .container .nav-links,
+  .hero + .bxs-ribbon-strip {
+    display: none !important;
+  }
+
+  .secondary-grid .ad-card,
+  .secondary-grid .card,
+  .tertiary-grid .card {
+    background: var(--bxs-surface) !important;
+    color: var(--bxs-text) !important;
+    border: 1px solid var(--bxs-line) !important;
+  }
+}

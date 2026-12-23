@@ -197,11 +197,42 @@
 
   <script src="/js/bxs-engine-client.js?v=20261224" defer></script>
   <script src="/js/bxs-search.js?v=20261224" defer></script>
-  <script src="/js/bxs-service-shell.js?v=20261224-3" defer></script>
   <script src="/js/bxs-live-telemetry.js?v=20261224-5" defer></script>
   <script src="/js/bxs-shell.js?v=20261222" defer></script>
-  <script src="/js/bxs-portal-bsc.js?v=20261223" defer></script>
   <script src="/js/bxs-i18n-multi.js?v=20261223-i18n1" defer></script>
-  <script src="/js/bxs-i18n-guard.js?v=20261223" defer></script>
+  
+<script>
+(() => {
+  const ribbon = document.getElementById("bxs-block-ribbon");
+  const ledger = document.getElementById("bxs-flow-ledger");
+  const blocks = [
+    { h: "45892106", v: "BXS-Node-08", txs: 136, age: "0s" },
+    { h: "45892105", v: "BXS-Node-06", txs: 105, age: "3s" },
+    { h: "45892104", v: "BXS-Node-01", txs: 142, age: "6s" }
+  ];
+  const flows = [
+    { tag: "Transfer", from: "0x8f4c...9a12", amt: "250.00 BX", to: "0x31a9...4f21", age: "9s" },
+    { tag: "Stake", from: "0x2b7e...4c80", amt: "42.50 BX", to: "BXS-Node-01", age: "18s" },
+    { tag: "Bridge", from: "0x91ad...7f05", amt: "1,200 BX", to: "0x0f2a...88c1", age: "29s" },
+    { tag: "DID", from: "did:bx:44c1", amt: "0.10 BX", to: "did:bx:77b0", age: "36s" }
+  ];
+  window.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      if (ribbon && !ribbon.children.length) {
+        ribbon.innerHTML = blocks.map(b =>
+          `<div class="bxs-ribbon-node chamfer-sm"><div style="color:var(--bxs-accent);font-weight:600;"><bdi>#${b.h}</bdi></div><div><bdi>${b.v}</bdi></div><div style="color:var(--bxs-muted);font-size:11px;"><bdi>${b.txs} TXs · ${b.age}</bdi></div></div>`
+        ).join("");
+      }
+      if (ledger && !ledger.children.length) {
+        ledger.innerHTML = flows.map(f =>
+          `<div class="bxs-flow-row"><span><bdi>${f.tag}</bdi> <bdi>${f.from}</bdi> <span class="bxs-flow-arrow" style="color:var(--bxs-accent);">→ ${f.amt} →</span> <bdi>${f.to}</bdi></span><span style="color:var(--bxs-muted);"><bdi>${f.age}</bdi></span></div>`
+        ).join("");
+      }
+      // إزالة أي هيدر ثانٍ يحقنه shell بعد التحميل
+      document.querySelectorAll("header").forEach((h, i) => { if (i > 0) h.remove(); });
+    }, 350);
+  });
+})();
+</script>
 </body>
 </html>
