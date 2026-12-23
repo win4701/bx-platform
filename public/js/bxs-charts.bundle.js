@@ -155,7 +155,7 @@
 
   async function pullLivePrice() {
     try {
-      const res = await fetch("/api/telemetry", { cache: "no-store" });
+      const res = await fetch("/api/network/telemetry", { cache: "no-store" }).catch(() => fetch("/api/telemetry", { cache: "no-store" }));
       if (!res.ok) return;
       const data = await res.json();
       const price = Number(data?.priceUsd ?? data?.bxsPrice);
