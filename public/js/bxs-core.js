@@ -179,3 +179,62 @@
   mo.observe(document.documentElement, { childList: true, subtree: true });
   setTimeout(() => mo.disconnect(), 8000);
 })();
+
+(() => {
+  window.__BXS_DETAIL_POLISH__ = true;
+
+  function polishDetailPages() {
+    // إزالة أي أيقونة/شعار زائد بعد Login داخل الهيدر
+    document.querySelectorAll(".bxs-header__bar, .bxs-header").forEach((bar) => {
+      const brand = bar.querySelector(".bxs-brand");
+      const actions = bar.querySelector(".bxs-header-actions");
+      [...bar.children].forEach((child) => {
+        if (child !== brand && child !== actions && !child.classList.contains("bxs-drawer") && !child.classList.contains("bxs-drawer-backdrop")) {
+          if (child.querySelector("img[src*='logo']") || /logo/i.test(child.className || "")) {
+            child.remove();
+          }
+        }
+      });
+    });
+
+    const bodyText = document.body?.innerText || "";
+    const isDelegator = /Delegator Profile/i.test(bodyText);
+    const isBlock = /Produced Block/i.test(bodyText);
+    if (!isDelegator && !isBlock) return;
+
+    const params = new URLSearchParams(location.search);
+    const hasParam = Boolean(params.get("address") || params.get("id") || params.get("block") || params.get("height"));
+    if (hasParam) return;
+
+    document.querySelectorAll("p, div, li, dd, span").forEach((el) => {
+      if (el.closest("header, .bxs-header, .bxs-drawer")) return;
+      const t = (el.textContent || "").trim();
+      if (/^Address:s*Unknown$/i.test(t)) el.textContent = "Address: Not selected";
+      else if (/^Stake:s*--$/i.test(t)) el.textContent = "Stake: —";
+      else if (/^Share:s*--$/i.test(t)) el.textContent = "Share: —";
+      else if (/^Blocks*#Unknown$/i.test(t)) el.textContent = "Block: Not selected";
+      else if (/^Reward:s*--$/i.test(t)) el.textContent = "Reward: —";
+      else if (/^Age:s*--$/i.test(t)) el.textContent = "Age: —";
+    });
+
+    const main = document.querySelector("main") || document.body;
+    if (!document.getElementById("bxs-detail-empty-note")) {
+      const note = document.createElement("div");
+      note.id = "bxs-detail-empty-note";
+      note.className = "bxs-detail-empty-note";
+      note.textContent = isDelegator
+        ? "Open this page with an ?address= parameter or return to Validators to inspect an active delegator."
+        : "Open this page with a ?block= parameter or return to Validators to inspect a produced block.";
+      main.append(note);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", polishDetailPages, { once: true });
+  } else {
+    polishDetailPages();
+  }
+  const obs = new MutationObserver(polishDetailPages);
+  obs.observe(document.documentElement, { childList: true, subtree: true });
+  setTimeout(() => obs.disconnect(), 6000);
+})();

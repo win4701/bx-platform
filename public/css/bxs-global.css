@@ -1456,4 +1456,28 @@ main a[href*="explorer"] {
 .bxs-pinned-banner:has(+ * .bxs-portal-card) {
   margin-bottom: 6px;
 }
+/* BXS-DETAIL-PAGES-POLISH */
+.bxs-header-actions > *:not(.bxs-menu-btn):not(.bxs-lang-btn):not(.bxs-lang-menu):not(.bxs-login-btn),
+.bxs-header__bar > img:not(.bxs-brand img),
+.bxs-header__bar > svg:not(.bxs-brand svg) {
+  display: none !important;
+}
+
+.bxs-detail-card {
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  background: #03464F;
+  border: 1px solid rgba(23, 184, 196, 0.35);
+}
+
+.bxs-detail-empty-note {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #022C32;
+  border: 1px solid rgba(23, 184, 196, 0.25);
+  color: #9CC2C6;
+  font-size: 13px;
+}
 
